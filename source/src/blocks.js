@@ -1,0 +1,123 @@
+// Block registry. kind: cube | cross | liquid | none
+export const B = {
+  AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5, OAK_LOG: 6, OAK_LEAVES: 7, CHERRY_LEAVES: 8,
+  AUTUMN_LEAVES: 9, PINE_LEAVES: 10, BIRCH_LOG: 11, SNOW: 12, SNOW_GRASS: 13, ICE: 14, GRAVEL: 15,
+  COBBLE: 16, PLANKS: 17, BRICKS: 18, COBALT_ORE: 19, SUN_ORE: 20, CRYSTAL: 21, LANTERN: 22, CACTUS: 23,
+  SANDSTONE: 24, MOSSY_COBBLE: 25, TALL_GRASS: 26, FLOWER_RED: 27, FLOWER_YELLOW: 28, FLOWER_BLUE: 29,
+  FLOWER_WHITE: 30, BERRY_BUSH: 31, BUSH_EMPTY: 32, DEAD_BUSH: 33, GLASS: 34, CHERRY_LOG: 35, PINE_LOG: 36,
+  CRATE: 37, GLOWSHROOM: 38, CANVAS: 39, BEDROCK: 40, BIRCH_LEAVES: 41, FERN: 42, FLOWER_PINK: 43, CLAY: 44,
+  COAL_ORE: 45, TORCH: 46, POINSETTIA: 47, GIFT: 48, CANDY_CANE: 49, LIGHTS: 50, STAR: 51, SNOWMAN_HEAD: 52, SNOWY_PINE: 53,
+  CREST_BLOOM: 54, CREST_TIDE: 55, CREST_EMBER: 56, CREST_VOLT: 57, CREST_STONE: 58, CREST_GALE: 59, CREST_FROST: 60, CREST_SHADE: 61,
+  ARENA_TILE: 62, ARENA_LINE: 63, GOLD_BLOCK: 64, DARK_BRICK: 65,
+};
+
+const defs = [];
+function def(id, o) {
+  defs[id] = Object.assign({
+    id, name: 'Block', kind: 'cube', opaque: true, solid: true, cutout: false, tint: null, emissive: 0,
+    hardness: 1, drop: null, sound: 'stone', sway: 0, tex: null, placeable: true, ao: true,
+  }, o);
+}
+def(B.AIR, { name: 'Air', kind: 'none', opaque: false, solid: false, ao: false, placeable: false });
+def(B.GRASS, { name: 'Grass', tex: { top: 'grass_top', side: 'grass_side', bottom: 'dirt' }, tint: 'grass', hardness: 0.5, drop: B.DIRT, sound: 'grass' });
+def(B.DIRT, { name: 'Dirt', tex: { all: 'dirt' }, hardness: 0.45, sound: 'grass' });
+def(B.STONE, { name: 'Stone', tex: { all: 'stone' }, hardness: 1.3, drop: B.COBBLE });
+def(B.SAND, { name: 'Sand', tex: { all: 'sand' }, hardness: 0.45, sound: 'sand' });
+def(B.WATER, { name: 'Water', kind: 'liquid', opaque: false, solid: false, ao: false, tex: { all: 'water' }, placeable: false, hardness: -1 });
+def(B.OAK_LOG, { name: 'Oak Log', tex: { top: 'oak_log_top', side: 'oak_log', bottom: 'oak_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.OAK_LEAVES, { name: 'Oak Leaves', opaque: false, cutout: true, tex: { all: 'leaves' }, tint: 'foliage', hardness: 0.2, sound: 'leaves', sway: 0.35, drop: 'leafdrop' });
+def(B.CHERRY_LEAVES, { name: 'Blossom Leaves', opaque: false, cutout: true, tex: { all: 'cherry_leaves' }, hardness: 0.2, sound: 'leaves', sway: 0.35, drop: 'leafdrop' });
+def(B.AUTUMN_LEAVES, { name: 'Amber Leaves', opaque: false, cutout: true, tex: { all: 'leaves' }, tint: 'autumn', hardness: 0.2, sound: 'leaves', sway: 0.35, drop: 'leafdrop' });
+def(B.PINE_LEAVES, { name: 'Pine Needles', opaque: false, cutout: true, tex: { all: 'pine_leaves' }, tint: 'pine', hardness: 0.2, sound: 'leaves', sway: 0.2, drop: 'leafdrop' });
+def(B.BIRCH_LOG, { name: 'Birch Log', tex: { top: 'birch_log_top', side: 'birch_log', bottom: 'birch_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.SNOW, { name: 'Snow', tex: { all: 'snow' }, hardness: 0.3, sound: 'snow' });
+def(B.SNOW_GRASS, { name: 'Snowy Grass', tex: { top: 'snow', side: 'snow_side', bottom: 'dirt' }, hardness: 0.5, drop: B.DIRT, sound: 'snow' });
+def(B.ICE, { name: 'Ice', tex: { all: 'ice' }, hardness: 0.5, sound: 'glass' });
+def(B.GRAVEL, { name: 'Gravel', tex: { all: 'gravel' }, hardness: 0.5, sound: 'sand' });
+def(B.COBBLE, { name: 'Cobblestone', tex: { all: 'cobble' }, hardness: 1.4 });
+def(B.PLANKS, { name: 'Planks', tex: { all: 'planks' }, hardness: 0.8, sound: 'wood' });
+def(B.BRICKS, { name: 'Bricks', tex: { all: 'bricks' }, hardness: 1.4 });
+def(B.COBALT_ORE, { name: 'Cobalt Ore', tex: { all: 'cobalt_ore' }, emissive: 0.55, hardness: 1.7, drop: 'cobalt' });
+def(B.SUN_ORE, { name: 'Sunstone Ore', tex: { all: 'sun_ore' }, emissive: 0.7, hardness: 1.9, drop: 'sunstone' });
+def(B.CRYSTAL, { name: 'Glow Crystal', tex: { all: 'crystal' }, emissive: 0.85, hardness: 1.0, drop: 'crystal', sound: 'glass' });
+def(B.LANTERN, { name: 'Lantern', tex: { top: 'lantern_top', side: 'lantern', bottom: 'lantern_top' }, emissive: 1.0, hardness: 0.3, sound: 'glass' });
+def(B.CACTUS, { name: 'Cactus', tex: { top: 'cactus_top', side: 'cactus', bottom: 'cactus_top' }, hardness: 0.4, sound: 'leaves' });
+def(B.SANDSTONE, { name: 'Sandstone', tex: { top: 'sandstone_top', side: 'sandstone', bottom: 'sandstone_top' }, hardness: 1.0 });
+def(B.MOSSY_COBBLE, { name: 'Mossy Cobble', tex: { all: 'mossy_cobble' }, hardness: 1.4 });
+const plant = (name, tex, o = {}) => Object.assign({ name, kind: 'cross', opaque: false, solid: false, cutout: true, ao: false, tex: { all: tex }, hardness: 0.02, sound: 'grass', sway: 1, drop: null }, o);
+def(B.TALL_GRASS, plant('Tall Grass', 'tall_grass', { tint: 'grass', placeable: false }));
+def(B.FERN, plant('Fern', 'fern', { tint: 'grass', placeable: false }));
+def(B.FLOWER_RED, plant('Poppy', 'flower_red', { drop: 'self' }));
+def(B.FLOWER_YELLOW, plant('Buttercup', 'flower_yellow', { drop: 'self' }));
+def(B.FLOWER_BLUE, plant('Bluebell', 'flower_blue', { drop: 'self' }));
+def(B.FLOWER_WHITE, plant('Daisy', 'flower_white', { drop: 'self' }));
+def(B.FLOWER_PINK, plant('Pink Tulip', 'flower_pink', { drop: 'self' }));
+def(B.BERRY_BUSH, plant('Berry Bush', 'berry_bush', { sway: 0.4, hardness: 0.25, drop: 'berrybush', placeable: false }));
+def(B.BUSH_EMPTY, plant('Bush', 'bush_empty', { sway: 0.4, hardness: 0.25, placeable: false }));
+def(B.DEAD_BUSH, plant('Dry Shrub', 'dead_bush', { sway: 0.3, placeable: false }));
+def(B.GLOWSHROOM, plant('Glowshroom', 'glowshroom', { sway: 0.1, emissive: 0.8, drop: 'self' }));
+def(B.GLASS, { name: 'Glass', opaque: false, cutout: true, tex: { all: 'glass' }, hardness: 0.3, sound: 'glass', ao: false });
+def(B.CHERRY_LOG, { name: 'Blossom Log', tex: { top: 'cherry_log_top', side: 'cherry_log', bottom: 'cherry_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.PINE_LOG, { name: 'Pine Log', tex: { top: 'oak_log_top', side: 'pine_log', bottom: 'oak_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.CRATE, { name: 'Supply Crate', tex: { top: 'crate_top', side: 'crate', bottom: 'planks' }, emissive: 0.6, hardness: 0.6, sound: 'wood', placeable: false, drop: 'crate' });
+def(B.CANVAS, { name: 'Canvas', tex: { all: 'canvas' }, hardness: 0.3, sound: 'leaves' });
+def(B.BEDROCK, { name: 'Bedrock', tex: { all: 'bedrock' }, hardness: -1, placeable: false });
+def(B.BIRCH_LEAVES, { name: 'Birch Leaves', opaque: false, cutout: true, tex: { all: 'leaves' }, tint: 'birch', hardness: 0.2, sound: 'leaves', sway: 0.35, drop: 'leafdrop' });
+def(B.CLAY, { name: 'Terracotta', tex: { all: 'clay' }, hardness: 1.0 });
+def(B.COAL_ORE, { name: 'Coal Ore', tex: { all: 'coal_ore' }, hardness: 1.4, drop: 'coal' });
+def(B.TORCH, plant('Torch', 'torch', { sway: 0, emissive: 1.0, drop: 'self', placeable: true, hardness: 0.02, sound: 'wood' }));
+def(B.POINSETTIA, plant('Poinsettia', 'flower_poinsettia', { drop: 'self' }));
+def(B.GIFT, { name: 'Gift Box', tex: { top: 'gift_top', side: 'gift', bottom: 'gift_top' }, emissive: 0.6, hardness: 0.6, sound: 'wood', placeable: false, drop: 'crate' });
+def(B.CANDY_CANE, { name: 'Candy Cane Block', tex: { top: 'candy_top', side: 'candy', bottom: 'candy_top' }, hardness: 0.8, sound: 'glass' });
+def(B.LIGHTS, { name: 'Festive Lights', opaque: false, cutout: true, tex: { all: 'lights' }, emissive: 1.0, hardness: 0.2, sound: 'leaves', sway: 0.25, drop: 'self' });
+def(B.STAR, { name: 'Star Block', tex: { all: 'star' }, emissive: 1.0, hardness: 0.5, sound: 'glass' });
+def(B.SNOWMAN_HEAD, { name: 'Snowman Head', tex: { all: 'snow', front: 'snowman_face' }, hardness: 0.3, sound: 'snow' });
+def(B.SNOWY_PINE, { name: 'Snowy Needles', opaque: false, cutout: true, tex: { all: 'snowy_pine' }, hardness: 0.2, sound: 'leaves', sway: 0.15, drop: 'leafdrop' });
+// gym & arena blocks (unbreakable so the arenas stay intact)
+export const CREST_TYPES = ['bloom', 'tide', 'ember', 'volt', 'stone', 'gale', 'frost', 'shade'];
+const CREST_NAMES = { bloom: 'Bloom', tide: 'Tide', ember: 'Ember', volt: 'Volt', stone: 'Stone', gale: 'Gale', frost: 'Frost', shade: 'Shade' };
+CREST_TYPES.forEach((t, k) => def(B.CREST_BLOOM + k, { name: CREST_NAMES[t] + ' Crest', tex: { all: 'crest_' + t }, emissive: 0.55, hardness: -1, placeable: false, sound: 'glass' }));
+def(B.ARENA_TILE, { name: 'Arena Tile', tex: { all: 'arena_tile' }, hardness: -1, placeable: false });
+def(B.ARENA_LINE, { name: 'Arena Line', tex: { all: 'arena_line' }, hardness: -1, placeable: false });
+def(B.GOLD_BLOCK, { name: 'Gold Trim', tex: { all: 'gold_block' }, emissive: 0.35, hardness: -1, placeable: false, sound: 'glass' });
+def(B.DARK_BRICK, { name: 'Dusk Brick', tex: { all: 'dark_brick' }, hardness: 1.6 });
+
+export const BLOCKS = defs;
+export const NUM_BLOCKS = defs.length;
+// fast lookup tables
+export const IS_OPAQUE = new Uint8Array(256);
+export const IS_SOLID = new Uint8Array(256);
+export const IS_CUBE = new Uint8Array(256);
+export const IS_AO = new Uint8Array(256);
+export const IS_CROSS = new Uint8Array(256);
+for (const d of defs) {
+  if (!d) continue;
+  IS_OPAQUE[d.id] = d.kind === 'cube' && d.opaque ? 1 : 0;
+  IS_SOLID[d.id] = d.solid ? 1 : 0;
+  IS_CUBE[d.id] = d.kind === 'cube' ? 1 : 0;
+  IS_AO[d.id] = d.kind === 'cube' && d.ao ? 1 : 0;
+  IS_CROSS[d.id] = d.kind === 'cross' ? 1 : 0;
+}
+export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE;
+export const isCrate = (b) => b === B.CRATE || b === B.GIFT;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG;
+// Items that are not blocks
+export const ITEMS = {
+  orb: { name: 'Capture Orb', desc: 'Throw at a wild Voxling to capture it.' },
+  prism: { name: 'Prism Orb', desc: 'A brilliant orb. Much better capture odds.' },
+  berry: { name: 'Glowberry', desc: 'Heals a Voxling 50%. Throw one to calm a wild Voxling.' },
+  cobalt: { name: 'Cobalt Shard', desc: 'Mined from cobalt ore. Used to craft orbs.' },
+  sunstone: { name: 'Sunstone', desc: 'A warm, glowing gem. Used for Prism Orbs and lanterns.' },
+  crystal: { name: 'Crystal Shard', desc: 'Hums softly. Used for Prism Orbs.' },
+  coal: { name: 'Coal', desc: 'Mined from coal ore. Used for torches.' },
+  stick: { name: 'Stick', desc: 'Crafted from planks. Handles for tools.' },
+  pick_wood: { name: 'Wooden Pickaxe', desc: 'Mines stone and ore faster.', tool: 1.8, tier: 1 },
+  pick_stone: { name: 'Stone Pickaxe', desc: 'Mines faster. Can collect sunstone and crystal.', tool: 2.7, tier: 2 },
+  pick_cobalt: { name: 'Cobalt Pickaxe', desc: 'A sturdy blue pickaxe. Mines very fast.', tool: 3.8, tier: 3 },
+  pick_sun: { name: 'Sunstone Pickaxe', desc: 'Blazing fast. The best pickaxe on the island.', tool: 5.5, tier: 4 },
+  tonic: { name: 'Glow Tonic', desc: 'Fully restores one Voxling.' },
+  revive: { name: 'Revive Seed', desc: 'Wakes a tired Voxling with half its HP.' },
+  lure: { name: 'Sweet Lure', desc: 'Its scent draws wild Voxlings to you.' },
+  crown: { name: 'Champion Crown', desc: 'Proof that you beat Tata, Jesse and Elea. The island\'s Champion!' },
+};
+export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);

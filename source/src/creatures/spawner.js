@@ -1,0 +1,79 @@
+import { Creature } from './creature.js';
+import { SPECIES } from './species.js';
+import { BIOME, SEA } from '../world.js';
+import { B } from '../blocks.js';
+import { rand, randInt, clamp, pickWeighted } from '../util.js';
+import * as THREE from 'three';
+
+export class Spawner {
+  constructor(game) { this.g = game; this.list = []; this.timer = 0; this.max = 18; this.enabled = true; this.sparkT = 0; this.shadowT = 0; }
+  get wild() { return this.list.filter((c) => c.wild); }
+  timeTag() { const s = this.g.sky; const t = s.time; if (s.isNight) return 'night'; if ((t > 0.69 && t < 0.8) || (t > 0.2 && t < 0.27)) return 'dusk'; return 'day'; }
+  update(dt) {
+    const g = this.g, P = g.player.pos;
+    this.timer -= dt;
+    if (this.enabled && this.timer < 0) { this.timer = 0.35; if (this.list.filter((c) => c.wild).length < this.max) this.trySpawn(); }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const c = this.list[i];
+      if (c.wild && !c.busy) {
+        const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z);
+        const daySpecies = c.sp.time === 'night' && !g.sky.isNight && d > 30;
+        if (d > 78 || daySpecies) { c.dispose(); this.list.splice(i, 1); continue; }
+      }
+      if (!c.alive) { this.list.splice(i, 1); continue; }
+      c.update(dt);
+    }
+    this.shadowT -= dt;
+    if (this.shadowT < 0) { this.shadowT = 0.5; const cam = g.camera.position; for (const c of this.list) { const d = Math.hypot(c.pos.x - cam.x, c.pos.z - cam.z); c.setShadow(d < 32); } }
+    this.sparkT -= dt;
+    if (this.sparkT < 0) { this.sparkT = 0.25; for (const c of this.list) if (c.radiant && c.root.visible && c.distToPlayer < 40) g.vfx?.burst('sparkle', c.center(new THREE.Vector3()), 2); }
+  }
+  trySpawn() {
+    const g = this.g, w = g.world, P = g.player.pos;
+    const a = rand(0, Math.PI * 2), d = this._lureD || rand(20, 56);
+    const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
+    if (x < 4 || z < 4 || x > 379 || z > 379) return;
+    if (w.arenaAt(x, z, 4)) return; // keep gym floors clear
+    const biome = w.biomeAt(x, z); const tag = this.timeTag(); const gy = w.groundAt(x, z);
+    const cands = [];
+    const xmas = w.xmas;
+    for (const sp of SPECIES) {
+      if (sp.xmasOnly && !xmas) continue;
+      if (sp.time === 'night' && tag !== 'night') continue;
+      if (sp.time === 'day' && tag === 'night') continue;
+      if (sp.time === 'dusk' && tag === 'day') continue;
+      if (sp.legendary && (this.list.some((c) => c.sp.legendary) || gy < SEA + 26)) continue;
+      const e = (xmas ? sp.xspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
+    }
+    if (!cands.length) return;
+    const sp = pickWeighted(cands).sp;
+    const n = randInt(sp.group[0], sp.group[1]);
+    const camp = w.camp; const dc = Math.hypot(x - camp.x, z - camp.z);
+    for (let k = 0; k < n; k++) {
+      const px = x + rand(-3, 3), pz = z + rand(-3, 3); const gyy = w.groundAt(px, pz);
+      const waterTop = w.get(Math.floor(px), SEA, Math.floor(pz)) === B.WATER;
+      let y;
+      if (sp.habitat === 'water') { if (!waterTop) continue; y = SEA + 0.7; }
+      else if (sp.habitat === 'air') { y = Math.max(gyy + 1, SEA + 1) + sp.hover; }
+      else if (sp.habitat === 'amphibious') { y = waterTop ? SEA + 0.35 : gyy + 1; }
+      else { if (waterTop || w.get(Math.floor(px), gyy + 1, Math.floor(pz)) === B.WATER) continue; y = gyy + 1; }
+      const bb = g.badges ? Math.floor(g.badges.size * 1.5) : 0; // the wilds grow a little tougher as you earn badges
+      let level = clamp(2 + Math.floor(dc / 22) + randInt(-1, 2) + bb, 2, 40); if (sp.legendary) level = randInt(34, 40);
+      const c = new Creature(g, sp.id, { level, radiant: Math.random() < 1 / 90, pos: new THREE.Vector3(px, y, pz) });
+      this.list.push(c);
+    }
+  }
+  lure(P, n) {
+    let made = 0;
+    for (let tries = 0; tries < 30 && made < n; tries++) {
+      const before = this.list.length; const save = this.g.player.pos.clone();
+      const a = rand(0, Math.PI * 2), d = rand(7, 12); this.g.player.pos.set(P.x + Math.cos(a) * 0.01, P.y, P.z + Math.sin(a) * 0.01);
+      this._lureD = d; this.trySpawn(); this._lureD = 0; this.g.player.pos.copy(save);
+      for (let i = before; i < this.list.length; i++) { const c = this.list[i]; c.calm = 25; c.state = 'approach'; c.timer = 10; c.happyT = 1.5; made++; }
+    }
+    return made;
+  }
+  spawnAt(id, pos, opts = {}) { const c = new Creature(this.g, id, Object.assign({ pos }, opts)); this.list.push(c); return c; }
+  remove(c) { const i = this.list.indexOf(c); if (i >= 0) this.list.splice(i, 1); c.dispose(); }
+  clearWild() { for (const c of [...this.list]) if (c.wild && !c.busy) this.remove(c); }
+}

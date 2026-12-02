@@ -1,0 +1,107 @@
+// Special trainers: gym leaders and apprentices, the champion family, and Christmas Isle folk.
+// All characters here are original to Voxlings.
+import { clamp, mulberry32 } from './util.js';
+import { GYM_ORDER } from './structures.js';
+
+export const leaderLevel = (badges) => Math.round(6 + badges * 2.2);
+
+export const GYMS = {
+  bloom: { gym: 'Verdant Gym', badge: 'Sprout Badge', leader: 'Saffi', title: 'Greenhouse Keeper', apprentice: 'Pim',
+    roster: ['capling', 'propellid', 'capling', 'mossybara'], xroster: ['capling', 'twinklefir', 'propellid', 'mossybara'],
+    outfit: { skin: 0xf0c8a0, hair: 0x8a4a2a, hairStyle: 'long', style: 'sunhat', hat: 0xe8d08a, hatD: 0x5fae45, jacket: 0x4f9a4a, jacketD: 0x3a7a38, pants: 0x6a5034, scarf: 0xf6e8c0, cape: 0x3f8a3a, capeD: 0x2f6a2c, pin: 0x7dff8a, pack: false },
+    lines: { greet: 'Welcome to the Verdant Gym! My garden grows strong — let us see if your team does too!', win: 'Your team blossomed beautifully. The Sprout Badge is yours!', after: 'Come back any time. The flowers have grown fond of you.' } },
+  tide: { gym: 'Tidepool Gym', badge: 'Ripple Badge', leader: 'Delphine', title: 'Harbour Captain', apprentice: 'Rory',
+    roster: ['splatypus', 'frostlop', 'splatypus', 'narwhisk'], xroster: ['splatypus', 'waddlefrost', 'frostlop', 'narwhisk'],
+    outfit: { skin: 0x8a5a3a, hair: 0x1a1414, hairStyle: 'bun', style: 'cap', hat: 0xf4f6fa, hatD: 0x2a4a8a, jacket: 0x2a4a8a, jacketD: 0x1e3666, pants: 0xf0f0f0, scarf: 0x6fd0ff, cape: 0x2f78d8, capeD: 0x1e58a8, pin: 0x9fe0ff, pack: false },
+    lines: { greet: 'Ahoy, challenger! The tide waits for no one — show me your best!', win: 'You rode that wave perfectly. Take the Ripple Badge!', after: 'Smooth sailing out there, Ranger.' } },
+  ember: { gym: 'Kiln Gym', badge: 'Cinder Badge', leader: 'Kindra', title: 'Kiln Master', apprentice: 'Bex',
+    roster: ['cindermole', 'shardstag', 'coilmoth', 'cindermole'], xroster: ['cindermole', 'shardstag', 'jinglehoof', 'cindermole'],
+    outfit: { skin: 0xf2c49a, hair: 0x2a1a14, hairStyle: 'short', style: 'headband', hat: 0xff5a2a, jacket: 0xd8542a, jacketD: 0xa83c1a, pants: 0x3a3030, scarf: 0xffc040, cape: 0xff7a3a, capeD: 0xc85020, apron: 0x6a4a34, pin: 0xffd24a, pack: false },
+    lines: { greet: 'Feel that heat? My kiln has been burning all day. Let us battle!', win: 'Whew! You turned up the heat. The Cinder Badge is yours!', after: 'My kiln is cooling down… for now.' } },
+  volt: { gym: 'Circuit Gym', badge: 'Circuit Badge', leader: 'Vonn', title: 'Tinkerer', apprentice: 'Ollie',
+    roster: ['coilmoth', 'splatypus', 'propellid', 'coilmoth'], xroster: ['coilmoth', 'giftling', 'propellid', 'coilmoth'],
+    outfit: { skin: 0xd8a070, hair: 0xffe066, hairStyle: 'spiky', style: 'goggles', jacket: 0x2a2a34, jacketD: 0x1a1a22, pants: 0x4a4a54, scarf: 0xffd23a, cape: 0xffd23a, capeD: 0xd8a020, belt: 0x8a6a34, pin: 0xffee88, pack: false },
+    lines: { greet: 'Bzzt! My latest invention needs a test run. You will do nicely!', win: 'Short-circuited! Brilliant battling. The Circuit Badge is yours!', after: 'Back to the workbench for me.' } },
+  stone: { gym: 'Quarry Gym', badge: 'Bedrock Badge', leader: 'Hollis', title: 'Quarry Chief', apprentice: 'Tamsin',
+    roster: ['shardstag', 'cindermole', 'capling', 'shardstag'], xroster: ['shardstag', 'cindermole', 'waddlefrost', 'shardstag'],
+    outfit: { skin: 0xc8946a, hair: 0x4a3a2a, beard: 0x5a4632, style: 'helmet', hat: 0xffb02a, hatD: 0xd88a10, jacket: 0x8a7050, jacketD: 0x6a5438, pants: 0x4a5a6a, scarf: 0xb59a7a, cape: 0x8a6a4a, capeD: 0x6a4a2a, pin: 0xd8c0a0, pack: false },
+    lines: { greet: 'Solid as bedrock, that is my team. Think you can crack it?', win: 'Well, I will be. You cracked it! The Bedrock Badge is yours.', after: 'Mind the loose gravel on your way out.' } },
+  gale: { gym: 'Skyline Gym', badge: 'Kite Badge', leader: 'Kestrel', title: 'Sky Sailor', apprentice: 'Finn',
+    roster: ['propellid', 'coilmoth', 'prismite', 'propellid'], xroster: ['propellid', 'jinglehoof', 'prismite', 'propellid'],
+    outfit: { skin: 0xf6d8c0, hair: 0xd8d0c0, hairStyle: 'short', style: 'beret', hat: 0x2fb8a8, hatD: 0x1f8a7a, jacket: 0xf4f8f8, jacketD: 0xd0dcdc, pants: 0x5a7a8a, scarf: 0x7fe0c8, cape: 0x7fe0c8, capeD: 0x4fb0a0, pin: 0xbffff0, pack: false },
+    lines: { greet: 'The wind is perfect for a battle today. Ready to fly?', win: 'You caught the updraft! The Kite Badge is yours.', after: 'Watch the clouds — they always tell you where the wind is going.' } },
+  frost: { gym: 'Rimefrost Gym', badge: 'Rime Badge', leader: 'Ingrid', title: 'Ice Sculptor', apprentice: 'Mabel',
+    roster: ['frostlop', 'narwhisk', 'shardstag', 'frostlop'], xroster: ['frostlop', 'waddlefrost', 'jinglehoof', 'frostlop'],
+    outfit: { skin: 0xfadcc8, hair: 0xf0f4ff, hairStyle: 'long', style: 'beanie', hat: 0xffffff, hatD: 0x8fd8ff, jacket: 0x8fc8f0, jacketD: 0x6aa8d8, pants: 0xe8eef8, scarf: 0xffffff, cape: 0xb8ecff, capeD: 0x8fd0f0, pin: 0xd8f8ff, pack: false },
+    lines: { greet: 'Every battle is a sculpture. Let us carve something beautiful.', win: 'A masterpiece. The Rime Badge is yours!', after: 'Careful on the ice outside.' } },
+  shade: { gym: 'Nightfall Gym', badge: 'Eclipse Badge', leader: 'Vesper', title: 'Night Watcher', apprentice: 'Cass',
+    roster: ['hollowisp', 'prismite', 'coilmoth', 'hollowisp'], xroster: ['hollowisp', 'giftling', 'prismite', 'hollowisp'],
+    outfit: { skin: 0xe8c0a8, hair: 0x2a1a3a, hairStyle: 'long', style: 'hood', hat: 0x4a2a7a, hatD: 0x6a4aa8, jacket: 0x3a2458, jacketD: 0x2a1a42, pants: 0x1e1a2a, scarf: 0xa07aff, cape: 0x5a3a9a, capeD: 0x3a2470, pin: 0xd8b8ff, pack: false },
+    lines: { greet: 'I watch the island while it sleeps. Let us see how you fare in the dark.', win: 'The night bows to you. Take the Eclipse Badge.', after: 'The stars are especially bright tonight.' } },
+};
+
+export function leaderTeam(type, badges, xmas) {
+  const g = GYMS[type]; const roster = xmas ? g.xroster : g.roster; const L = leaderLevel(badges);
+  const n = badges < 2 ? 2 : badges < 5 ? 3 : 4; const lv = [L - 3, L - 2, L - 1, L + 1];
+  const out = []; for (let i = 4 - n; i < 4; i++) out.push({ species: roster[i], level: clamp(lv[i], 3, 50), radiant: false });
+  return out;
+}
+export function apprenticeTeam(type, badges, xmas) {
+  const g = GYMS[type]; const roster = xmas ? g.xroster : g.roster; const L = leaderLevel(badges) - 3;
+  return [{ species: roster[0], level: clamp(L - 1, 2, 50) }, { species: roster[1], level: clamp(L, 2, 50) }];
+}
+export function leaderReward(badges) { return { orb: 5, prism: badges >= 3 ? 2 : 1, tonic: 1 + (badges >= 4 ? 1 : 0), revive: 1, sunstone: badges >= 5 ? 1 : 0 }; }
+
+// ---------------------------------------------------------------- the champion family
+export const FAMILY = {
+  tata: { name: 'Tata', title: 'Champion', scale: 1.1,
+    outfit: { skin: 0xe2b48a, hair: 0x2a1e16, hairStyle: 'short', beard: 0x2a1e16, style: 'none', jacket: 0x3a4a5a, jacketD: 0x2a3644, pants: 0x3a3226, boot: 0x2a2018, scarf: 0xffd24a, cape: 0x1e3a8a, capeD: 0xffd24a, belt: 0x5a3a22, pin: 0xffd24a, pack: false },
+    lines: { greet: 'So you want to be Champion? Earn all eight Gym Badges, then Jesse, Elea and I will battle you together!', ready: 'All eight badges! Jesse, Elea — this is the one. Let us show them our best!', win: 'What a battle! You are the new Champion of the island. We are proud of you!', after: 'Champion! Come and battle Jesse and Elea any time — they never get tired of it.' } },
+  jesse: { name: 'Jesse', title: 'Trainer', scale: 0.74,
+    outfit: { skin: 0xf6d2b4, hair: 0xf2d36a, hairStyle: 'messy', style: 'none', jacket: 0x2f80ed, jacketD: 0x1f5fbf, pants: 0x3a4a5e, scarf: 0xffffff, pin: 0x4ff0d8, pack: true },
+    lines: { greet: 'Hi! I am Jesse. I have the coolest Voxlings on the whole island. Battle me!', win: 'Aww, you are really good! Here, take some of my orbs!', after: 'My dad is the Champion, you know. Get all the badges and you can battle him!' } },
+  elea: { name: 'Elea', title: 'Trainer', scale: 0.6,
+    outfit: { skin: 0xf6d2b4, hair: 0x24170f, hairStyle: 'long', style: 'none', jacket: 0xe86aa8, jacketD: 0xc04a88, pants: 0x8a5ac8, scarf: 0xffd6ea, clip: 0xffd24a, pin: 0xff9ad0, pack: false },
+    lines: { greet: 'Hello! I am Elea! Do you want to see my Voxlings? They are so cute!', win: 'Yay, that was fun! You can have a present!', after: 'My Voxlings are having a nap now. Shhh!' } },
+};
+export function kidTeam(who, badges, xmas) {
+  const L = clamp(5 + Math.round(badges * 1.8), 4, 40);
+  if (who === 'jesse') return [{ species: 'coilmoth', level: L - 1 }, { species: xmas ? 'jinglehoof' : 'cindermole', level: L }, ...(badges >= 3 ? [{ species: 'splatypus', level: L + 1 }] : [])];
+  return [{ species: xmas ? 'waddlefrost' : 'frostlop', level: L - 1 }, { species: 'mossybara', level: L }, ...(badges >= 3 ? [{ species: 'prismite', level: L + 1 }] : [])];
+}
+export function championQueue(xmas) {
+  const C = leaderLevel(8) + 1;
+  return [
+    { species: 'coilmoth', level: C - 2, by: 'Jesse' }, { species: xmas ? 'jinglehoof' : 'cindermole', level: C - 1, by: 'Jesse' },
+    { species: xmas ? 'waddlefrost' : 'frostlop', level: C - 1, by: 'Elea' }, { species: 'prismite', level: C, by: 'Elea' },
+    { species: 'narwhisk', level: C, by: 'Tata' }, { species: 'hollowisp', level: C + 1, by: 'Tata' }, { species: 'shardstag', level: C + 3, by: 'Tata' },
+  ];
+}
+
+// ---------------------------------------------------------------- Christmas Isle folk
+export const XMAS_FOLK = {
+  santa: { name: 'Santa', scale: 1.04,
+    outfit: { skin: 0xf6d2b8, cheek: 0xff9a8a, hair: 0xffffff, beard: 0xffffff, mustache: 0xf4f4f4, style: 'santa', jacket: 0xc8202a, jacketD: 0xa81820, trim: 0xffffff, belt: 0x1a1a1a, pants: 0xc8202a, boot: 0x1a1a1a, scarf: 0xffffff, pin: 0xffd24a, pack: false },
+    lines: { greet: 'Ho ho ho! Welcome to Christmas Isle! Come and see me every day — I always have a little something for good Rangers.', win: 'Ho ho! Splendid battling! Here is something extra from my sack.', after: 'My reindeer are resting up for the big night. Ho ho ho!', gift: 'Ho ho ho! Here is today\'s present. Merry Christmas!', given: 'I have already given you today\'s present — come back tomorrow!' } },
+  elves: [
+    { name: 'Tinsel', outfit: { hat: 0x2a9a4a, hatD: 0xc8202a, jacket: 0x2a9a4a, jacketD: 0x1e7a38, trim: 0xc8202a, pants: 0xd8202a, hair: 0xc8702a } },
+    { name: 'Sprig', outfit: { hat: 0xc8202a, hatD: 0x2a9a4a, jacket: 0xc8202a, jacketD: 0xa81820, trim: 0xffffff, pants: 0x2a9a4a, hair: 0x2a1a14 } },
+    { name: 'Nutmeg', outfit: { hat: 0x2a9a4a, hatD: 0xffd24a, jacket: 0x3a8a5a, jacketD: 0x2a6a44, trim: 0xffd24a, pants: 0xc8202a, hair: 0xf0d060 } },
+  ],
+  elfLines: { greet: 'We are building toys for the big night — but there is always time for a battle!', win: 'Jingle-jangle, you won! Take a toy from the workshop pile.', after: 'Back to work! These presents will not wrap themselves.' },
+  goblin: { name: 'Frostnip', title: 'Snow Goblin', scale: 0.82,
+    outfit: { skin: 0x9fd8ff, cheek: 0x7fb8e8, eye: 0x6a2aa8, hair: 0xf4faff, hairStyle: 'spiky', ears: 'pointy', style: 'none', jacket: 0x4a3a6a, jacketD: 0x3a2a5a, trim: 0x7fe0c8, pants: 0x2a2a3a, boot: 0x1a1a24, scarf: 0x7fe0c8, pin: 0x7fe0c8, pack: false },
+    lines: { greet: 'Hee hee! A traveller on MY snowfield? Nobody passes without a battle!', win: 'Bah! Fine, fine — take my stash. But I will get you next snowfall!', after: 'Snowball ambush practice. Do not mind me… hee hee.' } },
+};
+const ELF_BASE = { skin: 0xf6d2b8, ears: 'pointy', style: 'elf', belt: 0x5a3a22, scarf: 0xffffff, pin: 0xffd24a, pack: false };
+export const elfOutfit = (i) => Object.assign({}, ELF_BASE, XMAS_FOLK.elves[i].outfit);
+export function folkTeam(kind, badges) {
+  const L = clamp(leaderLevel(badges), 5, 40);
+  if (kind === 'santa') return [{ species: 'giftling', level: L - 1 }, { species: 'waddlefrost', level: L }, { species: 'twinklefir', level: L }, { species: 'jinglehoof', level: L + 2 }];
+  if (kind === 'goblin') return [{ species: 'waddlefrost', level: L }, { species: 'hollowisp', level: L + 1 }, { species: 'frostlop', level: L + 1 }, { species: 'jinglehoof', level: L + 3 }];
+  return [{ species: 'giftling', level: clamp(L - 3, 3, 40) }, { species: 'waddlefrost', level: clamp(L - 2, 3, 40) }];
+}
+export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];
+export { GYM_ORDER };
+export const giftFor = (day, seed) => SANTA_GIFTS[Math.abs((day * 7 + (seed | 0)) % SANTA_GIFTS.length)];
+export const rngFor = (s) => mulberry32(s >>> 0);

@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { input, down, hit } from './input.js';
+import { B, IS_SOLID, BLOCKS, isLeaves } from './blocks.js';
+import { clamp, damp, lerp, angleDiff } from './util.js';
+import { W, D, H } from './world.js';
+
+const M = (x, s) => (s < 0 ? x : -x - 1);
+const DEFAULT_OUTFIT = { skin: 0xf2c8a0, jacket: 0x2a9d8f, jacketD: 0x1f7a70, pants: 0x3a4a5e, boot: 0x6b4a2e, hair: 0x5a3a24, hat: 0xc8a06a, hatD: 0x9a7448, scarf: 0xf08a3a, style: 'explorer', pack: true };
+export function humanBuilder(o = {}) {
+  const P = Object.assign({}, DEFAULT_OUTFIT, o);
+  return (m) => {
+    const { skin, jacket, jacketD, pants, boot, hair } = P;
+    const torso = m.part('torso', { pivot: [0, 8, 0], anim: { type: 'torso' } });
+    torso.box(-4, 8, -2, 3, 15, 1, jacket); torso.paint((x, y, z) => (z === 1 && (x === -1 || x === 0) && y > 9 ? 0xe8e0c8 : (y === 8 ? 0x5a3e2a : null)));
+    torso.set(-1, 8, 1, 0xffcf4a).set(0, 8, 1, 0xffcf4a);
+    torso.box(-4, 15, -2, 3, 15, 1, P.scarf); torso.box(-1, 13, 2, 0, 14, 2, P.scarf);
+    torso.box(2, 9, 2, 3, 10, 2, P.pin || 0x4ff0d8, 0.8);
+    if (P.trim) { torso.box(-4, 8, -2, 3, 8, 1, P.trim); torso.box(-1, 9, 1, 0, 14, 1, P.trim); }
+    if (P.belt) { torso.box(-4, 10, -2, 3, 10, 1, P.belt); torso.box(-1, 10, 1, 0, 10, 1, 0xffd24a, 0.4); }
+    if (P.apron) { torso.box(-3, 7, 2, 2, 14, 2, P.apron); }
+    if (P.pack) { torso.box(-3, 9, -5, 2, 14, -3, 0x8a5a34); torso.box(-3, 15, -5, 2, 15, -4, 0x6a8a4a); torso.box(-2, 11, -6, 1, 12, -6, 0x6e4626); }
+    if (P.cape) { torso.box(-4, 3, -3, 3, 15, -3, P.cape); torso.paint((x, y, z) => (z === -3 && (y === 3 || x === -4 || x === 3) ? (P.capeD || P.cape) : null)); }
+    const head = m.part('head', { parent: 'torso', pivot: [0, 16, 0], anim: { type: 'phead' } });
+    head.box(-4, 16, -4, 3, 23, 3, skin);
+    head.paint((x, y, z) => (z <= -2 || y >= 22 || ((x === -4 || x === 3) && y >= 19 && z <= 1) ? hair : null));
+    const hs = P.hairStyle || 'short';
+    if (hs === 'long') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 12, -4, -5, 22, 0, hair); head.box(4, 12, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); }
+    if (hs === 'messy') { for (const [x, z] of [[-3, -1], [0, 1], [2, -2], [-1, -3], [1, 2], [-4, 0], [3, 0], [-2, 2]]) head.set(x, 24, z, hair); head.box(-4, 21, 3, 3, 21, 3, hair); head.set(-3, 20, 3, hair).set(1, 20, 3, hair); }
+    if (hs === 'bun') head.box(-2, 23, -4, 1, 25, -1, hair);
+    if (hs === 'spiky') for (const [x, z, h] of [[-3, -2, 3], [0, -1, 4], [2, 1, 3], [-2, 2, 2], [1, -3, 3], [-4, 1, 2], [3, -2, 2]]) head.box(x, 24, z, x, 23 + h, z, hair);
+    if (P.clip) head.box(2, 22, 2, 3, 23, 3, P.clip);
+    if (P.ears === 'pointy') for (const sd of [-1, 1]) { head.box(M(-5, sd), 19, 0, M(-5, sd), 21, 1, skin); head.set(M(-6, sd), 21, 0, skin).set(M(-6, sd), 22, 0, skin); }
+    for (const sd of [-1, 1]) { head.set(M(-3, sd), 19, 3, P.eye || 0x2a2030).set(M(-3, sd), 20, 3, 0xffffff); head.set(M(-4, sd), 18, 3, P.cheek || 0xf0a890); }
+    head.set(-1, 17, 3, 0xc88a70).set(0, 17, 3, 0xc88a70);
+    if (P.beard) {
+      const bd = P.beard; head.box(-4, 16, 3, 3, 18, 3, bd); head.box(-4, 16, 0, -4, 19, 2, bd); head.box(3, 16, 0, 3, 19, 2, bd); head.box(-3, 14, 3, 2, 16, 4, bd); head.box(-2, 13, 4, 1, 14, 4, bd);
+      head.set(-1, 17, 3, 0x6a4030).set(0, 17, 3, 0x6a4030); head.box(-3, 18, 4, 2, 18, 4, P.mustache || bd);
+    }
+    if (P.style === 'explorer') {
+      head.box(-6, 23, -6, 5, 23, 5, P.hat); head.carve((x, y, z) => y === 23 && Math.abs(x + 0.5) > 5 && Math.abs(z + 0.5) > 5);
+      head.box(-4, 24, -4, 3, 26, 3, P.hat); head.box(-4, 24, -4, 3, 24, 3, P.hatD);
+      head.box(-3, 25, 4, -2, 25, 4, 0x8fd8ff, 0.25); head.box(1, 25, 4, 2, 25, 4, 0x8fd8ff, 0.25); head.box(-1, 25, 4, 0, 25, 4, 0x4a3a2a);
+    } else if (P.style === 'cap') {
+      head.box(-4, 23, -4, 3, 25, 3, P.hat); head.box(-4, 23, -4, 3, 23, 3, P.hatD); head.box(-3, 23, 4, 2, 23, 6, P.hatD); head.set(-1, 25, 0, P.hatD).set(0, 25, 0, P.hatD);
+    } else if (P.style === 'beanie') {
+      head.box(-4, 22, -4, 3, 22, 3, P.hatD); head.box(-4, 23, -4, 3, 25, 3, P.hat); head.box(-3, 26, -3, 2, 26, 2, P.hat); head.box(-1, 27, -1, 0, 27, 0, P.hatD);
+    } else if (P.style === 'santa') {
+      head.box(-5, 22, -5, 4, 23, 4, 0xf4f4f4); head.box(-4, 24, -4, 3, 25, 3, 0xd8202a); head.box(-3, 26, -4, 2, 27, 2, 0xd8202a); head.box(-2, 28, -5, 1, 28, 0, 0xc81820); head.box(-2, 29, -7, 0, 29, -5, 0xc81820); head.box(-2, 28, -9, 0, 30, -7, 0xffffff);
+    } else if (P.style === 'sunhat') {
+      head.box(-7, 23, -7, 6, 23, 6, P.hat); head.carve((x, y, z) => y === 23 && Math.abs(x + 0.5) > 6 && Math.abs(z + 0.5) > 6);
+      head.box(-4, 24, -4, 3, 25, 3, P.hat); head.box(-4, 24, -4, 3, 24, 3, P.hatD); head.set(3, 25, 2, 0xff5a7a, 0.2).set(3, 26, 2, 0xff8aa0, 0.2).set(2, 25, 3, 0xff5a7a, 0.2);
+    } else if (P.style === 'headband') {
+      head.box(-4, 21, -4, 3, 21, 3, P.hat); head.box(-1, 19, -5, 0, 21, -5, P.hat); head.set(-2, 18, -5, P.hat).set(1, 18, -5, P.hat);
+    } else if (P.style === 'goggles') {
+      head.box(-4, 22, -4, 3, 22, 3, 0x3a3030); for (const x0 of [-3, 1]) { head.box(x0, 22, 4, x0 + 1, 23, 4, 0x8fd8ff, 0.35); head.box(x0, 21, 4, x0 + 1, 21, 4, 0x5a4a3a); }
+    } else if (P.style === 'helmet') {
+      head.box(-5, 22, -5, 4, 25, 4, P.hat); head.box(-5, 22, 5, 4, 22, 6, P.hatD); head.box(-1, 26, -4, 0, 26, 3, P.hatD); head.set(-1, 24, 5, 0xfff2a0, 0.8).set(0, 24, 5, 0xfff2a0, 0.8);
+    } else if (P.style === 'beret') {
+      head.box(-5, 23, -5, 4, 24, 3, P.hat); head.box(-4, 25, -4, 2, 25, 2, P.hat); head.set(-1, 26, -1, P.hatD);
+    } else if (P.style === 'hood') {
+      head.box(-5, 17, -5, 4, 24, -2, P.hat); head.box(-5, 23, -1, 4, 24, 3, P.hat); head.box(-5, 17, -1, -5, 22, 3, P.hat); head.box(4, 17, -1, 4, 22, 3, P.hat); head.box(-5, 24, 4, 4, 24, 4, P.hatD);
+    } else if (P.style === 'bandana') {
+      head.box(-4, 22, -4, 3, 23, 3, P.hat); head.box(-4, 21, -4, 3, 21, 3, P.hatD); head.box(-1, 19, -5, 0, 22, -5, P.hat);
+    } else if (P.style === 'elf') {
+      head.box(-5, 22, -5, 4, 22, 4, P.hatD); for (let k = 0; k < 6; k++) { const r = 4 - Math.floor(k * 0.7); head.box(-r, 23 + k, -r - Math.floor(k / 2), r - 1, 23 + k, r - 1 - Math.floor(k / 2), P.hat); } head.box(-1, 29, -5, 0, 29, -4, 0xffd24a, 0.6);
+    }
+    for (const sd of [-1, 1]) {
+      const a = m.part(sd < 0 ? 'armL' : 'armR', { parent: 'torso', pivot: [sd * 5, 14.5, -0.5], anim: { type: 'arm', side: sd } });
+      a.box(Math.min(M(-6, sd), M(-5, sd)), 9, -1, Math.max(M(-6, sd), M(-5, sd)), 15, 0, jacketD); a.box(Math.min(M(-6, sd), M(-5, sd)), 8, -1, Math.max(M(-6, sd), M(-5, sd)), 8, 0, skin);
+      const l = m.part(sd < 0 ? 'legL' : 'legR', { pivot: [sd * 2, 7.5, -0.5], anim: { type: 'pleg', side: sd } });
+      l.box(Math.min(M(-4, sd), M(-1, sd)), 0, -2, Math.max(M(-4, sd), M(-1, sd)), 7, 1, pants);
+      l.paint((x, y) => (y <= 2 ? boot : null)); l.box(Math.min(M(-4, sd), M(-1, sd)), 0, 2, Math.max(M(-4, sd), M(-1, sd)), 1, 2, boot);
+    }
+  };
+}
+
+export class Player {
+  constructor(game) {
+    this.g = game; this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.yaw = Math.PI; this.pitch = -0.15; this.onGround = false; this.inWater = false; this.headInWater = false;
+    this.crouch = false; this.sprinting = false; this.camMode = 'third'; this.camDist = 4.6; this.fov = 72; this.autoJump = true;
+    this.mat = makeCreatureMaterial();
+    this.buildModel(game.world && game.world.xmas);
+    this.heldKey = null; this.heldTex = null;
+    this.heldSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: true }));
+    this.heldSprite.visible = false; this.heldSwing = 0;
+    this.walkPhase = 0; this.moveAmt = 0; this.throwT = 0; this.stepT = 0; this.bob = 0; this.camPos = new THREE.Vector3(); this.camInit = false;
+    this.lookDir = new THREE.Vector3();
+  }
+  buildModel(xmas) {
+    if (this.model) this.g.scene.remove(this.model);
+    const key = xmas ? 'player_xmas' : 'player';
+    const inst = instantiate(key, humanBuilder(xmas ? { style: 'santa', scarf: 0x2a9a4a } : {}), this.mat);
+    this.model = inst.root; this.parts = inst.parts; this.model.scale.setScalar(0.93); this.g.scene.add(this.model);
+    if (this.heldSprite) this.heldKey = null;
+  }
+  setHeld(key, iconUrl) {
+    if (key === this.heldKey) return; this.heldKey = key;
+    if (!key || !iconUrl) { this.heldSprite.visible = false; return; }
+    new THREE.TextureLoader().load(iconUrl, (tx) => { tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.LinearFilter; tx.colorSpace = THREE.SRGBColorSpace; if (this.heldTex) this.heldTex.dispose(); this.heldTex = tx; this.heldSprite.material.map = tx; this.heldSprite.material.needsUpdate = true; this.heldSprite.visible = true; });
+  }
+  updateHeld(cam, dt) {
+    const s = this.heldSprite; if (!this.heldKey) { s.visible = false; return; }
+    if (this.heldSwing > 0) this.heldSwing = Math.max(0, this.heldSwing - dt * 3.2);
+    const sw = Math.sin(this.heldSwing * Math.PI);
+    if (this.camMode === 'first' && this.g.state === 'play') {
+      if (s.parent !== cam) cam.add(s);
+      const hs = Math.hypot(this.vel.x, this.vel.z); const bob = this.onGround ? Math.sin(this.bob * 2) * 0.012 * Math.min(1, hs / 5) : 0;
+      s.position.set(0.36 - sw * 0.12, -0.3 + bob - sw * 0.05, -0.62 - sw * 0.1); s.scale.setScalar(0.24); s.material.rotation = -0.5 - sw * 0.9;
+    } else {
+      const arm = this.parts.armR; if (s.parent !== arm) arm.add(s);
+      s.position.set(-0.36, -0.52, 0.16); s.scale.setScalar(0.34); s.material.rotation = -0.3;
+    }
+    s.visible = this.g.state === 'play' || this.g.state === 'battle' ? this.model.visible || this.camMode === 'first' : false;
+  }
+  get eye() { return this.crouch ? 1.32 : 1.62; }
+  colliding(x, y, z) {
+    const w = this.g.world, r = 0.3, h = this.crouch ? 1.5 : 1.8;
+    const x0 = Math.floor(x - r), x1 = Math.floor(x + r - 1e-4), y0 = Math.floor(y), y1 = Math.floor(y + h - 1e-4), z0 = Math.floor(z - r), z1 = Math.floor(z + r - 1e-4);
+    for (let a = x0; a <= x1; a++) for (let b = y0; b <= y1; b++) for (let c = z0; c <= z1; c++) if (IS_SOLID[w.get(a, b, c)]) return true;
+    if (x < 0.4 || z < 0.4 || x > W - 0.4 || z > D - 0.4) return true;
+    return false;
+  }
+  update(dt, controls) {
+    const p = this.pos, v = this.vel, w = this.g.world;
+    if (controls) {
+      const sens = 0.0022 * input.sens;
+      this.yaw -= input.dx * sens; this.pitch -= input.dy * sens * (input.invertY ? -1 : 1);
+      this.pitch = clamp(this.pitch, -1.5, 1.45);
+    }
+    let fwd = controls ? (down('KeyW') || down('ArrowUp') ? 1 : 0) - (down('KeyS') || down('ArrowDown') ? 1 : 0) : 0;
+    let str = controls ? (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) : 0;
+    // analog thumb-stick (touch): magnitude scales speed, pushing past the ring sprints
+    let analog = 1;
+    if (controls && !fwd && !str && (input.joyX || input.joyY)) { fwd = input.joyY; str = input.joyX; analog = Math.min(1, Math.hypot(fwd, str)); }
+    this.crouch = controls && (down('KeyC') || down('ControlLeft'));
+    this.sprinting = controls && (down('ShiftLeft') || input.joySprint) && fwd > 0.3 && !this.crouch;
+    const feetB = w.getF(p.x, p.y + 0.3, p.z), bodyB = w.getF(p.x, p.y + 1.0, p.z);
+    this.inWater = feetB === B.WATER || bodyB === B.WATER;
+    this.headInWater = w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
+    let speed = this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7; if (this.inWater) speed *= 0.62;
+    if (analog < 1 && !this.sprinting) speed *= Math.max(0.35, analog);
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
+    let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
+    const accel = this.onGround ? 14 : this.inWater ? 6 : 4.5;
+    v.x = damp(v.x, wx * speed, accel, dt); v.z = damp(v.z, wz * speed, accel, dt);
+    if (this.inWater) {
+      // float gently at the surface (eyes above water); Space swims up/out, C dives
+      let top = Math.floor(p.y + 0.3); while (w.get(Math.floor(p.x), top + 1, Math.floor(p.z)) === B.WATER && top < p.y + 4) top++;
+      const surface = top + 0.875, rest = surface - 1.22;
+      if (controls && down('Space')) v.y = Math.min(v.y + 26 * dt, 4.2);
+      else if (this.crouch) v.y = damp(v.y, -2.6, 4, dt);
+      else v.y = damp(v.y, clamp((rest - p.y) * 3.2, -3, 2.2), 6, dt);
+    } else {
+      v.y -= 28 * dt; if (v.y < -40) v.y = -40;
+      if (controls && down('Space') && this.onGround) { v.y = 8.6; this.onGround = false; this.g.audio?.sfx('jump'); }
+    }
+    // integrate per axis
+    const steps = Math.ceil(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) * dt / 0.3) || 1; const sdt = dt / steps;
+    let blockedH = false; const wasGround = this.onGround; this.onGround = false;
+    for (let s = 0; s < steps; s++) {
+      let nx = p.x + v.x * sdt;
+      if (this.colliding(nx, p.y, p.z)) { blockedH = true; v.x = 0; } else if (this.crouch && wasGround && !this.colliding(nx, p.y - 0.6, p.z) && !this.colliding(nx, p.y - 1.05, p.z) && this.edgeDrop(nx, p.z)) { v.x = 0; } else p.x = nx;
+      let nz = p.z + v.z * sdt;
+      if (this.colliding(p.x, p.y, nz)) { blockedH = true; v.z = 0; } else if (this.crouch && wasGround && this.edgeDrop(p.x, nz)) { v.z = 0; } else p.z = nz;
+      let ny = p.y + v.y * sdt;
+      if (this.colliding(p.x, ny, p.z)) { if (v.y < 0) { this.onGround = true; ny = Math.floor(ny) + 1 + 1e-4; if (this.colliding(p.x, ny, p.z)) ny = p.y; } else ny = p.y; if (v.y < -14) this.g.audio?.sfx('land'); v.y = 0; }
+      p.y = ny;
+    }
+    if (blockedH && this.autoJump && wasGround && (wl > 0) && !this.inWater) {
+      const tx = p.x + wx * 0.45, tz = p.z + wz * 0.45;
+      if (this.colliding(tx, p.y, tz) && !this.colliding(tx, p.y + 1.05, tz) && !this.colliding(p.x, p.y + 1.05, p.z)) { v.y = 8.0; this.onGround = false; }
+    }
+    if (this.inWater && blockedH && controls && wl > 0) { const tx = p.x + wx * 0.45, tz = p.z + wz * 0.45; if (!this.colliding(tx, p.y + 1.05, tz) || !this.colliding(tx, p.y + 0.6, tz)) v.y = Math.max(v.y, 5.2); }
+    if (p.y < -10) { const s = this.g.world.spawn; p.set(s.x, s.y + 1, s.z); v.set(0, 0, 0); }
+    // footsteps & dust
+    const hs = Math.hypot(v.x, v.z);
+    this.dustT = (this.dustT || 0) - dt;
+    if (this.onGround && this.sprinting && hs > 5 && this.dustT < 0) { this.dustT = 0.09; const ub = w.getF(p.x, p.y - 0.5, p.z); const c = this.g.blockColor && this.g.blockColor[ub]; this.g.vfx?.burst('dust', p, 1, { color: c ? [Math.min(1, c.r * 1.3 + 0.2), Math.min(1, c.g * 1.3 + 0.2), Math.min(1, c.b * 1.3 + 0.2)] : null }); }
+    if (this.onGround && !wasGround && this.lastVy < -9) { const ub = w.getF(p.x, p.y - 0.5, p.z); const c = this.g.blockColor && this.g.blockColor[ub]; this.g.vfx?.burst('dust', p, 10, { color: c ? [Math.min(1, c.r * 1.3 + 0.2), Math.min(1, c.g * 1.3 + 0.2), Math.min(1, c.b * 1.3 + 0.2)] : null }); }
+    this.lastVy = v.y < 0 && !this.onGround ? v.y : this.onGround ? this.lastVy : 0;
+    if (this.onGround && hs > 0.5) { this.stepT -= dt * hs; if (this.stepT < 0) { this.stepT = 1.7; const under = w.getF(p.x, p.y - 0.5, p.z); this.g.audio?.step(BLOCKS[under]?.sound || 'stone'); } }
+    this.moveAmt = damp(this.moveAmt, clamp(hs / 5, 0, 1.4), 10, dt);
+    this.walkPhase += dt * hs * 1.9;
+    if (this.throwT > 0) this.throwT -= dt;
+    this.animateModel(dt);
+  }
+  edgeDrop(x, z) { const w = this.g.world; const y = Math.floor(this.pos.y - 0.5); for (const [ax, az] of [[0.3, 0.3], [-0.3, 0.3], [0.3, -0.3], [-0.3, -0.3]]) if (IS_SOLID[w.get(Math.floor(x + ax), y, Math.floor(z + az))]) return false; return true; }
+  animateModel(dt) {
+    const m = this.model; m.position.copy(this.pos);
+    const hs = Math.hypot(this.vel.x, this.vel.z); const face = this.yaw + Math.PI;
+    if (this.bodyYaw === undefined) this.bodyYaw = face;
+    let target = this.bodyYaw;
+    if (hs > 0.4) { let rel = angleDiff(face, Math.atan2(this.vel.x, this.vel.z)); if (Math.abs(rel) > 1.9) rel -= Math.sign(rel) * Math.PI; target = face + clamp(rel, -0.8, 0.8); }
+    else { const d = angleDiff(face, this.bodyYaw); if (Math.abs(d) > 0.75) target = face + Math.sign(d) * 0.75; }
+    if (this.throwT > 0 || this.g.state === 'battle') target = face;
+    this.bodyYaw += angleDiff(this.bodyYaw, target) * Math.min(1, dt * 11);
+    m.rotation.y = this.bodyYaw;
+    const ph = this.walkPhase, a = this.moveAmt; const P = this.parts;
+    P.legL.rotation.x = Math.sin(ph) * 0.8 * a; P.legR.rotation.x = -Math.sin(ph) * 0.8 * a;
+    P.armL.rotation.x = -Math.sin(ph) * 0.7 * a; P.armR.rotation.x = Math.sin(ph) * 0.7 * a;
+    if (this.throwT > 0) { const k = this.throwT / 0.45; P.armR.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
+    P.torso.position.y = P.torso.userData.base.y + Math.abs(Math.sin(ph)) * 0.04 * a - (this.crouch ? 0.18 : 0);
+    P.torso.rotation.x = this.crouch ? 0.35 : a * 0.08;
+    const headYaw = clamp(angleDiff(this.bodyYaw, this.yaw + Math.PI), -0.9, 0.9);
+    P.head.rotation.y = headYaw; P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (this.crouch ? 0.3 : 0);
+    m.visible = this.camMode === 'third' || this.g.state === 'battle';
+  }
+  viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }
+  updateCamera(cam, dt) {
+    const p = this.pos; const dir = this.viewDir(this.lookDir);
+    const fovT = this.fov + (this.sprinting ? 7 : 0);
+    cam.fov = damp(cam.fov, fovT, 6, dt); cam.updateProjectionMatrix();
+    if (this.camMode === 'first') {
+      const hs = Math.hypot(this.vel.x, this.vel.z); this.bob += dt * hs * 2.2;
+      const by = this.onGround ? Math.sin(this.bob * 2) * 0.035 * Math.min(1, hs / 5) : 0;
+      cam.position.set(p.x, p.y + this.eye + by, p.z);
+      cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
+      this.camInit = false;
+      return;
+    }
+    const w = this.g.world;
+    const headY = p.y + (this.crouch ? 1.35 : 1.6);
+    if (!this.camInit) { this.pivotY = headY; this.camDistCur = this.camDist; this.camInit = true; }
+    // only the height is smoothed (soaks up auto-jumps and steps); x/z follow the player rigidly
+    this.pivotY = Math.abs(this.pivotY - headY) > 2.5 ? headY : damp(this.pivotY, headY, 16, dt);
+    const head = new THREE.Vector3(p.x, this.pivotY, p.z);
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const sideClear = w.rayClear(head.x, head.y, head.z, right.x, 0, right.z, 0.9, true);
+    const sideWant = Math.max(0, Math.min(0.55, sideClear - 0.25));
+    this.sideCur = this.sideCur === undefined ? sideWant : damp(this.sideCur, sideWant, sideWant < this.sideCur ? 18 : 6, dt);
+    const tgt = head.clone().addScaledVector(right, this.sideCur);
+    const back = dir.clone().multiplyScalar(-1);
+    // leaves don't push the camera in (it would pump constantly in forests); solid blocks do
+    const free = w.rayClear(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, this.camDist + 0.4, true) - 0.3;
+    const wantDist = clamp(free, 0.5, this.camDist);
+    // pull in fast (but not in a single frame) when blocked, ease back out smoothly
+    this.camDistCur = wantDist < this.camDistCur ? Math.max(wantDist, damp(this.camDistCur, wantDist, 30, dt)) : damp(this.camDistCur, wantDist, 4, dt);
+    if (this.camDistCur > wantDist + 0.6) this.camDistCur = wantDist + 0.6;
+    this.camPos.copy(tgt).addScaledVector(back, this.camDistCur);
+    // never leave the camera buried inside foliage: step it toward the player until it is in the open
+    for (let k = 0; k < 8 && isLeaves(w.getF(this.camPos.x, this.camPos.y, this.camPos.z)) && this.camDistCur > 0.6; k++) { this.camDistCur -= 0.35; this.camPos.copy(tgt).addScaledVector(back, this.camDistCur); }
+    cam.position.copy(this.camPos);
+    cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
+  }
+}

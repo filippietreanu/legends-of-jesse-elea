@@ -1,0 +1,735 @@
+import * as THREE from 'three';
+import { World, W, D, H, SEA, BIOME } from './world.js';
+import { buildAtlas, TEX_INDEX, TEX_DATA, itemIcon } from './textures.js';
+import { createTerrainMaterials, setWaterLayer, shared } from './materials.js';
+import { Terrain } from './terrain.js';
+import { Sky } from './sky.js';
+import { Player } from './player.js';
+import { initInput, input, endFrame, requestLock, exitLock, down, hit } from './input.js';
+import { Spawner } from './creatures/spawner.js';
+import { Creature } from './creatures/creature.js';
+import { SPECIES, SPECIES_BY_ID, STARTERS, makeMon, monStats, xpToNext, movesAt } from './creatures/species.js';
+import { VFX } from './vfx.js';
+import { Capture } from './capture.js';
+import { Audio } from './audio.js';
+import { Post } from './post.js';
+import { UI } from './ui.js';
+import { B, BLOCKS, ITEMS, IS_SOLID, IS_CROSS, isLeaves, isCrate, TOOL_OF } from './blocks.js';
+import { clamp, rand, randInt, wait, hexRgb, damp } from './util.js';
+import { Battle } from './battle.js';
+import { Menus } from './menus.js';
+import { Rangers, pickLine } from './rangers.js';
+import { Touch } from './touch.js';
+import { GYMS, GYM_ORDER, giftFor, XMAS_FOLK } from './npcs.js';
+
+const SAVE_KEY = 'voxlings_save_v1', SET_KEY = 'voxlings_settings_v1';
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto' };
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+};
+
+class Inventory {
+  constructor() { this.items = {}; this.slots = ['orb', 'prism', 'berry', null, null, null, null, null, null]; this.sel = 0; }
+  count(k) { return this.items[k] || 0; }
+  add(k, n = 1) { this.items[k] = (this.items[k] || 0) + n; if (k.startsWith('b:')) this.assign(k); }
+  take(k, n = 1) { if (this.count(k) < n) return false; this.items[k] -= n; return true; }
+  assign(k) { if (this.slots.includes(k)) return; const i = this.slots.findIndex((s, idx) => idx >= 3 && (!s || this.count(s) <= 0)); if (i >= 0) this.slots[i] = k; }
+  name(k) { return k.startsWith('b:') ? BLOCKS[+k.slice(2)].name : ITEMS[k].name; }
+  selected() { return this.slots[this.sel]; }
+  toJSON() { return { items: this.items, slots: this.slots, sel: this.sel }; }
+  load(o) { this.items = o.items || {}; this.slots = o.slots || this.slots; this.sel = o.sel || 0; }
+}
+
+const G = window.VOX = {
+  state: 'loading', settings: Object.assign({}, DEFAULTS), team: [], sanctuary: [], dayCount: 1, companion: null, companionOut: true,
+  inv: new Inventory(), regrow: [], started: false, playTime: 0, crateOpened: 0, badges: new Set(), champion: false, santaDay: 0, touchCapable: TOUCH_CAPABLE,
+  journal: {
+    seen: new Set(), caught: new Set(),
+    see(id) { if (!this.seen.has(id)) { this.seen.add(id); G.ui.toast(`New sighting: ${SPECIES_BY_ID[id].name}`, 'good', G.ui.portraits.get(id)); } },
+  },
+};
+try { const saved = store.get(SET_KEY); if (saved) Object.assign(G.settings, JSON.parse(saved)); else if (COARSE) Object.assign(G.settings, { quality: 'medium', viewDist: 128 }); } catch (e) { /* ignore */ }
+const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
+
+// ---------------------------------------------------------------- boot
+async function boot() {
+  const canvas = document.getElementById('game');
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); }
+  catch (e) { document.getElementById('load-msg').textContent = 'Your browser could not start WebGL 2. Try the latest Chrome, Edge or Firefox.'; return; }
+  G.renderer = renderer; renderer.info.autoReset = false;
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  const scene = (G.scene = new THREE.Scene());
+  const camera = (G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 1800));
+  camera.position.set(W / 2, 60, D / 2); scene.add(camera);
+  G.ui = new UI(G); G.audio = new Audio(); G.touchUI = new Touch(G); applyTouchMode();
+  window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' && G.settings.touch === 'auto' && !input.touch) applyTouchMode(true); }, { capture: true });
+  document.getElementById('rotate-ok').onclick = () => document.body.classList.add('portrait-ok');
+  document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play') { G.suppressPause = false; openPause(); } });
+  const tips = ['Sneak up behind wild Voxlings for a capture bonus.', 'Some Voxlings only come out after dark. Glowing ones are worth chasing!', 'Blue-speckled cobalt ore can be crafted into Capture Orbs.', 'A wild Voxling at low health is much easier to capture.', 'Rare Radiant Voxlings sparkle with a golden aura.', 'Toss a Glowberry to calm a skittish Voxling.'];
+  G.ui.tip('Tip: ' + tips[Math.floor(Math.random() * tips.length)]);
+  G.ui.setLoading(0.02, 'Painting textures'); await frame();
+  const atlas = buildAtlas(renderer);
+  G.mats = createTerrainMaterials(atlas); setWaterLayer(G.mats.water, TEX_INDEX.water);
+  G.sky = new Sky(scene); G.sky.attachOcean(G.mats.water);
+  G.post = new Post(renderer, scene, camera);
+  G.vfx = new VFX(scene);
+  computeBlockColors();
+  const sv = loadSave(); G.saveData = sv;
+  await createWorld(sv ? sv.seed : (Math.random() * 2e9) | 0, sv, sv && sv.theme || 'classic');
+  G.player = new Player(G);
+  if (sv) { G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; }
+  G.rangers = new Rangers(G); G.rangers.build(new Set(sv ? sv.rangers || [] : [])); wireNPCs();
+  G.capture = new Capture(G); G.spawner = new Spawner(G); G.battle = new Battle(G); G.menus = new Menus(G);
+  buildCampfire();
+  initInput(canvas);
+  input.onLockChange = (locked) => { document.getElementById('lockhint').classList.toggle('hidden', locked || G.state !== 'play'); if (!locked && G.state === 'play' && !G.suppressPause) openPause(); G.suppressPause = false; };
+  input.onLockError = () => { const h = document.getElementById('lockhint'); if (G.state !== 'play') return; h.textContent = input.dragLook ? 'Drag with the mouse to look around' : 'Click to look around'; h.classList.remove('hidden'); if (input.dragLook) setTimeout(() => h.classList.add('hidden'), 4000); };
+  canvas.addEventListener('mousedown', () => { G.audio.init(); if (G.state === 'play' && !input.locked && !input.dragLook) requestLock(true); });
+  window.addEventListener('resize', onResize);
+  applySettings(true);
+  onResize();
+  // pre-place player at spawn for title cam & spawner
+  const s = G.world.spawn; G.player.pos.set(s.x, s.y, s.z);
+  G.spawner.max = 12; G.mobileMax = COARSE ? 16 : 24;
+  G.ui.setLoading(0.98, 'Warming up');
+  await prewarm();
+  G.ui.setLoading(1, 'Ready');
+  await wait(150);
+  document.getElementById('loading').classList.add('hidden');
+  toTitle();
+  let last = performance.now(), dtS = 1 / 60;
+  const loop = (now) => {
+    const raw = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    // light smoothing of the frame delta removes judder from uneven frame pacing
+    dtS += (raw - dtS) * (Math.abs(raw - dtS) > 0.03 ? 0.6 : 0.2);
+    const dt = Math.min(0.05, dtS); G.rawDt = raw;
+    try { update(dt); } catch (e) { console.error(e); }
+    endFrame();
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+async function prewarm() {
+  // build every model, portrait and shader up front so nothing hitches the first time it appears
+  try {
+    const grp = new THREE.Group(); const P = G.world.spawn; grp.position.set(P.x, P.y + 40, P.z);
+    for (const sp of SPECIES) { G.ui.portraits.get(sp.id); const c = new Creature(G, sp.id, { level: 5, pos: new THREE.Vector3(0, 0, 0) }); G.scene.remove(c.root); grp.add(c.root); }
+    const mats = [new THREE.MeshBasicMaterial({ color: 0xffffff }), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }), new THREE.MeshLambertMaterial({ color: 0xffffff }), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x111111 }), new THREE.MeshPhongMaterial({ color: 0xffffff, flatShading: true, emissive: 0x111111 })];
+    for (const m of mats) grp.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), m));
+    G.scene.add(grp);
+    G.camera.position.set(P.x, P.y + 45, P.z + 8); G.camera.lookAt(P.x, P.y + 40, P.z);
+    if (G.renderer.compileAsync) await G.renderer.compileAsync(G.scene, G.camera); else G.renderer.compile(G.scene, G.camera);
+    G.post.render(0.016, {});
+    G.scene.remove(grp);
+  } catch (e) { console.warn('prewarm', e); }
+}
+async function createWorld(seed, sv, theme = 'classic') {
+  const ui = G.ui;
+  if (G.terrain) { G.scene.remove(G.terrain.group); G.terrain.group.traverse((o) => o.geometry && o.geometry.dispose()); }
+  G.world = new World(seed, theme);
+  G.sky.setTheme && G.sky.setTheme(theme);
+  await G.world.generate((p, m) => ui.setLoading(0.05 + p * 0.5, m));
+  if (sv && sv.seed === seed && sv.edits) G.world.applyEdits(sv.edits);
+  G.terrain = new Terrain(G.world, G.mats, G.scene);
+  G.terrain.renderDist = G.settings.viewDist;
+  ui.setLoading(0.42, 'Building terrain');
+  await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z);
+  buildMapCanvas();
+  if (G.player) { G.player.buildModel(G.world.xmas); }
+  if (G.rangers) { G.rangers.build(new Set(sv && sv.seed === seed ? sv.rangers || [] : [])); wireNPCs(); }
+  if (G.campfire) { G.scene.remove(G.campfire.grp); buildCampfire(); }
+  if (G.terrain && G.renderer) G.terrain.preupload(G.renderer, G.scene, G.camera);
+}
+
+// ---------------------------------------------------------------- settings
+const PRESETS = {
+  low: { pr: 0.75, shadows: false, shadowSize: 1024, ext: 40, view: 112 },
+  medium: { pr: 1.0, shadows: true, shadowSize: 1024, ext: 46, view: 144 },
+  high: { pr: 1.25, shadows: true, shadowSize: 2048, ext: 56, view: 176 },
+  ultra: { pr: 2.0, shadows: true, shadowSize: 4096, ext: 72, view: 224 },
+};
+G.renderScale = 1;
+function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.5, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
+function applySettings(first = false) {
+  const s = G.settings, r = G.renderer;
+  r.setPixelRatio(pixelRatioFor(s.quality));
+  const pre = PRESETS[s.quality]; const shadows = pre.shadows;
+  if (r.shadowMap.enabled !== shadows || first) { r.shadowMap.enabled = shadows; G.scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
+  const ms = pre.shadowSize;
+  const sh = G.sky.sun.shadow; if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } }
+  const ext = pre.ext; const sc = sh.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
+  if (!first) G.post.setQuality(s.quality); else G.post.quality = s.quality, G.post.build();
+  G.terrain.renderDist = s.viewDist; G.scene.fog.near = s.viewDist * 0.42; G.scene.fog.far = s.viewDist * 0.98;
+  G.audio.setVolume('music', s.music); G.audio.setVolume('sfx', s.sfx);
+  input.sens = s.sens; input.invertY = s.invertY;
+  if (G.player) { G.player.fov = s.fov; G.player.autoJump = s.autoJump; }
+  document.getElementById('fps').classList.toggle('hidden', !s.fps);
+  onResize();
+}
+G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); };
+function applyTouchMode(force) {
+  const m = G.settings.touch; const on = m === 'on' || (m === 'auto' && (COARSE || force === true));
+  G.touchUI.setEnabled(on); if (on) { exitLock(); document.getElementById('lockhint').classList.add('hidden'); }
+}
+G.applyTouchMode = applyTouchMode;
+G.fullscreen = () => { const el = document.documentElement; const f = el.requestFullscreen || el.webkitRequestFullscreen; if (!f || document.fullscreenElement) return; try { const p = f.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* ignore */ } }).catch(() => {}); } catch (e) { /* ignore */ } };
+function onResize() {
+  const r = G.renderer; if (!r) return;
+  r.setSize(innerWidth, innerHeight); G.camera.aspect = innerWidth / innerHeight; G.camera.updateProjectionMatrix();
+  G.post.setSize(innerWidth, innerHeight); G.vfx.setScale(innerHeight * r.getPixelRatio());
+}
+
+// ---------------------------------------------------------------- map & block colors
+function computeBlockColors() {
+  G.blockColor = [];
+  for (const d of BLOCKS) {
+    if (!d || !d.tex) continue; const name = d.tex.top || d.tex.all; const data = TEX_DATA[name]; let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < 256; i++) { if (data[i * 4 + 3] < 10 && (d.cutout || d.kind === 'cross')) continue; r += data[i * 4]; g += data[i * 4 + 1]; b += data[i * 4 + 2]; n++; }
+    let c = [r / n, g / n, b / n];
+    if (d.tint === 'grass') c = [c[0] * 0.55, c[1] * 0.82, c[2] * 0.42]; if (d.tint === 'foliage' || d.tint === 'birch') c = [c[0] * 0.4, c[1] * 0.7, c[2] * 0.32]; if (d.tint === 'pine') c = [c[0] * 0.3, c[1] * 0.5, c[2] * 0.36]; if (d.tint === 'autumn') c = [c[0] * 0.95, c[1] * 0.5, c[2] * 0.2];
+    if (d.id === B.CHERRY_LEAVES) c = [236, 140, 178];
+    G.blockColor[d.id] = new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255);
+    d.mapColor = c;
+  }
+}
+function buildMapCanvas() {
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = D; const c = cv.getContext('2d'); const img = c.createImageData(W, D); const w = G.world;
+  for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
+    const base = (x * D + z) * H; let y = H - 1; while (y > 0 && (w.data[base + y] === B.AIR || IS_CROSS[w.data[base + y]])) y--;
+    const b = w.data[base + y]; let col;
+    if (b === B.WATER) { const g = w.ground[x * D + z]; const dep = clamp((SEA - g) / 14, 0, 1); col = [40 - dep * 20, 120 - dep * 50, 190 - dep * 40]; }
+    else { const mc = BLOCKS[b].mapColor || [128, 128, 128]; const hN = w.ground[Math.max(0, x - 1) * D + Math.max(0, z - 1)]; const sh = clamp(1 + (y - hN) * 0.08, 0.7, 1.3) * (0.85 + y / H * 0.35); col = [mc[0] * sh, mc[1] * sh, mc[2] * sh]; }
+    const i = (z * W + x) * 4; img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = 255;
+  }
+  c.putImageData(img, 0, 0); G.mapCanvas = cv; G.mapCtx = c;
+}
+function updateMapPixel(x, z) {
+  if (!G.mapCtx) return; const w = G.world; const base = (x * D + z) * H; let y = H - 1; while (y > 0 && (w.data[base + y] === B.AIR || IS_CROSS[w.data[base + y]])) y--;
+  const b = w.data[base + y]; const mc = b === B.WATER ? [40, 120, 190] : (BLOCKS[b].mapColor || [128, 128, 128]); const sh = 0.85 + y / H * 0.35;
+  G.mapCtx.fillStyle = `rgb(${mc[0] * sh | 0},${mc[1] * sh | 0},${mc[2] * sh | 0})`; G.mapCtx.fillRect(x, z, 1, 1);
+}
+
+// ---------------------------------------------------------------- campfire
+function buildCampfire() {
+  const c = G.world.camp; const grp = new THREE.Group(); grp.position.set(c.x + 0.5, c.y, c.z + 0.5);
+  const logMat = new THREE.MeshLambertMaterial({ color: 0x6b4a2b }); const charMat = new THREE.MeshLambertMaterial({ color: 0x2a2220, emissive: 0x401808 });
+  for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.95), i % 2 ? logMat : charMat); l.rotation.y = (i * Math.PI) / 4; l.rotation.x = 0.25; l.position.y = 0.12; l.castShadow = true; grp.add(l); }
+  for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.2), new THREE.MeshLambertMaterial({ color: 0x8a8a8c })); s.position.set(Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55); s.rotation.y = a; grp.add(s); }
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, 0.35) })); core.position.y = 0.28; grp.add(core);
+  const light = new THREE.PointLight(0xff9a4a, 9, 16, 1.6); light.position.y = 0.9; grp.add(light);
+  G.scene.add(grp); G.campfire = { grp, light, core, pos: new THREE.Vector3(c.x + 0.5, c.y + 0.3, c.z + 0.5), t: 0 };
+}
+function updateCampfire(dt) {
+  const f = G.campfire; f.t += dt; const fl = 0.85 + Math.sin(f.t * 13) * 0.08 + Math.sin(f.t * 7.3) * 0.07 + Math.random() * 0.05;
+  f.light.intensity = (G.sky.isNight ? 14 : 6) * fl; f.core.scale.setScalar(0.8 + fl * 0.4);
+  if (G.camera.position.distanceTo(f.pos) < 70) { if (Math.random() < 0.8) G.vfx.burst('ember', f.pos, 1, { speed: 0.5 }); if (Math.random() < 0.15) G.vfx.burst('smoke', tmpV.copy(f.pos).setY(f.pos.y + 0.5), 1); }
+}
+
+// ---------------------------------------------------------------- save / load
+function loadSave() { try { const s = store.get(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function save() {
+  if (!G.started) return;
+  const P = G.player;
+  const data = { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, theme: G.world.theme, rangers: G.rangers.defeatedIds, regrow: G.regrow, seed: G.world.seed, edits: G.world.serializeEdits(), team: G.team, sanctuary: G.sanctuary, inv: G.inv.toJSON(), journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, player: { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch }, time: G.sky.time, day: G.dayCount, playTime: G.playTime, companionOut: G.companionOut };
+  if (!store.set(SAVE_KEY, JSON.stringify(data))) G.ui.toast('Could not save (storage unavailable)', 'fail');
+  G.lastSave = performance.now();
+}
+G.save = save;
+function applySave(sv) {
+  G.team = sv.team || []; G.sanctuary = sv.sanctuary || []; G.inv.load(sv.inv || {}); G.journal.seen = new Set(sv.journal?.seen || []); G.journal.caught = new Set(sv.journal?.caught || []);
+  G.player.pos.set(sv.player.x, sv.player.y + 0.05, sv.player.z); G.player.yaw = sv.player.yaw; G.player.pitch = sv.player.pitch;
+  G.sky.time = sv.time ?? 0.3; G.dayCount = sv.day || 1; G.playTime = sv.playTime || 0; G.companionOut = sv.companionOut !== false; G.regrow = Array.isArray(sv.regrow) ? sv.regrow : [];
+  G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; G.santaDay = sv.santaDay || 0;
+}
+
+// ---------------------------------------------------------------- states
+function musicMode() { return G.world.xmas ? (G.sky.isNight ? 'xmasnight' : 'xmas') : (G.sky.isNight ? 'night' : 'explore'); }
+G.musicMode = musicMode;
+function toTitle() {
+  G.state = 'title'; G.ui.show('hud', false); G.ui.closePanels(); G.audio.setMode('title');
+  G.ui.title(!!G.saveData, {
+    cont: () => startContinue(),
+    newGame: () => startNew(),
+    settings: () => { G.ui.show('title', false); G.ui.pause({ title: 'Settings', buttons: [['Back', () => { G.ui.closePanels(); G.ui.show('title'); }, 'primary']] }); },
+    help: () => { G.ui.show('title', false); G.ui.help(() => { G.ui.closePanels(); G.ui.show('title'); }); },
+  });
+}
+async function startNew() {
+  G.ui.show('title', false); if (input.touch) G.fullscreen();
+  const theme = await G.ui.mapSelect();
+  if (!theme) { G.ui.show('title'); return; }
+  if (G.saveData || theme !== G.world.theme || G.world.edits.size) {
+    document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, theme === 'xmas' ? 'Wrapping up Christmas Isle' : 'Discovering a new island');
+    G.spawner.clearWild(); store.del(SAVE_KEY); G.saveData = null;
+    await createWorld((Math.random() * 2e9) | 0, null, theme);
+    document.getElementById('loading').classList.add('hidden');
+  }
+  G.regrow = []; G.badges = new Set(); G.champion = false; G.santaDay = 0; G.rangers.build(new Set()); wireNPCs();
+  G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.dayCount = 1; G.sky.time = 0.3; G.playTime = 0;
+  G.inv.add('orb', 10); G.inv.add('berry', 4); G.inv.add('prism', 1); G.inv.add('pick_wood', 1); G.inv.slots[3] = 'pick_wood';
+  const s = G.world.spawn; G.player.pos.set(s.x, s.y, s.z); G.player.yaw = 0; G.player.pitch = -0.12;
+  enterStarter();
+}
+function startContinue() {
+  G.ui.show('title', false); if (input.touch) G.fullscreen(); applySave(G.saveData); G.started = true; enterPlay(true);
+}
+function enterStarter() {
+  G.state = 'starter'; G.spawner.clearWild(); G.spawner.enabled = false;
+  const c = G.world.camp; const base = new THREE.Vector3(c.x + 0.5, c.y, c.z + 0.5);
+  G.starterMons = STARTERS.map((id, i) => {
+    const off = [[-2.4, 1.6], [0, 2.4], [2.4, 1.6]][i];
+    const p = new THREE.Vector3(base.x + off[0], 0, base.z + off[1]); p.y = G.world.floorBelow(p.x, base.y + 2, p.z, 6);
+    const cr = G.spawner.spawnAt(id, p, { wild: false, level: 5 }); cr.state = 'hold'; cr.heading = cr.targetHeading = 0; cr.lookAtCam = true; return cr;
+  });
+  G.starterCam = { pos: new THREE.Vector3(base.x, base.y + 1.1, base.z + 4.5), look: new THREE.Vector3(base.x, base.y + 0.2, base.z + 1.9) };
+  G.ui.starter(STARTERS, (id) => chooseStarter(id));
+  G.onStarterHover = (id) => { const cr = G.starterMons.find((m) => m.sp.id === id); if (cr && (!cr._hopT || performance.now() - cr._hopT > 900)) { cr._hopT = performance.now(); cr.happyT = 0.8; G.audio.cry(cr.sp, 0.8); } };
+}
+async function chooseStarter(id) {
+  G.ui.show('starter', false);
+  for (const cr of G.starterMons) { if (cr.sp.id !== id) { G.vfx.burst('sparkle', cr.center(new THREE.Vector3()), 24); G.spawner.remove(cr); } }
+  const chosen = G.starterMons.find((c) => c.sp.id === id); chosen.happyT = 1.5; G.audio.cry(chosen.sp, 1); G.audio.sfx('captured');
+  G.vfx.burst('success', chosen.center(new THREE.Vector3()), 40, { speed: 0.6 });
+  const mon = makeMon(id, 5); G.team = [mon]; G.journal.seen.add(id); G.journal.caught.add(id);
+  G.spawner.remove(chosen);
+  G.started = true; await wait(400);
+  enterPlay(false);
+  G.ui.banner(`${SPECIES_BY_ID[id].name} joined you!`, 'Your adventure begins', 3600);
+  hintSequence();
+  save();
+}
+async function hintSequence() {
+  const hs = input.touch ? ['Left thumb: move (push far to sprint) · Right thumb: look around', 'Aim at a wild Voxling and tap Throw to toss a Capture Orb', 'Tap Sneak to creep up — unaware Voxlings are much easier to catch', 'Aim at a wild Voxling and tap Battle to weaken it first', 'Gyms with glowing crests are scattered around the island — win all 8 badges!']
+    : ['WASD to move · Mouse to look · Space to jump · Shift to sprint', 'Find a wild Voxling, select a Capture Orb (1) and right-click to throw', 'Hold C to sneak — unaware Voxlings are much easier to catch', 'Press F while aiming at a wild Voxling to battle it and weaken it first', 'Eight Battle Gyms are hidden around the island — earn all 8 badges, then visit the Grand Arena near camp'];
+  for (const h of hs) { if (G.state === 'title') return; G.ui.hint(h, 7000); await wait(9000); }
+}
+function enterPlay(fromSave) {
+  G.state = 'play'; G.spawner.enabled = true; G.spawner.max = G.mobileMax || 24; G.ui.show('hud'); G.ui.closePanels(); G.audio.setMode(musicMode());
+  G.ui.teamKey = ''; G.ui.hotKey = ''; G.ui.lastBiome = -1;
+  respawnCompanion();
+  G.player.camInit = false;
+  if (fromSave) G.ui.banner('Welcome back', `Day ${G.dayCount}`, 2400);
+  requestLock();
+  document.getElementById('lockhint').classList.toggle('hidden', input.locked);
+}
+function openPause() {
+  if (G.state !== 'play') return;
+  G.state = 'menu'; G.menuKind = 'pause'; save();
+  G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], ['Save & Quit to Title', () => { save(); G.saveData = loadSave(); G.ui.closePanels(); removeCompanion(); G.started = false; toTitle(); }]] });
+}
+function closeMenus() { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.audio.sfx('close'); requestLock(); }
+G.closeMenus = closeMenus;
+function openMenu(kind) {
+  if (G.state !== 'play') return; G.suppressPause = true; exitLock(); G.state = 'menu'; G.menuKind = kind; G.audio.sfx('open');
+  if (kind === 'bag') G.menus.bag(); else if (kind === 'journal') G.menus.journal(); else if (kind === 'map') G.menus.map();
+}
+
+// ---------------------------------------------------------------- companion
+function removeCompanion() { if (G.companion) { G.spawner.remove(G.companion); G.companion = null; } }
+function respawnCompanion() {
+  removeCompanion(); const lead = G.team.find((m) => m.hp > 0) || null; if (!lead || !G.companionOut) return;
+  const P = G.player.pos; const a = G.player.yaw + Math.PI * 0.75; const p = new THREE.Vector3(P.x + Math.sin(a) * 2, P.y, P.z + Math.cos(a) * 2);
+  const f = G.world.floorBelow(p.x, P.y + 2, p.z, 6); p.y = f > 0 ? f : P.y;
+  const sp = SPECIES_BY_ID[lead.species]; if (sp.habitat === 'air') p.y += sp.hover; if (sp.habitat === 'water') p.y = Math.max(p.y, SEA + 0.6);
+  const c = G.spawner.spawnAt(lead.species, p, { wild: false, level: lead.level, radiant: lead.radiant, mon: lead, hp: lead.hp });
+  c.state = 'follow'; G.companion = c; G.vfx.burst('sparkle', c.center(new THREE.Vector3()), 16);
+}
+G.respawnCompanion = respawnCompanion; G.removeCompanion = removeCompanion;
+
+// ---------------------------------------------------------------- progression
+G.gainXP = (m, amt) => {
+  m.xp += amt; const sp = SPECIES_BY_ID[m.species]; let leveled = false;
+  while (m.xp >= xpToNext(m.level) && m.level < 60) {
+    m.xp -= xpToNext(m.level); const before = monStats(m).hp; m.level++; const after = monStats(m).hp; m.hp = Math.min(after, m.hp + (after - before)); leveled = true;
+    const old = m.moves.slice(); m.moves = movesAt(sp, m.level); const learned = m.moves.filter((x) => !old.includes(x));
+    G.ui.toast(`${sp.name} grew to Lv ${m.level}!`, 'bonus', G.ui.portraits.get(m.species, m.radiant));
+    for (const l of learned) G.ui.toast(`${sp.name} learned a new move!`, 'good');
+  }
+  if (leveled) G.audio.sfx('levelup');
+};
+G.onCaptured = (mon, c) => {
+  const sp = SPECIES_BY_ID[mon.species]; const first = !G.journal.caught.has(mon.species);
+  G.journal.caught.add(mon.species); G.journal.seen.add(mon.species);
+  let where;
+  if (G.team.length < 6) { G.team.push(mon); where = 'joined your team'; } else { G.sanctuary.push(mon); where = 'was sent to the Sanctuary'; }
+  G.ui.banner(mon.radiant ? 'Radiant capture!' : 'Captured!', `${sp.name} · Lv ${mon.level}`, 3000);
+  G.ui.toast(`${sp.name} ${where}`, 'good', G.ui.portraits.get(mon.species, mon.radiant));
+  if (first) setTimeout(() => G.ui.capCard(sp, mon), 900);
+  const xp = Math.round((14 + c.level * 4) * (sp.rarity || 1) * 0.8);
+  for (const m of G.team) if (m !== mon && m.hp > 0) G.gainXP(m, m === G.team[0] ? xp : Math.round(xp * 0.5));
+  if (!G.companion && G.companionOut) respawnCompanion();
+  save();
+};
+
+// ---------------------------------------------------------------- interaction
+const mining = { x: 0, y: 0, z: 0, t: 0, need: 1, active: false, hitT: 0 };
+let outline, crack, crackMat;
+function initInteractionMeshes() {
+  outline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.004, 1.004, 1.004)), new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55 }));
+  outline.visible = false; G.scene.add(outline);
+  crackMat = new THREE.ShaderMaterial({ uniforms: { uAtlas: G.mats.depth ? { value: null } : { value: null }, uLayer: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2DArray uAtlas; uniform float uLayer; varying vec2 vUv; void main(){ vec4 t = texture(uAtlas, vec3(vUv, uLayer)); if (t.a < 0.1) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, 0.75); }' });
+  crackMat.uniforms.uAtlas = shared.uAtlas;
+  crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), crackMat); crack.visible = false; G.scene.add(crack);
+}
+function blockTarget() {
+  const cam = G.camera, P = G.player; const dir = cam.getWorldDirection(tmpV2);
+  const reach = P.camMode === 'first' ? 6 : 6.5;
+  const camToHead = P.camMode === 'first' ? 0 : cam.position.distanceTo(tmpV.set(P.pos.x, P.pos.y + 1.5, P.pos.z));
+  const h = G.world.raycast(cam.position.x, cam.position.y, cam.position.z, dir.x, dir.y, dir.z, reach + camToHead);
+  if (!h) return null;
+  if (P.camMode !== 'first') { const bx = h.x + 0.5, by = h.y + 0.5, bz = h.z + 0.5; const d = Math.hypot(bx - P.pos.x, by - P.pos.y - 1.4, bz - P.pos.z); if (d > reach + 0.8 || h.t < camToHead * 0.6) return null; }
+  return h;
+}
+function creatureTarget() {
+  const cam = G.camera; const dir = cam.getWorldDirection(tmpV2); let best = null, bestScore = 1e9;
+  for (const c of G.spawner.list) {
+    if (!c.wild || !c.root.visible || c.busy) continue; const cc = c.center(new THREE.Vector3()); const to = cc.sub(cam.position); const d = to.length(); if (d > 30) continue;
+    const ang = Math.acos(clamp(to.dot(dir) / d, -1, 1)); const thr = Math.atan2(c.radius + 0.35 + c.height * 0.3, d) + (input.touch ? 0.1 : 0.03);
+    if (ang < thr && d < bestScore) { best = c; bestScore = d; }
+  }
+  return best;
+}
+function aimVelocity(from, aim, speed = 20) {
+  const dx = aim.x - from.x, dy = aim.y - from.y, dz = aim.z - from.z; const flat = Math.hypot(dx, dz);
+  let t = clamp(flat / speed, 0.18, 1.35); const g = 21;
+  return new THREE.Vector3(dx / t, dy / t + 0.5 * g * t, dz / t);
+}
+function handFrom() { const P = G.player; if (P.camMode === 'first') { const d = G.camera.getWorldDirection(new THREE.Vector3()); return G.camera.position.clone().addScaledVector(d, 0.5).add(new THREE.Vector3(0, -0.2, 0)); } const r = new THREE.Vector3(Math.cos(P.yaw), 0, -Math.sin(P.yaw)); return new THREE.Vector3(P.pos.x, P.pos.y + 1.55, P.pos.z).addScaledVector(r, 0.35); }
+function throwItem(kind, ctarget, btarget) {
+  if (!G.inv.take(kind)) { G.ui.toast(`No ${ITEMS[kind].name}s left`, 'fail'); G.audio.sfx('miss'); return; }
+  const from = handFrom(); let aim;
+  if (ctarget) aim = ctarget.center(new THREE.Vector3());
+  else if (btarget) aim = new THREE.Vector3(btarget.x + 0.5 + btarget.nx * 0.5, btarget.y + 0.5 + btarget.ny * 0.5, btarget.z + 0.5 + btarget.nz * 0.5);
+  else aim = G.camera.position.clone().addScaledVector(G.camera.getWorldDirection(new THREE.Vector3()), 26);
+  G.capture.throwOrb(kind, from, null, { vel: aimVelocity(from, aim) });
+  G.player.throwT = 0.45;
+}
+function useBerry(ctarget, btarget) {
+  if (ctarget) return throwItem('berry', ctarget, btarget);
+  const hurt = G.team.filter((m) => m.hp > 0 && m.hp < monStats(m).hp).sort((a, b) => a.hp / monStats(a).hp - b.hp / monStats(b).hp)[0];
+  if (hurt) {
+    if (!G.inv.take('berry')) return; const st = monStats(hurt); hurt.hp = Math.min(st.hp, hurt.hp + Math.ceil(st.hp * 0.5));
+    G.ui.toast(`${SPECIES_BY_ID[hurt.species].name} ate a Glowberry (+50% HP)`, 'good'); G.audio.sfx('heal');
+    if (G.companion && G.companion.mon === hurt) { G.companion.hp = hurt.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 20); G.companion.happyT = 1.5; }
+    return;
+  }
+  throwItem('berry', null, btarget);
+}
+function useItem(k) {
+  if (G.inv.count(k) <= 0) { G.ui.toast(`No ${ITEMS[k].name} left`, 'fail'); return; }
+  if (k === 'tonic') { const m = G.team.filter((x) => x.hp > 0 && x.hp < monStats(x).hp).sort((a, b) => a.hp / monStats(a).hp - b.hp / monStats(b).hp)[0]; if (!m) { G.ui.toast('Your team is already healthy'); return; } G.inv.take(k); m.hp = monStats(m).hp; G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is fully healed!`, 'good'); if (G.companion && G.companion.mon === m) { G.companion.hp = m.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 24); } }
+  else if (k === 'revive') { const m = G.team.find((x) => x.hp <= 0); if (!m) { G.ui.toast('No one on your team needs reviving'); return; } G.inv.take(k); m.hp = Math.ceil(monStats(m).hp * 0.5); G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 'good'); if (!G.companion && G.companionOut) respawnCompanion(); }
+  else if (k === 'lure') { G.inv.take(k); const n = G.spawner.lure(G.player.pos, 3); G.vfx.burst('hearts', tmpV.set(G.player.pos.x, G.player.pos.y + 1.6, G.player.pos.z), 14); G.audio.sfx('crate'); G.ui.toast(n ? 'A sweet scent drifts out… wild Voxlings are coming!' : 'Nothing seems to be nearby…', 'bonus'); }
+}
+function openCrate(x, y, z) {
+  G.world.setBlock(x, y, z, B.AIR); updateMapPixel(x, z); G.crateOpened++;
+  const far = Math.hypot(x - G.world.camp.x, z - G.world.camp.z);
+  const rew = [['orb', randInt(2, 5)], ['berry', randInt(1, 3)]];
+  if (Math.random() < 0.25 + far / 600) rew.push(['prism', 1]);
+  if (Math.random() < 0.4) rew.push(['cobalt', randInt(1, 2)]);
+  if (Math.random() < 0.15) rew.push(['sunstone', 1]);
+  for (const [k, n] of rew) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', itemIcon(k)); }
+  if (Math.random() < 0.3) { G.inv.add('coal', 2); G.ui.toast('+2 Coal', 'bonus', itemIcon('coal')); }
+  if (G.world.xmas && Math.random() < 0.35) { G.inv.add('tonic', 1); G.ui.toast('+1 Glow Tonic', 'bonus', itemIcon('tonic')); }
+  G.audio.sfx('crate'); const p = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5); G.vfx.burst('success', p, 30, { speed: 0.5 }); G.vfx.burst('block', new THREE.Vector3(x, y, z), 14, { color: G.world.xmas ? 0xc8202a : 0xa0703e });
+}
+function breakBlock(h) {
+  const w = G.world, d = BLOCKS[h.b];
+  if (isCrate(h.b)) return openCrate(h.x, h.y, h.z);
+  w.setBlock(h.x, h.y, h.z, B.AIR); updateMapPixel(h.x, h.z);
+  const above = w.get(h.x, h.y + 1, h.z); if (IS_CROSS[above]) w.setBlock(h.x, h.y + 1, h.z, B.AIR);
+  G.audio.breakSound(d.sound);
+  G.vfx.burst('block', new THREE.Vector3(h.x, h.y, h.z), d.kind === 'cross' ? 5 : 14, { color: G.blockColor[h.b] });
+  let drop = d.drop;
+  if (drop === null && d.kind !== 'cross') drop = h.b;
+  if (drop === 'self') drop = h.b;
+  if (drop === 'leafdrop') { if (Math.random() < 0.06) { G.inv.add('berry', 1); G.ui.toast('+1 Glowberry', 'bonus', itemIcon('berry')); } drop = Math.random() < 0.25 ? h.b : null; }
+  if ((h.b === B.SUN_ORE || h.b === B.CRYSTAL) && (TOOL_OF(G.inv.selected())?.tier || 0) < 2) { G.ui.toast('Needs a Stone Pickaxe to collect', 'fail'); drop = null; }
+  if (drop === 'berrybush') { G.inv.add('berry', 2); G.ui.toast('+2 Glowberry', 'bonus', itemIcon('berry')); drop = null; }
+  if (typeof drop === 'number') { const first = !G.inv.count('b:' + drop) && !G._craftTip && (drop === B.OAK_LOG || drop === B.BIRCH_LOG || drop === B.CHERRY_LOG || drop === B.PINE_LOG); G.inv.add('b:' + drop, 1); if (first) { G._craftTip = true; G.ui.hint('Tip: open your Bag (Tab) → Crafting to turn logs into planks, sticks and pickaxes', 7000); } }
+  else if (typeof drop === 'string' && ITEMS[drop]) { G.inv.add(drop, 1); G.ui.toast(`+1 ${ITEMS[drop].name}`, 'bonus', itemIcon(drop)); }
+}
+function placeBlock(h, key) {
+  const id = +key.slice(2); const x = h.x + h.nx, y = h.y + h.ny, z = h.z + h.nz; const w = G.world;
+  if (!w.inBounds(x, y, z)) return; const cur = w.get(x, y, z); if (cur !== B.AIR && cur !== B.WATER && !IS_CROSS[cur]) return;
+  const P = G.player.pos; if (IS_SOLID[id] && x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return;
+  for (const c of G.spawner.list) if (Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
+  if (!G.inv.take(key)) return;
+  w.setBlock(x, y, z, id); updateMapPixel(x, z); G.audio.sfx('place'); G.player.throwT = 0.25;
+}
+function interactPrompt(bt, ct, rg) {
+  const items = []; const sel = G.inv.selected(); const P = G.player;
+  if (rg && !ct) {
+    if (rg.kind === 'tata') { if (rg.locked) items.push(['E', `Talk to ${rg.name} · ${G.badges.size}/${G.world.gyms.length} badges`]); else { if (!rg.defeated) items.push(['F', 'Challenge the Champions']); items.push(['E', 'Talk']); } }
+    else { if (rg.canBattle) items.push(['F', rg.kind === 'leader' ? `Challenge ${rg.name}` : `Battle ${rg.short}`]); items.push(['E', rg.kind === 'santa' ? (G.santaDay !== G.dayCount ? 'Get today\'s present' : 'Talk to Santa') : 'Talk']); }
+  }
+  if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) items.push(['E', G.sky.isNight ? 'Rest until morning' : 'Rest at campfire']);
+  if (bt && isCrate(bt.b)) items.push(['E', bt.b === B.GIFT ? 'Open gift box' : 'Open supply crate']);
+  if (bt && bt.b === B.BERRY_BUSH) items.push(['E', 'Pick Glowberries']);
+  if (ct) {
+    if (sel === 'orb' || sel === 'prism') items.push(['RMB', `Throw ${sel === 'orb' ? 'Capture' : 'Prism'} Orb`]);
+    else if (sel === 'berry') items.push(['RMB', 'Toss Glowberry']);
+    else items.push(['1', 'Select an orb']);
+    if (G.team.some((m) => m.hp > 0)) items.push(['F', 'Battle']);
+  }
+  G.ui.prompt(items);
+}
+function doInteract(bt) {
+  const P = G.player;
+  if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) return rest();
+  if (!bt) return;
+  if (isCrate(bt.b)) return openCrate(bt.x, bt.y, bt.z);
+  if (bt.b === B.BERRY_BUSH) { G.world.setBlock(bt.x, bt.y, bt.z, B.BUSH_EMPTY); G.inv.add('berry', 2); G.ui.toast('+2 Glowberry', 'bonus', itemIcon('berry')); G.audio.sfx('pickup'); G.vfx.burst('hearts', new THREE.Vector3(bt.x + 0.5, bt.y + 0.8, bt.z + 0.5), 4); G.regrow.push({ x: bt.x, y: bt.y, z: bt.z, t: 240 }); }
+}
+async function rest() {
+  for (const m of G.team) m.hp = monStats(m).hp;
+  if (G.companion && G.companion.mon) { G.companion.hp = G.companion.mon.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 24); }
+  G.audio.sfx('heal');
+  if (G.sky.isNight) { G.post.flash(0.9); G.sky.time = 0.265; G.dayCount++; G.ui.banner('A new day dawns', `Day ${G.dayCount}`, 3000); G.spawner.clearWild(); G.audio.setMode(musicMode()); }
+  else G.ui.toast('Your team is fully rested', 'good');
+  save();
+}
+
+// ---------------------------------------------------------------- main update
+let worstDt = 0, fpsT = 0, fpsN = 0, prevTime = 0.3, saveT = 0, plateT = 0, plates = [];
+let lastSt = '';
+function update(dt) {
+  const st = G.state, P = G.player, cam = G.camera;
+  if (st !== lastSt) { lastSt = st; G.touchUI.show(st === 'play'); }
+  G.touchUI.update();
+  shared.uTime.value += dt;
+  const rdt = G.rawDt || dt; fpsT += rdt; fpsN++; worstDt = Math.max(worstDt, rdt);
+  if (fpsT > 0.5) {
+    if (G.settings.fps) { const i = G.renderer.info.render; document.getElementById('fps').textContent = `${Math.round(fpsN / fpsT)} fps · worst ${Math.round(worstDt * 1000)} ms · ${G.settings.quality} ${Math.round(G.renderScale * 100)}% · ${i.calls} draws · ${Math.round(i.triangles / 1000)}k tris`; }
+    fpsT = 0; fpsN = 0; worstDt = 0;
+  }
+  G.renderer.info.reset();
+  if (!outline) initInteractionMeshes();
+  const paused = st === 'menu';
+  if (st === 'title') {
+    const c = G.world.camp; const t = performance.now() * 0.00004;
+    cam.position.set(c.x + Math.cos(t * 2) * 26, c.y + 11 + Math.sin(t * 3) * 2, c.z + Math.sin(t * 2) * 26); cam.lookAt(c.x - 4, c.y + 3, c.z - 4);
+    P.model.visible = false;
+  } else if (st === 'starter') {
+    cam.position.lerp(G.starterCam.pos, Math.min(1, dt * 2)); cam.lookAt(G.starterCam.look);
+    for (const cr of G.starterMons) if (cr.alive) { const to = Math.atan2(cam.position.x - cr.pos.x, cam.position.z - cr.pos.z); cr.targetHeading = to; }
+    P.model.visible = false;
+  } else if (st === 'play') {
+    G.playTime += dt;
+    playControls(dt);
+    P.update(dt, true);
+    P.updateCamera(cam, dt);
+    const hs = G.inv.selected(); P.setHeld(hs && G.inv.count(hs) > 0 ? hs : null, hs && G.inv.count(hs) > 0 ? itemIcon(hs) : null); P.updateHeld(cam, dt);
+  } else if (st === 'battle') {
+    G.battle.update(dt);
+  } else if (paused) {
+    if (hit('Escape') || (G.menuKind === 'bag' && hit('Tab')) || (G.menuKind === 'journal' && hit('KeyJ')) || (G.menuKind === 'map' && hit('KeyM'))) closeMenus();
+  }
+  if (!paused) {
+    G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
+    for (let i = G.regrow.length - 1; i >= 0; i--) { const r = G.regrow[i]; r.t -= dt; if (r.t < 0) { if (G.world.get(r.x, r.y, r.z) === B.BUSH_EMPTY) G.world.setBlock(r.x, r.y, r.z, B.BERRY_BUSH); G.regrow.splice(i, 1); } }
+  }
+  const focus = st === 'play' || st === 'battle' ? P.pos : G.world.camp;
+  const sk = G.sky.update(paused ? 0 : dt, tmpV.set(focus.x, focus.y, focus.z), cam);
+  if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
+  if (G.started && (st === 'play')) G.audio.setMode(musicMode());
+  G.terrain.update(cam.position);
+  updateCampfire(dt);
+  G.vfx.ambient(dt, G); G.vfx.update(paused ? 0 : dt);
+  G.audio.ambience(dt, { night: G.sky.isNight, birds: !G.sky.isNight, high: P.pos.y > SEA + 30, ocean: G.world.biomeAt(P.pos.x, P.pos.z) <= 1 });
+  // HUD
+  if (st === 'play' || st === 'battle' || paused) {
+    G.ui.hotbar(); G.ui.team(); G.ui.clock(); G.ui.badgesHud(); G.ui.minimap(dt); G.ui.biome(G.world.biomeAt(P.pos.x, P.pos.z));
+    plateT -= dt; if (plateT < 0 || st === 'battle') { plateT = 0.05; plates = buildPlates(); }
+    G.ui.nameplates(plates, cam, innerWidth, innerHeight);
+  }
+  document.getElementById('underwater').style.opacity = P.headInWater && (st === 'play' || st === 'battle') ? 1 : 0;
+  saveT += dt; if (saveT > 45 && st === 'play') { saveT = 0; save(); }
+  autoQuality(dt, st);
+  G.renderer.toneMappingExposure = (G.world.xmas ? 0.84 : 1.05) + sk.night * 0.55;
+  G.post.render(dt, { underwater: P.headInWater && (st === 'play' || st === 'battle'), night: sk.night, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night), sunColor: G.sky.u.uSunColor.value });
+}
+
+let aq = { t: 0, frames: 0, warm: 0, steps: 0, lastChange: 0, ceil: 1, ceilT: 0 };
+function autoQuality(dt, st) {
+  if (st !== 'play' && st !== 'battle') { aq.warm = 0; aq.t = 0; aq.frames = 0; return; }
+  aq.warm += G.rawDt || dt; if (aq.warm < 2) return;
+  aq.t += G.rawDt || dt; aq.frames++;
+  if (aq.t < 2.5) return;
+  const fps = aq.frames / aq.t; aq.t = 0; aq.frames = 0; G.measuredFps = fps;
+  // dynamic resolution: trade a little sharpness for a steady frame rate.
+  // A scale that proved too slow becomes a ceiling for a while, so the resolution
+  // settles instead of bouncing up and down (each change costs a resize hitch).
+  const now = performance.now();
+  if (aq.ceil < 1 && now - aq.ceilT > 90000) aq.ceil = Math.min(1, aq.ceil + 0.1), aq.ceilT = now;
+  if (now - aq.lastChange > 3000) {
+    if (fps < 50 && G.renderScale > 0.62) { aq.ceil = Math.min(aq.ceil, G.renderScale - 0.01); aq.ceilT = now; G.renderScale = Math.max(0.6, G.renderScale - 0.12); aq.lastChange = now; G.renderer.setPixelRatio(pixelRatioFor(G.settings.quality)); onResize(); return; }
+    if (fps > 58.5 && G.renderScale < 1 && G.renderScale + 0.1 <= aq.ceil && now - aq.lastChange > 8000) { G.renderScale = Math.min(1, G.renderScale + 0.1); aq.lastChange = now; G.renderer.setPixelRatio(pixelRatioFor(G.settings.quality)); onResize(); return; }
+  }
+  if (!G.settings.autoQuality || aq.steps >= 3) return;
+  {
+    {
+    if (fps < 45 && G.renderScale <= 0.62) {
+      const order = ['ultra', 'high', 'medium', 'low']; const i = order.indexOf(G.settings.quality);
+      if (i < order.length - 1) { G.settings.quality = order[i + 1]; G.settings.viewDist = Math.min(G.settings.viewDist, PRESETS[order[i + 1]].view); aq.steps++; aq.warm = 0; aq.ceil = 1; G.renderScale = 0.85; applySettings(); store.set(SET_KEY, JSON.stringify(G.settings)); G.ui.toast(`Graphics set to ${order[i + 1]} for smoother play (change in Settings)`, ''); }
+    }
+    }
+  }
+}
+let curBT = null, curCT = null, curRanger = null;
+function talkRanger(r) {
+  r.waveT = 1.6; G.audio.sfx('notice');
+  if (r.kind === 'santa') {
+    const L = XMAS_FOLK.santa.lines;
+    if (G.santaDay !== G.dayCount) { G.santaDay = G.dayCount; G.ui.toast(`Santa: “${L.gift}”`, 'bonus'); for (const [k, n] of giftFor(G.dayCount, G.world.seed)) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', itemIcon(k)); } G.audio.sfx('crate'); G.vfx.burst('success', tmpV.set(r.pos.x, r.pos.y + 1.6, r.pos.z), 30, { speed: 0.5 }); save(); }
+    else G.ui.toast(`Santa: “${L.given}”`);
+    return;
+  }
+  if (r.kind === 'tata') { const need = G.world.gyms.length - G.badges.size; G.ui.toast(`Tata: “${r.defeated ? r.line('after') : need > 0 ? r.line('greet') : r.line('ready')}”`, 'bonus'); if (need > 0) G.ui.toast(`Badges: ${G.badges.size} / ${G.world.gyms.length}`, 'good'); return; }
+  const done = r.defeated && r.kind !== 'kid';
+  G.ui.toast(`${r.name}: “${r.lines ? r.line(done ? 'after' : 'greet') : done ? pickLine('after', r.d.seed + G.playTime | 0) : pickLine('greet', r.d.seed)}”`, done ? '' : 'bonus');
+}
+// special NPC hooks: during the championship Jesse and Elea stand beside Tata
+function wireNPCs() {
+  const t = G.rangers.byId(300), j = G.rangers.byId(301), e = G.rangers.byId(302), A = G.world.grand; if (!t || !A) return;
+  t.onStart = () => { j.moveTo(A.side[0], A.yaw); e.moveTo(A.side[1], A.yaw); };
+  t.onEnd = () => { j.goHome(); e.goHome(); };
+  t.onSwap = (who) => { const n = who === 'Jesse' ? j : who === 'Elea' ? e : t; n.waveT = 1.8; };
+}
+const ITEM_NAME = (k) => (ITEMS[k] ? ITEMS[k].name : k);
+G.trainerWon = async (r) => {
+  const firstWin = !r.defeated; r.defeated = true;
+  for (const [k, n] of Object.entries(r.reward || {})) if (n > 0) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEM_NAME(k)}`, 'bonus', itemIcon(k)); }
+  if (r.kind === 'leader') {
+    const fresh = !G.badges.has(r.type); G.badges.add(r.type); const Gm = GYMS[r.type];
+    G.audio.sfx('fanfare'); G.ui.badgeCard(r.type, Gm.badge, `${Gm.gym} · Gym Leader ${Gm.leader}`, `Badges: ${G.badges.size} / ${G.world.gyms.length}`);
+    for (let i = 0; i < 5; i++) setTimeout(() => G.vfx.burst('success', tmpV.set(G.player.pos.x + rand(-2, 2), G.player.pos.y + 2.5, G.player.pos.z + rand(-2, 2)), 26, { speed: 0.9 }), i * 220);
+    await wait(3200);
+    if (fresh && G.badges.size >= G.world.gyms.length) G.ui.hint('All badges collected! Return to the Grand Arena near camp to challenge Champion Tata.', 9000);
+    for (const n of G.rangers.list) n.refreshTeam();
+  } else if (r.kind === 'tata') {
+    G.champion = true; G.inv.add('crown', 1); G.audio.sfx('fanfare');
+    G.ui.badgeCard('crown', 'Champion!', 'You beat Tata, Jesse and Elea', 'The island has a new Champion');
+    for (let i = 0; i < 9; i++) setTimeout(() => G.vfx.burst('success', tmpV.set(G.player.pos.x + rand(-3, 3), G.player.pos.y + 3, G.player.pos.z + rand(-3, 3)), 30, { speed: 1 }), i * 200);
+    await wait(3600);
+  } else {
+    G.ui.banner(r.kind === 'kid' ? `${r.short} is impressed!` : r.kind === 'goblin' ? 'Frostnip defeated!' : r.kind === 'santa' ? 'Ho ho ho!' : 'Trainer defeated!', r.name, 2600);
+    if (r.kind === 'kid') r.refreshTeam();
+  }
+  if (!firstWin && r.kind === 'kid') { /* rematch rewards are smaller (handled by refreshTeam) */ }
+};
+function playControls(dt) {
+  const P = G.player, inv = G.inv;
+  if (hit('KeyV')) { P.camMode = P.camMode === 'first' ? 'third' : 'first'; P.camInit = false; }
+  for (let i = 0; i < 9; i++) if (hit('Digit' + (i + 1))) { inv.sel = i; G.ui.showItemName(); }
+  if (input.wheel) { inv.sel = (inv.sel + (input.wheel > 0 ? 1 : -1) + 9) % 9; G.ui.showItemName(); }
+  if (hit('Tab')) return openMenu('bag');
+  if (hit('KeyJ')) return openMenu('journal');
+  if (hit('KeyM')) return openMenu('map');
+  if (hit('Escape') && !input.locked) return openPause();
+  if (hit('KeyQ')) { if (G.companion) { G.vfx.burst('sparkle', G.companion.center(new THREE.Vector3()), 16); G.companionOut = false; removeCompanion(); G.ui.toast('Partner recalled'); } else { G.companionOut = true; respawnCompanion(); if (G.companion) G.ui.toast(`Go, ${G.companion.name}!`); } }
+  if (G.companion && G.companion.mon) { G.companion.mon.hp = Math.min(G.companion.mon.hp, monStats(G.companion.mon).hp); }
+  // slow natural regen out of battle
+  G._regenT = (G._regenT || 0) + dt; if (G._regenT > 4) { G._regenT = 0; for (const m of G.team) { const mx = monStats(m).hp; if (m.hp > 0 && m.hp < mx) m.hp = Math.min(mx, m.hp + Math.ceil(mx * 0.02)); } }
+  const active = input.locked || input.dragLook || input.touch;
+  const bt = blockTarget(); const ct = creatureTarget(); curBT = bt; curCT = ct;
+  G.ui.crosshair(ct);
+  if (bt && !ct) { outline.visible = true; outline.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); } else outline.visible = false;
+  const rg = G.rangers.near(P.pos, 5.5); curRanger = rg;
+  interactPrompt(bt, ct, rg);
+  if (hit('F3')) G.setSetting('fps', !G.settings.fps);
+  if (hit('KeyE')) { if (rg && !ct) talkRanger(rg); else doInteract(bt); }
+  if (hit('KeyF')) {
+    if (ct) { if (G.team.some((m) => m.hp > 0)) { G.battle.start(ct); return; } else G.ui.toast('Your team needs rest first', 'fail'); }
+    else if (rg) { if (rg.kind === 'tata' && rg.locked) { G.ui.toast(`Earn all ${G.world.gyms.length} Gym Badges to challenge the Champions (${G.badges.size}/${G.world.gyms.length})`, 'fail'); } else if (rg.canBattle) { if (G.team.some((m) => m.hp > 0)) { G.battle.startTrainer(rg); return; } G.ui.toast('Your team needs rest first', 'fail'); } }
+  }
+  if (!active) { mining.active = false; crack.visible = false; G.ui.breakbar(0); return; }
+  const sel = inv.selected();
+  const throwable = sel === 'orb' || sel === 'prism' || sel === 'berry';
+  const lmbClick = input.dragLook ? input.released[0] && !input._dragged : input.clicked[0];
+  const rmbClick = input.clicked[2];
+  if (throwable && (rmbClick || lmbClick)) {
+    if (sel === 'berry') useBerry(ct, bt); else throwItem(sel, ct, bt);
+    G.player.heldSwing = 1;
+  } else if ((sel === 'tonic' || sel === 'revive' || sel === 'lure') && rmbClick) { useItem(sel); G.player.heldSwing = 1; } else if (!throwable && rmbClick && bt && sel && sel.startsWith('b:') && inv.count(sel) > 0) {
+    placeBlock(bt, sel);
+  } else if (!throwable && rmbClick && bt && (isCrate(bt.b) || bt.b === B.BERRY_BUSH)) doInteract(bt);
+  // mining (hold LMB with non-throwable)
+  const holding = (input.btn[0] && !throwable && !(input.dragLook && input._dragged)) || input.mineHold;
+  if (holding && bt && BLOCKS[bt.b].hardness >= 0) {
+    if (!mining.active || mining.x !== bt.x || mining.y !== bt.y || mining.z !== bt.z) { mining.active = true; mining.x = bt.x; mining.y = bt.y; mining.z = bt.z; mining.t = 0; const tool = TOOL_OF(sel); const d = BLOCKS[bt.b]; const stoneLike = d.sound === 'stone' || d.sound === 'glass'; let need = d.hardness * 0.85 / (tool ? (stoneLike ? tool.tool : Math.sqrt(tool.tool)) : 1); if ((bt.b === B.SUN_ORE || bt.b === B.CRYSTAL) && (tool?.tier || 0) < 2) need *= 2.5; mining.need = Math.max(0.05, need); mining.hitT = 0; }
+    mining.t += dt; mining.hitT -= dt;
+    if (mining.hitT < 0) { mining.hitT = 0.22; G.audio.hitBlock(BLOCKS[bt.b].sound); G.player.throwT = 0.3; G.player.heldSwing = 1; if (BLOCKS[bt.b].kind !== 'cross') G.vfx.burst('block', new THREE.Vector3(bt.x, bt.y, bt.z), 2, { color: G.blockColor[bt.b] }); }
+    const k = mining.t / mining.need;
+    crack.visible = k > 0.05 && BLOCKS[bt.b].kind !== 'cross'; crack.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); crackMat.uniforms.uLayer.value = TEX_INDEX['crack' + Math.min(7, Math.floor(k * 8))];
+    G.ui.breakbar(BLOCKS[bt.b].kind === 'cross' ? 0 : k);
+    if (k >= 1) { breakBlock(bt); mining.active = false; crack.visible = false; G.ui.breakbar(0); }
+  } else { mining.active = false; crack.visible = false; G.ui.breakbar(0); }
+}
+
+function buildPlates() {
+  const out = []; const cam = G.camera; const camDir = cam.getWorldDirection(new THREE.Vector3()); const sel = G.inv.selected();
+  for (const c of G.spawner.list) {
+    if (!c.root.visible || (!c.wild && G.state !== 'battle')) continue;
+    const pos = new THREE.Vector3(c.pos.x, c.pos.y + c.height + 0.35, c.pos.z); const to = pos.clone().sub(cam.position); const d = to.length();
+    if (d > 28 || to.dot(camDir) < 0) continue;
+    if (c.wild && d < 26) G.journal.see(c.sp.id);
+    const targeted = c === curCT; const near = d < 7;
+    let alert = '';
+    if (c.happyT > 0 || c.calm > 0) alert = '<div class="alert h">♥</div>';
+    else if (c.noticed) alert = '<div class="alert x">!</div>';
+    else if (c.awareness > 0.25) alert = '<div class="alert q">?</div>';
+    if (G.state === 'battle') continue;
+    if (!targeted && !near && !alert) continue;
+    let card = '';
+    if (targeted || near) {
+      const f = c.hp / c.maxHp; const caught = G.journal.caught.has(c.sp.id);
+      let chance = '';
+      if (targeted && (sel === 'orb' || sel === 'prism')) chance = `<div class="chance">Capture chance ~${Math.round(G.capture.chance(c, sel, !c.noticed && c.awareness < 0.6) * 100)}%</div>`;
+      card = `<div class="card">${c.radiant ? '<span class="star">✦</span>' : ''}${caught ? '<span class="caught"></span>' : ''}${c.sp.name}<span class="lv">Lv ${c.level}</span></div>${f < 1 ? `<div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}" style="width:80px"><div style="width:${f * 100}%"></div></div>` : ''}${chance}`;
+    }
+    out.push({ pos, html: alert + card });
+  }
+  if (G.state === 'play') {
+    for (const r of G.rangers.list) {
+      if (!r.root.visible) continue;
+      const pos = new THREE.Vector3(r.pos.x, r.pos.y + r.height * 1.12 + 0.2, r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length();
+      if (d > 30 || to.dot(camDir) < 0) continue;
+      const near = r === curRanger || d < 9; const big = r.kind === 'leader' || r.kind === 'tata';
+      const col = r.type ? GYM_COLOR[r.type] : r.kind === 'tata' ? '#ffcf4a' : r.kind === 'santa' ? '#ff5f6d' : r.kind === 'goblin' ? '#8fe8ff' : r.kind === 'kid' ? '#4ff0d8' : 'rgba(255,95,109,.6)';
+      const sub = r.kind === 'leader' ? (r.defeated ? '✓ Badge earned' : `${GYMS[r.type].gym} · Lv ~${r.level}`) : r.kind === 'tata' ? (r.defeated ? '✓ You are Champion' : r.locked ? `Needs ${G.world.gyms.length} badges` : 'Ready to battle!') : r.kind === 'santa' ? (G.santaDay !== G.dayCount ? '🎁 Present waiting' : 'Merry Christmas!') : r.kind === 'kid' ? `Team Lv ~${r.level}` : r.defeated ? '✓ Defeated' : `Team Lv ~${r.level}`;
+      const icon = r.canBattle && r.kind !== 'santa' && !(r.kind === 'tata' && r.locked) ? `<div class="alert x" style="font-size:${big ? 24 : 20}px">${big ? '★' : '⚔'}</div>` : '';
+      out.push({ pos, html: `${icon}${near || big ? `<div class="card" style="border-color:${col}">${r.name}<span class="lv">${sub}</span></div>` : ''}` });
+    }
+    for (const A of G.world.arenas) {
+      if (!A.gate) continue; const pos = new THREE.Vector3(A.gate.x, A.gate.y, A.gate.z); const to = pos.clone().sub(cam.position); const d = to.length();
+      if (d > 48 || d < 6 || to.dot(camDir) < 0) continue;
+      let html = '';
+      if (A.type) { const Gm = GYMS[A.type]; const got = G.badges.has(A.type); html = `<div class="card" style="border-color:${GYM_COLOR[A.type]};font-size:14px"><img src="${itemIcon('badge_' + A.type)}" style="width:22px;height:22px;${got ? '' : 'filter:grayscale(1) brightness(.6)'}">${Gm.gym}<span class="lv">${got ? 'Badge earned' : 'Leader ' + Gm.leader}</span></div>`; }
+      else if (A.theme === 'grand') html = `<div class="card" style="border-color:#ffcf4a;font-size:14px"><img src="${itemIcon('crown')}" style="width:22px;height:22px">Grand Arena<span class="lv">Champion Tata</span></div>`;
+      else if (A.theme === 'village') html = `<div class="card" style="border-color:#ff5f6d">Santa's Workshop</div>`;
+      else if (A.theme === 'goblin') html = `<div class="card" style="border-color:#8fe8ff">Frostnip's Hideout</div>`;
+      if (html) out.push({ pos, html });
+    }
+  }
+  return out;
+}
+
+const GYM_COLOR = { bloom: '#5fd068', tide: '#3fa8ff', ember: '#ff7a3a', volt: '#ffd23a', stone: '#b59a7a', gale: '#7fe0c8', frost: '#8fe8ff', shade: '#a07aff' };
+G.debug = {
+  spawn(id, dist = 5, o = {}) { const P = G.player; const d = G.camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const p = new THREE.Vector3(P.pos.x + d.x * dist, 0, P.pos.z + d.z * dist); p.y = G.world.floorBelow(p.x, P.pos.y + 3, p.z, 10); const sp = SPECIES_BY_ID[id]; if (sp.habitat === 'air') p.y += sp.hover; return G.spawner.spawnAt(id, p, Object.assign({ level: 6 }, o)); },
+  throwAt(c, kind = 'orb') { throwItem(kind, c, null); },
+  target() { return curCT; },
+};
+boot();

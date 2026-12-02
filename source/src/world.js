@@ -1,0 +1,451 @@
+import { Simplex } from './noise.js';
+import { B, IS_SOLID, BLOCKS, isLeaves, isLog, IS_CROSS, isCrate as isCrateId } from './blocks.js';
+import { mulberry32, hash2, hash3, clamp, lerp, smoothstep, srgbToLin, hexRgb } from './util.js';
+import { placeStructures, arenaLocal } from './structures.js';
+
+export const W = 384, D = 384, H = 96, SEA = 30;
+export const BIOME = { OCEAN: 0, BEACH: 1, MEADOW: 2, FOREST: 3, CHERRY: 4, AUTUMN: 5, DESERT: 6, TUNDRA: 7, MOUNTAIN: 8, SNOWPEAK: 9, RIVER: 10 };
+export const BIOME_NAMES = ['Open Sea', 'Sunny Shore', 'Sunlit Meadow', 'Whispering Woods', 'Blossom Grove', 'Amber Woods', 'Dune Sea', 'Frostfield Tundra', 'Stonecrest Highlands', 'Frostpeak Summit', 'Riverlands'];
+export const XMAS_BIOME_NAMES = ['Frozen Sea', 'Frosted Shore', 'Snowy Meadow', 'Winter Woods', 'Candy Grove', 'Winter Woods', 'Snowdrift', 'Frostfield', 'Icy Highlands', 'Frostpeak Summit', 'Frozen River'];
+export const RANGER_NAMES = ['Mira', 'Tobin', 'Juno', 'Ravi', 'Kenji', 'Zara', 'Bram', 'Lila', 'Otto', 'Nell', 'Ivo', 'Sora'];
+const yieldFrame = () => new Promise((r) => setTimeout(r, 0));
+
+function linTint(hex) { const [r, g, b] = hexRgb(hex); return [Math.round(srgbToLin(r) * 255), Math.round(srgbToLin(g) * 255), Math.round(srgbToLin(b) * 255)]; }
+function bilerp(c00, c10, c01, c11, tx, ty) { const o = []; for (let k = 0; k < 3; k++) o[k] = lerp(lerp(c00[k], c10[k], tx), lerp(c01[k], c11[k], tx), ty); return o; }
+const GR = { cd: hexRgb(0x86b47a), cw: hexRgb(0x5aa676), wd: hexRgb(0x98c04c), ww: hexRgb(0x52b23c) };
+const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), ww: hexRgb(0x3f9e32) };
+
+export class World {
+  constructor(seed, theme = 'classic') {
+    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.rangers = [];
+    this.gyms = []; this.arenas = []; this.grand = null; this.village = null; this.goblin = null;
+    this.K = { W, D, H, SEA, BIOME };
+    this.data = new Uint8Array(W * D * H);
+    this.ground = new Int16Array(W * D);
+    this.biome = new Uint8Array(W * D);
+    this.grassTint = new Uint8Array(W * D * 3);
+    this.foliageTint = new Uint8Array(W * D * 3);
+    this.edits = new Map();
+    this.crates = [];
+    this.ruins = [];
+    this.spawn = { x: W / 2, y: 40, z: D / 2 };
+    this.camp = { x: W / 2, y: 40, z: D / 2 };
+    this.onChange = null;
+  }
+  idx(x, y, z) { return (x * D + z) * H + y; }
+  inBounds(x, y, z) { return x >= 0 && z >= 0 && x < W && z < D && y >= 0 && y < H; }
+  get(x, y, z) {
+    x |= 0; y |= 0; z |= 0;
+    if (y < 0) return B.BEDROCK; if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return B.AIR;
+    return this.data[(x * D + z) * H + y];
+  }
+  getF(x, y, z) { return this.get(Math.floor(x), Math.floor(y), Math.floor(z)); }
+  isSolid(x, y, z) { return IS_SOLID[this.get(x, y, z)] === 1; }
+  biomeName(b) { return (this.xmas ? XMAS_BIOME_NAMES : BIOME_NAMES)[b]; }
+  // the arena/structure footprint containing (x, z), with a margin
+  arenaAt(x, z, margin = 3) { for (const A of this.arenas) { const [u, v] = arenaLocal(A, x, z); if (Math.abs(u) <= A.HU + 1 + margin && Math.abs(v) <= A.HV + 1 + margin) return A; } return null; }
+  biomeAt(x, z) { x = clamp(Math.floor(x), 0, W - 1); z = clamp(Math.floor(z), 0, D - 1); return this.biome[x * D + z]; }
+  groundAt(x, z) { x = clamp(Math.floor(x), 0, W - 1); z = clamp(Math.floor(z), 0, D - 1); return this.ground[x * D + z]; }
+  // top surface of first solid block at or below y (returns y of block top), or -1
+  floorBelow(x, y, z, maxDown = 10) {
+    const xi = Math.floor(x), zi = Math.floor(z); let yi = Math.floor(y);
+    for (let i = 0; i <= maxDown; i++, yi--) { if (yi < 0) return 0; if (IS_SOLID[this.get(xi, yi, zi)]) return yi + 1; }
+    return -1;
+  }
+  setRaw(x, y, z, b) { if (this.inBounds(x, y, z)) this.data[(x * D + z) * H + y] = b; }
+  setBlock(x, y, z, b) {
+    if (!this.inBounds(x, y, z)) return false;
+    const i = (x * D + z) * H + y; if (this.data[i] === b) return false;
+    this.data[i] = b; this.edits.set(i, b);
+    this.recomputeColumn(x, z);
+    if (this.onChange) this.onChange(x, y, z, b);
+    return true;
+  }
+  recomputeColumn(x, z) {
+    const base = (x * D + z) * H; let g = 0;
+    for (let y = H - 1; y >= 0; y--) { const b = this.data[base + y]; if (IS_SOLID[b] && !isLeaves(b) && !isLog(b)) { g = y; break; } }
+    this.ground[x * D + z] = g;
+  }
+  serializeEdits() { const out = []; for (const [i, b] of this.edits) out.push(i, b); return out; }
+  applyEdits(arr) {
+    const touched = new Set();
+    for (let k = 0; k < arr.length; k += 2) { const i = arr[k], b = arr[k + 1]; if (i >= 0 && i < this.data.length) { this.data[i] = b; this.edits.set(i, b); touched.add(Math.floor(i / H)); } }
+    for (const col of touched) this.recomputeColumn(Math.floor(col / D), col % D);
+  }
+  raycast(ox, oy, oz, dx, dy, dz, maxDist, skipPlants = false) {
+    let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
+    const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
+    const tdx = Math.abs(1 / dx), tdy = Math.abs(1 / dy), tdz = Math.abs(1 / dz);
+    let tmx = dx > 0 ? (x + 1 - ox) * tdx : (ox - x) * tdx;
+    let tmy = dy > 0 ? (y + 1 - oy) * tdy : (oy - y) * tdy;
+    let tmz = dz > 0 ? (z + 1 - oz) * tdz : (oz - z) * tdz;
+    let nx = 0, ny = 0, nz = 0, t = 0;
+    for (let i = 0; i < 400; i++) {
+      const b = this.get(x, y, z);
+      if (b !== B.AIR && b !== B.WATER && !(skipPlants && IS_CROSS[b])) return { x, y, z, nx, ny, nz, b, t };
+      if (tmx < tmy && tmx < tmz) { t = tmx; tmx += tdx; x += sx; nx = -sx; ny = 0; nz = 0; }
+      else if (tmy < tmz) { t = tmy; tmy += tdy; y += sy; nx = 0; ny = -sy; nz = 0; }
+      else { t = tmz; tmz += tdz; z += sz; nx = 0; ny = 0; nz = -sz; }
+      if (t > maxDist) return null;
+    }
+    return null;
+  }
+  // segment clearance for camera
+  rayClear(ox, oy, oz, dx, dy, dz, maxDist, throughLeaves = false) {
+    let x = ox, y = oy, z = oz, travelled = 0;
+    for (let k = 0; k < 8; k++) {
+      const h = this.raycast(x, y, z, dx, dy, dz, maxDist - travelled, true);
+      if (!h) return maxDist;
+      if (!IS_SOLID[h.b]) return maxDist;
+      if (throughLeaves && isLeaves(h.b)) { const step = h.t + 0.02; x += dx * step; y += dy * step; z += dz * step; travelled += step; if (travelled >= maxDist) return maxDist; continue; }
+      return travelled + h.t;
+    }
+    return maxDist;
+  }
+
+  async generate(onProgress = () => {}) {
+    const seed = this.seed, rng = mulberry32(seed);
+    const nA = new Simplex(rng), nB = new Simplex(rng), nC = new Simplex(rng), nM = new Simplex(rng), nR = new Simplex(rng), nT = new Simplex(rng), nX = new Simplex(rng);
+    this.noiseFlowers = nX;
+    const N = W * D; const hf = new Float32Array(N), tempA = new Float32Array(N), moistA = new Float32Array(N), riverA = new Float32Array(N), contA = new Float32Array(N), mmA = new Float32Array(N);
+    onProgress(0.02, 'Shaping the island');
+    for (let x = 0; x < W; x++) {
+      for (let z = 0; z < D; z++) {
+        const i = x * D + z;
+        const dx = (x - W / 2) / (W / 2), dz = (z - D / 2) / (D / 2);
+        let d = Math.sqrt(dx * dx + dz * dz) + nA.fbm2(x * 0.006, z * 0.006, 3) * 0.24;
+        const cont = 1 - smoothstep(0.56, 0.93, d);
+        const base = nB.fbm2(x * 0.009, z * 0.009, 4);
+        const hills = nC.fbm2(x * 0.022, z * 0.022, 3);
+        const mm = smoothstep(0.08, 0.5, nM.fbm2(x * 0.0045 + 31, z * 0.0045 + 17, 3));
+        const ridge = nM.ridged2(x * 0.0115 + 5, z * 0.0115 + 9, 4);
+        let h = SEA - 15 + cont * (17.5 + base * 5.5 + hills * 3.4) + cont * cont * mm * Math.pow(ridge, 1.35) * 48;
+        const rv = Math.abs(nR.fbm2(x * 0.0031 + 7, z * 0.0031 + 3, 2));
+        let rf = 0;
+        if (cont > 0.4) { rf = 1 - smoothstep(0.012, 0.05, rv); const target = SEA - 3.2; if (h > target && rf > 0) h = lerp(h, target, rf * (1 - mm * 0.85)); }
+        hf[i] = h; riverA[i] = rf * (1 - mm * 0.85); contA[i] = cont; mmA[i] = mm;
+        tempA[i] = this.xmas ? -0.62 + nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.15 : nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.7 + (z / D - 0.5) * 1.05;
+        moistA[i] = nA.fbm2(x * 0.004 + 100, z * 0.004 + 100, 2);
+      }
+    }
+    await yieldFrame(); onProgress(0.12, 'Painting biomes');
+    const hi = this.ground;
+    for (let i = 0; i < N; i++) hi[i] = Math.max(2, Math.min(H - 8, Math.floor(hf[i])));
+    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
+      const i = x * D + z, h = hf[i];
+      const t = tempA[i] - Math.max(0, h - (SEA + 16)) * 0.032, m = moistA[i];
+      const cherry = nB.noise2(x * 0.0075 + 300, z * 0.0075 + 300);
+      let b;
+      if (this.xmas) {
+        if (h < SEA - 0.4) b = riverA[i] > 0.25 && contA[i] > 0.5 ? BIOME.RIVER : BIOME.OCEAN;
+        else if (h < SEA + 1.7 && contA[i] < 0.9 && riverA[i] < 0.15) b = BIOME.BEACH;
+        else if (h > SEA + 27) b = BIOME.SNOWPEAK;
+        else if (h > SEA + 16 && mmA[i] > 0.45) b = BIOME.MOUNTAIN;
+        else if (cherry > 0.3) b = BIOME.CHERRY;
+        else if (m > 0.0) b = BIOME.FOREST;
+        else b = BIOME.MEADOW;
+      } else
+      if (h < SEA - 0.4) b = riverA[i] > 0.25 && contA[i] > 0.5 ? BIOME.RIVER : BIOME.OCEAN;
+      else if (h < SEA + 1.7 && contA[i] < 0.9 && riverA[i] < 0.15) b = t < -0.45 ? BIOME.TUNDRA : BIOME.BEACH;
+      else if (h > SEA + 27) b = t < 0.05 || h > SEA + 37 ? BIOME.SNOWPEAK : BIOME.MOUNTAIN;
+      else if (h > SEA + 16 && mmA[i] > 0.45) b = BIOME.MOUNTAIN;
+      else if (t < -0.4) b = BIOME.TUNDRA;
+      else if (t > 0.36 && m < 0.08) b = BIOME.DESERT;
+      else if (cherry > 0.36 && t > -0.28 && t < 0.34) b = BIOME.CHERRY;
+      else if (t < -0.14) b = BIOME.AUTUMN;
+      else if (m > 0.1) b = BIOME.FOREST;
+      else b = BIOME.MEADOW;
+      this.biome[i] = b;
+      const tx = clamp((t + 0.6) / 1.2, 0, 1), ty = clamp((m + 0.45) / 0.9, 0, 1);
+      let g = bilerp(GR.cd, GR.wd, GR.cw, GR.ww, tx, ty), f = bilerp(FO.cd, FO.wd, FO.cw, FO.ww, tx, ty);
+      if (b === BIOME.CHERRY) { g = [g[0] * 0.6 + 0x9a * 0.4, g[1] * 0.6 + 0xd8 * 0.4, g[2] * 0.6 + 0x6a * 0.4]; }
+      if (b === BIOME.AUTUMN) { g = [g[0] * 0.5 + 0xc0 * 0.5, g[1] * 0.5 + 0xb2 * 0.5, g[2] * 0.5 + 0x52 * 0.5]; }
+      const gl = linTint((Math.round(g[0]) << 16) | (Math.round(g[1]) << 8) | Math.round(g[2]));
+      const fl = linTint((Math.round(f[0]) << 16) | (Math.round(f[1]) << 8) | Math.round(f[2]));
+      this.grassTint.set(gl, i * 3); this.foliageTint.set(fl, i * 3);
+    }
+    await yieldFrame(); onProgress(0.22, 'Laying stone and soil');
+    const data = this.data;
+    const slopeAt = (x, z) => { const h = hi[x * D + z]; let s = 0; for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = clamp(x + ax, 0, W - 1), nz = clamp(z + az, 0, D - 1); s = Math.max(s, Math.abs(hi[nx * D + nz] - h)); } return s; };
+    for (let x = 0; x < W; x++) {
+      for (let z = 0; z < D; z++) {
+        const i = x * D + z, h = hi[i], b = this.biome[i], base = i * H, slope = slopeAt(x, z);
+        const cold = tempA[i] < -0.45;
+        data[base] = B.BEDROCK;
+        for (let y = 1; y <= h; y++) {
+          const depth = h - y; let blk = B.STONE;
+          if (this.xmas && b !== BIOME.OCEAN && b !== BIOME.RIVER && b !== BIOME.SNOWPEAK) {
+            if (b === BIOME.BEACH) blk = depth === 0 ? B.SNOW : depth < 4 ? B.SAND : depth < 7 ? B.SANDSTONE : B.STONE;
+            else if (b === BIOME.MOUNTAIN) blk = depth === 0 ? (slope >= 3 ? B.STONE : B.SNOW) : depth < 3 && slope < 3 ? B.DIRT : B.STONE;
+            else blk = slope >= 4 ? (depth < 1 ? B.SNOW : B.STONE) : depth === 0 ? (h <= SEA ? B.SNOW : B.SNOW_GRASS) : depth < 4 ? B.DIRT : B.STONE;
+            if (blk === B.STONE && depth > 1) { const c = hash3(x >> 1, y >> 1, z >> 1, seed + 5); if (c < 0.016) blk = B.COBALT_ORE; else if (c < 0.042) blk = B.COAL_ORE; else if (c > 0.9955 && y < SEA + 14) blk = B.SUN_ORE; }
+            data[base + y] = blk; continue;
+          }
+          switch (b) {
+            case BIOME.OCEAN: case BIOME.RIVER:
+              if (depth < 3) blk = h >= SEA - 5 ? B.SAND : (hash2(x >> 2, z >> 2, seed) < 0.5 ? B.GRAVEL : B.SAND); if (depth === 0 && h < SEA - 9 && hash2(x, z, seed + 3) < 0.3) blk = B.CLAY; break;
+            case BIOME.BEACH: blk = depth < 4 ? B.SAND : depth < 7 ? B.SANDSTONE : B.STONE; break;
+            case BIOME.DESERT: blk = depth < 4 ? B.SAND : depth < 8 ? B.SANDSTONE : B.STONE; if (slope >= 4 && depth < 6) blk = B.SANDSTONE; break;
+            case BIOME.TUNDRA: blk = depth === 0 ? (slope >= 4 ? B.STONE : B.SNOW_GRASS) : depth < 4 ? (slope >= 4 ? B.STONE : B.DIRT) : B.STONE; break;
+            case BIOME.SNOWPEAK: blk = depth === 0 ? (slope >= 4 ? B.STONE : B.SNOW) : depth < 2 && slope < 3 ? B.SNOW : B.STONE; break;
+            case BIOME.MOUNTAIN: blk = depth === 0 ? (slope >= 3 ? B.STONE : (hash2(x, z, seed + 5) < 0.12 ? B.GRAVEL : B.GRASS)) : depth < 3 && slope < 3 ? B.DIRT : B.STONE; break;
+            default:
+              if (slope >= 4) blk = depth < 1 && slope < 5 ? B.DIRT : B.STONE;
+              else blk = depth === 0 ? (h <= SEA ? B.SAND : B.GRASS) : depth < 4 ? (h <= SEA ? B.SAND : B.DIRT) : B.STONE;
+          }
+          if (blk === B.STONE && depth > 1) {
+            const c = hash3(x >> 1, y >> 1, z >> 1, seed + 5);
+            if (c < 0.016) blk = B.COBALT_ORE; else if (c < 0.042) blk = B.COAL_ORE; else if (c > 0.9955 && y < SEA + 14) blk = B.SUN_ORE;
+          }
+          data[base + y] = blk;
+        }
+        if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[base + y] = (y === SEA && cold && b !== BIOME.OCEAN) ? B.ICE : B.WATER;
+        if (h < SEA && cold && b === BIOME.OCEAN && contA[i] > 0.3) data[base + SEA] = B.ICE;
+        if (this.xmas && h < SEA && (b === BIOME.RIVER || contA[i] > 0.52 || (h > SEA - 5 && contA[i] > 0.3 && hash2(x >> 3, z >> 3, seed + 41) < 0.7))) data[base + SEA] = B.ICE;
+      }
+    }
+    await yieldFrame(); onProgress(0.4, 'Planting forests');
+    this.findCamp();
+    const mask = new Uint8Array(N);
+    const markMask = (x, z, r) => { for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { const xx = x + a, zz = z + c; if (xx >= 0 && zz >= 0 && xx < W && zz < D) mask[xx * D + zz] = 1; } };
+    markMask(this.camp.x, this.camp.z, 9);
+    const trng = mulberry32(seed + 77);
+    // giant blossom tree near camp
+    this.giantTree(this.camp.x - 14, this.camp.z - 10, trng, mask);
+    for (let x = 3; x < W - 3; x++) {
+      for (let z = 3; z < D - 3; z++) {
+        const i = x * D + z; if (mask[i]) continue;
+        const h = hi[i], b = this.biome[i], top = data[i * H + h];
+        if (h + 12 >= H || h < SEA) continue;
+        const r = hash2(x, z, seed + 11);
+        let p = 0;
+        switch (b) { case BIOME.FOREST: p = 0.05; break; case BIOME.AUTUMN: p = 0.045; break; case BIOME.CHERRY: p = 0.028; break; case BIOME.MEADOW: p = 0.0045; break; case BIOME.TUNDRA: p = 0.022; break; case BIOME.MOUNTAIN: p = 0.01; break; case BIOME.DESERT: p = 0.006; break; }
+        if (this.xmas) p = { [BIOME.FOREST]: 0.05, [BIOME.CHERRY]: 0.032, [BIOME.MEADOW]: 0.006, [BIOME.MOUNTAIN]: 0.012, [BIOME.BEACH]: 0.002 }[b] || 0;
+        if (r < p) {
+          const y = h + 1;
+          if (b === BIOME.DESERT) { if (top === B.SAND) { const ch = 1 + Math.floor(trng() * 3); for (let k = 0; k < ch; k++) this.setRaw(x, y + k, z, B.CACTUS); markMask(x, z, 1); } continue; }
+          if (top !== B.GRASS && top !== B.SNOW_GRASS && top !== B.DIRT && !(this.xmas && top === B.SNOW)) continue;
+          if (this.xmas) { this.pine(x, y, z, trng, b === BIOME.CHERRY); markMask(x, z, 2); continue; }
+          if (b === BIOME.FOREST) { if (trng() < 0.32) this.birch(x, y, z, trng); else this.oak(x, y, z, trng, B.OAK_LEAVES); }
+          else if (b === BIOME.AUTUMN) { if (trng() < 0.25) this.pine(x, y, z, trng); else this.oak(x, y, z, trng, B.AUTUMN_LEAVES); }
+          else if (b === BIOME.CHERRY) this.cherry(x, y, z, trng);
+          else if (b === BIOME.TUNDRA || b === BIOME.MOUNTAIN) this.pine(x, y, z, trng);
+          else this.oak(x, y, z, trng, trng() < 0.15 ? B.BIRCH_LEAVES : B.OAK_LEAVES);
+          markMask(x, z, 2);
+        }
+      }
+    }
+    await yieldFrame(); onProgress(0.55, 'Growing flowers');
+    for (let x = 1; x < W - 1; x++) {
+      for (let z = 1; z < D - 1; z++) {
+        const i = x * D + z, h = hi[i], b = this.biome[i];
+        if (h + 2 >= H) continue;
+        const top = data[i * H + h]; if (data[i * H + h + 1] !== B.AIR) continue;
+        const r = hash2(x, z, seed + 21), r2 = hash2(x, z, seed + 22);
+        let plant = 0;
+        if (this.xmas) {
+          const fl = nX.noise2(x * 0.07, z * 0.07);
+          if (top === B.SNOW_GRASS) {
+            if (b === BIOME.MEADOW) { if (fl > 0.45 && r < 0.35) plant = B.POINSETTIA; else if (r < 0.04) plant = B.FERN; else if (r2 < 0.006) plant = B.BERRY_BUSH; else if (r2 > 0.9984 && data[i * H + h + 3] === B.AIR) { data[i * H + h + 1] = B.SNOW; data[i * H + h + 2] = B.SNOW; data[i * H + h + 3] = B.SNOWMAN_HEAD; } }
+            else if (b === BIOME.FOREST) { if (r < 0.06) plant = B.FERN; else if (r2 < 0.006) plant = B.BERRY_BUSH; else if (r < 0.068) plant = B.GLOWSHROOM; }
+            else if (b === BIOME.CHERRY) { if (fl > 0.2 && r < 0.3) plant = B.POINSETTIA; else if (r2 < 0.005) plant = B.BERRY_BUSH; else if (r2 > 0.9965 && data[i * H + h + 3] === B.AIR) { const n = 2 + (r2 > 0.998 ? 1 : 0); for (let k = 1; k <= n; k++) data[i * H + h + k] = B.CANDY_CANE; } }
+          } else if ((top === B.STONE || top === B.SNOW) && (b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK) && r < 0.0035) { this.setRaw(x, h + 1, z, B.CRYSTAL); if (r2 < 0.5) this.setRaw(x, h + 2, z, B.CRYSTAL); }
+          if (plant) data[i * H + h + 1] = plant;
+          continue;
+        }
+        if (top === B.GRASS) {
+          const fl = nX.noise2(x * 0.07, z * 0.07);
+          const fk = nX.noise2(x * 0.03 + 50, z * 0.03 + 50);
+          const flowerType = fk < -0.3 ? B.FLOWER_BLUE : fk < 0 ? B.FLOWER_YELLOW : fk < 0.3 ? B.FLOWER_RED : B.FLOWER_WHITE;
+          switch (b) {
+            case BIOME.MEADOW: if (fl > 0.42 && r < 0.5) plant = flowerType; else if (r < 0.3) plant = B.TALL_GRASS; else if (r2 < 0.004) plant = B.BERRY_BUSH; break;
+            case BIOME.FOREST: if (r < 0.17) plant = B.TALL_GRASS; else if (r < 0.27) plant = B.FERN; else if (r < 0.285) plant = B.GLOWSHROOM; else if (r2 < 0.007) plant = B.BERRY_BUSH; else if (fl > 0.55 && r < 0.4) plant = flowerType; break;
+            case BIOME.CHERRY: if (fl > 0.25 && r < 0.4) plant = r2 < 0.5 ? B.FLOWER_PINK : B.FLOWER_WHITE; else if (r < 0.24) plant = B.TALL_GRASS; else if (r2 < 0.004) plant = B.BERRY_BUSH; break;
+            case BIOME.AUTUMN: if (r < 0.15) plant = B.TALL_GRASS; else if (r < 0.22) plant = B.FERN; else if (r < 0.232) plant = B.GLOWSHROOM; else if (r2 < 0.006) plant = B.BERRY_BUSH; break;
+            case BIOME.MOUNTAIN: if (r < 0.1) plant = B.TALL_GRASS; else if (r < 0.125) plant = B.FLOWER_BLUE; break;
+            default: if (r < 0.12) plant = B.TALL_GRASS;
+          }
+        } else if (top === B.SNOW_GRASS) { if (r < 0.03) plant = B.FERN; }
+        else if (top === B.SAND && b === BIOME.DESERT) { if (r < 0.012) plant = B.DEAD_BUSH; }
+        else if ((top === B.STONE || top === B.SNOW) && (b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK) && r < 0.0035) {
+          this.setRaw(x, h + 1, z, B.CRYSTAL); if (r2 < 0.5) this.setRaw(x, h + 2, z, B.CRYSTAL); if (r2 < 0.3 && data[((x + 1) * D + z) * H + h + 1] === B.AIR) this.setRaw(x + 1, h + 1, z, B.CRYSTAL);
+        }
+        if (plant) data[i * H + h + 1] = plant;
+      }
+    }
+    await yieldFrame(); onProgress(0.66, 'Raising ruins');
+    this.buildRuins(trng);
+    this.buildCamp();
+    this.placeCrates(trng, mask);
+    this.placeRangers(trng);
+    await yieldFrame(); onProgress(0.69, 'Building battle gyms');
+    placeStructures(this);
+    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) this.recomputeColumn(x, z);
+    onProgress(0.72, 'Island ready');
+  }
+
+  findCamp() {
+    const hi = this.ground; let best = null;
+    for (let r = 0; r < 140 && !best; r += 3) {
+      for (let a = 0; a < 24; a++) {
+        const ang = (a / 24) * Math.PI * 2 + r * 0.1;
+        const x = Math.round(W / 2 + Math.cos(ang) * r), z = Math.round(D / 2 + Math.sin(ang) * r);
+        if (x < 20 || z < 20 || x > W - 20 || z > D - 20) continue;
+        const b = this.biome[x * D + z], h = hi[x * D + z];
+        if (b !== BIOME.MEADOW && b !== BIOME.FOREST && b !== BIOME.CHERRY) continue;
+        if (h < SEA + 2 || h > SEA + 10) continue;
+        let mn = 999, mx = -999;
+        for (let dx = -7; dx <= 7; dx += 2) for (let dz = -7; dz <= 7; dz += 2) { const hh = hi[(x + dx) * D + z + dz]; mn = Math.min(mn, hh); mx = Math.max(mx, hh); }
+        if (mx - mn <= 3 && mn > SEA) { best = { x, z, h }; break; }
+      }
+    }
+    if (!best) best = { x: W / 2, z: D / 2, h: Math.max(SEA + 2, hi[(W / 2) * D + D / 2]) };
+    this.camp = { x: best.x, y: best.h + 1, z: best.z };
+    // flatten
+    const h0 = best.h;
+    for (let dx = -9; dx <= 9; dx++) for (let dz = -9; dz <= 9; dz++) {
+      if (dx * dx + dz * dz > 85) continue;
+      const x = best.x + dx, z = best.z + dz, i = x * D + z, base = i * H;
+      for (let y = 1; y <= h0; y++) if (this.data[base + y] === B.AIR || this.data[base + y] === B.WATER) this.data[base + y] = y === h0 ? B.GRASS : B.DIRT;
+      this.data[base + h0] = B.GRASS;
+      for (let y = h0 + 1; y < Math.min(H, h0 + 14); y++) this.data[base + y] = B.AIR;
+      if (this.xmas) this.data[base + h0] = B.SNOW_GRASS;
+      this.ground[i] = h0;
+    }
+  }
+  buildCamp() {
+    const { x: cx, z: cz } = this.camp; const y0 = this.camp.y;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) this.setRaw(cx + dx, y0 - 1, cz + dz, B.GRAVEL);
+    // tent
+    const tx = cx + 5, tz0 = cz - 4, tz1 = cz - 1;
+    for (let z = tz0; z <= tz1; z++) {
+      for (let x = tx - 2; x <= tx + 2; x++) this.setRaw(x, y0 - 1, z, B.PLANKS);
+      this.setRaw(tx - 2, y0, z, B.CANVAS); this.setRaw(tx + 2, y0, z, B.CANVAS);
+      this.setRaw(tx - 1, y0 + 1, z, B.CANVAS); this.setRaw(tx + 1, y0 + 1, z, B.CANVAS);
+      this.setRaw(tx, y0 + 2, z, B.CANVAS);
+    }
+    for (let x = tx - 1; x <= tx + 1; x++) this.setRaw(x, y0, tz0, B.CANVAS); this.setRaw(tx, y0 + 1, tz0, B.CANVAS);
+    // lantern posts
+    for (const [dx, dz] of [[-5, -5], [-5, 5], [5, 5], [9, -2]]) { const post = this.xmas ? B.CANDY_CANE : B.OAK_LOG; this.setRaw(cx + dx, y0, cz + dz, post); this.setRaw(cx + dx, y0 + 1, cz + dz, post); this.setRaw(cx + dx, y0 + 2, cz + dz, B.LANTERN); }
+    // log seats
+    this.setRaw(cx - 3, y0, cz, B.OAK_LOG); this.setRaw(cx, y0, cz - 3, B.OAK_LOG);
+    // flowers ring
+    for (let a = 0; a < 40; a++) { const ang = (a / 40) * Math.PI * 2; const x = Math.round(cx + Math.cos(ang) * 8), z = Math.round(cz + Math.sin(ang) * 8); if (this.get(x, y0, z) === B.AIR && (this.get(x, y0 - 1, z) === B.GRASS || this.get(x, y0 - 1, z) === B.SNOW_GRASS) && a % 3 !== 0) this.setRaw(x, y0, z, this.xmas ? B.POINSETTIA : [B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_WHITE, B.FLOWER_PINK][a % 4]); }
+    const box = this.xmas ? B.GIFT : B.CRATE; this.setRaw(cx - 3, y0, cz + 3, box); this.crates.push({ x: cx - 3, y: y0, z: cz + 3 });
+    this.setRaw(cx + 3, y0, cz + 4, B.BERRY_BUSH);
+    this.spawn = { x: cx + 0.5, y: y0, z: cz + 4.5 };
+  }
+  setLeaf(x, y, z, b) { if (!this.inBounds(x, y, z)) return; const i = this.idx(x, y, z); const c = this.data[i]; if (c === B.AIR || IS_CROSS[c]) this.data[i] = b; }
+  trunk(x, y, z, n, log) { for (let k = 0; k < n; k++) if (this.inBounds(x, y + k, z)) this.data[this.idx(x, y + k, z)] = log; }
+  oak(x, y, z, r, leaves) {
+    const th = 4 + Math.floor(r() * 3); this.trunk(x, y, z, th, B.OAK_LOG); const top = y + th;
+    for (let dy = -3; dy <= 1; dy++) {
+      const rad = dy <= -2 ? 2.4 : dy === -1 ? 2.2 : dy === 0 ? 1.5 : 1.0;
+      for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) {
+        const d = dx * dx + dz * dz; if (d > rad * rad + 0.6) continue;
+        if (d > (rad - 0.8) ** 2 && r() < 0.28) continue;
+        if (dy === -3 && d > 2 && r() < 0.7) continue;
+        this.setLeaf(x + dx, top + dy, z + dz, leaves);
+      }
+    }
+  }
+  birch(x, y, z, r) {
+    const th = 5 + Math.floor(r() * 3); this.trunk(x, y, z, th, B.BIRCH_LOG); const top = y + th;
+    for (let dy = -3; dy <= 1; dy++) { const rad = dy === 1 ? 0.9 : dy === 0 ? 1.3 : 1.8; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const d = dx * dx + dz * dz; if (d > rad * rad + 0.5 || (d > 2 && r() < 0.3)) continue; this.setLeaf(x + dx, top + dy, z + dz, B.BIRCH_LEAVES); } }
+  }
+  pine(x, y, z, r, decorate = false) {
+    const th = 7 + Math.floor(r() * 4); this.trunk(x, y, z, th, B.PINE_LOG); const top = y + th;
+    const L = this.xmas ? B.SNOWY_PINE : B.PINE_LEAVES;
+    this.setLeaf(x, top, z, L); this.setLeaf(x, top + 1, z, L);
+    if (decorate && r() < 0.7) this.setLeaf(x, top + 2, z, B.STAR);
+    let rad = 1;
+    for (let yy = top - 1; yy >= y + 2; yy--) {
+      const k = top - yy; const rr = (k % 2 === 0 ? 1.2 : 2.2) + Math.min(1.4, k * 0.22);
+      for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) { const d = dx * dx + dz * dz; if (d === 0 || d > rr * rr) continue; if (d > (rr - 0.7) ** 2 && r() < 0.35) continue; this.setLeaf(x + dx, yy, z + dz, decorate && r() < 0.2 ? B.LIGHTS : L); }
+      rad++;
+    }
+  }
+  cherry(x, y, z, r) {
+    const th = 4 + Math.floor(r() * 2); this.trunk(x, y, z, th, B.CHERRY_LOG);
+    const lx = r() < 0.5 ? 1 : -1; this.setRaw(x + lx, y + th - 1, z, B.CHERRY_LOG); this.setRaw(x + lx, y + th, z, B.CHERRY_LOG);
+    const top = y + th + 1, cx = x + lx * 0.5;
+    for (let dy = -2; dy <= 1; dy++) for (let dx = -4; dx <= 4; dx++) for (let dz = -4; dz <= 4; dz++) {
+      const e = (dx - lx * 0.5) ** 2 / 11 + dz * dz / 11 + (dy + 0.3) ** 2 / 3.2; if (e > 1) continue; if (e > 0.75 && r() < 0.35) continue;
+      this.setLeaf(Math.round(cx + dx), top + dy, z + dz, B.CHERRY_LEAVES);
+      if (dy === -2 && e > 0.55 && r() < 0.3) this.setLeaf(Math.round(cx + dx), top - 3, z + dz, B.CHERRY_LEAVES);
+    }
+  }
+  giantTree(x, z, r, mask) {
+    x = clamp(x, 12, W - 12); z = clamp(z, 12, D - 12);
+    let y = this.ground[x * D + z] + 1; if (y < SEA + 1) return;
+    if (this.xmas) return this.giantXmasTree(x, y, z, r, mask);
+    for (let dx = 0; dx <= 1; dx++) for (let dz = 0; dz <= 1; dz++) { const g = this.ground[(x + dx) * D + z + dz]; for (let yy = g + 1; yy < y; yy++) this.setRaw(x + dx, yy, z + dz, B.CHERRY_LOG); this.trunk(x + dx, y, z + dz, 11, B.CHERRY_LOG); }
+    const top = y + 11;
+    for (const [bx, bz] of [[3, 0], [-2, 2], [0, -3], [2, 3]]) for (let k = 1; k <= 3; k++) this.setRaw(x + Math.round(bx * k / 3), top - 3 + k, z + Math.round(bz * k / 3), B.CHERRY_LOG);
+    for (let dy = -4; dy <= 3; dy++) for (let dx = -8; dx <= 8; dx++) for (let dz = -8; dz <= 8; dz++) {
+      const e = dx * dx / 50 + dz * dz / 50 + (dy + 0.5) ** 2 / 10; if (e > 1 || (e > 0.8 && r() < 0.4)) continue;
+      this.setLeaf(x + dx, top + dy, z + dz, B.CHERRY_LEAVES);
+      if (dy === -4 && r() < 0.35) { const hang = 1 + Math.floor(r() * 3); for (let k = 1; k <= hang; k++) this.setLeaf(x + dx, top + dy - k, z + dz, B.CHERRY_LEAVES); }
+    }
+    for (let a = -9; a <= 9; a++) for (let c = -9; c <= 9; c++) { const xx = x + a, zz = z + c; if (xx >= 0 && zz >= 0 && xx < W && zz < D) mask[xx * D + zz] = 1; }
+    this.giant = { x, z, y };
+  }
+  giantXmasTree(x, y, z, r, mask) {
+    for (let dx = 0; dx <= 1; dx++) for (let dz = 0; dz <= 1; dz++) { const g = this.ground[(x + dx) * D + z + dz]; for (let yy = g + 1; yy < y; yy++) this.setRaw(x + dx, yy, z + dz, B.PINE_LOG); this.trunk(x + dx, y, z + dz, 17, B.PINE_LOG); }
+    const top = y + 18;
+    for (let yy = y + 3; yy <= top; yy++) {
+      const k = (top - yy) / (top - y - 3); const rad = 1 + k * 6.3 + ((top - yy) % 3 === 0 ? 0.7 : 0);
+      for (let dx = -8; dx <= 9; dx++) for (let dz = -8; dz <= 9; dz++) { const d = Math.hypot(dx - 0.5, dz - 0.5); if (d > rad) continue; if (d > rad - 0.8 && r() < 0.3) continue; this.setLeaf(x + dx, yy, z + dz, r() < 0.2 ? B.LIGHTS : B.SNOWY_PINE); }
+    }
+    for (const [dx, dy] of [[0, 1], [1, 1], [0, 2], [1, 2], [-1, 2], [2, 2], [0, 3], [1, 3]]) this.setRaw(x + dx, top + dy, z, B.STAR);
+    for (const [dx, dz] of [[-2, -2], [3, -2], [-2, 3], [3, 3]]) { const g = this.ground[(x + dx) * D + z + dz] + 1; if (this.get(x + dx, g, z + dz) === B.AIR || IS_CROSS[this.get(x + dx, g, z + dz)]) { this.setRaw(x + dx, g, z + dz, B.GIFT); this.crates.push({ x: x + dx, y: g, z: z + dz }); } }
+    for (let a = -9; a <= 9; a++) for (let c = -9; c <= 9; c++) { const xx = x + a, zz = z + c; if (xx >= 0 && zz >= 0 && xx < W && zz < D) mask[xx * D + zz] = 1; }
+    this.giant = { x, z, y };
+  }
+  placeRangers(r) {
+    const spots = this.ruins.map((q) => ({ x: q.x + 3, z: q.z + 2 }));
+    let tries = 0;
+    const ok = (x, z) => { const i = x * D + z; const b = this.biome[i]; if (b === BIOME.OCEAN || b === BIOME.RIVER) return false; if (this.ground[i] <= SEA || this.ground[i] + 4 >= H) return false; return !spots.some((s) => Math.hypot(s.x - x, s.z - z) < 42); };
+    // one friendly ranger close to camp
+    for (let k = 0; k < 60; k++) { const a = r() * Math.PI * 2, d = 24 + r() * 10; const x = Math.round(this.camp.x + Math.cos(a) * d), z = Math.round(this.camp.z + Math.sin(a) * d); if (x > 10 && z > 10 && x < W - 10 && z < D - 10 && ok(x, z)) { spots.unshift({ x, z }); break; } }
+    while (spots.length < 10 && tries++ < 1500) { const x = 12 + Math.floor(r() * (W - 24)), z = 12 + Math.floor(r() * (D - 24)); if (Math.hypot(x - this.camp.x, z - this.camp.z) < 45) continue; if (ok(x, z)) spots.push({ x, z }); }
+    spots.forEach((s, i) => {
+      const g = this.ground[s.x * D + s.z];
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (let yy = g + 1; yy <= g + 3; yy++) if (this.inBounds(s.x + dx, yy, s.z + dz) && !isCrateId(this.get(s.x + dx, yy, s.z + dz))) this.setRaw(s.x + dx, yy, s.z + dz, B.AIR);
+      this.rangers.push({ id: i, name: RANGER_NAMES[i % RANGER_NAMES.length], x: s.x + 0.5, y: g + 1, z: s.z + 0.5, seed: Math.floor(r() * 1e9) });
+    });
+  }
+  buildRuins(r) {
+    let placed = 0, tries = 0;
+    while (placed < 8 && tries++ < 600) {
+      const x = 20 + Math.floor(r() * (W - 40)), z = 20 + Math.floor(r() * (D - 40)); const b = this.biome[x * D + z];
+      if (![BIOME.MEADOW, BIOME.FOREST, BIOME.AUTUMN, BIOME.CHERRY, BIOME.TUNDRA, BIOME.DESERT].includes(b)) continue;
+      if (Math.hypot(x - this.camp.x, z - this.camp.z) < 45) continue;
+      if (this.ruins.some((q) => Math.hypot(q.x - x, q.z - z) < 50)) continue;
+      const h = this.ground[x * D + z]; if (h <= SEA + 1) continue;
+      const desert = b === BIOME.DESERT; const mat1 = this.xmas ? B.BRICKS : desert ? B.SANDSTONE : B.MOSSY_COBBLE, mat2 = this.xmas ? (r() < 0.3 ? B.CANDY_CANE : B.BRICKS) : desert ? B.SANDSTONE : B.COBBLE;
+      for (let k = 0; k < 8; k++) {
+        const ang = (k / 8) * Math.PI * 2; const px = Math.round(x + Math.cos(ang) * 4.5), pz = Math.round(z + Math.sin(ang) * 4.5);
+        const g = this.ground[px * D + pz]; const ph = 1 + Math.floor(r() * 4);
+        for (let yy = g + 1; yy <= g + ph; yy++) this.setRaw(px, yy, pz, r() < 0.5 ? mat1 : mat2);
+      }
+      for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const g = this.ground[(x + dx) * D + z + dz]; this.setRaw(x + dx, g, z + dz, r() < 0.6 ? mat2 : mat1); for (let yy = g + 1; yy < g + 5; yy++) this.setRaw(x + dx, yy, z + dz, B.AIR); }
+      const g = this.ground[x * D + z];
+      this.setRaw(x, g + 1, z, this.xmas ? B.GIFT : B.CRATE); this.crates.push({ x, y: g + 1, z });
+      this.setRaw(x + 2, g + 1, z + 2, B.CRYSTAL); this.setRaw(x - 2, g + 1, z - 2, B.CRYSTAL);
+      this.ruins.push({ x, z }); placed++;
+    }
+  }
+  placeCrates(r, mask) {
+    let placed = 0, tries = 0;
+    const target = this.xmas ? 64 : 46; const box = this.xmas ? B.GIFT : B.CRATE;
+    while (placed < target && tries++ < 5000) {
+      const x = 8 + Math.floor(r() * (W - 16)), z = 8 + Math.floor(r() * (D - 16)); const i = x * D + z; const b = this.biome[i];
+      if (b === BIOME.OCEAN || b === BIOME.RIVER) continue;
+      const h = this.ground[i]; if (h < SEA || h + 3 >= H) continue;
+      if (this.crates.some((c) => Math.abs(c.x - x) + Math.abs(c.z - z) < (this.xmas ? 18 : 22))) continue;
+      const above = this.data[i * H + h + 1]; if (above !== B.AIR && !IS_CROSS[above]) continue;
+      this.data[i * H + h + 1] = box; this.crates.push({ x, y: h + 1, z }); placed++;
+    }
+  }
+}

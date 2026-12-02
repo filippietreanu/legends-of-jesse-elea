@@ -1,0 +1,188 @@
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial, ModelBuilder, meshPart } from './voxmodel.js';
+import { SPECIES_BY_ID, statsFor } from './species.js';
+import { B } from '../blocks.js';
+import { SEA } from '../world.js';
+import { rand, clamp, angleDiff, damp, lerp } from '../util.js';
+
+const tmp = new THREE.Vector3();
+let _hat = null;
+function hatGeometry() {
+  if (_hat) return _hat; const mb = new ModelBuilder(); const p = mb.part('hat');
+  p.box(-3, 0, -3, 2, 0, 2, 0xf4f4f4); p.box(-2, 1, -2, 1, 2, 1, 0xd8202a); p.box(-2, 3, -2, 0, 3, 0, 0xd8202a); p.box(-2, 4, -3, -1, 4, -2, 0xc81820); p.box(-2, 5, -4, -1, 5, -3, 0xffffff); p.set(-2, 4, -4, 0xffffff);
+  _hat = meshPart(p, mb.scale); return _hat;
+}
+export class Creature {
+  constructor(game, speciesId, o = {}) {
+    this.g = game; this.sp = SPECIES_BY_ID[speciesId]; this.level = o.level || 5; this.radiant = !!o.radiant; this.wild = o.wild !== false; this.mon = o.mon || null;
+    this.mat = makeCreatureMaterial(); if (this.radiant) this.mat.userData.u.uRadiant.value = 1;
+    const inst = instantiate(this.sp.id, this.sp.build, this.mat);
+    this.root = inst.root; this.body = inst.body; this.parts = inst.parts; this.boxes = inst.boxes; this.mesh = inst.mesh;
+    this.size = this.sp.size; this.root.scale.setScalar(this.size);
+    this.height = inst.height * this.size; this.radius = Math.max(0.35, inst.radius * this.size * 0.8);
+    this.pos = this.root.position; this.heading = rand(0, Math.PI * 2); this.speed = 0; this.vy = 0;
+    this.state = 'idle'; this.timer = rand(1, 4); this.t = rand(0, 100); this.walkPhase = 0; this.moveAmt = 0;
+    this.awareness = 0; this.noticed = false; this.calm = 0; this.busy = false; this.blink = 0; this.blinkT = rand(1, 5);
+    this.lookYaw = 0; this.lookPitch = 0; this.targetHeading = this.heading; this.hopT = 0; this.burrowT = 0; this.alertT = 0; this.happyT = 0;
+    const st = statsFor(this.sp, this.level); this.maxHp = st.hp; this.hp = o.hp !== undefined ? o.hp : st.hp;
+    this.alive = true; this.fadeIn = 0;
+    if (o.pos) this.pos.copy(o.pos);
+    this.root.rotation.y = this.heading;
+    this.flying = this.sp.habitat === 'air'; this.swimmer = this.sp.habitat === 'water'; this.amphib = this.sp.habitat === 'amphibious';
+    if (game.world && game.world.xmas && !this.sp.noHat) this.addHat();
+    game.scene.add(this.root);
+  }
+  addHat() {
+    const key = this.parts.head ? 'head' : 'body'; const target = this.parts[key]; if (!target) return;
+    const bb = this.boxes[key];
+    const hm = new THREE.Mesh(hatGeometry(), this.mat); hm.castShadow = true;
+    const w = bb.max.x - bb.min.x; const sc = Math.max(0.7, Math.min(1.3, w / 0.55));
+    hm.scale.setScalar(sc); hm.position.set((bb.min.x + bb.max.x) / 2, bb.max.y - 0.03, (bb.min.z + bb.max.z) / 2 - 0.03); hm.rotation.z = 0.12;
+    target.add(hm);
+  }
+  get name() { return this.sp.name; }
+  center(out = tmp) { return out.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
+  setShadow(v) { if (this.mesh.castShadow !== v) { this.mesh.castShadow = v; this.root.traverse((o) => { if (o.isMesh) o.castShadow = v; }); } }
+  dispose() { this.alive = false; this.g.scene.remove(this.root); this.mat.dispose(); }
+  setVisible(v) { this.root.visible = v; }
+  notice(reason) {
+    if (this.noticed || !this.wild) return; this.noticed = true; this.awareness = 1; this.alertT = 1.4;
+    this.g.audio?.cry(this.sp, 0.7);
+    if (this.calm > 0) { this.state = 'stare'; this.timer = 3; return; }
+    const t = this.sp.temperament;
+    if (t === 'shy') { this.state = 'flee'; this.timer = rand(5, 8); if (this.sp.burrow && Math.random() < 0.6) this.startBurrow(); }
+    else if (t === 'curious') { this.state = 'approach'; this.timer = 8; }
+    else if (t === 'bold') { this.state = 'approach'; this.timer = 12; }
+    else { this.state = 'stare'; this.timer = rand(2, 4); }
+  }
+  startBurrow() { this.burrowT = 2.2; this.g.vfx?.burst('dirt', this.pos, 18); this.g.audio?.sfx('dig'); }
+  feed() { this.calm = 40; this.happyT = 2.5; this.noticed = false; this.awareness = 0; this.state = 'stare'; this.timer = 3; this.g.vfx?.burst('hearts', tmp.set(this.pos.x, this.pos.y + this.height + 0.3, this.pos.z), 6); }
+  update(dt) {
+    this.t += dt; const g = this.g, w = g.world, P = g.player.pos;
+    this.fadeIn = Math.min(1, this.fadeIn + dt * 2);
+    if (this.alertT > 0) this.alertT -= dt; if (this.happyT > 0) this.happyT -= dt; if (this.calm > 0) this.calm -= dt;
+    let targetSpeed = 0;
+    const dx = P.x - this.pos.x, dz = P.z - this.pos.z, dist = Math.hypot(dx, dz);
+    this.distToPlayer = dist;
+    const toPlayer = Math.atan2(dx, dz);
+    if (!this.busy) {
+      if (this.wild) this.updateAwareness(dt, dist, toPlayer);
+      this.timer -= dt;
+      switch (this.state) {
+        case 'idle': if (this.timer < 0) { if (Math.random() < 0.65) { this.state = 'wander'; this.timer = rand(2, 6); this.targetHeading = this.heading + rand(-1.6, 1.6); } else this.timer = rand(1.5, 4); } break;
+        case 'wander': targetSpeed = this.sp.speed; if (this.timer < 0) { this.state = 'idle'; this.timer = rand(1.5, 5); } break;
+        case 'flee': targetSpeed = this.sp.speed * 2.6 + 1.5; this.targetHeading = toPlayer + Math.PI + Math.sin(this.t * 0.7) * 0.5; if (this.timer < 0 || dist > 34) { this.state = 'idle'; this.timer = 2; this.noticed = false; this.awareness = 0.3; } break;
+        case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && g.team.some((m) => m.hp > 0)) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
+        case 'stare': this.targetHeading = toPlayer; if (this.timer < 0) { this.state = 'idle'; this.timer = 2; if (this.noticed && this.sp.temperament === 'calm') this.noticed = false; } break;
+        case 'follow': {
+          // walk beside the player (left side, a little behind) so the partner never blocks the camera
+          const pl = g.player; const b = pl.bodyYaw ?? pl.yaw + Math.PI;
+          const fx = Math.sin(b), fz = Math.cos(b), lx = Math.cos(b), lz = -Math.sin(b);
+          const sx = P.x + lx * 1.9 - fx * 0.7, sz = P.z + lz * 1.9 - fz * 0.7;
+          const sdx = sx - this.pos.x, sdz = sz - this.pos.z, sd = Math.hypot(sdx, sdz);
+          if (dist > 22) { this.teleportNear(P); }
+          this.following = sd > 0.45;
+          if (this.following) { this.targetHeading = Math.atan2(sdx, sdz); targetSpeed = Math.min(8.6, sd * 2.4 + (sd > 3 ? 1.5 : 0)); }
+          else { this.targetHeading = b; targetSpeed = 0; }
+          break;
+        }
+        case 'hold': break;
+      }
+    }
+    if (this.burrowT > 0) { this.burrowT -= dt; if (this.burrowT < 1.1 && this.burrowT + dt >= 1.1) { const a = this.heading; const nx = this.pos.x + Math.sin(a) * 10, nz = this.pos.z + Math.cos(a) * 10; const gy = w.groundAt(nx, nz); if (w.get(Math.floor(nx), gy + 1, Math.floor(nz)) !== B.WATER) { this.pos.x = nx; this.pos.z = nz; this.pos.y = gy + 1; } g.vfx?.burst('dirt', this.pos, 14); } }
+    // steering
+    this.heading += angleDiff(this.heading, this.targetHeading) * Math.min(1, dt * (this.state === 'flee' ? 6 : 3.5));
+    this.speed = damp(this.speed, targetSpeed, 6, dt);
+    this.move(dt);
+    this.root.rotation.y = this.heading;
+    // never let a creature fill the screen when the third-person camera passes through it
+    if (g.state !== 'battle') { const cam = g.camera.position; const cd = Math.hypot(cam.x - this.pos.x, cam.y - (this.pos.y + this.height * 0.5), cam.z - this.pos.z); this.mesh.visible = cd > Math.max(0.9, this.radius + 0.55); } else this.mesh.visible = true;
+    this.animate(dt, toPlayer, dist);
+  }
+  teleportNear(P) { const a = rand(0, Math.PI * 2); const x = P.x + Math.sin(a) * 2.5, z = P.z + Math.cos(a) * 2.5; this.pos.set(x, this.g.world.floorBelow(x, P.y + 2, z, 8) || P.y, z); if (this.flying) this.pos.y += this.sp.hover; this.g.vfx?.burst('sparkle', this.pos, 10); }
+  updateAwareness(dt, dist, toPlayer) {
+    const pl = this.g.player; let range = this.sp.temperament === 'shy' ? 12 : 9.5;
+    if (pl.crouch) range *= 0.45; else if (pl.sprinting) range *= 1.5;
+    if (this.g.sky.isNight) range *= 0.8; if (this.calm > 0) range *= 0.3;
+    const facing = Math.cos(angleDiff(this.heading, toPlayer));
+    if (dist < range && (facing > -0.15 || dist < 3.2)) this.awareness += dt * (1.15 * (1 - dist / range) + 0.3) * (pl.crouch ? 0.55 : 1);
+    else this.awareness -= dt * 0.35;
+    this.awareness = clamp(this.awareness, 0, 1);
+    if (this.awareness >= 1 && !this.noticed) this.notice();
+    if (this.noticed && dist > range * 2.4 && this.state !== 'flee') { this.noticed = false; this.awareness = 0.4; }
+  }
+  move(dt) {
+    const w = this.g.world, sp = this.speed; const p = this.pos;
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
+    if (this.flying) {
+      let nx = p.x + fx * sp * dt, nz = p.z + fz * sp * dt;
+      const gy = w.groundAt(nx, nz) + 1; const hover = this.sp.hover + Math.sin(this.t * 0.9) * 0.35;
+      const minY = Math.max(gy, SEA + 1) + hover;
+      if (w.isSolid(Math.floor(nx), Math.floor(p.y), Math.floor(nz))) { this.targetHeading += 2; nx = p.x; nz = p.z; }
+      p.x = nx; p.z = nz; p.y = damp(p.y, minY, 1.8, dt);
+    } else if (this.swimmer) {
+      const nx = p.x + fx * sp * dt, nz = p.z + fz * sp * dt;
+      if (w.get(Math.floor(nx), SEA, Math.floor(nz)) === B.WATER && w.get(Math.floor(nx + fx), SEA, Math.floor(nz + fz)) === B.WATER) { p.x = nx; p.z = nz; }
+      else { this.targetHeading = this.heading + Math.PI * rand(0.6, 1.4); this.speed *= 0.3; }
+      p.y = damp(p.y, SEA + 0.72 + Math.sin(this.t * 1.3) * 0.08, 3, dt);
+    } else {
+      let nx = p.x + fx * sp * dt, nz = p.z + fz * sp * dt;
+      const fl = w.floorBelow(nx, p.y + 1.15, nz, 5);
+      let blocked = fl < 0 || fl - p.y > 1.05;
+      const wat = w.get(Math.floor(nx), Math.floor(p.y + 0.3), Math.floor(nz)) === B.WATER || (fl >= 0 && w.get(Math.floor(nx), fl, Math.floor(nz)) === B.WATER);
+      if (wat && !this.amphib && this.state !== 'follow') blocked = true;
+      if (Math.abs(sp) > 0.01 && blocked) {
+        if (this.state !== 'follow' && !(this.turnCd > 0)) { this.targetHeading = this.heading + rand(1.4, 2.6) * (Math.random() < 0.5 ? -1 : 1); this.turnCd = 0.8; }
+        if (this.state === 'follow' && this.following && this.distToPlayer > 6) { this.stuckT = (this.stuckT || 0) + dt; if (this.stuckT > 1.5) { this.stuckT = 0; this.teleportNear(this.g.player.pos); } }
+        this.speed *= 0.5; nx = p.x; nz = p.z;
+      }
+      if (this.turnCd > 0) this.turnCd -= dt;
+      p.x = nx; p.z = nz;
+      const floor = w.floorBelow(p.x, p.y + 1.15, p.z, 30);
+      const inWater = w.get(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z)) === B.WATER;
+      if (inWater && (this.amphib || this.state === 'follow')) { p.y = damp(p.y, Math.max(floor, SEA + 0.35), 4, dt); this.vy = 0; }
+      else if (floor > p.y) { p.y = Math.min(floor, p.y + dt * 9); this.vy = 0; }
+      else { this.vy -= 28 * dt; p.y += this.vy * dt; if (p.y <= floor) { p.y = floor; this.vy = 0; } }
+      if (floor < 0) p.y = Math.max(p.y, 1);
+    }
+    p.x = clamp(p.x, 1, this.g.world.data ? 383 : 383); p.z = clamp(p.z, 1, 383);
+  }
+  animate(dt, toPlayer, dist) {
+    const mv = clamp(Math.abs(this.speed) / Math.max(1, this.sp.speed * 1.5), 0, 1.4); this.moveAmt = damp(this.moveAmt, mv, 8, dt);
+    this.walkPhase += dt * (5 + Math.abs(this.speed) * 2.2) * Math.min(1, this.moveAmt + 0.05);
+    this.blinkT -= dt; if (this.blinkT < 0) { this.blink = 0.14; this.blinkT = rand(2, 6); } if (this.blink > 0) this.blink -= dt;
+    const t = this.t, m = this.moveAmt;
+    const look = this.wild ? (this.noticed || this.state === 'stare') && dist < 20 : dist < 8;
+    const ly = look ? clamp(angleDiff(this.heading, toPlayer), -0.9, 0.9) : Math.sin(t * 0.4) * 0.35 * (1 - m);
+    this.lookYaw = damp(this.lookYaw, ly, 5, dt);
+    let bodyY = 0, bodyRX = 0;
+    if (this.sp.hop) bodyY = Math.abs(Math.sin(this.walkPhase)) * 0.28 * m;
+    if (this.burrowT > 0) { const k = this.burrowT > 1.1 ? (2.2 - this.burrowT) / 1.1 : this.burrowT / 1.1; bodyY = -k * this.height * 1.2; }
+    if (this.happyT > 0) bodyY += Math.abs(Math.sin(t * 9)) * 0.2;
+    if (this.alertT > 1.1) bodyY += (this.alertT - 1.1) * 1.2;
+    this.body.position.y = bodyY / this.size; this.body.rotation.x = bodyRX;
+    for (const name in this.parts) {
+      const h = this.parts[name]; const a = h.userData.anim; if (!a) continue;
+      switch (a.type) {
+        case 'leg': h.rotation.x = Math.sin(this.walkPhase + (a.phase || 0)) * (a.amp || 0.6) * m; break;
+        case 'wing': h.rotation.z = a.side * (Math.sin(t * a.speed + (a.phase || 0)) * a.amp + 0.12); break;
+        case 'tail': h.rotation.y = Math.sin(t * a.speed) * a.amp * (0.45 + m); break;
+        case 'tailV': h.rotation.x = Math.sin(t * a.speed) * a.amp * (0.5 + m); break;
+        case 'spin': h.rotation.y += dt * a.speed; break;
+        case 'orbit': h.rotation.y = t * a.speed + a.phase; h.position.y = h.userData.base.y + Math.sin(t * 1.3 + a.phase) * 0.08; break;
+        case 'ear': h.rotation.z = Math.sin(t * 2.1 + h.position.x * 9) * a.amp * 0.5; h.rotation.x = Math.sin(t * 1.4) * a.amp * 0.3 + m * 0.2; break;
+        case 'blink': h.scale.y = this.blink > 0 ? 0.12 : 1; break;
+        case 'head': h.rotation.y = this.lookYaw; h.rotation.x = look ? -0.1 : Math.sin(t * 0.7) * 0.06 + (this.state === 'idle' && Math.sin(t * 0.23) > 0.85 ? 0.35 : 0); break;
+        case 'breathe': h.scale.set(1 + Math.sin(t * 2.2) * 0.015, 1 + Math.sin(t * 2.2) * 0.025, 1); break;
+        case 'hover': h.position.y = h.userData.base.y + Math.sin(t * 2.2) * 0.08 / this.size; h.rotation.z = Math.sin(t * 1.1) * 0.06; h.rotation.x = m * 0.18; break;
+        case 'swim': h.rotation.z = Math.sin(t * 1.2) * 0.08; h.rotation.x = Math.sin(t * 0.9) * 0.05; break;
+        case 'wobble': h.rotation.z = Math.sin(t * 5) * 0.07 * (0.25 + m); h.rotation.x = Math.cos(t * 4) * 0.04 * (0.25 + m); break;
+        case 'sway': h.rotation.z = Math.sin(t * 1.7) * 0.1; break;
+        case 'dangle': h.rotation.x = Math.sin(t * 5 + a.phase) * 0.35; break;
+        case 'fin': h.rotation.z = a.side * Math.sin(t * 3) * 0.4; break;
+        case 'lid': h.rotation.x = -Math.max(0, Math.sin(t * 1.4)) * 0.45 - (this.alertT > 0 ? 0.5 : 0); break;
+      }
+    }
+    const fu = this.mat.userData.u; if (fu.uFlash.value > 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
+  }
+}

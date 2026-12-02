@@ -1,0 +1,94 @@
+// Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
+// Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
+import { input } from './input.js';
+import { itemIcon } from './textures.js';
+
+const LOOK = 2.4; // touch pixels → mouse-pixel equivalents
+const R = 54; // stick radius in px
+const ICON = {
+  jump: '<svg viewBox="0 0 24 24"><path d="M12 4l8 9h-5v7H9v-7H4z"/></svg>',
+  mine: '<svg viewBox="0 0 24 24"><path d="M14.5 3.5c3 .3 5.6 2 7 4.6-2.2-1.4-4.6-2-7-1.8zM13 5.4l5.6 5.6-1.4 1.4-1.3-1.3-9.7 9.7a1.5 1.5 0 0 1-2.1-2.1l9.7-9.7-1.3-1.3z"/></svg>',
+  sneak: '<svg viewBox="0 0 24 24"><path d="M7 14c1.7 0 3 1.6 3 3.5S8.7 21 7 21s-3-1.6-3-3.5S5.3 14 7 14zm10-11c1.7 0 3 1.6 3 3.5S18.7 10 17 10s-3-1.6-3-3.5S15.3 3 17 3zM5.5 9.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm10 2.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg>',
+  bag: '<svg viewBox="0 0 24 24"><path d="M9 6V5a3 3 0 0 1 6 0v1h3.5l1.5 14H4L5.5 6zm2 0h2V5a1 1 0 0 0-2 0z"/></svg>',
+  book: '<svg viewBox="0 0 24 24"><path d="M5 3h11a3 3 0 0 1 3 3v15H7a2 2 0 0 1-2-2zm2 14v2h10v-2z"/></svg>',
+  map: '<svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6 0v12l6 2V7z"/></svg>',
+  cam: '<svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>',
+  orb: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-7 8a7 7 0 0 0 14 0zm7-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',
+};
+
+export class Touch {
+  constructor(g) {
+    this.g = g; this.on = false; this.joyId = null; this.lookId = null; this.origin = [0, 0]; this.last = [0, 0]; this.actMode = 'throw'; this.heldKey = undefined;
+    this.build();
+  }
+  build() {
+    const el = document.createElement('div'); el.id = 'touch'; el.className = 'hidden';
+    el.innerHTML = `<div id="t-zone"></div>
+      <div id="t-joy"><div class="base"></div><div class="knob"></div></div>
+      <div id="t-joyhint"><span>MOVE</span></div>
+      <div id="t-right">
+        <button class="tb big" id="t-act"><img alt=""><span class="lb">Throw</span></button>
+        <button class="tb" id="t-mine">${ICON.mine}<span class="lb">Mine</span></button>
+        <button class="tb" id="t-jump">${ICON.jump}<span class="lb">Jump</span></button>
+        <button class="tb sm" id="t-sneak">${ICON.sneak}<span class="lb">Sneak</span></button>
+      </div>
+      <div id="t-top">
+        <button class="tt" data-k="Tab" aria-label="Bag">${ICON.bag}</button><button class="tt" data-k="KeyJ" aria-label="Journal">${ICON.book}</button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}</button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}</button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}</button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}</button>
+      </div>`;
+    document.body.appendChild(el); this.el = el;
+    this.zone = el.querySelector('#t-zone'); this.joy = el.querySelector('#t-joy'); this.knob = this.joy.querySelector('.knob');
+    const zone = this.zone;
+    zone.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return; e.preventDefault(); this.g.audio.init();
+      if (e.clientX < innerWidth * 0.42 && this.joyId === null) { this.joyId = e.pointerId; this.origin = [e.clientX, e.clientY]; this.joy.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = 'translate(-50%, -50%)'; this.joy.classList.add('on'); this.el.classList.add('moving'); }
+      else if (this.lookId === null) { this.lookId = e.pointerId; this.last = [e.clientX, e.clientY]; }
+      else return;
+      try { zone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    });
+    zone.addEventListener('pointermove', (e) => {
+      if (e.pointerId === this.joyId) {
+        const dx = e.clientX - this.origin[0], dy = e.clientY - this.origin[1]; const m = Math.hypot(dx, dy); const k = m > R ? R / m : 1;
+        input.joyX = (dx * k) / R; input.joyY = (-dy * k) / R; input.joySprint = m > R * 1.32 && -dy > Math.abs(dx) * 0.5;
+        this.knob.style.transform = `translate(calc(-50% + ${dx * k}px), calc(-50% + ${dy * k}px))`; this.joy.classList.toggle('sprint', input.joySprint);
+      } else if (e.pointerId === this.lookId) { this.look(e); }
+    });
+    const end = (e) => {
+      if (e.pointerId === this.joyId) { this.joyId = null; input.joyX = input.joyY = 0; input.joySprint = false; this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); }
+      if (e.pointerId === this.lookId) this.lookId = null;
+    };
+    zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end); zone.addEventListener('lostpointercapture', end);
+    // buttons
+    const hold = (btn, down, up, dragLook) => {
+      let id = null;
+      btn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (id !== null) return; id = e.pointerId; this.last = [e.clientX, e.clientY]; try { btn.setPointerCapture(id); } catch (err) { /* ignore */ } btn.classList.add('on'); this.g.audio.init(); down && down(); });
+      btn.addEventListener('pointermove', (e) => { if (e.pointerId === id && dragLook) this.look(e); });
+      const rel = (e) => { if (e.pointerId !== id) return; id = null; btn.classList.remove('on'); up && up(); };
+      btn.addEventListener('pointerup', rel); btn.addEventListener('pointercancel', rel); btn.addEventListener('lostpointercapture', rel);
+      btn.addEventListener('contextmenu', (e) => e.preventDefault());
+    };
+    const $ = (s) => el.querySelector(s);
+    hold($('#t-jump'), () => { input.keys.add('Space'); input.pressed.add('Space'); }, () => input.keys.delete('Space'));
+    hold($('#t-mine'), () => { input.mineHold = true; }, () => { input.mineHold = false; }, true);
+    hold($('#t-act'), () => { if (this.actMode === 'mine') input.mineHold = true; else input.clicked[2] = true; }, () => { if (this.actMode === 'mine') input.mineHold = false; }, true);
+    hold($('#t-sneak'), () => { if (input.keys.has('KeyC')) input.keys.delete('KeyC'); else input.keys.add('KeyC'); $('#t-sneak').classList.toggle('lit', input.keys.has('KeyC')); });
+    el.querySelectorAll('[data-k]').forEach((b) => hold(b, () => { input.pressed.add(b.dataset.k); this.g.audio.sfx('click'); }));
+  }
+  look(e) { input.dx += (e.clientX - this.last[0]) * LOOK; input.dy += (e.clientY - this.last[1]) * LOOK; this.last = [e.clientX, e.clientY]; }
+  setEnabled(v) { this.on = v; input.touch = v; document.body.classList.toggle('touch', v); this.show(this.visible); }
+  show(v) { this.visible = v; this.el.classList.toggle('hidden', !(v && this.on)); if (!v) this.reset(); }
+  reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
+  // keep the action button's icon/label in step with the selected item
+  update() {
+    if (!this.on || !this.visible) return;
+    const k = this.g.inv.selected(); const n = k ? this.g.inv.count(k) : 0; const key = (k || '') + ':' + (n > 0);
+    if (key === this.heldKey) return; this.heldKey = key;
+    let mode = 'mine', label = 'Mine';
+    if (n > 0 && (k === 'orb' || k === 'prism' || k === 'berry')) { mode = 'throw'; label = k === 'berry' ? 'Toss' : 'Throw'; }
+    else if (n > 0 && (k === 'tonic' || k === 'revive' || k === 'lure')) { mode = 'use'; label = 'Use'; }
+    else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
+    this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');
+    if (k && n > 0) { img.src = itemIcon(k); img.style.display = ''; } else img.style.display = 'none';
+    b.dataset.mode = mode;
+  }
+}

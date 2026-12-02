@@ -1,0 +1,117 @@
+import { SPECIES, SPECIES_BY_ID, monStats, xpToNext, MOVES, TYPES } from './creatures/species.js';
+import { BLOCKS, ITEMS, B, isCrate } from './blocks.js';
+import { itemIcon } from './textures.js';
+import { typeDot, typeTag } from './ui.js';
+import { BIOME_NAMES } from './world.js';
+import { GYMS, GYM_ORDER } from './npcs.js';
+
+const $ = (id) => document.getElementById(id);
+const LOGS = ['b:' + B.OAK_LOG, 'b:' + B.BIRCH_LOG, 'b:' + B.CHERRY_LOG, 'b:' + B.PINE_LOG];
+const FLOWERS = ['b:' + B.FLOWER_RED, 'b:' + B.FLOWER_YELLOW, 'b:' + B.FLOWER_BLUE, 'b:' + B.FLOWER_WHITE, 'b:' + B.FLOWER_PINK, 'b:' + B.POINSETTIA];
+const NEEDLES = ['b:' + B.PINE_LEAVES, 'b:' + B.SNOWY_PINE];
+const RECIPES = [
+  { cat: 'Basics', out: ['b:' + B.PLANKS, 4], need: [[LOGS, 1]], label: 'Planks ×4' },
+  { cat: 'Basics', out: ['stick', 4], need: [['b:' + B.PLANKS, 2]], label: 'Sticks ×4' },
+  { cat: 'Basics', out: ['b:' + B.TORCH, 4], need: [['stick', 1], ['coal', 1]], label: 'Torch ×4' },
+  { cat: 'Tools', out: ['pick_wood', 1], need: [['b:' + B.PLANKS, 3], ['stick', 2]], label: 'Wooden Pickaxe' },
+  { cat: 'Tools', out: ['pick_stone', 1], need: [['b:' + B.COBBLE, 3], ['stick', 2]], label: 'Stone Pickaxe' },
+  { cat: 'Tools', out: ['pick_cobalt', 1], need: [['cobalt', 3], ['stick', 2]], label: 'Cobalt Pickaxe' },
+  { cat: 'Tools', out: ['pick_sun', 1], need: [['sunstone', 3], ['stick', 2]], label: 'Sunstone Pickaxe' },
+  { cat: 'Capture', out: ['orb', 2], need: [['cobalt', 1]], label: 'Capture Orb ×2' },
+  { cat: 'Capture', out: ['orb', 5], need: [['cobalt', 2], ['coal', 1]], label: 'Capture Orb ×5' },
+  { cat: 'Capture', out: ['prism', 1], need: [['cobalt', 2], ['sunstone', 1]], label: 'Prism Orb' },
+  { cat: 'Capture', out: ['prism', 1], need: [['cobalt', 1], ['crystal', 2]], label: 'Prism Orb' },
+  { cat: 'Capture', out: ['lure', 1], need: [['berry', 2], [FLOWERS, 2]], label: 'Sweet Lure' },
+  { cat: 'Care', out: ['tonic', 1], need: [['berry', 3], ['b:' + B.GLASS, 1]], label: 'Glow Tonic' },
+  { cat: 'Care', out: ['revive', 1], need: [['berry', 2], ['crystal', 1]], label: 'Revive Seed' },
+  { cat: 'Building', out: ['b:' + B.GLASS, 2], need: [['b:' + B.SAND, 3]], label: 'Glass ×2' },
+  { cat: 'Building', out: ['b:' + B.BRICKS, 2], need: [['b:' + B.COBBLE, 2], ['b:' + B.CLAY, 1]], label: 'Bricks ×2' },
+  { cat: 'Building', out: ['b:' + B.LANTERN, 2], need: [['sunstone', 1], ['b:' + B.PLANKS, 2]], label: 'Lantern ×2' },
+  { cat: 'Building', out: ['b:' + B.CRYSTAL, 1], need: [['crystal', 3]], label: 'Glow Crystal' },
+  { cat: 'Building', out: ['b:' + B.LIGHTS, 4], need: [[NEEDLES, 4], ['sunstone', 1]], label: 'Festive Lights ×4' },
+  { cat: 'Building', out: ['b:' + B.CANDY_CANE, 2], need: [['b:' + B.SNOW, 2], [FLOWERS, 1]], label: 'Candy Cane ×2' },
+  { cat: 'Building', out: ['b:' + B.STAR, 1], need: [['sunstone', 2]], label: 'Star Block' },
+];
+export class Menus {
+  constructor(g) { this.g = g; this.jsel = null; this.preview = null; }
+  close() { this.g.ui.show('bag', false); this.g.ui.show('journal', false); this.g.ui.show('map-panel', false); this.g.ui.show('dim', false); }
+  pick(g, grp, n) { if (!Array.isArray(grp)) return grp; for (const k of grp) if (this.g.inv.count(k) >= n) return k; return grp[0]; }
+  can(r) { return r.need.every(([k, n]) => this.g.inv.count(this.pick(this.g, k, n)) >= n); }
+  bag(tab) {
+    const g = this.g, inv = g.inv, el = $('bag'); this.tab = tab || this.tab || 'team';
+    const tabs = `<div class="bag-tabs">${[['team', `Team (${g.team.length}/6)`], ['items', 'Items'], ['craft', 'Crafting'], ['badges', `Badges (${g.badges.size}/${g.world.gyms.length})`]].map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    let body = '';
+    if (this.tab === 'team') {
+      const has = (k) => inv.count(k) > 0;
+      const teamHTML = g.team.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); const f = m.hp / st.hp;
+        return `<div class="mon ${i === 0 ? 'lead' : ''}" style="width:auto;pointer-events:auto"><div class="pic"><img src="${g.ui.portraits.get(m.species, m.radiant)}"></div><div class="info"><div class="nm">${m.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${sp.name} ${sp.types.map(typeDot).join('')}<span class="lv">Lv ${m.level}</span></div><div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}"><div style="width:${f * 100}%"></div></div><div style="font-size:11px;color:#9fb0cc;font-weight:800;margin-top:4px">${m.hp <= 0 ? '<span style="color:#ff8a8a">Too tired to battle</span> · ' : ''}HP ${m.hp}/${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}</div><div style="font-size:11px;color:#c8d4ec;font-weight:700;margin-top:2px">${m.moves.map((id) => MOVES[id].name).join(' · ')}</div></div>
+          <div style="display:flex;flex-direction:column;gap:4px">${i > 0 ? `<button class="btn small" data-lead="${i}">Lead</button>` : '<span style="font-size:11px;color:#4ff0d8;font-weight:900;text-align:center">LEAD</span>'}${m.hp > 0 && m.hp < st.hp && (has('berry') || has('tonic')) ? `<button class="btn small" data-heal="${i}">Heal</button>` : ''}${m.hp <= 0 && has('revive') ? `<button class="btn small gold" data-rev="${i}">Revive</button>` : ''}${g.team.length > 1 ? `<button class="btn small" data-store="${i}">Store</button>` : ''}</div></div>`; }).join('');
+      const sanct = g.sanctuary.map((m, i) => `<div class="jcell" data-take="${i}" title="Move to team"><img src="${g.ui.portraits.get(m.species, m.radiant)}"><div>${SPECIES_BY_ID[m.species].name}</div><div style="color:#9fb0cc">Lv ${m.level}</div></div>`).join('');
+      body = `<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:26px"><div><div style="display:flex;flex-direction:column;gap:8px">${teamHTML}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Your lead Voxling follows you and fights first. Press F near a wild Voxling or a Ranger to battle.</div></div>
+        <div><h3 style="margin-top:0">Sanctuary (${g.sanctuary.length})</h3>${sanct ? `<div class="grid">${sanct}</div>` : '<div style="color:#9fb0cc;font-weight:700">Captured Voxlings go here when your team is full. Click one to bring it along.</div>'}</div></div>`;
+    } else if (this.tab === 'items') {
+      const keys = Object.keys(inv.items).filter((k) => inv.count(k) > 0).sort((a, b) => (a.startsWith('b:') - b.startsWith('b:')) || a.localeCompare(b));
+      body = `<h3 style="margin-top:0">Click an item to put it in your hotbar (selected slot 4-9)</h3><div class="items">${keys.map((k) => `<div class="item ${inv.slots.includes(k) ? 'hot' : ''}" data-item="${k}" title="${inv.name(k)}${!k.startsWith('b:') && ITEMS[k] ? ' — ' + ITEMS[k].desc : ''}"><img src="${itemIcon(k)}"><span class="n">${inv.count(k)}</span></div>`).join('')}</div>
+        <div style="margin-top:14px;color:#9fb0cc;font-weight:700;font-size:13px">Hold a pickaxe to mine faster. Right-click with a Glow Tonic, Revive Seed or Sweet Lure to use it.</div>`;
+    } else if (this.tab === 'badges') {
+      const P = g.player.pos; const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
+      const slots = GYM_ORDER.map((t) => { const A = g.world.gyms.find((q) => q.type === t); if (!A) return ''; const Gm = GYMS[t]; const got = g.badges.has(t); const d = Math.round(Math.hypot(A.cx - P.x, A.cz - P.z));
+        return `<div class="bslot ${got ? 'got' : 'no'}"><img src="${itemIcon('badge_' + t)}"><div class="t">${Gm.badge}</div><div class="s">${Gm.gym} · ${Gm.leader}</div><div class="s">${got ? '✓ Earned' : `${d} blocks ${dirName(A.cx - P.x, A.cz - P.z)}`}</div></div>`; }).join('');
+      const A = g.world.grand; const champ = A ? `<div class="bslot ${g.champion ? 'got' : 'no'}" style="grid-column:1/-1;display:flex;align-items:center;gap:14px;text-align:left"><img src="${itemIcon('crown')}" style="width:58px;height:58px"><div><div class="t">${g.champion ? 'Champion of the island!' : 'Grand Arena — Champion Tata'}</div><div class="s">${g.champion ? 'You beat Tata, Jesse and Elea.' : `Earn all ${g.world.gyms.length} badges, then challenge Tata with Jesse and Elea at the Grand Arena (${Math.round(Math.hypot(A.cx - P.x, A.cz - P.z))} blocks ${dirName(A.cx - P.x, A.cz - P.z)}). Jesse and Elea will battle you any time!`}</div></div></div>` : '';
+      body = `<div class="bslots">${slots}${champ}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Gym leaders get stronger with every badge you earn, so you can take the gyms in any order. Gyms show as hexagons on your map (M).</div>`;
+    } else {
+      let cat = '';
+      body = `<div class="rgrid">${RECIPES.map((r, i) => { const head = r.cat !== cat ? `<div class="rcat">${(cat = r.cat).toUpperCase()}</div>` : ''; const ok = this.can(r);
+        return head + `<div class="recipe ${ok ? '' : 'no'}">${r.need.map(([k, n]) => `<img src="${itemIcon(this.pick(g, k, n))}"><span>×${n}</span>`).join('<span class="arrow">+</span>')}<span class="arrow">→</span><img src="${itemIcon(r.out[0])}"><span>${r.label}</span><button class="btn small ${ok ? 'primary' : ''}" data-craft="${i}" ${ok ? '' : 'disabled'}>Craft</button></div>`; }).join('')}</div>
+        <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Punch trees for logs · mine stone for cobblestone · coal and cobalt ore hide in rock faces · sunstone and crystals need a Stone Pickaxe.</div>`;
+    }
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Bag</h2>${tabs}${body}<div class="menu" style="margin-top:18px"><button class="btn primary" id="bag-close">Close (Tab)</button></div>`;
+    el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.bag(b.dataset.tab); });
+    el.querySelectorAll('[data-craft]').forEach((b) => b.onclick = () => { const r = RECIPES[+b.dataset.craft]; if (!this.can(r)) return; r.need.forEach(([k, n]) => inv.take(this.pick(g, k, n), n)); inv.add(r.out[0], r.out[1]); if (!r.out[0].startsWith('b:') && !inv.slots.includes(r.out[0])) { const e = inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); if (e >= 0) inv.slots[e] = r.out[0]; } g.audio.sfx('crate'); g.ui.toast(`Crafted ${r.label}`, 'good', itemIcon(r.out[0])); this.bag(); });
+    el.querySelectorAll('[data-item]').forEach((b) => b.onclick = () => { const k = b.dataset.item; if (inv.slots.includes(k)) return; const i = inv.sel >= 3 ? inv.sel : inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); inv.slots[i >= 3 ? i : 8] = k; g.audio.sfx('click'); this.bag(); });
+    el.querySelectorAll('[data-lead]').forEach((b) => b.onclick = () => { const i = +b.dataset.lead; const [m] = g.team.splice(i, 1); g.team.unshift(m); g.audio.sfx('click'); if (g.companionOut) g.respawnCompanion(); this.bag(); });
+    el.querySelectorAll('[data-store]').forEach((b) => b.onclick = () => { const i = +b.dataset.store; const [m] = g.team.splice(i, 1); g.sanctuary.push(m); g.audio.sfx('click'); if (i === 0 && g.companionOut) g.respawnCompanion(); this.bag(); });
+    el.querySelectorAll('[data-take]').forEach((b) => b.onclick = () => { if (g.team.length >= 6) { g.ui.toast('Team is full (6)', 'fail'); return; } const [m] = g.sanctuary.splice(+b.dataset.take, 1); g.team.push(m); g.audio.sfx('click'); this.bag(); });
+    el.querySelectorAll('[data-heal]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.heal]; const st = monStats(m); const k = inv.count('berry') && m.hp >= st.hp * 0.5 ? 'berry' : inv.count('tonic') ? 'tonic' : 'berry'; if (!inv.take(k)) return; m.hp = k === 'tonic' ? st.hp : Math.min(st.hp, m.hp + Math.ceil(st.hp * 0.5)); g.audio.sfx('heal'); if (g.companion && g.companion.mon === m) g.companion.hp = m.hp; this.bag(); });
+    el.querySelectorAll('[data-rev]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.rev]; if (!inv.take('revive')) return; m.hp = Math.ceil(monStats(m).hp * 0.5); g.audio.sfx('heal'); if (!g.companion && g.companionOut) g.respawnCompanion(); this.bag(); });
+    $('bag-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
+    g.ui.show('bag'); g.ui.show('dim');
+  }
+  journal() {
+    const g = this.g, el = $('journal'), J = g.journal;
+    const sel = this.jsel || [...J.seen][0] || SPECIES[0].id;
+    const sp = SPECIES_BY_ID[sel]; const seen = J.seen.has(sel), caught = J.caught.has(sel);
+    const habitats = [...new Set((g.world.xmas ? sp.xspawn || [] : sp.spawn).map((s) => g.world.biomeName(s[0])))].join(', ') || (sp.xmasOnly ? 'Christmas Isle only' : '—');
+    const timeName = { day: 'Daytime', night: 'Night only', dusk: 'Dusk & night', any: 'Any time' }[sp.time];
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Field Journal <span style="font-size:15px;color:#9fb0cc;font-weight:800;margin-left:10px">Seen ${J.seen.size} · Caught ${J.caught.size} / ${SPECIES.length}</span></h2>
+      <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:24px">
+        <div class="grid">${SPECIES.map((s) => `<div class="jcell ${J.seen.has(s.id) ? '' : 'unseen'} ${s.id === sel ? 'sel' : ''}" data-sp="${s.id}"><span class="num">#${String(s.index).padStart(2, '0')}</span>${J.caught.has(s.id) ? '<span class="caught"></span>' : ''}<img src="${g.ui.portraits.get(s.id)}"><div>${J.seen.has(s.id) ? s.name : '???'}</div></div>`).join('')}</div>
+        <div class="glass" style="padding:18px;text-align:center;background:rgba(255,255,255,0.03)">
+          <img src="${g.ui.portraits.get(sel)}" style="width:190px;height:190px;${seen ? '' : 'filter:brightness(0) opacity(.4)'}">
+          <div style="font-size:26px;font-weight:900">${seen ? sp.name : '???'} <span style="font-size:14px;color:#9fb0cc">#${String(sp.index).padStart(2, '0')}</span></div>
+          <div style="margin:8px 0">${seen ? sp.types.map(typeTag).join(' ') : ''}</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#d0dbf0;font-weight:600;margin:10px 0">${seen ? sp.desc : 'Not yet discovered. Explore new biomes, and try visiting at different times of day.'}</div>
+          ${seen ? `<div style="text-align:left;font-size:12.5px;font-weight:800;color:#9fb0cc;margin-top:12px">Habitat: <span style="color:#eef4ff">${habitats}</span><br>Active: <span style="color:#eef4ff">${timeName}</span><br>Temperament: <span style="color:#eef4ff;text-transform:capitalize">${sp.temperament}</span>${sp.legendary ? '<br><span style="color:#ffd46a">★ Legendary</span>' : ''}</div>` : ''}
+          ${caught ? `<div style="margin-top:12px;text-align:left">${['hp', 'atk', 'def', 'spd'].map((k) => `<div class="statbar"><span>${k.toUpperCase()}</span><div class="t"><div style="width:${Math.min(100, sp.base[k])}%"></div></div><span>${sp.base[k]}</span></div>`).join('')}</div>` : ''}
+          ${seen && !caught ? '<div style="margin-top:12px;color:#ffcf4a;font-weight:800;font-size:13px">Seen but not caught</div>' : ''}
+        </div></div>
+      <div class="menu" style="margin-top:18px"><button class="btn primary" id="j-close">Close (J)</button></div>`;
+    el.querySelectorAll('[data-sp]').forEach((d) => d.onclick = () => { this.jsel = d.dataset.sp; g.audio.sfx('click'); this.journal(); });
+    $('j-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
+    g.ui.show('journal'); g.ui.show('dim');
+  }
+  map() {
+    const g = this.g, el = $('map-panel');
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Island Map</h2><canvas id="bigmap" width="384" height="384"></canvas><div style="margin-top:10px;font-weight:800;color:#9fb0cc;font-size:13px"><span style="color:#fff">▲</span> You · <span style="color:#ff8a3a">●</span> Camp · <span style="color:#ffcf4a">■</span> Supply crate (nearby) · <span style="color:#ff5f6d">◆</span> Ranger · <span style="color:#4ff0d8">⬢</span> Gym · <span style="color:#ffcf4a">⬢</span> Grand Arena${g.world.village ? ' · <span style="color:#ff5f6d">⬢</span> Santa' : ''}${g.world.goblin ? ' · <span style="color:#8fe8ff">⬢</span> Frostnip' : ''}</div><div class="menu" style="margin-top:14px"><button class="btn primary" id="m-close">Close (M)</button></div>`;
+    const c = $('bigmap').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
+    const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
+    for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
+    for (const r of g.rangers.list) { if (r.kind !== 'ranger') continue; c.save(); c.translate(r.pos.x, r.pos.z); c.rotate(Math.PI / 4); c.fillStyle = r.defeated ? '#8a93a6' : '#ff5f6d'; c.strokeStyle = '#000'; c.lineWidth = 1; c.fillRect(-3, -3, 6, 6); c.strokeRect(-3, -3, 6, 6); c.restore(); }
+    for (const A of g.world.arenas) { const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
+      c.save(); c.translate(A.cx, A.cz); c.fillStyle = got ? '#8a93a6' : col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); } c.closePath(); c.fill(); c.stroke();
+      if (A.theme === 'grand') { c.fillStyle = '#000'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText('★', 0, 3.5); } c.restore(); }
+    c.save(); c.translate(P.x, P.z); c.rotate(-g.player.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5); c.lineTo(0, 2); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
+    $('m-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
+    g.ui.show('map-panel'); g.ui.show('dim');
+  }
+}
