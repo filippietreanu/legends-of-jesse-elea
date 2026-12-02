@@ -563,11 +563,14 @@ function update(dt) {
 
 let aq = { t: 0, frames: 0, warm: 0, steps: 0, lastChange: 0, ceil: 1, ceilT: 0 };
 function autoQuality(dt, st) {
-  if (st !== 'play' && st !== 'battle') { aq.warm = 0; aq.t = 0; aq.frames = 0; return; }
+  // tune on the title fly-over too, so quality has settled before the adventure starts
+  if (st !== 'play' && st !== 'battle' && st !== 'title') { aq.warm = 0; aq.t = 0; aq.frames = 0; return; }
   aq.warm += G.rawDt || dt; if (aq.warm < 2) return;
   aq.t += G.rawDt || dt; aq.frames++;
   if (aq.t < 2.5) return;
   const fps = aq.frames / aq.t; aq.t = 0; aq.frames = 0; G.measuredFps = fps;
+  // a hidden or covered window gets throttled by the browser: that is not GPU load, so don't react to it
+  if (document.hidden || fps < 8) return;
   // dynamic resolution: trade a little sharpness for a steady frame rate.
   // A scale that proved too slow becomes a ceiling for a while, so the resolution
   // settles instead of bouncing up and down (each change costs a resize hitch).
