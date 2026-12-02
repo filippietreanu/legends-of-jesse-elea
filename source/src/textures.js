@@ -255,7 +255,49 @@ export function buildAtlas(renderer) {
     const top = t.top || t.all, side = t.side || t.all, bottom = t.bottom || t.all;
     d.layers = [TEX_INDEX[side], TEX_INDEX[side], TEX_INDEX[top], TEX_INDEX[bottom], TEX_INDEX[t.front || side], TEX_INDEX[side]]; // +x -x +y -y +z -z
   }
+  tex.userData.norm = buildNormalAtlas(renderer);
   return tex;
+}
+
+// ---------- normal + gloss maps ----------
+// Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
+// (plus a soft bevel on block edges), A = glossiness for the specular highlight.
+const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05 };
+const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top']);
+function buildNormalAtlas(renderer) {
+  const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
+  const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
+  const h = new Float32Array(S * S);
+  TEX_NAMES.forEach((name, li) => {
+    const src = TEX_DATA[name]; const bevel = !flat.has(name) && !name.startsWith('crack') && name !== 'water';
+    const soft = NATURAL.has(name) ? 0.3 : 1; // ground blocks get a gentler edge so beaches and fields don't look tiled
+    let mean = 0;
+    for (let i = 0; i < S * S; i++) { const l = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255; h[i] = l; mean += l; }
+    mean /= S * S; let v = 0; for (let i = 0; i < S * S; i++) v += (h[i] - mean) ** 2; const sd = Math.sqrt(v / (S * S)) || 1;
+    const k = Math.min(1.6, 0.16 / sd); // even out bumpiness between busy and calm textures
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = y * S + x; let hh = (h[i] - mean) * k;
+      if (bevel) { const e = Math.min(x, y, S - 1 - x, S - 1 - y); hh -= (e === 0 ? 0.42 : e === 1 ? 0.1 : 0) * soft; }
+      h[i] = hh;
+    }
+    let base = GLOSS[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.5 : name.endsWith('_ore') ? 0.14 : name.includes('log') ? 0.05 : 0.06;
+    const ore = name.endsWith('_ore') || name === 'crystal';
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const H = (xx, yy) => h[Math.min(S - 1, Math.max(0, yy)) * S + Math.min(S - 1, Math.max(0, xx))];
+      const dx = (H(x + 1, y) - H(x - 1, y)) * 0.5, dy = (H(x, y + 1) - H(x, y - 1)) * 0.5;
+      const str = 2.4; let nx = -dx * str, ny = dy * str, nz = 1; const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L; nz /= L;
+      const si = (y * S + x) * 4; const r = src[si] / 255, g = src[si + 1] / 255, b = src[si + 2] / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      let gl = base * (0.55 + (mx + mn) * 0.45);
+      if (ore && mx - mn > 0.3 && mx > 0.35) gl = Math.max(gl, 0.75); // metallic flecks glint
+      const di = li * S * S * 4 + ((S - 1 - y) * S + x) * 4;
+      out[di] = Math.round((nx * 0.5 + 0.5) * 255); out[di + 1] = Math.round((ny * 0.5 + 0.5) * 255); out[di + 2] = Math.round((nz * 0.5 + 0.5) * 255); out[di + 3] = Math.round(clamp(gl, 0, 1) * 255);
+    }
+  });
+  const t = new THREE.DataArrayTexture(out, S, S, layers);
+  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.NoColorSpace;
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
 }
 
 // ---------- UI icons ----------

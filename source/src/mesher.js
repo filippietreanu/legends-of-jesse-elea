@@ -12,13 +12,13 @@ export class Geo {
     o.pos = np; o.nor = nn; o.uv = nu; o.tint = nt; o.info = nf; o.index = ni; o.cap = cap; o.icap = icap;
   }
   ensure(nv, nidx) { if (this.n + nv > this.cap || this.ni + nidx > this.icap) this._alloc(Math.max(this.cap * 2, this.n + nv + 16), Math.max(this.icap * 2, this.ni + nidx + 32)); }
-  v(x, y, z, nx, ny, nz, u, vv, r, g, b, ao, sway, emit, layer) {
+  v(x, y, z, nx, ny, nz, u, vv, r, g, b, ao, sway, emit, layer, w = 0) {
     const n = this.n, p = n * 3, q = n * 4;
     this.pos[p] = x; this.pos[p + 1] = y; this.pos[p + 2] = z;
     this.nor[p] = nx; this.nor[p + 1] = ny; this.nor[p + 2] = nz;
     this.uv[n * 2] = u; this.uv[n * 2 + 1] = vv;
     this.tint[q] = r; this.tint[q + 1] = g; this.tint[q + 2] = b; this.tint[q + 3] = ao;
-    this.info[q] = sway; this.info[q + 1] = emit; this.info[q + 2] = layer; this.info[q + 3] = 0;
+    this.info[q] = sway; this.info[q + 1] = emit; this.info[q + 2] = layer; this.info[q + 3] = w;
     this.n++;
   }
   quad(flip) {
@@ -119,7 +119,12 @@ export function meshChunk(world, cx, cz, geos) {
             if (nb === B.WATER || IS_OPAQUE[nb] || nb === B.ICE) continue;
             if (f === 3 && nb !== B.AIR) continue;
             gw.ensure(4, 6);
-            for (let k = 0; k < 4; k++) { const c = F.c[k]; const yy = c[1] === 1 ? top : 0; gw.v(lx + c[0], y + yy, lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[k] * 255, CV[k] * 255, wr, wg, wb, 255, f === 2 && surf ? 255 : (c[1] === 1 && surf ? 255 : 0), 0, 0); }
+            for (let k = 0; k < 4; k++) {
+              const c = F.c[k]; const yy = c[1] === 1 ? top : 0;
+              // shoreline: any non-water block touching this corner of the surface makes foam
+              let sh = 0; if (f === 2 && surf) { const qx = x + c[0], qz = z + c[2]; for (let i = -1; i <= 0 && !sh; i++) for (let j = -1; j <= 0; j++) { const nb2 = get(qx + i, y, qz + j); if (nb2 !== B.WATER && nb2 !== B.AIR && nb2 !== B.ICE) { sh = 255; break; } } }
+              gw.v(lx + c[0], y + yy, lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[k] * 255, CV[k] * 255, wr, wg, wb, 255, f === 2 && surf ? 255 : (c[1] === 1 && surf ? 255 : 0), 0, 0, sh);
+            }
             gw.quad(false);
           }
         }

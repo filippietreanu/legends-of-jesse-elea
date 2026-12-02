@@ -16,11 +16,11 @@ function gradeShader(q) {
     uniforms: {
       tDiffuse: { value: null }, uVig: { value: 0.3 }, uSat: { value: 1.1 }, uContrast: { value: 1.05 }, uWater: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 },
       uTint: { value: new THREE.Color(1, 1, 1) }, uAspect: { value: 1.7 }, uLetter: { value: 0 }, uSunUV: { value: new THREE.Vector2(0.5, 0.5) }, uShaft: { value: 0 },
-      uShaftColor: { value: new THREE.Color(1, 0.85, 0.6) }, uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) }, uSharp: { value: 0.18 },
+      uShaftColor: { value: new THREE.Color(1, 0.85, 0.6) }, uTexel: { value: new THREE.Vector2(1 / 1920, 1 / 1080) }, uSharp: { value: 0.18 }, uFlare: { value: 1 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform sampler2D tDiffuse; uniform float uVig, uSat, uContrast, uWater, uFlash, uTime, uAspect, uLetter, uShaft, uSharp; uniform vec3 uTint, uShaftColor; uniform vec2 uSunUV, uTexel; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float uVig, uSat, uContrast, uWater, uFlash, uTime, uAspect, uLetter, uShaft, uSharp, uFlare; uniform vec3 uTint, uShaftColor; uniform vec2 uSunUV, uTexel; varying vec2 vUv;
       float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
       float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main(){
@@ -40,6 +40,25 @@ function gradeShader(q) {
             st += dlt * jit;
             for (int i = 0; i < SHAFTS; i++) { st += dlt; vec3 sm = texture2D(tDiffuse, clamp(st, 0.001, 0.999)).rgb; ill += max(lum(sm) - 1.35, 0.0) * dec; dec *= 0.94; }
             c += uShaftColor * (ill / float(SHAFTS)) * uShaft * 1.1;
+          }
+        #endif
+        #if FANCY == 1
+          // subtle lens flare when the sun itself is in view and not hidden behind terrain
+          if (uShaft > 0.02 && uFlare > 0.0) {
+            float vis = 0.0;
+            for (int k = 0; k < 5; k++) { vec2 o = vec2(float(k - 2) * 0.006, float(k % 2) * 0.006 - 0.003); vis += step(1.6, lum(texture2D(tDiffuse, clamp(uSunUV + o, 0.002, 0.998)).rgb)); }
+            vis /= 5.0;
+            if (vis > 0.0) {
+              vec2 axis = vec2(0.5) - uSunUV; vec3 fc = vec3(0.0);
+              for (int g = 1; g <= 4; g++) {
+                float t = float(g) * 0.55; vec2 gp = uSunUV + axis * t * 1.45; float r = 0.018 + 0.016 * float((g * 7) % 3);
+                float dd = length((uv - gp) * vec2(uAspect, 1.0));
+                fc += (smoothstep(r, r * 0.55, dd) * 0.1 + smoothstep(r * 1.15, r, dd) * smoothstep(r * 0.8, r, dd) * 0.08) * mix(vec3(1.0, 0.62, 0.32), vec3(0.42, 0.75, 1.0), float(g) / 4.0);
+              }
+              float sy = abs(uv.y - uSunUV.y), sx = abs(uv.x - uSunUV.x) * uAspect;
+              fc += vec3(1.0, 0.86, 0.7) * exp(-sy * 260.0) * exp(-sx * 2.6) * 0.32;
+              c += fc * vis * uShaft * uFlare;
+            }
           }
         #endif
         float L = lum(c);

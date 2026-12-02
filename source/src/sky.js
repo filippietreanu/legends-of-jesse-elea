@@ -159,6 +159,7 @@ export class Sky {
     this.sun.position.copy(_sf).addScaledVector(lz, 180);
     this.sun.target.updateMatrixWorld();
     shared.uSunDir.value.copy(ld); shared.uCloudShadow.value = useMoon ? 0 : 0.55 * sunUp;
+    shared.uSunCol.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * (useMoon ? 0.25 : 1));
     shared.uMist.value = 0.14 + tw * 0.4 + night * 0.22;
     // fog & sky reflection
     const fog = this.scene.fog; fog.color.copy(u.uHorizon.value).lerp(u.uSunset.value, tw * 0.32);

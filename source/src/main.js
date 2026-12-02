@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { World, W, D, H, SEA, BIOME } from './world.js';
 import { buildAtlas, TEX_INDEX, TEX_DATA, itemIcon } from './textures.js';
-import { createTerrainMaterials, setWaterLayer, shared } from './materials.js';
+import { createTerrainMaterials, setWaterLayer, setTerrainDetail, shared } from './materials.js';
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { Player } from './player.js';
@@ -152,10 +152,10 @@ async function createWorld(seed, sv, theme = 'classic') {
 
 // ---------------------------------------------------------------- settings
 const PRESETS = {
-  low: { pr: 0.75, shadows: false, shadowSize: 1024, ext: 40, view: 112 },
-  medium: { pr: 1.0, shadows: true, shadowSize: 1024, ext: 46, view: 144 },
-  high: { pr: 1.25, shadows: true, shadowSize: 2048, ext: 56, view: 176 },
-  ultra: { pr: 2.0, shadows: true, shadowSize: 4096, ext: 72, view: 224 },
+  low: { pr: 0.75, shadows: false, shadowSize: 1024, ext: 40, view: 112, bump: false, soft: 1 },
+  medium: { pr: 1.0, shadows: true, shadowSize: 1024, ext: 46, view: 144, bump: true, soft: 2 },
+  high: { pr: 1.25, shadows: true, shadowSize: 2048, ext: 56, view: 176, bump: true, soft: 2.6 },
+  ultra: { pr: 2.0, shadows: true, shadowSize: 4096, ext: 72, view: 224, bump: true, soft: 3 },
 };
 G.renderScale = 1;
 function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.5, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
@@ -167,6 +167,7 @@ function applySettings(first = false) {
   const ms = pre.shadowSize;
   const sh = G.sky.sun.shadow; if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } }
   const ext = pre.ext; const sc = sh.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
+  sh.radius = pre.soft; setTerrainDetail(G.mats, pre.bump);
   if (!first) G.post.setQuality(s.quality); else G.post.quality = s.quality, G.post.build();
   G.terrain.renderDist = s.viewDist; G.scene.fog.near = s.viewDist * 0.42; G.scene.fog.far = s.viewDist * 0.98;
   G.audio.setVolume('music', s.music); G.audio.setVolume('sfx', s.sfx);
