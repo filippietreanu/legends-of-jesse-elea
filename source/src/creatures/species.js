@@ -584,11 +584,162 @@ export const SPECIES = [
       }
     },
   },
+  // ---------------------------------------------------------------- Lava Kingdom Voxlings
+  {
+    id: 'cinderbat', name: 'Cinderbat', types: ['ember', 'shade'], rarity: 1, base: { hp: 48, atk: 60, def: 42, spd: 74 }, catchRate: 0.6, ability: 'night_veil', lavaOnly: true,
+    moves: [['gloom_pulse', 1], ['cinder_spit', 1], ['quick_dash', 6], ['flame_wheel', 12], ['shadow_bite', 17]], temperament: 'curious', habitat: 'air', size: 0.85, speed: 1.9, hover: 2.4,
+    spawn: [], lspawn: [[BI.AUTUMN, 22], [BI.MOUNTAIN, 14], [BI.MEADOW, 10], [BI.SNOWPEAK, 12]], time: 'any', group: [1, 3],
+    cry: { base: 1300, mod: 9.0, len: 0.14, shape: 'squeak' },
+    desc: 'It roosts in warm volcanic caves and flutters out at dusk. The glowing veins in its wings get brighter when it is excited.',
+    build(m) {
+      const fur = 0x3a3238, mem = 0xd8541a, memL = 0xff9a3a, bone = 0x2a242a;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'hover' } });
+      body.ell(0, 0, 0, 2.8, 2.8, 3.2, fur); body.paint((x, y, z) => (z >= 1 && y < 1 ? 0x4e444e : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 1.5, 2.5], anim: { type: 'head' } });
+      head.ell(0, 2.2, 3.2, 2.4, 2.2, 2.2, fur);
+      eyesFront(m, 'head', head, -2, [3], 0xffd040, 0, 1);
+      const fz = frontZ(head, -1, 1); if (fz !== null) head.set(-1, 1, fz + 1, 0xffffff).set(0, 1, fz + 1, 0xffffff);
+      for (const s of [-1, 1]) {
+        for (const [x, y, z, c] of [[-2, 4, 3, fur], [-2, 5, 3, fur], [-2, 6, 3, fur], [-3, 4, 3, fur], [-3, 5, 3, fur], [-2, 5, 4, mem], [-2, 4, 4, mem]]) head.set(M(x, s), y, z, c, c === mem ? 0.4 : 0);
+        const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 2.5, 0.5, 0], anim: { type: 'wing', side: s, amp: 0.9, speed: 10 } });
+        for (let x = -14; x <= -3; x++) for (let z = -4; z <= 4; z++) {
+          const top = Math.round(4 - Math.abs(x + 9) * 0.25); const scallop = ((((-x) % 4) + 4) % 4) < 2 ? -3 : -4;
+          if (z > top || z < scallop + (x < -12 ? 2 : 0)) continue;
+          const boneLine = x === -6 || x === -10 || x === -13 || z === top;
+          w.set(M(x, s), 0, z, boneLine ? bone : ((x + z * 3 + 40) % 7 === 0 ? memL : mem), boneLine ? 0 : (x + z * 3 + 40) % 7 === 0 ? 0.9 : 0.25);
+        }
+      }
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'footL' : 'footR', { parent: 'body', pivot: [s * 1, -2, -1], anim: { type: 'dangle', phase: s } }); f.set(M(-1, s), -3, -1, bone).set(M(-1, s), -4, -1, bone); }
+    },
+  },
+  {
+    id: 'magmallow', name: 'Magmallow', types: ['ember', 'stone'], rarity: 1, base: { hp: 64, atk: 52, def: 62, spd: 38 }, catchRate: 0.66, ability: 'hot_coals', lavaOnly: true, lavaWalker: true,
+    moves: [['pounce', 1], ['cinder_spit', 1], ['brace', 6], ['rock_roll', 12], ['flame_wheel', 16]], temperament: 'calm', habitat: 'land', size: 0.85, speed: 1.2, hop: true,
+    spawn: [], lspawn: [[BI.MEADOW, 28], [BI.DESERT, 22], [BI.SNOWPEAK, 14], [BI.MOUNTAIN, 10]], time: 'any', group: [1, 3],
+    cry: { base: 380, mod: 2.0, len: 0.3, shape: 'pop' },
+    desc: 'A squishy blob that toasts itself on warm rocks until its outside goes golden and crunchy. It smells a bit like a campfire treat.',
+    build(m) {
+      const cream = 0xf4ead8, toast = [0xe0b070, 0xc8904a, 0xa86a30], lava = [0xff6a1a, 0xff9a2a, 0xffc040];
+      const body = m.part('body', { pivot: [0, 4, 0], anim: { type: 'breathe' } });
+      for (let y = 1; y <= 9; y++) { const r = y === 1 || y === 9 ? 3.6 : 4.3; for (let x = -5; x <= 4; x++) for (let z = -5; z <= 4; z++) if ((x + 0.5) ** 2 + (z + 0.5) ** 2 <= r * r) body.set(x, y, z, cream); }
+      body.paint((x, y, z) => { if (!body.surface(x, y, z)) return null; const n = Math.sin(x * 0.9 + z * 0.4) + Math.cos(z * 0.8 - x * 0.3 + y * 0.6); if (y >= 6 && n > 0.2) return toast[Math.floor(hsh(x, y, z, 3) * 3)]; if (y <= 2 && hsh(x, y, z, 5) < 0.45) return [lava[Math.floor(hsh(x, y, z, 6) * 3)], 1]; return null; });
+      // big friendly face: 2x2 eyes with a shine, a smile and rosy cheeks
+      for (const [x, y, c] of [[-3, 5, 0x1e140f], [-2, 5, 0x1e140f], [-3, 6, 0x1e140f], [-2, 6, 0xffffff], [1, 5, 0x1e140f], [2, 5, 0x1e140f], [1, 6, 0xffffff], [2, 6, 0x1e140f],
+        [-1, 3, 0x7a2a1a], [0, 3, 0x7a2a1a], [-2, 4, 0x7a2a1a], [1, 4, 0x7a2a1a], [-4, 4, 0xff9a9a], [3, 4, 0xff9a9a]]) { const z = frontZ(body, x, y); if (z !== null) body.set(x, y, z, c); }
+      for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 1, 0], anim: { type: 'leg', phase: ph, amp: 0.4 } }); l.box(x, 0, -1, x + 1, 0, 1, 0x5a3a24); }
+    },
+  },
+  {
+    id: 'obsidillo', name: 'Obsidillo', types: ['stone', 'shade'], rarity: 2, base: { hp: 60, atk: 58, def: 74, spd: 44 }, catchRate: 0.5, ability: 'crystal_hide', lavaOnly: true, lavaWalker: true,
+    moves: [['pounce', 1], ['shard_volley', 1], ['brace', 7], ['shadow_bite', 12], ['rock_roll', 16]], temperament: 'shy', habitat: 'land', size: 0.9, speed: 1.5,
+    spawn: [], lspawn: [[BI.MOUNTAIN, 24], [BI.SNOWPEAK, 18], [BI.DESERT, 10]], time: 'any', group: [1, 2],
+    cry: { base: 300, mod: 3.0, len: 0.25, shape: 'chirp' },
+    desc: 'Its shell is made of glassy volcanic obsidian. When it is scared it rolls into a shiny black ball and bounces away.',
+    build(m) {
+      const ob = 0x2a2036, obL = 0x4a3a62, skin = 0xb8a0a0, skinD = 0x947a7a;
+      const body = m.part('body', { pivot: [0, 4, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5, -0.5, 3.8, 3.6, 5.4, ob);
+      body.paint((x, y, z) => (y < 3 ? skin : (((z % 3) + 3) % 3 === 0 ? obL : (hsh(x, y, z, 4) < 0.05 ? [0xb07aff, 0.9] : null))));
+      const head = m.part('head', { parent: 'body', pivot: [0, 4, 4.5], anim: { type: 'head' } });
+      head.ell(0, 4, 6.5, 2.0, 1.8, 2.6, skin); head.box(-1, 3, 8, 0, 4, 9, skinD); head.set(-1, 4, 9, 0x2a1a1a).set(0, 4, 9, 0x2a1a1a);
+      head.box(-2, 6, 5, 1, 6, 7, ob);
+      eyesFront(m, 'head', head, -2, [5], 0x1a1018, 0, 0);
+      for (const s of [-1, 1]) { head.set(M(-2, s), 7, 5, skin).set(M(-2, s), 8, 5, skin).set(M(-2, s), 9, 5, skinD); }
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -3, -4, Math.PI], ['legBR', 2, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 2, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.6 } }); l.box(x, 0, z, x, 1, z + 1, skinD); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 3, -5.5], anim: { type: 'tail', amp: 0.35, speed: 5 } }); for (let z = -6; z >= -9; z--) { const y = 3 + Math.floor((-6 - z) * 0.3); t.set(-1, y, z, z % 2 ? ob : obL).set(0, y, z, z % 2 ? ob : obL); }
+    },
+  },
+  {
+    id: 'scorchsnail', name: 'Scorchsnail', types: ['ember', 'tide'], rarity: 2, base: { hp: 66, atk: 50, def: 66, spd: 30 }, catchRate: 0.55, ability: 'mud_bath', lavaOnly: true, lavaWalker: true,
+    moves: [['spout_shot', 1], ['cinder_spit', 1], ['tidal_rest', 8], ['bubble_beam', 13], ['magma_burrow', 17]], temperament: 'calm', habitat: 'land', size: 0.85, speed: 0.7,
+    spawn: [], lspawn: [[BI.BEACH, 24], [BI.RIVER, 16], [BI.MEADOW, 8]], time: 'any', group: [1, 2],
+    cry: { base: 200, mod: 1.0, len: 0.5, shape: 'hum' },
+    desc: 'It carries a tiny volcano on its back and lounges in hot springs all day. Now and then its shell puffs out a smoke ring.',
+    build(m) {
+      const skin = 0x6a9a9a, skinL = 0x9ac8c0, rock = [0x5a4a44, 0x4a3c36, 0x6a5a52], lava = 0xff8a2a;
+      const body = m.part('body', { pivot: [0, 1.5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 1.8, 1, 2.6, 1.8, 6, skin); body.paint((x, y) => (y < 1 ? skinL : null));
+      body.ell(0, 3, 6, 2.2, 2.2, 2, skin);
+      eyesFront(m, 'body', body, -1, [3], 0x1a2020, 0, 0);
+      for (const x of [-1, 0]) { const z = frontZ(body, x, 2); if (z !== null) body.set(x, 2, z, 0x3a5a5a); }
+      for (const s of [-1, 1]) { const a = m.part(s < 0 ? 'antL' : 'antR', { parent: 'body', pivot: [s * 1, 4.5, 6.5], anim: { type: 'ear', amp: 0.3 } }); a.set(M(-1, s), 5, 7, skin).set(M(-1, s), 6, 7, skin).set(M(-2, s), 7, 8, 0x1a2020).set(M(-2, s), 8, 8, 0xffffff, 0.3); }
+      const sh = m.part('shell', { parent: 'body', pivot: [0, 3.5, -1], anim: { type: 'wobble' } });
+      for (let y = 3; y <= 10; y++) { const r = 4.4 - (y - 3) * 0.5; for (let x = -5; x <= 4; x++) for (let z = -6; z <= 3; z++) { const dd = Math.hypot(x + 0.5, z + 1.5); if (dd > r) continue; if (y >= 9 && dd < 1.1) continue; const spiral = Math.abs((((Math.atan2(z + 1.5, x + 0.5) + y * 0.9) % 1.6) + 1.6) % 1.6 - 0.8) < 0.18; const lv = spiral && dd > r - 1; sh.set(x, y, z, lv ? lava : rock[Math.floor(hsh(x, y, z, 2) * 3)], lv ? 0.9 : 0); } }
+      sh.set(-1, 9, -2, 0xffd040, 1).set(0, 9, -2, 0xffc040, 1).set(-1, 9, -1, 0xff9a2a, 1).set(0, 9, -1, 0xffd040, 1);
+    },
+  },
+  {
+    id: 'ignaroc', name: 'Ignaroc', types: ['ember', 'gale'], rarity: 5, base: { hp: 90, atk: 96, def: 78, spd: 92 }, catchRate: 0.07, ability: 'last_stand', lavaOnly: true, lavaWalker: true, needsHero: true,
+    moves: [['inferno_blast', 1], ['hurricane', 1], ['heat_haze', 1], ['solar_lance', 1]], temperament: 'bold', habitat: 'land', size: 1.9, speed: 1.0, legendary: true,
+    spawn: [], lspawn: [[BI.SNOWPEAK, 4], [BI.MOUNTAIN, 1]], time: 'any', group: [1, 1],
+    cry: { base: 330, mod: 1.6, len: 1.1, shape: 'call' },
+    desc: 'A legendary firebird that nests in the volcano\'s crown. It only shows itself to the hero who brought peace to the Lava Kingdom.',
+    build(m) {
+      const red = 0xd8401a, redD = 0xa82a12, gold = 0xffc040, flame = [0xfff2a0, 0xffd040, 0xff9a2a, 0xff5a1a];
+      const body = m.part('body', { pivot: [0, 8, 0], anim: { type: 'breathe' } });
+      body.ell(0, 9, 0, 5.4, 7.2, 5.4, red); body.paint((x, y, z) => (z > 2 && y < 12 ? gold : (hsh(x, y, z, 3) < 0.1 ? redD : null)));
+      const head = m.part('head', { parent: 'body', pivot: [0, 16, 0.5], anim: { type: 'head' } });
+      head.ell(0, 18.5, 1.5, 3.8, 3.6, 3.8, red); head.box(-1, 17, 5, 0, 18, 7, gold); head.set(-1, 17, 7, 0xd89020).set(0, 17, 7, 0xd89020);
+      eyesFront(m, 'head', head, -2, [19, 20], 0xffffff, 0xfff2a0, 0.6, 1);
+      for (const [x, z, h] of [[-1, 0, 6], [0, 0, 6], [-1, -2, 5], [0, -2, 4], [-2, -1, 4], [1, -1, 4], [-1, 2, 3], [0, 2, 3]]) { const y0 = topY(head, x, z) ?? 21; for (let k = 1; k <= h; k++) head.set(x, y0 + k, z - Math.floor(k * 0.4), flame[Math.min(3, Math.floor((k / h) * 4))], 1); }
+      for (const s of [-1, 1]) {
+        const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 5, 13, 0], anim: { type: 'wing', side: s, amp: 0.3, speed: 2.4 } });
+        for (let x = -18; x <= -5; x++) for (let y = 2; y <= 14; y++) { if (y < 2 + (x + 18) * 0.65) continue; const t = (-x - 5) / 13; w.set(M(x, s), y, (x + 18) % 3 === 0 ? -1 : 0, flame[Math.min(3, Math.floor((1 - t) * 3.99))], 0.35 + t * 0.6); }
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 4, -5], anim: { type: 'tail', amp: 0.25, speed: 2 } });
+      for (let k = 0; k < 12; k++) for (const x of [-2, -1, 0, 1]) { if (Math.abs(x + 0.5) > 2.2 - k * 0.12) continue; t.set(x, 4 - Math.floor(k * 0.35), -6 - k, flame[Math.min(3, Math.floor(k / 3))], 0.8); }
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'footL' : 'footR', { parent: 'body', pivot: [s * 2.5, 1, 1], anim: { type: 'leg', phase: s < 0 ? 0 : Math.PI, amp: 0.3 } }); f.box(Math.min(M(-4, s), M(-2, s)), 0, 0, Math.max(M(-4, s), M(-2, s)), 1, 3, gold); }
+    },
+  },
 ];
 
 // ---------------------------------------------------------------- evolutions
 // Each evolved form reuses its base model and adds decorations on top, so the family resemblance stays.
+// where the classic Voxlings live on the Lava Kingdom island (their evolutions inherit a thinner version)
+const LAVA_SPAWNS = {
+  cindermole: [[BI.MEADOW, 30], [BI.DESERT, 30], [BI.MOUNTAIN, 25], [BI.SNOWPEAK, 10]], shardstag: [[BI.MOUNTAIN, 25], [BI.AUTUMN, 10]], hollowisp: [[BI.AUTUMN, 16], [BI.CHERRY, 12], [BI.MEADOW, 8]],
+  propellid: [[BI.MEADOW, 10], [BI.BEACH, 10], [BI.MOUNTAIN, 12]], coilmoth: [[BI.CHERRY, 12], [BI.AUTUMN, 10]], capling: [[BI.CHERRY, 26], [BI.AUTUMN, 10]], prismite: [[BI.CHERRY, 10], [BI.MOUNTAIN, 8]],
+  sparkit: [[BI.MEADOW, 16], [BI.DESERT, 18]], mudsnout: [[BI.RIVER, 16], [BI.BEACH, 14]], thornhog: [[BI.AUTUMN, 14]], splatypus: [[BI.RIVER, 30], [BI.BEACH, 16]], narwhisk: [[BI.OCEAN, 50]],
+  glimmerfly: [[BI.CHERRY, 8]], mossybara: [[BI.CHERRY, 6]],
+};
+SPECIES.forEach((sp) => { if (LAVA_SPAWNS[sp.id]) sp.lspawn = LAVA_SPAWNS[sp.id]; });
 const EVOLUTIONS = [
+  { from: 'cinderbat', id: 'infernabat', name: 'Infernabat', level: 16,
+    moves: [['gloom_pulse', 1], ['cinder_spit', 1], ['quick_dash', 6], ['shadow_bite', 17], ['flame_wheel', 12], ['fade_out', 22], ['nightmare_wave', 26], ['inferno_blast', 30]],
+    desc: 'Flames dance on the tips of its huge wings. A flock of Infernabats over the volcano looks like a firework show.',
+    deco(m) {
+      const H = m.byName.head, flame = [0xfff2a0, 0xffd040, 0xff9a2a];
+      for (const [x, h] of [[-1, 3], [0, 3], [-2, 2], [1, 2]]) { const y = topY(H, x, 3); if (y === null) continue; for (let k = 1; k <= h; k++) H.set(x, y + k, 3, flame[Math.min(2, k - 1)], 1); }
+      for (const s of [-1, 1]) { const w = m.byName[s < 0 ? 'wingL' : 'wingR']; for (const [x, z] of [[-15, 1], [-16, 0], [-15, -1], [-12, -5], [-8, -5], [-4, -5], [-16, 2], [-17, 1]]) w.set(M(x, s), 0, z, flame[(x + z + 30) % 3], 1); }
+      const t = m.part('tailF', { parent: 'body', pivot: [0, 0, -3], anim: { type: 'tail', amp: 0.4, speed: 4 } }); for (let k = 0; k < 4; k++) t.set(-1, -Math.floor(k * 0.5), -4 - k, flame[Math.min(2, k)], 1).set(0, -Math.floor(k * 0.5), -4 - k, flame[Math.min(2, k)], 1);
+    } },
+  { from: 'magmallow', id: 'moltenmound', name: 'Moltenmound', level: 16,
+    moves: [['pounce', 1], ['cinder_spit', 1], ['rock_roll', 12], ['flame_wheel', 16], ['body_slam', 20], ['brace', 6], ['heat_haze', 24], ['inferno_blast', 30]],
+    desc: 'It has toasted for so long that a little volcano grew on its head. Lava bubbles out of the top whenever it laughs.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xf4ead8 ? 0xe8d4b0 : c === 0xe0b070 ? 0x8a5a30 : c === 0xc8904a ? 0x6a4224 : c === 0xa86a30 ? 0x4a2c18 : null), ['body']);
+      const B = m.byName.body;
+      for (const [x, z, len] of [[-4, 0, 4], [3, -1, 3], [0, 3, 5], [-2, -4, 4], [2, 2, 3]]) { const y = topY(B, x, z); if (y === null) continue; for (let k = 0; k < len; k++) { let zz = z; while (zz < 6 && B.has(x, y - k, zz + 1)) zz++; B.set(x, y - k, zz, [0xff6a1a, 0xff9a2a, 0xffc040][k % 3], 1); } }
+      for (let y = 10; y <= 12; y++) { const r = 3.2 - (y - 10) * 0.9; for (let x = -4; x <= 3; x++) for (let z = -4; z <= 3; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d > r) continue; const hot = d < r - 1.2 && y === 12; B.set(x, y, z, hot ? 0xffc040 : 0x4a2c18, hot ? 1 : 0); } }
+      B.set(-1, 13, -1, 0xffd040, 1).set(0, 13, 0, 0xff9a2a, 1);
+    } },
+  { from: 'obsidillo', id: 'basaltitan', name: 'Basaltitan', level: 18,
+    moves: [['pounce', 1], ['shard_volley', 1], ['shadow_bite', 12], ['rock_roll', 16], ['stone_wall', 20], ['brace', 7], ['quake', 26], ['nightmare_wave', 32]],
+    desc: 'Tall basalt columns have grown along its back. It can stand still for days, and travellers mistake it for a rocky hill.',
+    deco(m) {
+      recolor(m, (c, g) => (c === 0x2a2036 ? 0x3a3a44 : c === 0x4a3a62 ? 0x50505c : g > 0 && c === 0xb07aff ? [0xff8a2a, 0.9] : null), ['body', 'tail']);
+      const B = m.byName.body; const col = [0x4a4a54, 0x5a5a66, 0x6a6a74];
+      for (let z = -5; z <= 3; z += 2) for (const x of [-2, 0]) { const y = topY(B, x, z); if (y === null) continue; const h = 2 + Math.floor(hsh(x, 0, z, 7) * 3); for (let k = 1; k <= h; k++) { B.set(x, y + k, z, col[(k + x + z + 20) % 3]); B.set(x + 1, y + k, z, col[(k + x + z + 21) % 3]); } B.set(x, y + 1, z + 1, 0xff7a2a, 0.9); }
+      for (const [n, x] of [['legFL', -3], ['legFR', 2]]) m.byName[n].set(x, 0, 4, 0xe8e0d0).set(x, 0, 5, 0xe8e0d0);
+    } },
+  { from: 'scorchsnail', id: 'geyserell', name: 'Geyserell', level: 18,
+    moves: [['spout_shot', 1], ['cinder_spit', 1], ['bubble_beam', 13], ['magma_burrow', 17], ['mist_veil', 21], ['tidal_rest', 8], ['hydro_cannon', 28]],
+    desc: 'A steaming geyser shoots out of its shell every hour, right on time. Other Voxlings gather round for a warm shower.',
+    deco(m) {
+      const S = m.byName.shell; recolor(m, (c) => (c === 0xff8a2a ? [0x7ff6ff, 0.8] : c === 0xffd040 || c === 0xffc040 || c === 0xff9a2a ? [0xd8fbff, 1] : null), ['shell']);
+      for (let y = 10; y <= 15; y++) { S.set(-1, y, -2, 0xd8fbff, 0.9).set(0, y, -1, 0x9ff4ff, 0.8); if (y > 12) { S.set(-2, y, -2, 0xc8f4ff, 0.7).set(1, y, -1, 0xc8f4ff, 0.7); } }
+      for (let x = -5; x <= 4; x++) for (let z = -6; z <= 3; z++) { const d = Math.hypot(x + 0.5, z + 1.5); if (d > 3.6 && d <= 4.6 && hsh(x, 3, z, 9) < 0.7) S.set(x, 3, z, [0x5a9a3a, 0x6aaa45, 0x4a8a30][Math.floor(hsh(x, 3, z, 2) * 3)]); }
+    } },
   { from: 'mossybara', id: 'bloomybara', name: 'Bloomybara', level: 14,
     moves: [['pounce', 1], ['thorn_lash', 1], ['pollen_storm', 15], ['seed_bomb', 18], ['body_slam', 22], ['leafmend', 8], ['petal_dance', 28]],
     desc: 'When a Mossybara is truly happy, its moss bursts into a garden. Butterflies follow it everywhere it naps.',
@@ -776,7 +927,7 @@ function makeEvolution(b, e) {
     id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
     base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
     catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
-    spawn: thin(b.spawn), xspawn: thin(b.xspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
     cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
     desc: e.desc, build(m) { b.build(m); e.deco(m); },
   });

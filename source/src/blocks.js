@@ -15,6 +15,7 @@ export const B = {
   STAINED_RED: 84, STAINED_BLUE: 85, STAINED_GREEN: 86, STAINED_YELLOW: 87, STAINED_PURPLE: 88,
   LAMP_CYAN: 89, LAMP_PINK: 90, LAMP_GREEN: 91, LAMP_GOLD: 92, BOOKSHELF: 93, BOUNCE_PAD: 94, POTION_FLASK: 95, ORB_SHRINE: 96,
   CLOTH_WHITE: 97, CLOTH_RED: 98, CLOTH_ORANGE: 99, CLOTH_YELLOW: 100, CLOTH_GREEN: 101, CLOTH_CYAN: 102, CLOTH_BLUE: 103, CLOTH_PURPLE: 104, CLOTH_PINK: 105, CLOTH_BLACK: 106,
+  LAVA: 107, OBSIDIAN: 108, ASH: 109, MAGMA_ROCK: 110, MAGMA_BRICK: 111, FIRE_FLOWER: 112, CHARRED_LOG: 113, EMBER_LEAVES: 114,
 };
 
 const defs = [];
@@ -117,6 +118,15 @@ def(B.POTION_FLASK, plant('Lost Potion', 'potion_flask', { sway: 0, emissive: 0.
 def(B.ORB_SHRINE, { name: 'Supply Shrine', tex: { top: 'shrine_top', side: 'shrine', bottom: 'stone_bricks' }, emissive: 0.5, hardness: -1, placeable: false, sound: 'glass' });
 export const CLOTH = { white: [B.CLOTH_WHITE, 0xf2f2ee], red: [B.CLOTH_RED, 0xd83a3a], orange: [B.CLOTH_ORANGE, 0xf08a2a], yellow: [B.CLOTH_YELLOW, 0xf6d23a], green: [B.CLOTH_GREEN, 0x5ab84a], cyan: [B.CLOTH_CYAN, 0x3ac8d0], blue: [B.CLOTH_BLUE, 0x3a5ad8], purple: [B.CLOTH_PURPLE, 0x8a4ad0], pink: [B.CLOTH_PINK, 0xf08ab8], black: [B.CLOTH_BLACK, 0x2a2a32] };
 for (const [c, [id]] of Object.entries(CLOTH)) def(id, { name: c[0].toUpperCase() + c.slice(1) + ' Cloth', tex: { all: 'cloth_' + c }, hardness: 0.4, sound: 'snow' });
+// ---- Lava Kingdom (lava is solid but far too hot to stand on: you bounce right off)
+def(B.LAVA, { name: 'Lava', tex: { all: 'lava' }, opaque: false, emissive: 0.75, hardness: -1, placeable: false, ao: false, liquidTop: 0.14, hot: true });
+def(B.OBSIDIAN, { name: 'Obsidian', tex: { all: 'obsidian' }, hardness: 2.6, sound: 'glass', needTier: 3 });
+def(B.ASH, { name: 'Ash', tex: { all: 'ash' }, hardness: 0.4, sound: 'sand' });
+def(B.MAGMA_ROCK, { name: 'Magma Rock', tex: { all: 'magma_rock' }, emissive: 0.6, hardness: 1.6 });
+def(B.MAGMA_BRICK, { name: 'Magma Bricks', tex: { all: 'magma_brick' }, emissive: 0.4, hardness: 1.8 });
+def(B.FIRE_FLOWER, plant('Fire Lily', 'fire_flower', { drop: 'self', emissive: 0.85, sway: 0.5 }));
+def(B.CHARRED_LOG, { name: 'Charred Log', tex: { top: 'charred_log_top', side: 'charred_log', bottom: 'charred_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.EMBER_LEAVES, { name: 'Ember Leaves', opaque: false, cutout: true, tex: { all: 'ember_leaves' }, emissive: 0.5, hardness: 0.2, sound: 'leaves', sway: 0.3, drop: 'leafdrop' });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -134,9 +144,9 @@ for (const d of defs) {
   IS_AO[d.id] = d.kind === 'cube' && d.ao ? 1 : 0;
   IS_CROSS[d.id] = d.kind === 'cross' ? 1 : 0;
 }
-export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE;
+export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES;
 export const isCrate = (b) => b === B.CRATE || b === B.GIFT;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG;
 // Items that are not blocks
 export const ITEMS = {
   orb: { name: 'Capture Orb', desc: 'Throw at a wild Voxling to capture it.' },
@@ -170,6 +180,7 @@ export const ITEMS = {
   team_tonic: { name: 'Team Tonic', desc: 'Fully heals your whole team at once.' },
   star_snack: { name: 'Star Snack', desc: 'A sparkly treat. Raises a Voxling by one level!' },
   evo_crystal: { name: 'Evolution Crystal', desc: 'Lets a Voxling evolve right now, if it is able to evolve.' },
+  hero_medal: { name: 'Hero Medal', desc: 'Proof that you beat Lord Magmaw and his Ember Knights. Hero of the Lava Kingdom!' },
   crown: { name: 'Champion Crown', desc: 'Proof that you beat Tata, Jesse and Elea. The island\'s Champion!' },
 };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);

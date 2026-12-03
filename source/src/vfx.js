@@ -110,6 +110,14 @@ export class VFX {
     const P = g.player.pos, b = g.world.biomeAt(P.x, P.z), night = g.sky.isNight;
     const r = (a) => rand(-a, a);
     const xmas = g.world.xmas;
+    if (g.world.lava) {
+      // drifting ash, and embers rising from any lava nearby
+      for (let k = 0; k < 3; k++) this.soft.add(P.x + r(22), P.y + rand(2, 14), P.z + r(22), rand(0.2, 0.6), -rand(0.4, 0.9), r(0.3), rand(5, 8), rand(0.05, 0.09), 0.42, 0.38, 0.36, 0, 0, 0.6);
+      for (let k = 0; k < 10; k++) {
+        const x = Math.floor(P.x + r(16)), z = Math.floor(P.z + r(16)); const y0 = Math.floor(P.y) + 4;
+        for (let y = y0; y > y0 - 12; y--) { const b = g.world.get(x, y, z); if (b === 0) continue; if (b === 107) { const c = Math.random(); this.glow.add(x + Math.random(), y + 0.9, z + Math.random(), r(0.25), rand(0.8, 2.2), r(0.25), rand(0.8, 1.8), rand(0.05, 0.11), 3, 1.2 + c * 1.2, 0.2, -0.3, 1.2, 0.5); } break; }
+      }
+    }
     if (night && !xmas && (b === BIOME.MEADOW || b === BIOME.FOREST || b === BIOME.CHERRY || b === BIOME.AUTUMN) && Math.random() < 0.7) {
       const x = P.x + r(18), z = P.z + r(18); const y = g.world.groundAt(x, z) + 1 + rand(0.3, 2.5);
       this.glow.add(x, y, z, r(0.3), r(0.15), r(0.3), rand(3, 6), rand(0.1, 0.16), 1.5, 2.4, 0.5, 0, 0.3, 1.2);

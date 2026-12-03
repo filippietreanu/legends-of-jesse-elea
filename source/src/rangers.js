@@ -3,7 +3,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { humanBuilder } from './player.js';
 import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
 import { mulberry32, angleDiff, clamp, rand } from './util.js';
-import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
+import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, LAVA_FOLK, lavaTeam, magmawBuilder, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
 const OUTFITS = [
   { jacket: 0x8a4fd8, jacketD: 0x6a36a8, pants: 0x2e3440, hat: 0x2e3440, hatD: 0x8a4fd8, style: 'beanie', hair: 0x2a1a10, skin: 0xe8b890, scarf: 0xffd24a },
@@ -40,14 +40,14 @@ class NPC {
     if (!d.outfit && g.world.xmas && d.id % 2 === 0) o.style = 'santa';
     this.mat = makeCreatureMaterial();
     const key = d.modelKey || ('ranger' + (d.id % OUTFITS.length) + (o.style === 'santa' ? 's' : ''));
-    const inst = instantiate(key, humanBuilder(o), this.mat);
+    const inst = instantiate(key, d.builder || humanBuilder(o), this.mat);
     this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.scale = 0.93 * (d.scale || 1); this.root.scale.setScalar(this.scale);
     this.pos = this.root.position; this.pos.set(d.x, d.y, d.z); this.home = this.pos.clone();
     this.yaw = d.yaw ?? mulberry32(d.seed)() * Math.PI * 2; this.homeYaw = this.yaw; this.root.rotation.y = this.yaw; this.t = rand(0, 10); this.waveT = 0; this.greeted = false;
     this.refreshTeam();
     g.scene.add(this.root);
   }
-  get height() { return 1.8 * (this.d.scale || 1); }
+  get height() { return (this.d.h || 1.8) * (this.d.scale || 1); }
   get badges() { return this.g.badges ? this.g.badges.size : 0; }
   refreshTeam() {
     const g = this.g, d = this.d, b = this.badges, xmas = g.world.xmas;
@@ -55,6 +55,8 @@ class NPC {
     if (this.kind === 'friend') { this.team = friendTeam(d.key, b); this.reward = Object.assign({}, FRIENDS[d.key].reward); if (b >= 4) this.reward.prism = 1; }
     if (this.kind === 'leader') { this.team = leaderTeam(this.type, b, xmas); this.reward = leaderReward(b); }
     else if (this.kind === 'friend') { /* set above */ }
+    else if (this.kind === 'knight') { this.team = lavaTeam('knight', d.k, b); this.reward = { orb: 5, power_potion: 1, ruby: 1, berry: 2 }; }
+    else if (this.kind === 'magmaw') { this.team = lavaTeam('magmaw', 0, b); this.reward = { prism: 4, evo_crystal: 1, golden_revive: 2, ruby: 3, star_snack: 2, orb: 10, hero_medal: 1 }; }
     else if (this.kind === 'apprentice') { this.team = apprenticeTeam(this.type, b, xmas); this.reward = { orb: 3, berry: 2, cobalt: 1 }; }
     else if (this.kind === 'kid') { this.team = kidTeam(d.who, b, xmas); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 3, tonic: 1 }; }
     else if (this.kind === 'tata') { this.team = championQueue(xmas); this.reward = { prism: 5, tonic: 3, revive: 3, orb: 10, sunstone: 2 }; }
@@ -70,7 +72,8 @@ class NPC {
     return pickLine(k === 'ready' ? 'greet' : k, this.d.seed || this.id);
   }
   // the championship needs every gym badge
-  get locked() { return this.kind === 'tata' && this.badges < this.g.world.gyms.length; }
+  get locked() { if (this.kind === 'magmaw') return this.knightsLeft > 0; return this.kind === 'tata' && this.badges < this.g.world.gyms.length; }
+  get knightsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'knight' && !k.defeated).length : 0; }
   get canBattle() { if (this.kind === 'friend') return this.beatDay !== this.g.dayCount; return this.kind === 'kid' || (!this.defeated && !this.locked); }
   update(dt) {
     const g = this.g, P = g.player.pos; this.t += dt;
@@ -85,8 +88,8 @@ class NPC {
     const p = this.parts; const br = Math.sin(this.t * 2) * 0.02;
     p.torso.position.y = p.torso.userData.base.y + br; p.head.rotation.x = d < 14 ? -0.05 : Math.sin(this.t * 0.5) * 0.08;
     if (this.kind === 'kid' && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
-    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'tata')) {
-      this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line(this.kind === 'tata' && !this.locked && !this.defeated ? 'ready' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
+    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'tata' || this.kind === 'magmaw')) {
+      this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.kind === 'magmaw') && !this.locked && !this.defeated ? 'ready' : this.defeated && this.kind === 'magmaw' ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
     if (this.d.key === 'smelly') { this.stinkT = (this.stinkT || 0) - dt; if (this.stinkT < 0 && cd < 40) { this.stinkT = rand(0.5, 1.1); this.g.vfx.burst('smoke', new THREE.Vector3(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.3, 1.2), this.pos.z + rand(-0.4, 0.4)), 1, { color: [0.55, 0.78, 0.22] }); } }
     if (this.waveT > 0) { this.waveT -= dt; p.armR.rotation.z = 2.6 + Math.sin(this.t * 12) * 0.35; p.armR.rotation.x = 0; }
@@ -141,6 +144,11 @@ export class Rangers {
     }
     const days = this.g.friendDays || {};
     for (const f of w.friends || []) { const F = FRIENDS[f.key]; if (!F) continue; const n = new NPC(this.g, { id: F.id, kind: 'friend', key: f.key, name: F.name, display: F.name, x: f.x, y: f.y, z: f.z, seed: F.id * 13, outfit: F.outfit, scale: F.scale, modelKey: 'friend_' + f.key, lines: F.lines }, false); n.beatDay = days[F.id] ?? -1; this.list.push(n); }
+    const F = w.fortress;
+    if (F) {
+      this.list.push(new NPC(this.g, { id: 600, kind: 'magmaw', name: 'Lord Magmaw', display: 'Lord Magmaw', x: F.leader.x, y: F.leader.y, z: F.leader.z, yaw: F.yaw, seed: 600, builder: magmawBuilder, h: 2.25, scale: 1.4, modelKey: 'magmaw', lines: LAVA_FOLK.magmaw.lines, arena: F }, defeated.has(600)));
+      F.knights.forEach((p, k) => { const K = LAVA_FOLK.knights[k]; this.list.push(new NPC(this.g, { id: 601 + k, kind: 'knight', k, name: K.name, display: `Ember Knight ${K.name}`, x: p.x, y: p.y, z: p.z, yaw: F.yaw + (k < 2 ? Math.PI : 0.4), seed: 601 + k, outfit: K.outfit, scale: 1.02, modelKey: 'knight' + k, lines: LAVA_FOLK.knightLines, arena: F }, defeated.has(601 + k))); });
+    }
     const Gb = w.goblin;
     if (Gb) this.list.push(new NPC(this.g, { id: 410, kind: 'goblin', name: 'Frostnip', display: 'Frostnip the Snow Goblin', x: Gb.goblin.x, y: Gb.goblin.y, z: Gb.goblin.z, yaw: Gb.yaw, seed: 410, outfit: XMAS_FOLK.goblin.outfit, scale: XMAS_FOLK.goblin.scale, modelKey: 'goblin', lines: XMAS_FOLK.goblin.lines }, defeated.has(410)));
   }

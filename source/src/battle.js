@@ -62,8 +62,8 @@ export class Battle {
     const first = this.foeQueue.shift();
     const c = g.spawner.spawnAt(first.species, fp.clone(), { wild: false, level: first.level, radiant: first.radiant }); c.busy = true; c.state = 'hold'; c.rangerMon = true;
     ranger.waveT = 1.5;
-    const big = ranger.kind === 'leader' || ranger.kind === 'tata' || ranger.kind === 'goblin';
-    return this.start(c, { ranger, music: big ? (ranger.kind === 'tata' ? 'champion' : 'gym') : 'battle', firstBy: first.by });
+    const big = ranger.kind === 'leader' || ranger.kind === 'tata' || ranger.kind === 'goblin' || ranger.kind === 'magmaw' || ranger.kind === 'knight';
+    return this.start(c, { ranger, music: big ? (ranger.kind === 'tata' || ranger.kind === 'magmaw' ? 'champion' : 'gym') : 'battle', firstBy: first.by });
   }
   async nextFoe() {
     const g = this.g; const next = this.foeQueue.shift(); const old = this.foe.c;
@@ -111,7 +111,7 @@ export class Battle {
     g.audio.setMode(opts.music || 'battle'); g.audio.sfx('battle'); g.audio.cry(wild.sp, 1);
     this.pickCam(); this.camPos.copy(this.camWant()); this.focus.copy(this.mid()); document.body.classList.add('in-battle');
     this.renderCards();
-    if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
+    if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : this.ranger.kind === 'magmaw' ? 'LORD MAGMAW rises from his throne!' : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
     else await this.log(wild.sp.temperament === 'bold' ? `The legendary ${wild.sp.name} challenges you!` : `A wild ${wild.sp.name} (Lv ${wild.level}) wants to battle!`, 1100);
     this.busy = false; this.showMenu();
   }
@@ -326,7 +326,7 @@ export class Battle {
       g.audio.sfx('faint'); await this.log(this.ranger ? `${f.name} is worn out!` : `The wild ${f.name} is worn out and retreats!`, 300);
       const s0 = f.ent.root.scale.x; await anim(0.6, (k) => { f.ent.root.scale.setScalar(s0 * (1 - k)); f.ent.pos.y -= 0.01; });
       g.vfx.burst('sparkle', f.ent.center(new THREE.Vector3()), 24); f.ent.setVisible(false);
-      const xp = Math.round((16 + f.level * 5.5) * (f.sp.rarity || 1) * (f.radiant ? 1.5 : 1) * (this.ranger ? (['leader', 'tata', 'goblin', 'santa'].includes(this.ranger.kind) ? 1.9 : 1.4) : 1));
+      const xp = Math.round((16 + f.level * 5.5) * (f.sp.rarity || 1) * (f.radiant ? 1.5 : 1) * (this.ranger ? (['leader', 'tata', 'goblin', 'santa', 'magmaw', 'knight'].includes(this.ranger.kind) ? 1.9 : 1.4) : 1));
       await this.log(`${a.name} gained ${xp} XP!`, 900);
       g.gainXP(a.mon, xp); for (const m of g.team) if (m !== a.mon && m.hp > 0) g.gainXP(m, Math.round(xp * 0.3));
       this.ally.level = a.mon.level; this.renderCards();

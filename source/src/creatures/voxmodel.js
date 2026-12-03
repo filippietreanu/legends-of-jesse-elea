@@ -74,19 +74,21 @@ export function meshPart(part, scale) {
   return geo;
 }
 
+// a soft rim highlight so Voxlings and people stand out from the scenery (shared by every creature material)
+export const RIM = { value: 0.45 };
 export function makeCreatureMaterial() {
-  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 } };
+  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uRim: RIM };
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; varying float vGlow;')
+      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; uniform float uRim; varying float vGlow;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nif (uRadiant > 0.5) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = vec3(c.b * 1.05 + c.r * 0.2, c.r * 0.85 + 0.06, c.g * 0.9 + c.b * 0.15); }')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow + uFlashColor * uFlash;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow + uFlashColor * uFlash;\n{ float rim = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * pow(rim, 3.0) * uRim; }');
   };
-  m.customProgramCacheKey = () => 'creature-v1';
+  m.customProgramCacheKey = () => 'creature-v2';
   return m;
 }
 

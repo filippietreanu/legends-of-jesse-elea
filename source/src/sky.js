@@ -12,6 +12,8 @@ const PAL = {
   nightTop: C(0x040817), nightHor: C(0x101a36), nightBot: C(0x03060d),
   duskTop: C(0x34508f), duskHor: C(0xff8c4a), sunsetGlow: C(0xff6a2a),
 };
+// Lava Kingdom: a smoky orange sky that glows red on the horizon at night
+const LAVA = { top: C(0x5a3022), hor: C(0xffa868), bot: C(0x5a2a1a), nightTop: C(0x12060a), nightHor: C(0x4a140a), cloud: new THREE.Color(0.3, 0.24, 0.22) };
 const G = 160, CELL = 10, CLOUD_Y = 150;
 
 export class Sky {
@@ -119,7 +121,7 @@ export class Sky {
     floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, SEA - 16, D / 2); this.scene.add(floor);
   }
   attachOcean(waterMat) { const m = new THREE.Mesh(this.oceanGeo, waterMat); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); }
-  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : 0; this.xmas = t === 'xmas'; }
+  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : 0; this.xmas = t === 'xmas'; this.lava = t === 'lava'; if (this.cloudMat && this.cloudMat.color) this.cloudMat.color.setHex(this.lava ? 0x8a7a76 : 0xffffff); }
   get isNight() { return this.sunDir.y < -0.06; }
   get hour() { return (this.time * 24) % 24; }
   update(dt, focus, camera) {
@@ -134,8 +136,14 @@ export class Sky {
     u.uHorizon.value.copy(PAL.nightHor).lerp(PAL.dayHor, day);
     u.uBottom.value.copy(PAL.nightBot).lerp(PAL.dayBot, day);
     u.uSunset.value.copy(PAL.duskHor).lerp(PAL.sunsetGlow, 1 - smoothstep(-0.05, 0.15, e));
+    if (this.lava) {
+      u.uTop.value.lerp(LAVA.top, 0.82 * day).lerp(LAVA.nightTop, 0.6 * night);
+      u.uHorizon.value.lerp(LAVA.hor, 0.78 * day).lerp(LAVA.nightHor, 0.75 * night);
+      u.uBottom.value.lerp(LAVA.bot, 0.5);
+    }
     u.uTwilight.value = tw * 0.95; u.uNight.value = night; u.uSunVis.value = smoothstep(-0.06, 0.02, e);
     const sunCol = u.uSunColor.value; sunCol.setRGB(1, 0.62 + 0.33 * smoothstep(0, 0.45, e), 0.38 + 0.52 * smoothstep(0.02, 0.5, e));
+    if (this.lava) sunCol.setRGB(1, 0.58 + 0.22 * smoothstep(0, 0.45, e), 0.36 + 0.24 * smoothstep(0.02, 0.5, e));
     // lights
     const sunUp = smoothstep(-0.04, 0.16, e);
     const useMoon = e < -0.04;
@@ -146,6 +154,7 @@ export class Sky {
     this.hemi.groundColor.setRGB(0.32, 0.27, 0.2).lerp(new THREE.Color(0.03, 0.04, 0.07), night);
     this.hemi.color.lerp(new THREE.Color(0.16, 0.2, 0.36), night * 0.85);
     this.hemi.intensity = 1.35 + 0.6 * day;
+    if (this.lava) { this.hemi.groundColor.lerp(new THREE.Color(0.42, 0.16, 0.06), 0.55); this.hemi.color.lerp(new THREE.Color(0.55, 0.3, 0.22), 0.3 + 0.4 * night); }
     // stable shadows: snap the shadow centre to whole shadow-map texels in LIGHT space,
     // so shadow edges stay put instead of crawling while the player walks
     const texel = (this.sun.shadow.camera.right * 2) / this.sun.shadow.mapSize.x;
@@ -160,7 +169,7 @@ export class Sky {
     this.sun.target.updateMatrixWorld();
     shared.uSunDir.value.copy(ld); shared.uCloudShadow.value = useMoon ? 0 : 0.55 * sunUp;
     shared.uSunCol.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * (useMoon ? 0.25 : 1));
-    shared.uMist.value = 0.14 + tw * 0.4 + night * 0.22;
+    shared.uMist.value = 0.14 + tw * 0.4 + night * 0.22 + (this.lava ? 0.18 : 0);
     // fog & sky reflection
     const fog = this.scene.fog; fog.color.copy(u.uHorizon.value).lerp(u.uSunset.value, tw * 0.32);
     shared.uSkyColor.value.copy(fog.color).lerp(u.uTop.value, 0.35);
@@ -169,6 +178,7 @@ export class Sky {
     this.cloudGroup.position.x = this.cloudOrigin.x + this.cloudShift;
     shared.uCloudOffset.value.set(-(this.cloudOrigin.x + this.cloudShift), -this.cloudOrigin.y);
     this.cloudMat.emissive.setRGB(0.25 + 0.2 * day, 0.27 + 0.2 * day, 0.32 + 0.18 * day).lerp(new THREE.Color(0.012, 0.016, 0.035), night).lerp(new THREE.Color(0.55, 0.32, 0.25), tw * 0.5);
+    if (this.lava) this.cloudMat.emissive.lerp(LAVA.cloud, 0.6 * day).lerp(new THREE.Color(0.12, 0.03, 0.02), 0.6 * night);
     this.dome.position.copy(camera.position);
     return { day, night, tw };
   }

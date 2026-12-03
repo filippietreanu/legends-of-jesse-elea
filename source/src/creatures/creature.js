@@ -131,6 +131,7 @@ export class Creature {
       let blocked = fl < 0 || fl - p.y > 1.05;
       const wat = w.get(Math.floor(nx), Math.floor(p.y + 0.3), Math.floor(nz)) === B.WATER || (fl >= 0 && w.get(Math.floor(nx), fl, Math.floor(nz)) === B.WATER);
       if (wat && !this.amphib && this.state !== 'follow') blocked = true;
+      if (!blocked && !this.sp.lavaWalker && fl > 0 && w.get(Math.floor(nx), fl - 1, Math.floor(nz)) === B.LAVA) blocked = true; // nobody but lava Voxlings walks on lava
       if (Math.abs(sp) > 0.01 && blocked) {
         if (this.state !== 'follow' && !(this.turnCd > 0)) { this.targetHeading = this.heading + rand(1.4, 2.6) * (Math.random() < 0.5 ? -1 : 1); this.turnCd = 0.8; }
         if (this.state === 'follow' && this.following && this.distToPlayer > 6) { this.stuckT = (this.stuckT || 0) + dt; if (this.stuckT > 1.5) { this.stuckT = 0; this.teleportNear(this.g.player.pos); } }

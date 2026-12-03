@@ -31,6 +31,7 @@ const SWAY = /* glsl */`
 }
 `;
 const FRAG_PARS = /* glsl */`
+uniform float uTime;
 uniform sampler2DArray uAtlas;
 uniform sampler2DArray uNormAtlas;
 uniform float uBump;
@@ -63,12 +64,18 @@ function patchTerrain(shader, cutout) {
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\n' + FRAG_PARS)
     .replace('#include <map_fragment>', `
-      vec4 texel = texture(uAtlas, vec3(vTUv, vLayer));
+      float lavaK = 0.0;
+      #ifdef LAVA_LAYER
+        lavaK = 1.0 - step(0.5, abs(vLayer - float(LAVA_LAYER)));
+      #endif
+      vec4 texel;
+      if (lavaK > 0.5) { vec2 lu = vWPos.xz * 0.3 + vWPos.y * 0.1 + vec2(uTime * 0.045, uTime * 0.028); texel = textureGrad(uAtlas, vec3(fract(lu), vLayer), dFdx(lu), dFdy(lu)); }
+      else texel = texture(uAtlas, vec3(vTUv, vLayer));
       ${cutout ? 'if (texel.a < 0.5) discard; float tintMask = 1.0; float emitMask = step(0.9, texel.a);' : 'float tintMask = vEmitV > 0.0 ? 0.0 : texel.a; float emitMask = vEmitV > 0.0 ? texel.a : 0.0;'}
       vec3 baseCol = texel.rgb * mix(vec3(1.0), vTint, tintMask);
       diffuseColor.rgb *= baseCol * vAO;
       #if BUMP == 1
-        vec4 nmTex = texture(uNormAtlas, vec3(vTUv, vLayer));
+        vec4 nmTex = lavaK > 0.5 ? vec4(0.5, 0.5, 1.0, 0.45) : texture(uNormAtlas, vec3(vTUv, vLayer));
         float gloss = nmTex.a;
       #else
         float gloss = 0.06;
@@ -95,7 +102,7 @@ function patchTerrain(shader, cutout) {
       material.specularShininess = mix(10.0, 120.0, gloss);
       material.specularStrength = specularStrength;`)
     .replace('#include <emissivemap_fragment>', `
-      totalEmissiveRadiance += baseCol * emitMask * vEmitV * uEmit;
+      totalEmissiveRadiance += baseCol * emitMask * vEmitV * uEmit * (1.0 + lavaK * (0.12 * sin(uTime * 1.7 + vWPos.x * 0.5 + vWPos.z * 0.3) - 0.1));
     `)
     .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       {
@@ -121,7 +128,7 @@ export function createTerrainMaterials(atlas) {
   shared.uNormAtlas.value = atlas.userData.norm || null;
   const opaque = new THREE.MeshPhongMaterial({ specular: 0xffffff, shininess: 40 }); opaque.defines = { BUMP: 1 };
   opaque.onBeforeCompile = (s) => patchTerrain(s, false);
-  opaque.customProgramCacheKey = () => 'terrain-opaque-v2-' + opaque.defines.BUMP;
+  opaque.customProgramCacheKey = () => 'terrain-opaque-v3-' + opaque.defines.BUMP + '-' + (opaque.defines.LAVA_LAYER ?? 'x');
   const cutout = new THREE.MeshPhongMaterial({ side: THREE.DoubleSide, specular: 0xffffff, shininess: 30 }); cutout.defines = { BUMP: 1 };
   cutout.onBeforeCompile = (s) => patchTerrain(s, true);
   cutout.customProgramCacheKey = () => 'terrain-cutout-v2-' + cutout.defines.BUMP;
@@ -193,3 +200,6 @@ export function setWaterLayer(material, layer) {
   const prev = material.onBeforeCompile;
   material.onBeforeCompile = (s, r) => { prev(s, r); s.fragmentShader = s.fragmentShader.split('WATER_LAYER').join(String(layer)); };
 }
+
+// lava flows and glows: tell the opaque terrain shader which atlas layer is lava
+export function setLavaLayer(mats, layer) { mats.opaque.defines.LAVA_LAYER = layer; mats.opaque.needsUpdate = true; }

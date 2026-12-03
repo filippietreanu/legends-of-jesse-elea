@@ -178,7 +178,18 @@ export class Player {
     const hs = Math.hypot(v.x, v.z);
     this.dustT = (this.dustT || 0) - dt;
     if (this.onGround && this.sprinting && hs > 5 && this.dustT < 0) { this.dustT = 0.09; const ub = w.getF(p.x, p.y - 0.5, p.z); const c = this.g.blockColor && this.g.blockColor[ub]; this.g.vfx?.burst('dust', p, 1, { color: c ? [Math.min(1, c.r * 1.3 + 0.2), Math.min(1, c.g * 1.3 + 0.2), Math.min(1, c.b * 1.3 + 0.2)] : null }); }
-    if (this.onGround) { const under = w.getF(p.x, p.y - 0.5, p.z); const bp = BLOCKS[under] && BLOCKS[under].bounce; if (bp) { v.y = bp; this.onGround = false; this.g.audio?.sfx('boing'); this.g.vfx?.burst('sparkle', p, 10); } }
+    if (this.onGround) {
+      const under = w.getF(p.x, p.y - 0.5, p.z); const bd = BLOCKS[under]; const bp = bd && bd.bounce;
+      if (bp) { v.y = bp; this.onGround = false; this.g.audio?.sfx('boing'); this.g.vfx?.burst('sparkle', p, 10); }
+      else if (bd && bd.hot) {
+        // lava is far too hot to stand on: hop back towards the last safe ground
+        const sx = this.safe ? this.safe.x - p.x : -v.x, sz = this.safe ? this.safe.z - p.z : -v.z; const L = Math.hypot(sx, sz) || 1;
+        v.x = (sx / L) * 6.5; v.z = (sz / L) * 6.5; v.y = 9.5; this.onGround = false; this.hotT = 0.5;
+        this.g.vfx?.burst('ember', p, 16, { speed: 1.4 }); this.g.audio?.sfx('ouch');
+        if (!this._hotMsgT || performance.now() - this._hotMsgT > 4000) { this._hotMsgT = performance.now(); this.g.ui?.toast('Ouch! Too hot! Lava is not for walking on.', 'fail'); }
+      } else if (bd && bd.solid) { if (!this.safe) this.safe = { x: p.x, z: p.z }; this.safe.x = p.x; this.safe.z = p.z; }
+    }
+    if (this.hotT > 0) this.hotT -= dt;
     if (this.onGround && !wasGround && this.lastVy < -9) { const ub = w.getF(p.x, p.y - 0.5, p.z); const c = this.g.blockColor && this.g.blockColor[ub]; this.g.vfx?.burst('dust', p, 10, { color: c ? [Math.min(1, c.r * 1.3 + 0.2), Math.min(1, c.g * 1.3 + 0.2), Math.min(1, c.b * 1.3 + 0.2)] : null }); }
     this.lastVy = v.y < 0 && !this.onGround ? v.y : this.onGround ? this.lastVy : 0;
     if (this.onGround && hs > 0.5) { this.stepT -= dt * hs; if (this.stepT < 0) { this.stepT = 1.7; const under = w.getF(p.x, p.y - 0.5, p.z); this.g.audio?.step(BLOCKS[under]?.sound || 'stone'); } }

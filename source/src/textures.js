@@ -273,6 +273,27 @@ gens.shrine = (t) => { brickRows(t, 0x9a9aa2, 0x6a6a72); for (let y = 3; y < 13;
 gens.shrine_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = Math.hypot(x - 7.5, y - 7.5); t.set(x, y, d < 3 ? 0xffffff : d < 5.5 ? 0x7ff6e6 : d < 6.5 ? 0xffc94a : 0x8a8a92); } };
 const CLOTHC = { white: 0xf2f2ee, red: 0xd83a3a, orange: 0xf08a2a, yellow: 0xf6d23a, green: 0x5ab84a, cyan: 0x3ac8d0, blue: 0x3a5ad8, purple: 0x8a4ad0, pink: 0xf08ab8, black: 0x2a2a32 };
 for (const [k, c] of Object.entries(CLOTHC)) gens['cloth_' + k] = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const w = ((x >> 1) + (y >> 1)) % 2; t.set(x, y, shade(c, (w ? 1.05 : 0.93) + (t.rnd() - 0.5) * 0.05)); } };
+// ---------- Lava Kingdom ----------
+gens.lava = (t) => {
+  // tileable swirls: sums of sines with whole-number frequencies wrap seamlessly across the 16px tile
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const a = (x / S) * Math.PI * 2, b = (y / S) * Math.PI * 2;
+    const n = Math.sin(a + Math.sin(b * 2) * 0.9) * 0.5 + Math.sin(b * 2 + Math.sin(a * 3) * 0.7) * 0.35 + Math.sin((a + b) * 3) * 0.15;
+    const k = n * 0.5 + 0.5;
+    t.set(x, y, k > 0.9 ? 0xffe080 : k > 0.72 ? 0xffa82a : k > 0.48 ? 0xf06a14 : k > 0.26 ? 0xc8400e : 0x8a220a);
+  }
+};
+gens.obsidian = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = (x * 5 + y * 3) % 13 < 3; t.set(x, y, shade(v ? 0x3a2a52 : 0x1e1628, 1 + (t.rnd() - 0.5) * 0.12)); } for (let i = 0; i < 6; i++) t.set(t.ri(16), t.ri(16), 0x6a4aa0); };
+gens.ash = (t) => { t.palette([0x9a9694, 0x8e8a88, 0xa6a2a0, 0x86827e]); for (let i = 0; i < 12; i++) t.set(t.ri(16), t.ri(16), t.rnd() < 0.5 ? 0x6e6a68 : 0xc0bcb8); for (let i = 0; i < 2; i++) t.set(t.ri(16), t.ri(16), 0xff8a3a); };
+gens.magma_rock = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0x3a302c, 1 + (t.rnd() - 0.5) * 0.16), 0);
+  for (let k = 0; k < 3; k++) { let x = t.ri(16), y = 0; const dx = t.rnd() < 0.5 ? 1 : -1; while (y < 16) { t.set(((x % 16) + 16) % 16, y, [0xff6a1a, 0xff9a2a, 0xffc040][t.ri(3)], 255); if (t.rnd() < 0.5) x += dx; y++; } }
+};
+gens.magma_brick = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = Math.floor(y / 4), off = row % 2 ? 4 : 0; const m = y % 4 === 3 || (x + off) % 8 === 7; t.set(x, y, m ? (t.rnd() < 0.7 ? 0xff7a1a : 0xffb040) : shade(row % 2 ? 0x4a2a26 : 0x3e2420, 1 + (t.rnd() - 0.5) * 0.12), m ? 255 : 0); } };
+gens.fire_flower = (t) => { t.clear(); stem(t, 8, 8); for (let a = 0; a < 6; a++) { const ang = (a / 6) * Math.PI * 2; for (let r = 1; r <= 3; r++) t.set(Math.round(8 + Math.cos(ang) * r), Math.round(6 + Math.sin(ang) * r * 0.9), r === 3 ? 0xffd040 : 0xff5a1a); } t.set(8, 6, 0xfff2a0); t.set(8, 5, 0xffffff); };
+gens.charred_log = (t) => { logSide(t, 0x2a2422, 0x16120f); for (let i = 0; i < 5; i++) { const x = t.ri(15), y = t.ri(16); t.set(x, y, 0xff7a2a); } };
+gens.charred_log_top = (t) => logTop(t, 0x4a3a32, 0x3a2e28, 0x1a1512);
+gens.ember_leaves = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { if (t.rnd() < 0.06) { t.set(x, y, 0, 0); continue; } const r = t.rnd(); t.set(x, y, r < 0.15 ? 0xffd04a : r < 0.5 ? 0xff7a2a : r < 0.8 ? 0xe0461a : 0xa82a12, r < 0.15 ? 255 : 200); } };
 for (let s = 0; s < 8; s++) {
   gens['crack' + s] = (t) => {
     t.clear(); const r = mulberry32(99);
@@ -322,8 +343,8 @@ export function buildAtlas(renderer) {
 // ---------- normal + gloss maps ----------
 // Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
 // (plus a soft bevel on block edges), A = glossiness for the specular highlight.
-const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9 };
-const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top']);
+const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04 };
+const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
   const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
@@ -444,6 +465,11 @@ export function itemIcon(key) {
     hexPath(22); const gi = g.createRadialGradient(26, 24, 2, 32, 32, 24); gi.addColorStop(0, '#ffffff'); gi.addColorStop(0.35, hex); gi.addColorStop(1, '#' + shade(col, 0.45).toString(16).padStart(6, '0')); g.fillStyle = gi; g.fill();
     g.save(); g.translate(32 - 13, 32 - 13); g.scale(26 / 24, 26 / 24); g.fillStyle = 'rgba(255,255,255,0.95)'; g.shadowColor = 'rgba(0,0,0,0.35)'; g.shadowBlur = 3; g.fill(new Path2D(GLYPH[glyph])); g.restore();
     g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 1.5; hexPath(26); g.stroke();
+  }
+  else if (key === 'hero_medal') {
+    g.fillStyle = '#c8202a'; g.beginPath(); g.moveTo(20, 4); g.lineTo(44, 4); g.lineTo(38, 26); g.lineTo(26, 26); g.closePath(); g.fill(); g.fillStyle = '#ffd24a'; g.fillRect(30, 4, 4, 22);
+    const gr = g.createRadialGradient(28, 36, 2, 32, 42, 20); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#ffb02a'); gr.addColorStop(1, '#b8500e'); g.fillStyle = gr; g.beginPath(); g.arc(32, 42, 18, 0, 6.3); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 10; i++) { const a2 = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4.5 : 10; g.lineTo(32 + Math.cos(a2) * r, 42 + Math.sin(a2) * r); } g.closePath(); g.fill();
   }
   else if (key === 'crown') {
     const gr = g.createLinearGradient(0, 14, 0, 52); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#ffc83a'); gr.addColorStop(1, '#b07a12'); g.fillStyle = gr;

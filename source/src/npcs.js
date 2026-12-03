@@ -128,6 +128,46 @@ export function friendTeam(key, badges) {
   const F = FRIENDS[key]; const L = clamp(6 + Math.round(badges * 2), 5, 44); const n = badges < 2 ? 2 : badges < 5 ? 3 : 4;
   return F.roster.slice(0, n).map((sp, i) => ({ species: sp, level: clamp(L - n + i + 1, 3, 50) }));
 }
+// ---------------------------------------------------------------- Lava Kingdom: Lord Magmaw and his Ember Knights
+export const LAVA_FOLK = {
+  magmaw: { name: 'Lord Magmaw', scale: 1,
+    lines: { greet: 'So, a little hero climbs MY volcano? Ha! First you must defeat my three Ember Knights!', ready: 'You beat my knights?! Then face the molten might of LORD MAGMAW!', win: 'Impossible! My lava has gone all… lukewarm. Fine. You are the true Hero of the Lava Kingdom!', after: "I'm not grumpy, I'm just a bit hot-headed. Come back and visit, hero!" } },
+  knights: [
+    { name: 'Cinder', outfit: { skin: 0xe8b890, hair: 0x2a1a10, style: 'helmet', hat: 0x5a5a66, hatD: 0xff7a2a, jacket: 0x4a4a56, jacketD: 0x33333c, pants: 0x2a2a32, boot: 0x1a1a1e, cape: 0xd8401a, capeD: 0xffa030, belt: 0x2a2a32, pin: 0xffa030, scarf: 0xd8401a, pack: false }, roster: ['cinderbat', 'magmallow'] },
+    { name: 'Flint', outfit: { skin: 0xc8946a, hair: 0x1a1a1a, style: 'helmet', hat: 0x6a6a74, hatD: 0xffc040, jacket: 0x55555f, jacketD: 0x3a3a44, pants: 0x2a2a32, boot: 0x1a1a1e, cape: 0xa82a12, capeD: 0xffc040, belt: 0x2a2a32, pin: 0xffc040, scarf: 0xa82a12, pack: false }, roster: ['obsidillo', 'cindermole'] },
+    { name: 'Blaze', outfit: { skin: 0xf2c8a0, hair: 0x8a3a1a, hairStyle: 'long', style: 'helmet', hat: 0x5a4a5a, hatD: 0xff5a1a, jacket: 0x4a3e4a, jacketD: 0x352a35, pants: 0x2a2a32, boot: 0x1a1a1e, cape: 0xff6a1a, capeD: 0xffd040, belt: 0x2a2a32, pin: 0xffd040, scarf: 0xff6a1a, pack: false }, roster: ['scorchsnail', 'cinderbat', 'magmallow'] },
+  ],
+  knightLines: { greet: 'Halt! None shall reach Lord Magmaw without a battle!', win: 'You battle with real fire! Lord Magmaw will not be pleased.', after: 'Go on then. Lord Magmaw waits on his throne.' },
+};
+export function lavaTeam(kind, i, badges) {
+  const L = clamp(leaderLevel(badges) + (kind === 'magmaw' ? 3 : 0), 8, 52);
+  if (kind === 'magmaw') return [{ species: 'cinderbat', level: L - 2 }, { species: 'scorchsnail', level: L - 1 }, { species: 'obsidillo', level: L }, { species: 'magmallow', level: L + 2 }];
+  return LAVA_FOLK.knights[i].roster.map((sp, k) => ({ species: sp, level: clamp(L - 3 + k, 5, 50) }));
+}
+// Lord Magmaw: a hulking rock golem with lava glowing through the cracks and a crown of obsidian shards
+export function magmawBuilder(m) {
+  const rock = [0x5a4e48, 0x4a403c, 0x6a5e56], lava = [0xff6a1a, 0xff9a2a, 0xffc040], ob = 0x231a2e, obL = 0x5a3a8a;
+  const crack = (p) => p.paint((x, y, z) => { if (!p.surface(x, y, z)) return null; const c = Math.abs(Math.sin(x * 0.9 + y * 0.45) + Math.cos(z * 0.7 - y * 0.6)) < 0.11; return c ? [lava[(x + y + z + 30) % 3], 0.4] : rock[((x * 7 + y * 3 + z * 5) % 3 + 3) % 3]; });
+  const legL = m.part('legL', { pivot: [-3, 9, 0] }), legR = m.part('legR', { pivot: [3, 9, 0] });
+  legL.box(-6, 0, -2, -2, 8, 2, rock[0]); legR.box(1, 0, -2, 5, 8, 2, rock[0]); crack(legL); crack(legR);
+  const torso = m.part('torso', { pivot: [0, 9, 0] });
+  torso.ell(0, 16, 0, 7.2, 7.5, 4.8, rock[0]); crack(torso);
+  for (let x = -3; x <= 2; x++) for (let y = 14; y <= 19; y++) { const d = Math.hypot(x + 0.5, y - 16.5); if (d < 2.8) { let z = 6; while (z > 0 && !torso.has(x, y, z)) z--; torso.set(x, y, z, d < 1.4 ? 0xffe080 : 0xff9a30, d < 1.4 ? 0.8 : 0.5); } }
+  const head = m.part('head', { parent: 'torso', pivot: [0, 23, 0.5] });
+  head.box(-3, 22, -2, 2, 27, 3, rock[2]); crack(head);
+  head.box(-4, 26, -2, 3, 26, 4, rock[1]);
+  for (const x of [-3, -2, 1, 2]) head.set(x, 25, 4, 0xfff2a0, 1).set(x, 24, 4, 0xffc040, 1);
+  head.box(-2, 22, 4, 1, 22, 4, 0xff7a1a, 1); head.set(-3, 23, 4, rock[1]).set(2, 23, 4, rock[1]);
+  for (const [x, z, h] of [[-3, 3, 3], [2, 3, 3], [-1, 3, 4], [0, 3, 4], [-3, -1, 3], [2, -1, 3], [-3, 1, 2], [2, 1, 2], [-1, -2, 3], [0, -2, 3]]) for (let k = 1; k <= h; k++) head.set(x, 27 + k, z, k === h ? (k > 3 ? 0xffc040 : obL) : ob, k === h ? 0.8 : 0.05);
+  for (const s of [-1, 1]) {
+    const arm = m.part(s < 0 ? 'armL' : 'armR', { parent: 'torso', pivot: [s * 8, 20, 0] });
+    const X = (x) => (s < 0 ? x : -x - 1);
+    for (let x = -11; x <= -8; x++) for (let y = 10; y <= 21; y++) for (let z = -2; z <= 1; z++) arm.set(X(x), y, z, rock[0]);
+    for (let x = -12; x <= -7; x++) for (let y = 5; y <= 9; y++) for (let z = -3; z <= 2; z++) arm.set(X(x), y, z, rock[1]);
+    crack(arm); for (const z of [-3, -1, 1]) arm.set(X(-12), 8, z, 0xffc040, 1);
+    for (let x = -12; x <= -7; x++) for (let z = -2; z <= 1; z++) arm.set(X(x), 22, z, rock[2]);
+  }
+}
 export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];
 export { GYM_ORDER };
 export const giftFor = (day, seed) => SANTA_GIFTS[Math.abs((day * 7 + (seed | 0)) % SANTA_GIFTS.length)];

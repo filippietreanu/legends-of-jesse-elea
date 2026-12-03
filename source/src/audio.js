@@ -72,6 +72,7 @@ export class Audio {
       case 'place': this.noise(t, 0.08, { f: 800, vol: 0.14 }); this.tone(180, t, 0.07, { vol: 0.08 }); break;
       case 'bark': for (const d of [0, 0.17]) { this.tone(540 * p, t + d, 0.09, { vol: 0.13, type: 'sawtooth', to: 300 * p, lp: 1900 }); this.noise(t + d, 0.08, { f: 950, ft: 'bandpass', q: 1.2, vol: 0.11 }); } break;
       case 'toot': this.tone(112, t, 0.5, { vol: 0.15, type: 'sawtooth', to: 72, lp: 520 }); this.tone(119, t + 0.02, 0.45, { vol: 0.09, type: 'square', to: 78, lp: 420 }); this.noise(t, 0.42, { f: 190, ft: 'bandpass', q: 2, vol: 0.12 }); break;
+      case 'ouch': this.noise(t, 0.35, { f: 2400, fTo: 700, ft: 'bandpass', q: 1.2, vol: 0.16 }); this.tone(620, t, 0.18, { vol: 0.08, type: 'square', to: 380, lp: 1800 }); break;
       case 'boing': this.tone(170, t, 0.38, { vol: 0.14, type: 'triangle', to: 760 }); this.tone(340, t + 0.05, 0.3, { vol: 0.05, to: 1300, verb: 0.3 }); break;
       case 'evolve': [60, 64, 67, 72, 76, 79, 84, 88, 91, 96].forEach((n, i) => { this.tone(NOTE(n), t + i * 0.22, 0.5, { vol: 0.04 + i * 0.008, type: 'triangle', verb: 0.6 }); this.tone(NOTE(n + 7), t + i * 0.22 + 0.11, 0.3, { vol: 0.03, verb: 0.6 }); }); this.noise(t, 2.4, { f: 800, fTo: 9000, ft: 'bandpass', q: 2, vol: 0.06, verb: 0.6 }); break;
       case 'shrine': [76, 79, 83, 88].forEach((n, i) => this.tone(NOTE(n), t + i * 0.08, 0.6, { vol: 0.07, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 5000, ft: 'highpass', vol: 0.05, verb: 0.5 }); break;
@@ -133,6 +134,8 @@ export class Audio {
       explore: { bpm: 84, chords: [[53, 57, 60, 64], [48, 52, 55, 62], [45, 52, 55, 60], [43, 50, 55, 59]], bass: [41, 36, 33, 31], scale: [60, 62, 64, 67, 69, 72, 74, 76, 79], arp: 0.62, mel: 0.22, drums: 0 },
       night: { bpm: 68, chords: [[45, 52, 57, 60], [41, 48, 53, 57], [48, 52, 55, 59], [40, 47, 52, 55]], bass: [33, 29, 36, 28], scale: [69, 71, 72, 76, 79, 81, 84], arp: 0.4, mel: 0.16, drums: 0, bell: true },
       xmas: { bpm: 112, chords: [[55, 59, 62, 67], [52, 55, 59, 64], [48, 52, 55, 60], [50, 54, 57, 60]], bass: [43, 40, 36, 38], scale: [67, 69, 71, 74, 76, 79, 81, 83], arp: 0.85, mel: 0.38, drums: 0, bell: true, sleigh: true },
+      lava: { bpm: 104, chords: [[45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 55], [40, 44, 47, 52]], bass: [33, 29, 31, 28], scale: [57, 59, 60, 62, 64, 65, 68, 69], arp: 0.6, mel: 0.3, drums: 1 },
+      lavanight: { bpm: 78, chords: [[45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52], [45, 48, 52, 57]], bass: [33, 29, 28, 33], scale: [57, 60, 62, 64, 65, 68, 69], arp: 0.45, mel: 0.18, drums: 0 },
       xmasnight: { bpm: 72, chords: [[55, 59, 62, 67], [47, 50, 54, 59], [48, 52, 55, 60], [50, 54, 57, 62]], bass: [43, 35, 36, 38], scale: [71, 74, 76, 79, 81, 83, 86], arp: 0.5, mel: 0.2, drums: 0, bell: true },
       battle: { bpm: 136, chords: [[50, 53, 57, 62], [46, 50, 53, 58], [48, 52, 55, 60], [45, 49, 52, 57]], bass: [38, 34, 36, 33], scale: [62, 64, 65, 67, 69, 70, 72, 74], arp: 0.9, mel: 0.3, drums: 1 },
       gym: { bpm: 148, chords: [[52, 55, 59, 64], [48, 52, 55, 60], [50, 53, 57, 62], [47, 50, 55, 59]], bass: [40, 36, 38, 35], scale: [64, 66, 67, 69, 71, 72, 74, 76], arp: 0.95, mel: 0.38, drums: 1 },

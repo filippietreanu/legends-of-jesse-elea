@@ -142,6 +142,7 @@ export function placeStructures(w) {
       placeShrine(w, A); w.grand = A; footprints.push(A);
     }
   }
+  if (w.lava) buildFortress(w, r, footprints, okLand, far);
   // eight gyms spread around the island, each in a fitting biome where possible
   for (const type of GYM_ORDER) {
     const HU = 12, HV = 9;
@@ -225,4 +226,56 @@ function buildGoblinHut(w, r, footprints) {
   for (const [u, v] of [[3, -3], [-3, 4], [4, 3]]) { set(u, v, fy + 1, B.SNOW); set(u, v, fy + 2, B.SNOW); set(u, v, fy + 3, B.SNOWMAN_HEAD); }
   A.goblin = spot(P, 3, 0, fy + 1); A.yaw = Math.atan2(A.ex, A.ez); A.gate = spot(P, 0, 0, fy + 7);
   w.goblin = A; footprints.push(A);
+}
+
+// ---------------------------------------------------------------- Lava Kingdom: Lord Magmaw's fortress
+// A walled courtyard at the foot of the volcano: lava moat, corner towers with lava braziers, a throne dais at the back.
+function buildFortress(w, r, footprints, okLand, far) {
+  const V = w.volcano; const { D, H } = w.K; const HU = 13, HV = 11;
+  const near = (x, z, a, b) => { if (!V) return true; const d = Math.hypot(x - V.x, z - V.z); return d > a && d < b; };
+  const s = findSite(w, r, HU + 4, HV + 4, (x, z) => okLand(x, z) && near(x, z, V ? V.R * 0.7 : 0, V ? V.R + 36 : 999) && far(x, z, footprints, 48) && Math.hypot(x - w.camp.x, z - w.camp.z) > 50, null, 9, 1600, 6)
+    || findSite(w, r, HU + 4, HV + 4, (x, z) => okLand(x, z) && far(x, z, footprints, 44) && Math.hypot(x - w.camp.x, z - w.camp.z) > 46, null, 16, 2500, 14);
+  if (!s) return;
+  const A = Object.assign(s, { HU, HV, theme: 'fortress' }); prepGround(w, A, 7); const P = frame(A); const { fy } = A;
+  const set = (u, v, y, b) => { const [x, z] = P(u, v); w.setRaw(x, y, z, b); };
+  // floor: basalt courtyard with a glowing battle field in the middle
+  const fu = HU - 4, fv = HV - 3;
+  for (let u = -HU; u <= HU; u++) for (let v = -HV; v <= HV; v++) {
+    const inField = Math.abs(u) <= fu && Math.abs(v) <= fv; let b = inField ? B.OBSIDIAN : B.BASALT;
+    if (inField && (Math.abs(u) === fu || Math.abs(v) === fv || u === 0)) b = B.MAGMA_ROCK;
+    if (!inField && u > fu && Math.abs(v) <= 1) b = B.MAGMA_BRICK;
+    set(u, v, fy, b);
+  }
+  // lava moat (two blocks wide) with a basalt bridge in front of the gate
+  for (let u = -HU - 4; u <= HU + 4; u++) for (let v = -HV - 4; v <= HV + 4; v++) {
+    const ring = Math.max(Math.abs(u) - (HU + 1), Math.abs(v) - (HV + 1)); if (ring < 2 || ring > 3) continue;
+    if (u > 0 && Math.abs(v) <= 2) { set(u, v, fy, B.BASALT); continue; }
+    set(u, v, fy, B.LAVA); set(u, v, fy - 1, B.MAGMA_ROCK); set(u, v, fy + 1, B.AIR);
+  }
+  // walls with battlements; the gate is an arch in the front wall
+  const WH = 6;
+  for (let u = -HU - 1; u <= HU + 1; u++) for (let v = -HV - 1; v <= HV + 1; v++) {
+    if (Math.abs(u) !== HU + 1 && Math.abs(v) !== HV + 1) continue;
+    const gate = u === HU + 1 && Math.abs(v) <= 2;
+    for (let y = fy + 1; y <= fy + WH; y++) { if (gate && y <= fy + 4) continue; set(u, v, y, (y + u + v) % 5 === 0 ? B.DARK_BRICK : B.MAGMA_BRICK); }
+    if ((u + v) % 2 === 0) set(u, v, fy + WH + 1, B.DARK_BRICK);
+  }
+  // corner towers with lava braziers on top
+  for (const [cu, cv] of [[-HU - 1, -HV - 1], [-HU - 1, HV + 1], [HU + 1, -HV - 1], [HU + 1, HV + 1]]) {
+    for (let du = -2; du <= 2; du++) for (let dv = -2; dv <= 2; dv++) { const edge = Math.abs(du) === 2 || Math.abs(dv) === 2; for (let y = fy + 1; y <= fy + 11; y++) if (edge || y === fy + 11) set(cu + du, cv + dv, y, y % 4 === 0 ? B.MAGMA_BRICK : B.DARK_BRICK); if (edge && (du + dv) % 2 === 0) set(cu + du, cv + dv, fy + 12, B.DARK_BRICK); }
+    set(cu, cv, fy + 12, B.LAVA); set(cu, cv, fy + 11, B.MAGMA_ROCK);
+  }
+  // gate towers and a big obsidian lintel with a lava eye
+  for (const v of [-3, 3]) for (let y = fy + 1; y <= fy + 9; y++) set(HU + 1, v, y, y > fy + 7 ? B.OBSIDIAN : B.DARK_BRICK);
+  for (let v = -3; v <= 3; v++) { set(HU + 1, v, fy + 7, B.OBSIDIAN); set(HU + 1, v, fy + 8, Math.abs(v) <= 1 ? B.MAGMA_ROCK : B.OBSIDIAN); }
+  set(HU + 2, 0, fy + 8, B.LAVA); set(HU + 2, -1, fy + 8, B.OBSIDIAN); set(HU + 2, 1, fy + 8, B.OBSIDIAN); set(HU + 2, 0, fy + 9, B.OBSIDIAN); set(HU + 2, 0, fy + 7, B.OBSIDIAN);
+  // throne dais at the back, lava falls in the back wall
+  for (let u = -HU; u <= -HU + 3; u++) for (let v = -4; v <= 4; v++) { const step = u <= -HU + 1 ? 2 : u === -HU + 2 ? 1 : 0; for (let y = fy + 1; y <= fy + step; y++) set(u, v, y, Math.abs(v) === 4 ? B.MAGMA_BRICK : B.OBSIDIAN); }
+  for (let v = -1; v <= 1; v++) for (let y = fy + 3; y <= fy + 6; y++) set(-HU, v, y, v === 0 && y < fy + 6 ? B.GOLD_BLOCK : B.OBSIDIAN);
+  for (const v of [-6, -3, 3, 6]) for (let y = fy + 1; y <= fy + WH; y++) set(-HU - 1, v, y, B.LAVA);
+  // inner braziers along the sides
+  for (const u of [-6, 0, 6]) for (const v of [-HV + 1, HV - 1]) { set(u, v, fy + 1, B.MAGMA_BRICK); set(u, v, fy + 2, B.MAGMA_BRICK); set(u, v, fy + 3, B.LAVA); }
+  A.leader = spot(P, -HU + 1, 0, fy + 3); A.knights = [spot(P, HU - 2, -3, fy + 1), spot(P, HU - 2, 3, fy + 1), spot(P, -HU + 5, -6, fy + 1)];
+  A.foeSpot = spot(P, -3, 0, fy + 1); A.playerSpot = spot(P, 7, 0, fy + 1); A.gate = spot(P, HU + 1, 0, fy + 11); A.yaw = Math.atan2(A.ex, A.ez);
+  w.fortress = A; footprints.push(A);
 }

@@ -78,7 +78,8 @@ export class Hera {
       const f = w.floorBelow(nx, this.pos.y + 1.6, nz, 5);
       const water = w.get(Math.floor(nx), SEA, Math.floor(nz)) === B.WATER && f <= SEA + 0.1;
       const fy = water ? SEA + 0.35 : f;
-      if (fy > 0 && fy - this.pos.y <= 1.25 && !IS_SOLID[w.get(Math.floor(nx), Math.floor(fy + 0.5), Math.floor(nz))]) { this.pos.x = nx; this.pos.z = nz; if (fy > this.pos.y + 0.2) this.vy = Math.max(this.vy, 5.5); this.stuckT = 0; }
+      const hot = fy > 0 && w.get(Math.floor(nx), Math.floor(fy - 0.5), Math.floor(nz)) === B.LAVA;
+      if (!hot && fy > 0 && fy - this.pos.y <= 1.25 && !IS_SOLID[w.get(Math.floor(nx), Math.floor(fy + 0.5), Math.floor(nz))]) { this.pos.x = nx; this.pos.z = nz; if (fy > this.pos.y + 0.2) this.vy = Math.max(this.vy, 5.5); this.stuckT = 0; }
       else { this.stuckT += dt; if (this.stuckT > 1.6) { this.place(); this.stuckT = 0; } }
     }
     const floor = (() => { const f = w.floorBelow(this.pos.x, this.pos.y + 0.6, this.pos.z, 6); const wat = w.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER && f <= SEA + 0.1; return wat ? SEA + 0.35 : f; })();

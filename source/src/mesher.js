@@ -69,12 +69,12 @@ export function meshChunk(world, cx, cz, geos) {
         const tr = Math.min(255, tint[0] * vr) | 0, tg = Math.min(255, tint[1] * vr) | 0, tb = Math.min(255, tint[2] * vr) | 0;
         const emit = Math.round(d.emissive * 255);
         if (d.kind === 'cube') {
-          const g = d.cutout ? gc : go; const sway = Math.round(d.sway * 255);
+          const g = d.cutout ? gc : go; const sway = Math.round(d.sway * 255); const drop = d.liquidTop && get(x, y + 1, z) !== b ? d.liquidTop : 0;
           for (let f = 0; f < 6; f++) {
             const F = FACES[f]; const nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
             const nb = get(nx, ny, nz);
             if (IS_OPAQUE[nb]) continue;
-            if (nb === b && d.cutout) continue;
+            if (nb === b && (d.cutout || d.liquidTop)) continue;
             if (y === 0 && f === 3) continue;
             const layer = d.layers[f];
             let fr = tr, fg = tg, fb = tb;
@@ -90,7 +90,7 @@ export function meshChunk(world, cx, cz, geos) {
             }
             for (let k = 0; k < 4; k++) {
               const c = F.c[k];
-              g.v(lx + c[0], y + c[1], lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[k] * 255, CV[k] * 255, fr, fg, fb, AO_LUT[ao[k]], sway, emit, layer);
+              g.v(lx + c[0], y + c[1] - (c[1] ? drop : 0), lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[k] * 255, CV[k] * 255, fr, fg, fb, AO_LUT[ao[k]], sway, emit, layer);
             }
             g.quad(ao[0] + ao[2] < ao[1] + ao[3]);
           }
