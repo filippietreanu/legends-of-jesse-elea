@@ -1,5 +1,5 @@
-import { SPECIES, SPECIES_BY_ID, monStats, xpToNext, MOVES, TYPES } from './creatures/species.js';
-import { BLOCKS, ITEMS, B, isCrate } from './blocks.js';
+import { SPECIES, SPECIES_BY_ID, monStats, xpToNext, MOVES, TYPES, ABILITIES, evoOf, preEvoOf } from './creatures/species.js';
+import { BLOCKS, ITEMS, B, isCrate, STAINED, LAMPS, CLOTH } from './blocks.js';
 import { itemIcon } from './textures.js';
 import { typeDot, typeTag } from './ui.js';
 import { BIOME_NAMES } from './world.js';
@@ -9,6 +9,9 @@ const $ = (id) => document.getElementById(id);
 const LOGS = ['b:' + B.OAK_LOG, 'b:' + B.BIRCH_LOG, 'b:' + B.CHERRY_LOG, 'b:' + B.PINE_LOG];
 const FLOWERS = ['b:' + B.FLOWER_RED, 'b:' + B.FLOWER_YELLOW, 'b:' + B.FLOWER_BLUE, 'b:' + B.FLOWER_WHITE, 'b:' + B.FLOWER_PINK, 'b:' + B.POINSETTIA];
 const NEEDLES = ['b:' + B.PINE_LEAVES, 'b:' + B.SNOWY_PINE];
+const LEAVES = ['b:' + B.OAK_LEAVES, 'b:' + B.BIRCH_LEAVES, 'b:' + B.AUTUMN_LEAVES, 'b:' + B.CHERRY_LEAVES, 'b:' + B.PINE_LEAVES, 'b:' + B.SNOWY_PINE];
+// what each colour of dye is made from
+const DYE = { white: 'b:' + B.FLOWER_WHITE, red: ['b:' + B.FLOWER_RED, 'b:' + B.POINSETTIA, 'ruby'], orange: 'b:' + B.CLAY, yellow: ['b:' + B.FLOWER_YELLOW, 'sunstone'], green: [...LEAVES, 'verdite'], cyan: ['b:' + B.GLOWSHROOM, 'cobalt'], blue: ['b:' + B.FLOWER_BLUE, 'cobalt'], purple: ['amethyst', 'crystal'], pink: ['b:' + B.FLOWER_PINK, 'berry'], black: 'coal' };
 const RECIPES = [
   { cat: 'Basics', out: ['b:' + B.PLANKS, 4], need: [[LOGS, 1]], label: 'Planks ×4' },
   { cat: 'Basics', out: ['stick', 4], need: [['b:' + B.PLANKS, 2]], label: 'Sticks ×4' },
@@ -31,6 +34,37 @@ const RECIPES = [
   { cat: 'Building', out: ['b:' + B.LIGHTS, 4], need: [[NEEDLES, 4], ['sunstone', 1]], label: 'Festive Lights ×4' },
   { cat: 'Building', out: ['b:' + B.CANDY_CANE, 2], need: [['b:' + B.SNOW, 2], [FLOWERS, 1]], label: 'Candy Cane ×2' },
   { cat: 'Building', out: ['b:' + B.STAR, 1], need: [['sunstone', 2]], label: 'Star Block' },
+  // ---- new: metals, gems, potions and lots more to build with
+  { cat: 'Tools', out: ['pick_iron', 1], need: [['iron', 3], ['stick', 2]], label: 'Iron Pickaxe' },
+  { cat: 'Tools', out: ['pick_ruby', 1], need: [['ruby', 3], ['iron', 2], ['stick', 2]], label: 'Ruby Pickaxe' },
+  { cat: 'Capture', out: ['orb', 3], need: [['copper', 2]], label: 'Capture Orb ×3' },
+  { cat: 'Capture', out: ['orb', 6], need: [['iron', 1], ['copper', 2]], label: 'Capture Orb ×6' },
+  { cat: 'Capture', out: ['prism', 2], need: [['ruby', 1], ['cobalt', 1]], label: 'Prism Orb ×2' },
+  { cat: 'Potions', out: ['cure', 1], need: [['berry', 2], ['verdite', 1]], label: 'Cure Drop' },
+  { cat: 'Potions', out: ['cure', 1], need: [['berry', 2], [FLOWERS, 3]], label: 'Cure Drop' },
+  { cat: 'Potions', out: ['power_potion', 1], need: [['berry', 2], ['ruby', 1]], label: 'Power Potion' },
+  { cat: 'Potions', out: ['power_potion', 1], need: [['berry', 2], ['copper', 3]], label: 'Power Potion' },
+  { cat: 'Potions', out: ['guard_potion', 1], need: [['berry', 2], ['iron', 2]], label: 'Guard Potion' },
+  { cat: 'Potions', out: ['swift_potion', 1], need: [['berry', 2], ['sunstone', 1]], label: 'Swift Potion' },
+  { cat: 'Potions', out: ['team_tonic', 1], need: [['tonic', 2], ['crystal', 1]], label: 'Team Tonic' },
+  { cat: 'Potions', out: ['golden_revive', 1], need: [['revive', 1], ['sunstone', 1]], label: 'Golden Revive' },
+  { cat: 'Potions', out: ['star_snack', 1], need: [['berry', 3], ['sunstone', 1], ['amethyst', 1]], label: 'Star Snack (+1 level)' },
+  { cat: 'Potions', out: ['evo_crystal', 1], need: [['amethyst', 3], ['ruby', 1], ['verdite', 1]], label: 'Evolution Crystal' },
+  { cat: 'Stone & Metal', out: ['b:' + B.STONE_BRICKS, 4], need: [['b:' + B.COBBLE, 4]], label: 'Stone Bricks ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.MOSSY_BRICKS, 4], need: [['b:' + B.STONE_BRICKS, 4], [LEAVES, 1]], label: 'Mossy Bricks ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.POLISHED_GRANITE, 4], need: [['b:' + B.GRANITE, 4]], label: 'Polished Granite ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.POLISHED_MARBLE, 4], need: [['b:' + B.MARBLE, 4]], label: 'Polished Marble ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.MARBLE_PILLAR, 2], need: [['b:' + B.MARBLE, 2]], label: 'Marble Pillar ×2' },
+  { cat: 'Stone & Metal', out: ['b:' + B.COPPER_BLOCK, 1], need: [['copper', 4]], label: 'Copper Block' },
+  { cat: 'Stone & Metal', out: ['b:' + B.IRON_BLOCK, 1], need: [['iron', 4]], label: 'Iron Block' },
+  { cat: 'Stone & Metal', out: ['b:' + B.RUBY_BLOCK, 1], need: [['ruby', 4]], label: 'Ruby Block' },
+  { cat: 'Stone & Metal', out: ['b:' + B.VERDITE_BLOCK, 1], need: [['verdite', 4]], label: 'Verdite Block' },
+  { cat: 'Fun', out: ['b:' + B.BOUNCE_PAD, 2], need: [['copper', 2], ['verdite', 1], ['b:' + B.PLANKS, 2]], label: 'Bounce Pad ×2' },
+  { cat: 'Fun', out: ['b:' + B.BOUNCE_PAD, 1], need: [['copper', 3], ['berry', 2], ['b:' + B.PLANKS, 2]], label: 'Bounce Pad' },
+  { cat: 'Fun', out: ['b:' + B.BOOKSHELF, 1], need: [['b:' + B.PLANKS, 4], ['fiber', 2]], label: 'Bookshelf' },
+  ...Object.entries(LAMPS).map(([c, id]) => ({ cat: 'Lights', out: ['b:' + id, 2], need: [['b:' + B.GLASS, 2], [{ cyan: 'cobalt', pink: 'berry', green: 'verdite', gold: 'sunstone' }[c], 1], ['copper', 1]], label: `${BLOCKS[id].name} ×2` })),
+  ...Object.entries(STAINED).map(([c, id]) => ({ cat: 'Windows', out: ['b:' + id, 4], need: [['b:' + B.GLASS, 4], [DYE[c], 1]], label: `${BLOCKS[id].name} ×4` })),
+  ...Object.entries(CLOTH).map(([c, [id]]) => ({ cat: 'Cloth', out: ['b:' + id, 2], need: c === 'white' ? [['fiber', 3]] : [['fiber', 3], [DYE[c], 1]], label: `${BLOCKS[id].name} ×2` })),
 ];
 export class Menus {
   constructor(g) { this.g = g; this.jsel = null; this.preview = null; }
@@ -44,15 +78,15 @@ export class Menus {
     if (this.tab === 'team') {
       const has = (k) => inv.count(k) > 0;
       const teamHTML = g.team.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); const f = m.hp / st.hp;
-        return `<div class="mon ${i === 0 ? 'lead' : ''}" style="width:auto;pointer-events:auto"><div class="pic"><img src="${g.ui.portraits.get(m.species, m.radiant)}"></div><div class="info"><div class="nm">${m.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${sp.name} ${sp.types.map(typeDot).join('')}<span class="lv">Lv ${m.level}</span></div><div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}"><div style="width:${f * 100}%"></div></div><div style="font-size:11px;color:#9fb0cc;font-weight:800;margin-top:4px">${m.hp <= 0 ? '<span style="color:#ff8a8a">Too tired to battle</span> · ' : ''}HP ${m.hp}/${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}</div><div style="font-size:11px;color:#c8d4ec;font-weight:700;margin-top:2px">${m.moves.map((id) => MOVES[id].name).join(' · ')}</div></div>
-          <div style="display:flex;flex-direction:column;gap:4px">${i > 0 ? `<button class="btn small" data-lead="${i}">Lead</button>` : '<span style="font-size:11px;color:#4ff0d8;font-weight:900;text-align:center">LEAD</span>'}${m.hp > 0 && m.hp < st.hp && (has('berry') || has('tonic')) ? `<button class="btn small" data-heal="${i}">Heal</button>` : ''}${m.hp <= 0 && has('revive') ? `<button class="btn small gold" data-rev="${i}">Revive</button>` : ''}${g.team.length > 1 ? `<button class="btn small" data-store="${i}">Store</button>` : ''}</div></div>`; }).join('');
+        return `<div class="mon ${i === 0 ? 'lead' : ''}" style="width:auto;pointer-events:auto"><div class="pic"><img src="${g.ui.portraits.get(m.species, m.radiant)}"></div><div class="info"><div class="nm">${m.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${sp.name} ${sp.types.map(typeDot).join('')}<span class="lv">Lv ${m.level}</span></div><div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}"><div style="width:${f * 100}%"></div></div><div style="font-size:11px;color:#9fb0cc;font-weight:800;margin-top:4px">${m.hp <= 0 ? '<span style="color:#ff8a8a">Too tired to battle</span> · ' : ''}HP ${m.hp}/${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}</div><div style="font-size:11px;color:#c8d4ec;font-weight:700;margin-top:2px">${m.moves.map((id) => MOVES[id].name).join(' · ')}</div><div style="font-size:11px;color:#ffd98a;font-weight:800;margin-top:2px">✦ ${ABILITIES[sp.ability] ? ABILITIES[sp.ability].name : ''}${sp.evo ? ` <span style="color:#9fb0cc">· evolves at Lv ${sp.evo.level}</span>` : ''}</div></div>
+          <div style="display:flex;flex-direction:column;gap:4px">${i > 0 ? `<button class="btn small" data-lead="${i}">Lead</button>` : '<span style="font-size:11px;color:#4ff0d8;font-weight:900;text-align:center">LEAD</span>'}${m.hp > 0 && m.hp < st.hp && (has('berry') || has('tonic')) ? `<button class="btn small" data-heal="${i}">Heal</button>` : ''}${m.hp <= 0 && (has('revive') || has('golden_revive')) ? `<button class="btn small gold" data-rev="${i}">Revive</button>` : ''}${has('star_snack') && m.level < 60 ? `<button class="btn small" data-snack="${i}" title="Star Snack: +1 level">+1 Lv</button>` : ''}${has('evo_crystal') && sp.evo ? `<button class="btn small gold" data-evo="${i}" title="Use an Evolution Crystal">Evolve!</button>` : ''}${g.team.length > 1 ? `<button class="btn small" data-store="${i}">Store</button>` : ''}</div></div>`; }).join('');
       const sanct = g.sanctuary.map((m, i) => `<div class="jcell" data-take="${i}" title="Move to team"><img src="${g.ui.portraits.get(m.species, m.radiant)}"><div>${SPECIES_BY_ID[m.species].name}</div><div style="color:#9fb0cc">Lv ${m.level}</div></div>`).join('');
       body = `<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:26px"><div><div style="display:flex;flex-direction:column;gap:8px">${teamHTML}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Your lead Voxling follows you and fights first. Press F near a wild Voxling or a Ranger to battle.</div></div>
         <div><h3 style="margin-top:0">Sanctuary (${g.sanctuary.length})</h3>${sanct ? `<div class="grid">${sanct}</div>` : '<div style="color:#9fb0cc;font-weight:700">Captured Voxlings go here when your team is full. Click one to bring it along.</div>'}</div></div>`;
     } else if (this.tab === 'items') {
       const keys = Object.keys(inv.items).filter((k) => inv.count(k) > 0).sort((a, b) => (a.startsWith('b:') - b.startsWith('b:')) || a.localeCompare(b));
       body = `<h3 style="margin-top:0">Click an item to put it in your hotbar (selected slot 4-9)</h3><div class="items">${keys.map((k) => `<div class="item ${inv.slots.includes(k) ? 'hot' : ''}" data-item="${k}" title="${inv.name(k)}${!k.startsWith('b:') && ITEMS[k] ? ' — ' + ITEMS[k].desc : ''}"><img src="${itemIcon(k)}"><span class="n">${inv.count(k)}</span></div>`).join('')}</div>
-        <div style="margin-top:14px;color:#9fb0cc;font-weight:700;font-size:13px">Hold a pickaxe to mine faster. Right-click with a Glow Tonic, Revive Seed or Sweet Lure to use it.</div>`;
+        <div style="margin-top:14px;color:#9fb0cc;font-weight:700;font-size:13px">Hold a pickaxe to mine faster. Right-click (or tap Use) with a potion, tonic or lure to use it. Battle potions go in the battle Items menu. Star Snacks and Evolution Crystals can also be used from the Team tab.</div>`;
     } else if (this.tab === 'badges') {
       const P = g.player.pos; const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
       const slots = GYM_ORDER.map((t) => { const A = g.world.gyms.find((q) => q.type === t); if (!A) return ''; const Gm = GYMS[t]; const got = g.badges.has(t); const d = Math.round(Math.hypot(A.cx - P.x, A.cz - P.z));
@@ -63,7 +97,7 @@ export class Menus {
       let cat = '';
       body = `<div class="rgrid">${RECIPES.map((r, i) => { const head = r.cat !== cat ? `<div class="rcat">${(cat = r.cat).toUpperCase()}</div>` : ''; const ok = this.can(r);
         return head + `<div class="recipe ${ok ? '' : 'no'}">${r.need.map(([k, n]) => `<img src="${itemIcon(this.pick(g, k, n))}"><span>×${n}</span>`).join('<span class="arrow">+</span>')}<span class="arrow">→</span><img src="${itemIcon(r.out[0])}"><span>${r.label}</span><button class="btn small ${ok ? 'primary' : ''}" data-craft="${i}" ${ok ? '' : 'disabled'}>Craft</button></div>`; }).join('')}</div>
-        <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Punch trees for logs · mine stone for cobblestone · coal and cobalt ore hide in rock faces · sunstone and crystals need a Stone Pickaxe.</div>`;
+        <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Punch trees for logs · mine stone for cobblestone · copper, coal and cobalt hide in rock faces · iron, sunstone and amethyst need a Stone Pickaxe · rubies and verdite lie deep down and need an Iron or Cobalt Pickaxe · tall grass gives plant fiber for cloth.</div>`;
     }
     el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Bag</h2>${tabs}${body}<div class="menu" style="margin-top:18px"><button class="btn primary" id="bag-close">Close (Tab)</button></div>`;
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.bag(b.dataset.tab); });
@@ -73,7 +107,9 @@ export class Menus {
     el.querySelectorAll('[data-store]').forEach((b) => b.onclick = () => { const i = +b.dataset.store; const [m] = g.team.splice(i, 1); g.sanctuary.push(m); g.audio.sfx('click'); if (i === 0 && g.companionOut) g.respawnCompanion(); this.bag(); });
     el.querySelectorAll('[data-take]').forEach((b) => b.onclick = () => { if (g.team.length >= 6) { g.ui.toast('Team is full (6)', 'fail'); return; } const [m] = g.sanctuary.splice(+b.dataset.take, 1); g.team.push(m); g.audio.sfx('click'); this.bag(); });
     el.querySelectorAll('[data-heal]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.heal]; const st = monStats(m); const k = inv.count('berry') && m.hp >= st.hp * 0.5 ? 'berry' : inv.count('tonic') ? 'tonic' : 'berry'; if (!inv.take(k)) return; m.hp = k === 'tonic' ? st.hp : Math.min(st.hp, m.hp + Math.ceil(st.hp * 0.5)); g.audio.sfx('heal'); if (g.companion && g.companion.mon === m) g.companion.hp = m.hp; this.bag(); });
-    el.querySelectorAll('[data-rev]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.rev]; if (!inv.take('revive')) return; m.hp = Math.ceil(monStats(m).hp * 0.5); g.audio.sfx('heal'); if (!g.companion && g.companionOut) g.respawnCompanion(); this.bag(); });
+    el.querySelectorAll('[data-rev]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.rev]; g.useOn(inv.count('golden_revive') ? 'golden_revive' : 'revive', m); this.bag(); });
+    el.querySelectorAll('[data-snack]').forEach((b) => b.onclick = () => { g.useOn('star_snack', g.team[+b.dataset.snack]); this.bag(); });
+    el.querySelectorAll('[data-evo]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.evo]; if (g.useOn('evo_crystal', m)) { g.closeMenus(); } });
     $('bag-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
     g.ui.show('bag'); g.ui.show('dim');
   }
@@ -91,7 +127,7 @@ export class Menus {
           <div style="font-size:26px;font-weight:900">${seen ? sp.name : '???'} <span style="font-size:14px;color:#9fb0cc">#${String(sp.index).padStart(2, '0')}</span></div>
           <div style="margin:8px 0">${seen ? sp.types.map(typeTag).join(' ') : ''}</div>
           <div style="font-size:13.5px;line-height:1.5;color:#d0dbf0;font-weight:600;margin:10px 0">${seen ? sp.desc : 'Not yet discovered. Explore new biomes, and try visiting at different times of day.'}</div>
-          ${seen ? `<div style="text-align:left;font-size:12.5px;font-weight:800;color:#9fb0cc;margin-top:12px">Habitat: <span style="color:#eef4ff">${habitats}</span><br>Active: <span style="color:#eef4ff">${timeName}</span><br>Temperament: <span style="color:#eef4ff;text-transform:capitalize">${sp.temperament}</span>${sp.legendary ? '<br><span style="color:#ffd46a">★ Legendary</span>' : ''}</div>` : ''}
+          ${seen ? `<div style="text-align:left;font-size:12.5px;font-weight:800;color:#9fb0cc;margin-top:12px">Habitat: <span style="color:#eef4ff">${habitats}</span><br>Active: <span style="color:#eef4ff">${timeName}</span><br>Temperament: <span style="color:#eef4ff;text-transform:capitalize">${sp.temperament}</span>${sp.legendary ? '<br><span style="color:#ffd46a">★ Legendary</span>' : ''}${ABILITIES[sp.ability] ? `<br>Ability: <span style="color:#ffd98a">✦ ${ABILITIES[sp.ability].name}</span> <span style="color:#c8d4ec;font-weight:700">— ${ABILITIES[sp.ability].desc}</span>` : ''}${evoOf(sp) ? `<br>Evolves into <span style="color:#7dffb2">${J.seen.has(evoOf(sp).id) ? evoOf(sp).name : '???'}</span> at Lv ${sp.evo.level}` : ''}${preEvoOf(sp) ? `<br>Evolves from <span style="color:#7dffb2">${preEvoOf(sp).name}</span>` : ''}</div>` : ''}
           ${caught ? `<div style="margin-top:12px;text-align:left">${['hp', 'atk', 'def', 'spd'].map((k) => `<div class="statbar"><span>${k.toUpperCase()}</span><div class="t"><div style="width:${Math.min(100, sp.base[k])}%"></div></div><span>${sp.base[k]}</span></div>`).join('')}</div>` : ''}
           ${seen && !caught ? '<div style="margin-top:12px;color:#ffcf4a;font-weight:800;font-size:13px">Seen but not caught</div>' : ''}
         </div></div>
@@ -102,10 +138,11 @@ export class Menus {
   }
   map() {
     const g = this.g, el = $('map-panel');
-    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Island Map</h2><canvas id="bigmap" width="384" height="384"></canvas><div style="margin-top:10px;font-weight:800;color:#9fb0cc;font-size:13px"><span style="color:#fff">▲</span> You · <span style="color:#ff8a3a">●</span> Camp · <span style="color:#ffcf4a">■</span> Supply crate (nearby) · <span style="color:#ff5f6d">◆</span> Ranger · <span style="color:#4ff0d8">⬢</span> Gym · <span style="color:#ffcf4a">⬢</span> Grand Arena${g.world.village ? ' · <span style="color:#ff5f6d">⬢</span> Santa' : ''}${g.world.goblin ? ' · <span style="color:#8fe8ff">⬢</span> Frostnip' : ''}</div><div class="menu" style="margin-top:14px"><button class="btn primary" id="m-close">Close (M)</button></div>`;
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Island Map</h2><canvas id="bigmap" width="384" height="384"></canvas><div style="margin-top:10px;font-weight:800;color:#9fb0cc;font-size:13px"><span style="color:#fff">▲</span> You · <span style="color:#ff8a3a">●</span> Camp · <span style="color:#ffcf4a">■</span> Supply crate (nearby) · <span style="color:#ff5f6d">◆</span> Ranger · <span style="color:#7dffb2">●</span> Friend · <span style="color:#4ff0d8">⬢</span> Gym · <span style="color:#ffcf4a">⬢</span> Grand Arena${g.world.village ? ' · <span style="color:#ff5f6d">⬢</span> Santa' : ''}${g.world.goblin ? ' · <span style="color:#8fe8ff">⬢</span> Frostnip' : ''}</div><div class="menu" style="margin-top:14px"><button class="btn primary" id="m-close">Close (M)</button></div>`;
     const c = $('bigmap').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
     for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
+    for (const r of g.rangers.list) { if (r.kind !== 'friend') continue; c.fillStyle = r.canBattle ? '#7dffb2' : '#8a93a6'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(r.pos.x, r.pos.z, 4, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(r.short.split(' ')[0], r.pos.x, r.pos.z - 7); }
     for (const r of g.rangers.list) { if (r.kind !== 'ranger') continue; c.save(); c.translate(r.pos.x, r.pos.z); c.rotate(Math.PI / 4); c.fillStyle = r.defeated ? '#8a93a6' : '#ff5f6d'; c.strokeStyle = '#000'; c.lineWidth = 1; c.fillRect(-3, -3, 6, 6); c.strokeRect(-3, -3, 6, 6); c.restore(); }
     for (const A of g.world.arenas) { const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
       c.save(); c.translate(A.cx, A.cz); c.fillStyle = got ? '#8a93a6' : col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); } c.closePath(); c.fill(); c.stroke();

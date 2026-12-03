@@ -9,6 +9,12 @@ export const B = {
   COAL_ORE: 45, TORCH: 46, POINSETTIA: 47, GIFT: 48, CANDY_CANE: 49, LIGHTS: 50, STAR: 51, SNOWMAN_HEAD: 52, SNOWY_PINE: 53,
   CREST_BLOOM: 54, CREST_TIDE: 55, CREST_EMBER: 56, CREST_VOLT: 57, CREST_STONE: 58, CREST_GALE: 59, CREST_FROST: 60, CREST_SHADE: 61,
   ARENA_TILE: 62, ARENA_LINE: 63, GOLD_BLOCK: 64, DARK_BRICK: 65,
+  COPPER_ORE: 66, IRON_ORE: 67, RUBY_ORE: 68, VERDITE_ORE: 69, AMETHYST: 70, AMETHYST_CLUSTER: 71, GRANITE: 72, MARBLE: 73, BASALT: 74,
+  STONE_BRICKS: 75, MOSSY_BRICKS: 76, POLISHED_GRANITE: 77, POLISHED_MARBLE: 78, MARBLE_PILLAR: 79,
+  COPPER_BLOCK: 80, IRON_BLOCK: 81, RUBY_BLOCK: 82, VERDITE_BLOCK: 83,
+  STAINED_RED: 84, STAINED_BLUE: 85, STAINED_GREEN: 86, STAINED_YELLOW: 87, STAINED_PURPLE: 88,
+  LAMP_CYAN: 89, LAMP_PINK: 90, LAMP_GREEN: 91, LAMP_GOLD: 92, BOOKSHELF: 93, BOUNCE_PAD: 94, POTION_FLASK: 95, ORB_SHRINE: 96,
+  CLOTH_WHITE: 97, CLOTH_RED: 98, CLOTH_ORANGE: 99, CLOTH_YELLOW: 100, CLOTH_GREEN: 101, CLOTH_CYAN: 102, CLOTH_BLUE: 103, CLOTH_PURPLE: 104, CLOTH_PINK: 105, CLOTH_BLACK: 106,
 };
 
 const defs = [];
@@ -38,15 +44,15 @@ def(B.COBBLE, { name: 'Cobblestone', tex: { all: 'cobble' }, hardness: 1.4 });
 def(B.PLANKS, { name: 'Planks', tex: { all: 'planks' }, hardness: 0.8, sound: 'wood' });
 def(B.BRICKS, { name: 'Bricks', tex: { all: 'bricks' }, hardness: 1.4 });
 def(B.COBALT_ORE, { name: 'Cobalt Ore', tex: { all: 'cobalt_ore' }, emissive: 0.55, hardness: 1.7, drop: 'cobalt' });
-def(B.SUN_ORE, { name: 'Sunstone Ore', tex: { all: 'sun_ore' }, emissive: 0.7, hardness: 1.9, drop: 'sunstone' });
-def(B.CRYSTAL, { name: 'Glow Crystal', tex: { all: 'crystal' }, emissive: 0.85, hardness: 1.0, drop: 'crystal', sound: 'glass' });
+def(B.SUN_ORE, { name: 'Sunstone Ore', tex: { all: 'sun_ore' }, emissive: 0.7, hardness: 1.9, drop: 'sunstone', needTier: 2 });
+def(B.CRYSTAL, { name: 'Glow Crystal', tex: { all: 'crystal' }, emissive: 0.85, hardness: 1.0, drop: 'crystal', sound: 'glass', needTier: 2 });
 def(B.LANTERN, { name: 'Lantern', tex: { top: 'lantern_top', side: 'lantern', bottom: 'lantern_top' }, emissive: 1.0, hardness: 0.3, sound: 'glass' });
 def(B.CACTUS, { name: 'Cactus', tex: { top: 'cactus_top', side: 'cactus', bottom: 'cactus_top' }, hardness: 0.4, sound: 'leaves' });
 def(B.SANDSTONE, { name: 'Sandstone', tex: { top: 'sandstone_top', side: 'sandstone', bottom: 'sandstone_top' }, hardness: 1.0 });
 def(B.MOSSY_COBBLE, { name: 'Mossy Cobble', tex: { all: 'mossy_cobble' }, hardness: 1.4 });
 const plant = (name, tex, o = {}) => Object.assign({ name, kind: 'cross', opaque: false, solid: false, cutout: true, ao: false, tex: { all: tex }, hardness: 0.02, sound: 'grass', sway: 1, drop: null }, o);
-def(B.TALL_GRASS, plant('Tall Grass', 'tall_grass', { tint: 'grass', placeable: false }));
-def(B.FERN, plant('Fern', 'fern', { tint: 'grass', placeable: false }));
+def(B.TALL_GRASS, plant('Tall Grass', 'tall_grass', { tint: 'grass', placeable: false, drop: 'grassdrop' }));
+def(B.FERN, plant('Fern', 'fern', { tint: 'grass', placeable: false, drop: 'grassdrop' }));
 def(B.FLOWER_RED, plant('Poppy', 'flower_red', { drop: 'self' }));
 def(B.FLOWER_YELLOW, plant('Buttercup', 'flower_yellow', { drop: 'self' }));
 def(B.FLOWER_BLUE, plant('Bluebell', 'flower_blue', { drop: 'self' }));
@@ -81,6 +87,36 @@ def(B.ARENA_TILE, { name: 'Arena Tile', tex: { all: 'arena_tile' }, hardness: -1
 def(B.ARENA_LINE, { name: 'Arena Line', tex: { all: 'arena_line' }, hardness: -1, placeable: false });
 def(B.GOLD_BLOCK, { name: 'Gold Trim', tex: { all: 'gold_block' }, emissive: 0.35, hardness: -1, placeable: false, sound: 'glass' });
 def(B.DARK_BRICK, { name: 'Dusk Brick', tex: { all: 'dark_brick' }, hardness: 1.6 });
+// ---- more to mine: ores, gem geodes and new kinds of stone (needTier = pickaxe tier needed to collect)
+def(B.COPPER_ORE, { name: 'Copper Ore', tex: { all: 'copper_ore' }, hardness: 1.5, drop: 'copper' });
+def(B.IRON_ORE, { name: 'Iron Ore', tex: { all: 'iron_ore' }, hardness: 1.8, drop: 'iron', needTier: 2 });
+def(B.RUBY_ORE, { name: 'Ruby Ore', tex: { all: 'ruby_ore' }, emissive: 0.35, hardness: 2.2, drop: 'ruby', needTier: 3 });
+def(B.VERDITE_ORE, { name: 'Verdite Ore', tex: { all: 'verdite_ore' }, emissive: 0.35, hardness: 2.2, drop: 'verdite', needTier: 3 });
+def(B.AMETHYST, { name: 'Amethyst', tex: { all: 'amethyst' }, emissive: 0.4, hardness: 1.2, drop: 'amethyst', sound: 'glass', needTier: 2 });
+def(B.AMETHYST_CLUSTER, plant('Amethyst Cluster', 'amethyst_cluster', { sway: 0, emissive: 0.9, drop: 'amethyst', sound: 'glass', hardness: 0.3, placeable: false }));
+def(B.GRANITE, { name: 'Granite', tex: { all: 'granite' }, hardness: 1.5 });
+def(B.MARBLE, { name: 'Marble', tex: { all: 'marble' }, hardness: 1.5 });
+def(B.BASALT, { name: 'Basalt', tex: { top: 'basalt_top', side: 'basalt', bottom: 'basalt_top' }, hardness: 1.7 });
+// ---- crafted building blocks
+def(B.STONE_BRICKS, { name: 'Stone Bricks', tex: { all: 'stone_bricks' }, hardness: 1.5 });
+def(B.MOSSY_BRICKS, { name: 'Mossy Bricks', tex: { all: 'mossy_bricks' }, hardness: 1.5 });
+def(B.POLISHED_GRANITE, { name: 'Polished Granite', tex: { all: 'polished_granite' }, hardness: 1.5 });
+def(B.POLISHED_MARBLE, { name: 'Polished Marble', tex: { all: 'polished_marble' }, hardness: 1.5 });
+def(B.MARBLE_PILLAR, { name: 'Marble Pillar', tex: { top: 'marble_pillar_top', side: 'marble_pillar', bottom: 'marble_pillar_top' }, hardness: 1.5 });
+def(B.COPPER_BLOCK, { name: 'Copper Block', tex: { all: 'copper_block' }, hardness: 1.8, sound: 'glass' });
+def(B.IRON_BLOCK, { name: 'Iron Block', tex: { all: 'iron_block' }, hardness: 2.0, sound: 'glass' });
+def(B.RUBY_BLOCK, { name: 'Ruby Block', tex: { all: 'ruby_block' }, emissive: 0.3, hardness: 1.8, sound: 'glass' });
+def(B.VERDITE_BLOCK, { name: 'Verdite Block', tex: { all: 'verdite_block' }, emissive: 0.3, hardness: 1.8, sound: 'glass' });
+export const STAINED = { red: B.STAINED_RED, blue: B.STAINED_BLUE, green: B.STAINED_GREEN, yellow: B.STAINED_YELLOW, purple: B.STAINED_PURPLE };
+for (const [c, id] of Object.entries(STAINED)) def(id, { name: c[0].toUpperCase() + c.slice(1) + ' Stained Glass', tex: { all: 'stained_' + c }, emissive: 0.3, hardness: 0.3, sound: 'glass' });
+export const LAMPS = { cyan: B.LAMP_CYAN, pink: B.LAMP_PINK, green: B.LAMP_GREEN, gold: B.LAMP_GOLD };
+for (const [c, id] of Object.entries(LAMPS)) def(id, { name: c[0].toUpperCase() + c.slice(1) + ' Lamp', tex: { all: 'lamp_' + c }, emissive: 1.0, hardness: 0.3, sound: 'glass' });
+def(B.BOOKSHELF, { name: 'Bookshelf', tex: { top: 'planks', side: 'bookshelf', bottom: 'planks' }, hardness: 0.8, sound: 'wood' });
+def(B.BOUNCE_PAD, { name: 'Bounce Pad', tex: { top: 'bounce_top', side: 'bounce_side', bottom: 'iron_block' }, emissive: 0.25, hardness: 0.6, sound: 'wood', bounce: 19.5 });
+def(B.POTION_FLASK, plant('Lost Potion', 'potion_flask', { sway: 0, emissive: 0.9, drop: 'potion', sound: 'glass', hardness: 0.02, placeable: false }));
+def(B.ORB_SHRINE, { name: 'Supply Shrine', tex: { top: 'shrine_top', side: 'shrine', bottom: 'stone_bricks' }, emissive: 0.5, hardness: -1, placeable: false, sound: 'glass' });
+export const CLOTH = { white: [B.CLOTH_WHITE, 0xf2f2ee], red: [B.CLOTH_RED, 0xd83a3a], orange: [B.CLOTH_ORANGE, 0xf08a2a], yellow: [B.CLOTH_YELLOW, 0xf6d23a], green: [B.CLOTH_GREEN, 0x5ab84a], cyan: [B.CLOTH_CYAN, 0x3ac8d0], blue: [B.CLOTH_BLUE, 0x3a5ad8], purple: [B.CLOTH_PURPLE, 0x8a4ad0], pink: [B.CLOTH_PINK, 0xf08ab8], black: [B.CLOTH_BLACK, 0x2a2a32] };
+for (const [c, [id]] of Object.entries(CLOTH)) def(id, { name: c[0].toUpperCase() + c.slice(1) + ' Cloth', tex: { all: 'cloth_' + c }, hardness: 0.4, sound: 'snow' });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -118,6 +154,23 @@ export const ITEMS = {
   tonic: { name: 'Glow Tonic', desc: 'Fully restores one Voxling.' },
   revive: { name: 'Revive Seed', desc: 'Wakes a tired Voxling with half its HP.' },
   lure: { name: 'Sweet Lure', desc: 'Its scent draws wild Voxlings to you.' },
+  copper: { name: 'Copper Nugget', desc: 'Mined from copper ore. Used for orbs, lamps and bounce pads.' },
+  iron: { name: 'Iron Nugget', desc: 'Mined from iron ore with a Stone Pickaxe. Makes strong tools and Guard Potions.' },
+  ruby: { name: 'Ruby', desc: 'A rare red gem found deep underground. Needs an Iron or Cobalt Pickaxe.' },
+  verdite: { name: 'Verdite', desc: 'A rare green gem that hums with life. Needs an Iron or Cobalt Pickaxe.' },
+  amethyst: { name: 'Amethyst Shard', desc: 'Found in hidden crystal caves called geodes. Used for Evolution Crystals.' },
+  fiber: { name: 'Plant Fiber', desc: 'Gathered from tall grass and ferns. Woven into cloth.' },
+  pick_iron: { name: 'Iron Pickaxe', desc: 'Mines fast and can collect rubies and verdite.', tool: 3.2, tier: 3 },
+  pick_ruby: { name: 'Ruby Pickaxe', desc: 'The fastest pickaxe ever made. Mines almost anything in a blink.', tool: 7.5, tier: 5 },
+  cure: { name: 'Cure Drop', desc: 'Cures burns, chills and being held fast, and undoes lowered stats.' },
+  power_potion: { name: 'Power Potion', desc: 'Sharply raises Attack for the rest of a battle.' },
+  guard_potion: { name: 'Guard Potion', desc: 'Sharply raises Defense for the rest of a battle.' },
+  swift_potion: { name: 'Swift Potion', desc: 'Sharply raises Speed for the rest of a battle.' },
+  golden_revive: { name: 'Golden Revive', desc: 'Wakes a tired Voxling with full HP.' },
+  team_tonic: { name: 'Team Tonic', desc: 'Fully heals your whole team at once.' },
+  star_snack: { name: 'Star Snack', desc: 'A sparkly treat. Raises a Voxling by one level!' },
+  evo_crystal: { name: 'Evolution Crystal', desc: 'Lets a Voxling evolve right now, if it is able to evolve.' },
   crown: { name: 'Champion Crown', desc: 'Proof that you beat Tata, Jesse and Elea. The island\'s Champion!' },
 };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);
+export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack'];

@@ -8,6 +8,10 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - Catch Voxlings, train your team, mine and craft tools and orbs.
 - Win all **8 Gym Badges**, then battle **Champion Tata** with **Jesse** and **Elea** at the Grand Arena near camp.
 - On Christmas Isle you'll find Santa's workshop, elves, a reindeer herd, penguins and Frostnip the snow goblin.
+- **39 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
+- **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
+- **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
+- **Friends** to battle every day: Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
 
 ## Controls
 

@@ -37,12 +37,14 @@ export class Spawner {
     const biome = w.biomeAt(x, z); const tag = this.timeTag(); const gy = w.groundAt(x, z);
     const cands = [];
     const xmas = w.xmas;
+    const camp0 = w.camp; const lvl0 = 2 + Math.floor(Math.hypot(x - camp0.x, z - camp0.z) / 22) + (g.badges ? Math.floor(g.badges.size * 1.5) : 0);
     for (const sp of SPECIES) {
       if (sp.xmasOnly && !xmas) continue;
       if (sp.time === 'night' && tag !== 'night') continue;
       if (sp.time === 'day' && tag === 'night') continue;
       if (sp.time === 'dusk' && tag === 'day') continue;
       if (sp.legendary && (this.list.some((c) => c.sp.legendary) || gy < SEA + 26)) continue;
+      if (sp.minLevel && lvl0 + 2 < sp.minLevel) continue; // evolved Voxlings live where the wilds are tougher
       const e = (xmas ? sp.xspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
     }
     if (!cands.length) return;
@@ -58,7 +60,7 @@ export class Spawner {
       else if (sp.habitat === 'amphibious') { y = waterTop ? SEA + 0.35 : gyy + 1; }
       else { if (waterTop || w.get(Math.floor(px), gyy + 1, Math.floor(pz)) === B.WATER) continue; y = gyy + 1; }
       const bb = g.badges ? Math.floor(g.badges.size * 1.5) : 0; // the wilds grow a little tougher as you earn badges
-      let level = clamp(2 + Math.floor(dc / 22) + randInt(-1, 2) + bb, 2, 40); if (sp.legendary) level = randInt(34, 40);
+      let level = clamp(2 + Math.floor(dc / 22) + randInt(-1, 2) + bb, 2, 40); if (sp.legendary) level = randInt(34, 40); if (sp.minLevel) level = Math.max(level, sp.minLevel);
       const c = new Creature(g, sp.id, { level, radiant: Math.random() < 1 / 90, pos: new THREE.Vector3(px, y, pz) });
       this.list.push(c);
     }

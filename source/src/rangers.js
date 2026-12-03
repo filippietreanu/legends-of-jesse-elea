@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { humanBuilder } from './player.js';
-import { SPECIES, SPECIES_BY_ID } from './creatures/species.js';
+import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
 import { mulberry32, angleDiff, clamp, rand } from './util.js';
-import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
+import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
 const OUTFITS = [
   { jacket: 0x8a4fd8, jacketD: 0x6a36a8, pants: 0x2e3440, hat: 0x2e3440, hatD: 0x8a4fd8, style: 'beanie', hair: 0x2a1a10, skin: 0xe8b890, scarf: 0xffd24a },
@@ -25,7 +25,7 @@ export function rangerTeam(r, world) {
   const dist = Math.hypot(r.x - world.camp.x, r.z - world.camp.z);
   const base = clamp(Math.round(3 + dist / 19), 3, 36);
   const n = dist < 45 ? 2 : dist < 110 ? 3 : 4;
-  const pool = SPECIES.filter((sp) => !sp.legendary && (!sp.xmasOnly || world.xmas));
+  const pool = SPECIES.filter((sp) => !sp.legendary && !sp.evoFrom && (!sp.xmasOnly || world.xmas));
   const team = [];
   for (let i = 0; i < n; i++) { const sp = pool[Math.floor(rng() * pool.length)]; team.push({ species: sp.id, level: clamp(base + Math.floor(rng() * 3) - 1 + (i === n - 1 ? 1 : 0), 2, 40), radiant: rng() < 0.04 }); }
   return { team, level: base, reward: { orb: 3 + n, berry: 2, prism: dist > 70 ? 1 : 0, cobalt: 1 + Math.floor(rng() * 2), sunstone: dist > 100 ? 1 : 0, tonic: n >= 3 ? 1 : 0 } };
@@ -51,14 +51,18 @@ class NPC {
   get badges() { return this.g.badges ? this.g.badges.size : 0; }
   refreshTeam() {
     const g = this.g, d = this.d, b = this.badges, xmas = g.world.xmas;
-    if (this.kind === 'ranger') { const T = rangerTeam(d, g.world); this.team = T.team; this.level = T.level; this.reward = T.reward; return; }
+    if (this.kind === 'ranger') { const T = rangerTeam(d, g.world); this.team = T.team.map((m) => Object.assign(m, { species: formForLevel(m.species, m.level) })); this.level = T.level; this.reward = T.reward; return; }
+    if (this.kind === 'friend') { this.team = friendTeam(d.key, b); this.reward = Object.assign({}, FRIENDS[d.key].reward); if (b >= 4) this.reward.prism = 1; }
     if (this.kind === 'leader') { this.team = leaderTeam(this.type, b, xmas); this.reward = leaderReward(b); }
+    else if (this.kind === 'friend') { /* set above */ }
     else if (this.kind === 'apprentice') { this.team = apprenticeTeam(this.type, b, xmas); this.reward = { orb: 3, berry: 2, cobalt: 1 }; }
     else if (this.kind === 'kid') { this.team = kidTeam(d.who, b, xmas); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 3, tonic: 1 }; }
     else if (this.kind === 'tata') { this.team = championQueue(xmas); this.reward = { prism: 5, tonic: 3, revive: 3, orb: 10, sunstone: 2 }; }
     else if (this.kind === 'santa') { this.team = folkTeam('santa', b); this.reward = { prism: 2, tonic: 2, revive: 1, orb: 6 }; }
     else if (this.kind === 'goblin') { this.team = folkTeam('goblin', b); this.reward = { prism: 2, tonic: 2, revive: 2, sunstone: 2, crystal: 2, orb: 6 }; }
     else { this.team = folkTeam('elf', b); this.reward = { orb: 4, berry: 2, lure: 1 }; }
+    // trainers' Voxlings evolve once they are strong enough
+    this.team = this.team.map((m) => Object.assign({}, m, { species: formForLevel(m.species, m.level) }));
     this.level = Math.round(this.team.reduce((s, m) => s + m.level, 0) / this.team.length);
   }
   line(k) {
@@ -67,7 +71,7 @@ class NPC {
   }
   // the championship needs every gym badge
   get locked() { return this.kind === 'tata' && this.badges < this.g.world.gyms.length; }
-  get canBattle() { return this.kind === 'kid' || (!this.defeated && !this.locked); }
+  get canBattle() { if (this.kind === 'friend') return this.beatDay !== this.g.dayCount; return this.kind === 'kid' || (!this.defeated && !this.locked); }
   update(dt) {
     const g = this.g, P = g.player.pos; this.t += dt;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz); this.dist = d;
@@ -84,6 +88,7 @@ class NPC {
     if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'tata')) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line(this.kind === 'tata' && !this.locked && !this.defeated ? 'ready' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
+    if (this.d.key === 'smelly') { this.stinkT = (this.stinkT || 0) - dt; if (this.stinkT < 0 && cd < 40) { this.stinkT = rand(0.5, 1.1); this.g.vfx.burst('smoke', new THREE.Vector3(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.3, 1.2), this.pos.z + rand(-0.4, 0.4)), 1, { color: [0.55, 0.78, 0.22] }); } }
     if (this.waveT > 0) { this.waveT -= dt; p.armR.rotation.z = 2.6 + Math.sin(this.t * 12) * 0.35; p.armR.rotation.x = 0; }
     else { p.armR.rotation.z *= 0.85; p.armR.rotation.x = Math.sin(this.t * 1.3) * 0.05; }
     if (g.state !== 'battle') { this.mesh.visible = Math.hypot(cam.x - this.pos.x, cam.y - this.pos.y - 1, cam.z - this.pos.z) > 0.9; } else this.mesh.visible = true;
@@ -134,10 +139,13 @@ export class Rangers {
       V.elves.forEach((s, i) => this.list.push(new NPC(this.g, { id: 401 + i, kind: 'elf', name: X.elves[i].name, display: `Elf ${X.elves[i].name}`, x: s.x, y: this.g.world.floorBelow(s.x, s.y + 3, s.z, 8) || s.y, z: s.z, yaw: V.santaYaw + i * 2, seed: 401 + i, outfit: elfOutfit(i), scale: 0.66, modelKey: 'elf' + i, lines: X.elfLines }, defeated.has(401 + i))));
       V.reindeer.forEach((s, i) => this.props.push(new Prop(this.g, 'jinglehoof', s, V.santaYaw)));
     }
+    const days = this.g.friendDays || {};
+    for (const f of w.friends || []) { const F = FRIENDS[f.key]; if (!F) continue; const n = new NPC(this.g, { id: F.id, kind: 'friend', key: f.key, name: F.name, display: F.name, x: f.x, y: f.y, z: f.z, seed: F.id * 13, outfit: F.outfit, scale: F.scale, modelKey: 'friend_' + f.key, lines: F.lines }, false); n.beatDay = days[F.id] ?? -1; this.list.push(n); }
     const Gb = w.goblin;
     if (Gb) this.list.push(new NPC(this.g, { id: 410, kind: 'goblin', name: 'Frostnip', display: 'Frostnip the Snow Goblin', x: Gb.goblin.x, y: Gb.goblin.y, z: Gb.goblin.z, yaw: Gb.yaw, seed: 410, outfit: XMAS_FOLK.goblin.outfit, scale: XMAS_FOLK.goblin.scale, modelKey: 'goblin', lines: XMAS_FOLK.goblin.lines }, defeated.has(410)));
   }
   update(dt) { for (const r of this.list) r.update(dt); for (const p of this.props) p.update(dt); }
+  get friends() { return this.list.filter((r) => r.kind === 'friend'); }
   near(pos, maxD) { let best = null, bd = maxD; for (const r of this.list) { const d = Math.hypot(r.pos.x - pos.x, r.pos.z - pos.z); if (d < bd && Math.abs(r.pos.y - pos.y) < 4) { bd = d; best = r; } } return best; }
   byId(id) { return this.list.find((r) => r.id === id); }
   get defeatedIds() { return this.list.filter((r) => r.defeated).map((r) => r.id); }

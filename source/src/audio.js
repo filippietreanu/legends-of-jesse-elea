@@ -70,6 +70,11 @@ export class Audio {
       case 'battle': [57, 60, 64, 69].forEach((n, i) => this.tone(NOTE(n), t + i * 0.06, 0.5, { vol: 0.09, type: 'sawtooth', lp: 2500, verb: 0.3 })); this.noise(t, 0.5, { f: 200, vol: 0.2 }); break;
       case 'fanfare': [[67, 0], [72, 0.14], [76, 0.28], [79, 0.42], [84, 0.62]].forEach(([n, d]) => { this.tone(NOTE(n), t + d, 0.9, { vol: 0.1, type: 'square', lp: 2600, verb: 0.5 }); this.tone(NOTE(n - 12), t + d, 0.9, { vol: 0.06, type: 'sawtooth', lp: 1400 }); }); [72, 76, 79, 84].forEach((n) => this.tone(NOTE(n), t + 0.9, 1.6, { vol: 0.06, type: 'triangle', verb: 0.7 })); this.noise(t + 0.9, 1.2, { f: 7000, ft: 'highpass', vol: 0.05, verb: 0.6 }); break;
       case 'place': this.noise(t, 0.08, { f: 800, vol: 0.14 }); this.tone(180, t, 0.07, { vol: 0.08 }); break;
+      case 'bark': for (const d of [0, 0.17]) { this.tone(540 * p, t + d, 0.09, { vol: 0.13, type: 'sawtooth', to: 300 * p, lp: 1900 }); this.noise(t + d, 0.08, { f: 950, ft: 'bandpass', q: 1.2, vol: 0.11 }); } break;
+      case 'toot': this.tone(112, t, 0.5, { vol: 0.15, type: 'sawtooth', to: 72, lp: 520 }); this.tone(119, t + 0.02, 0.45, { vol: 0.09, type: 'square', to: 78, lp: 420 }); this.noise(t, 0.42, { f: 190, ft: 'bandpass', q: 2, vol: 0.12 }); break;
+      case 'boing': this.tone(170, t, 0.38, { vol: 0.14, type: 'triangle', to: 760 }); this.tone(340, t + 0.05, 0.3, { vol: 0.05, to: 1300, verb: 0.3 }); break;
+      case 'evolve': [60, 64, 67, 72, 76, 79, 84, 88, 91, 96].forEach((n, i) => { this.tone(NOTE(n), t + i * 0.22, 0.5, { vol: 0.04 + i * 0.008, type: 'triangle', verb: 0.6 }); this.tone(NOTE(n + 7), t + i * 0.22 + 0.11, 0.3, { vol: 0.03, verb: 0.6 }); }); this.noise(t, 2.4, { f: 800, fTo: 9000, ft: 'bandpass', q: 2, vol: 0.06, verb: 0.6 }); break;
+      case 'shrine': [76, 79, 83, 88].forEach((n, i) => this.tone(NOTE(n), t + i * 0.08, 0.6, { vol: 0.07, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 5000, ft: 'highpass', vol: 0.05, verb: 0.5 }); break;
       case 'toast': this.tone(NOTE(88), t, 0.15, { vol: 0.04, verb: 0.3 }); break;
       case 'fx_ember': this.noise(t, 0.6, { f: 300, fTo: 2400, ft: 'bandpass', q: 0.8, vol: 0.25, a: 0.08 }); break;
       case 'fx_tide': this.noise(t, 0.7, { f: 2000, fTo: 500, vol: 0.2, a: 0.05 }); this.noise(t + 0.2, 0.5, { f: 900, vol: 0.12 }); break;

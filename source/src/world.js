@@ -17,7 +17,7 @@ const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), w
 
 export class World {
   constructor(seed, theme = 'classic') {
-    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.rangers = [];
+    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
     this.gyms = []; this.arenas = []; this.grand = null; this.village = null; this.goblin = null;
     this.K = { W, D, H, SEA, BIOME };
     this.data = new Uint8Array(W * D * H);
@@ -166,6 +166,22 @@ export class World {
     }
     await yieldFrame(); onProgress(0.22, 'Laying stone and soil');
     const data = this.data;
+    // kinds of stone: granite and marble blobs everywhere, basalt down deep (smooth 3D noise on a coarse lattice)
+    const nS = new Simplex(mulberry32(seed + 991)); const LX = (W >> 2) + 2, LY = (H >> 2) + 2, LZ = (D >> 2) + 2; const latA = new Float32Array(LX * LY * LZ), latB = new Float32Array(LX * LY * LZ);
+    for (let i = 0; i < LX; i++) for (let j = 0; j < LY; j++) for (let k = 0; k < LZ; k++) { const o = (i * LY + j) * LZ + k; latA[o] = nS.noise3(i * 0.18, j * 0.28, k * 0.18); latB[o] = nS.noise3(i * 0.24 + 40, j * 0.24, k * 0.24 + 40); }
+    const lat = (L, x, y, z) => { const fx = x / 4, fy = y / 4, fz = z / 4; const i = fx | 0, j = fy | 0, k = fz | 0; const tx = fx - i, ty = fy - j, tz = fz - k; const o = (a, b, c) => L[((i + a) * LY + (j + b)) * LZ + (k + c)];
+      return lerp(lerp(lerp(o(0, 0, 0), o(1, 0, 0), tx), lerp(o(0, 1, 0), o(1, 1, 0), tx), ty), lerp(lerp(o(0, 0, 1), o(1, 0, 1), tx), lerp(o(0, 1, 1), o(1, 1, 1), tx), ty), tz); };
+    const stoneKind = (x, y, z) => { const n = lat(latA, x, y, z); if (n > 0.46) return B.GRANITE; if (n < -0.5) return B.MARBLE; if (y < 16 && lat(latB, x, y, z) > 0.3) return B.BASALT; return B.STONE; };
+    const oreOrStone = (x, y, z, depth, slope) => {
+      if (depth > 1 || slope >= 3) {
+        const c = hash3(x >> 1, y >> 1, z >> 1, seed + 5);
+        if (depth > 1 || hash3(x, y, z, seed + 6) < 0.5) {
+          if (c < 0.016) return B.COBALT_ORE; if (c < 0.042) return B.COAL_ORE; if (c < 0.058) return B.COPPER_ORE; if (c < 0.07 && y < SEA + 18) return B.IRON_ORE;
+          if (c > 0.9955 && y < SEA + 14) return B.SUN_ORE; if (c > 0.993 && y < SEA - 2) return B.RUBY_ORE; if (c > 0.9905 && y < SEA + 6) return B.VERDITE_ORE;
+        }
+      }
+      return stoneKind(x, y, z);
+    };
     const slopeAt = (x, z) => { const h = hi[x * D + z]; let s = 0; for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = clamp(x + ax, 0, W - 1), nz = clamp(z + az, 0, D - 1); s = Math.max(s, Math.abs(hi[nx * D + nz] - h)); } return s; };
     for (let x = 0; x < W; x++) {
       for (let z = 0; z < D; z++) {
@@ -178,7 +194,7 @@ export class World {
             if (b === BIOME.BEACH) blk = depth === 0 ? B.SNOW : depth < 4 ? B.SAND : depth < 7 ? B.SANDSTONE : B.STONE;
             else if (b === BIOME.MOUNTAIN) blk = depth === 0 ? (slope >= 3 ? B.STONE : B.SNOW) : depth < 3 && slope < 3 ? B.DIRT : B.STONE;
             else blk = slope >= 4 ? (depth < 1 ? B.SNOW : B.STONE) : depth === 0 ? (h <= SEA ? B.SNOW : B.SNOW_GRASS) : depth < 4 ? B.DIRT : B.STONE;
-            if (blk === B.STONE && depth > 1) { const c = hash3(x >> 1, y >> 1, z >> 1, seed + 5); if (c < 0.016) blk = B.COBALT_ORE; else if (c < 0.042) blk = B.COAL_ORE; else if (c > 0.9955 && y < SEA + 14) blk = B.SUN_ORE; }
+            if (blk === B.STONE) blk = oreOrStone(x, y, z, depth, slope);
             data[base + y] = blk; continue;
           }
           switch (b) {
@@ -193,10 +209,7 @@ export class World {
               if (slope >= 4) blk = depth < 1 && slope < 5 ? B.DIRT : B.STONE;
               else blk = depth === 0 ? (h <= SEA ? B.SAND : B.GRASS) : depth < 4 ? (h <= SEA ? B.SAND : B.DIRT) : B.STONE;
           }
-          if (blk === B.STONE && depth > 1) {
-            const c = hash3(x >> 1, y >> 1, z >> 1, seed + 5);
-            if (c < 0.016) blk = B.COBALT_ORE; else if (c < 0.042) blk = B.COAL_ORE; else if (c > 0.9955 && y < SEA + 14) blk = B.SUN_ORE;
-          }
+          if (blk === B.STONE) blk = oreOrStone(x, y, z, depth, slope);
           data[base + y] = blk;
         }
         if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[base + y] = (y === SEA && cold && b !== BIOME.OCEAN) ? B.ICE : B.WATER;
@@ -273,6 +286,9 @@ export class World {
         if (plant) data[i * H + h + 1] = plant;
       }
     }
+    await yieldFrame(); onProgress(0.64, 'Hiding crystal caves');
+    this.placeGeodes();
+    this.placePotions();
     await yieldFrame(); onProgress(0.66, 'Raising ruins');
     this.buildRuins(trng);
     this.buildCamp();
@@ -280,6 +296,8 @@ export class World {
     this.placeRangers(trng);
     await yieldFrame(); onProgress(0.69, 'Building battle gyms');
     placeStructures(this);
+    this.placeFriends();
+    this.potions = this.potions.filter((p) => this.get(p.x, p.y, p.z) === B.POTION_FLASK);
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) this.recomputeColumn(x, z);
     onProgress(0.72, 'Island ready');
   }
@@ -401,6 +419,75 @@ export class World {
     for (const [dx, dz] of [[-2, -2], [3, -2], [-2, 3], [3, 3]]) { const g = this.ground[(x + dx) * D + z + dz] + 1; if (this.get(x + dx, g, z + dz) === B.AIR || IS_CROSS[this.get(x + dx, g, z + dz)]) { this.setRaw(x + dx, g, z + dz, B.GIFT); this.crates.push({ x: x + dx, y: g, z: z + dz }); } }
     for (let a = -9; a <= 9; a++) for (let c = -9; c <= 9; c++) { const xx = x + a, zz = z + c; if (xx >= 0 && zz >= 0 && xx < W && zz < D) mask[xx * D + zz] = 1; }
     this.giant = { x, z, y };
+  }
+  // Amethyst geodes: hollow crystal caves with a marble shell, mostly buried, a few cracked open on the mountains
+  placeGeodes() {
+    const r = mulberry32(this.seed + 3131); this.geodes = [];
+    for (let t = 0; t < 900 && this.geodes.length < 16; t++) {
+      const x = 14 + Math.floor(r() * (W - 28)), z = 14 + Math.floor(r() * (D - 28)); const i = x * D + z; const g = this.ground[i], b = this.biome[i];
+      const R = 3 + Math.floor(r() * 2); const open = (b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK) && this.geodes.filter((q) => q.open).length < 4 && r() < 0.5;
+      const cy = open ? g - R + 1 : Math.floor(5 + R + r() * Math.max(1, g - R * 2 - 12));
+      if (!open && (cy + R > g - 4 || cy - R < 3)) continue; if (g <= SEA + 1 && open) continue;
+      if (this.geodes.some((q) => Math.hypot(q.x - x, q.z - z) < 24)) continue;
+      for (let dx = -R - 1; dx <= R + 1; dx++) for (let dy = -R - 1; dy <= R + 1; dy++) for (let dz = -R - 1; dz <= R + 1; dz++) {
+        const X = x + dx, Y = cy + dy, Z = z + dz; if (!this.inBounds(X, Y, Z) || Y < 2) continue; const cur = this.get(X, Y, Z); if (cur === B.WATER || cur === B.BEDROCK) continue;
+        const d = Math.hypot(dx, dy * 1.1, dz);
+        if (d <= R - 1.5) this.setRaw(X, Y, Z, B.AIR); else if (d <= R - 0.5) this.setRaw(X, Y, Z, B.AMETHYST); else if (d <= R + 0.5 && cur !== B.AIR && !isLeaves(cur) && !isLog(cur) && !IS_CROSS[cur]) this.setRaw(X, Y, Z, B.MARBLE);
+      }
+      for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) for (let y = cy - R; y < cy + R; y++) {
+        if (this.get(x + dx, y, z + dz) === B.AMETHYST && this.get(x + dx, y + 1, z + dz) === B.AIR && Math.hypot(dx, y + 1 - cy, dz) <= R - 1.5) { if (r() < 0.5) this.setRaw(x + dx, y + 1, z + dz, B.AMETHYST_CLUSTER); break; }
+      }
+      this.geodes.push({ x, y: cy, z, R, open });
+    }
+  }
+  // glowing lost potions lying around the island (collect by tapping/mining them)
+  placePotions() {
+    const r = mulberry32(this.seed + 4242); this.potions = [];
+    for (let t = 0; t < 4000 && this.potions.length < 48; t++) {
+      const x = 8 + Math.floor(r() * (W - 16)), z = 8 + Math.floor(r() * (D - 16)); if (!this.potionSpotOk(x, z)) continue;
+      if (this.potions.some((p) => Math.hypot(p.x - x, p.z - z) < 14)) continue;
+      const y = this.ground[x * D + z] + 1; this.setRaw(x, y, z, B.POTION_FLASK); this.potions.push({ x, y, z });
+    }
+  }
+  potionSpotOk(x, z) {
+    if (x < 4 || z < 4 || x >= W - 4 || z >= D - 4) return false;
+    const i = x * D + z; const g = this.ground[i]; if (g <= SEA || g + 2 >= H) return false;
+    const top = this.get(x, g, z); if (![B.GRASS, B.SAND, B.SNOW_GRASS, B.SNOW, B.DIRT, B.GRAVEL, B.STONE].includes(top)) return false;
+    const above = this.get(x, g + 1, z); if (above !== B.AIR && !IS_CROSS[above]) return false;
+    if (Math.hypot(x - this.camp.x, z - this.camp.z) < 12) return false;
+    if (this.arenas.length && this.arenaAt(x, z, 2)) return false;
+    return true;
+  }
+  // Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum each hang out somewhere on the island
+  placeFriends() {
+    const r = mulberry32(this.seed + 5151); this.friends = [];
+    const defs = [
+      { key: 'harry', near: [26, 70], biomes: [BIOME.MEADOW, BIOME.FOREST, BIOME.CHERRY] },
+      { key: 'summer', biomes: [BIOME.CHERRY, BIOME.MEADOW] },
+      { key: 'josh', biomes: [BIOME.MOUNTAIN, BIOME.AUTUMN, BIOME.TUNDRA] },
+      { key: 'noah', biomes: [BIOME.BEACH] },
+      { key: 'smelly', biomes: [BIOME.FOREST, BIOME.AUTUMN, BIOME.MEADOW] },
+    ];
+    for (const d of defs) {
+      let best = null;
+      for (let t = 0; t < 2600; t++) {
+        const x = 14 + Math.floor(r() * (W - 28)), z = 14 + Math.floor(r() * (D - 28)); const dc = Math.hypot(x - this.camp.x, z - this.camp.z);
+        if (d.near ? dc < d.near[0] || dc > d.near[1] : dc < 50) continue;
+        const i = x * D + z; const b = this.biome[i]; const g = this.ground[i]; if (b === BIOME.OCEAN || b === BIOME.RIVER || g <= SEA || g + 6 >= H) continue;
+        if (this.arenaAt(x, z, 8)) continue;
+        if ([...this.friends, ...this.rangers].some((q) => Math.hypot(q.x - x, q.z - z) < 36)) continue;
+        let mn = 999, mx = -999; for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) { const h = this.ground[(x + a) * D + z + c]; mn = Math.min(mn, h); mx = Math.max(mx, h); }
+        if (mx - mn > 1 || mn <= SEA) continue;
+        const score = (d.biomes.includes(b) ? 2 : 0) + r(); if (!best || score > best.score) best = { x, z, g, score };
+        if (best.score >= 2 && t > 400) break;
+      }
+      if (!best) continue;
+      const { x, z, g } = best;
+      for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (let y = g + 1; y <= g + 4; y++) if (!isCrateId(this.get(x + a, y, z + c))) this.setRaw(x + a, y, z + c, B.AIR);
+      // a lantern post so they are easy to find, even at night
+      const px = x + 2, pz = z + 1; if (this.inBounds(px, g + 3, pz) && IS_SOLID[this.get(px, g, pz)]) { this.setRaw(px, g + 1, pz, B.PLANKS); this.setRaw(px, g + 2, pz, B.PLANKS); this.setRaw(px, g + 3, pz, B.LANTERN); }
+      this.friends.push({ key: d.key, x: x + 0.5, y: g + 1, z: z + 0.5 });
+    }
   }
   placeRangers(r) {
     const spots = this.ruins.map((q) => ({ x: q.x + 3, z: q.z + 2 }));

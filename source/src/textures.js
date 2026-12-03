@@ -213,6 +213,66 @@ gens.arena_tile = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x+
 gens.arena_line = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0xfafcff, 1 + (t.rnd() - 0.5) * 0.04 - (x === 0 || y === 0 ? 0.06 : 0))); };
 gens.gold_block = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const edge = x === 0 || y === 0 || x === S - 1 || y === S - 1, bev = x === 1 || y === 1; const hi = (x === 3 && y >= 3 && y <= 5) || (y === 3 && x >= 3 && x <= 5); t.set(x, y, edge ? 0xa86e10 : bev ? 0xffe27a : hi ? 0xfff6c8 : shade(0xf2b830, 1.06 - y * 0.012 + (t.rnd() - 0.5) * 0.06), hi ? 255 : 0); } };
 gens.dark_brick = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = Math.floor(y / 4), off = row % 2 ? 4 : 0; const mortar = y % 4 === 3 || (x + off) % 8 === 7; t.set(x, y, mortar ? 0x15111c : shade(row % 2 ? 0x3a2f4e : 0x34294a, 1 + (t.rnd() - 0.5) * 0.12)); } };
+// ---------- more to mine ----------
+gens.copper_ore = (t) => oreOn(t, [0xf0a060, 0xd8783a, 0xb85a2a, 0xffc890]);
+gens.iron_ore = (t) => oreOn(t, [0xe8cfb0, 0xc8a080, 0xa07a5a, 0xf6e6d2]);
+gens.ruby_ore = (t) => oreOn(t, [0xff4a6a, 0xd8203a, 0x9a1028, 0xffb0c0]);
+gens.verdite_ore = (t) => oreOn(t, [0x6affb0, 0x22d07a, 0x0f9a5a, 0xc8ffe4]);
+function facets(t, base, hi, lo) {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const a = (x * 3 + y * 5) % 11 < 5, b = (x * 7 - y * 2 + 64) % 9 < 3; t.set(x, y, shade(base, (a ? 1.12 : 0.9) * (b ? 1.12 : 1) + (t.rnd() - 0.5) * 0.06)); }
+  for (let i = 0; i < 6; i++) t.set(t.ri(16), t.ri(16), hi);
+  for (let i = 0; i < S; i++) { t.set(i, 15, lo); t.set(15, i, lo); }
+}
+gens.amethyst = (t) => { facets(t, 0xa060e0, 0xf0d8ff, 0x6a32a8); for (let k = 0; k < 3; k++) { const x0 = t.ri(14), y0 = t.ri(14); t.set(x0, y0, 0xffffff); t.set(x0 + 1, y0 + 1, 0xe8c8ff); } };
+gens.amethyst_cluster = (t) => {
+  t.clear(); const spike = (cx, h, w, c1, c2) => { for (let i = 0; i < h; i++) { const ww = Math.max(0, Math.round(w * (1 - i / h))); for (let dx = -ww; dx <= ww; dx++) t.set(cx + dx, 15 - i, dx < 0 ? c1 : c2); } t.set(cx, 15 - h, 0xffffff); };
+  spike(4, 9, 1.4, 0x8a4ad0, 0xb07aff); spike(9, 13, 1.8, 0x9a5ae0, 0xc89aff); spike(13, 7, 1.2, 0x7a3ac0, 0xa86af0); spike(6, 5, 1, 0x8a4ad0, 0xd0a8ff);
+};
+gens.granite = (t) => { t.palette([0xb07a6a, 0xa26c5c, 0xbe8a78, 0x9a6252]); for (let i = 0; i < 22; i++) t.set(t.ri(16), t.ri(16), [0x6a4038, 0xd8b0a0, 0x3a2a28][t.ri(3)]); };
+gens.marble = (t) => {
+  t.fill(0xeeece8, 0.03);
+  for (let k = 0; k < 2; k++) { let y = t.rnd() * 16; const sl = (t.rnd() - 0.5) * 1.4; for (let x = 0; x < 16; x++) { y += sl + (t.rnd() - 0.5) * 0.9; const yy = ((Math.round(y) % 16) + 16) % 16; t.set(x, yy, 0xb8b6be); if (t.rnd() < 0.4) t.set(x, (yy + 1) % 16, 0xd0ced6); } }
+};
+gens.basalt = (t) => { for (let x = 0; x < S; x++) { const f = 0.85 + ((x >> 2) % 2) * 0.12 + (x % 4 === 3 ? -0.18 : 0); for (let y = 0; y < S; y++) t.set(x, y, shade(0x4a4a54, f + (t.rnd() - 0.5) * 0.08)); } };
+gens.basalt_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const e = x % 8 === 7 || y % 8 === 7 || (x + y) % 8 === 0; t.set(x, y, e ? 0x2e2e36 : shade(0x50505a, 1 + (t.rnd() - 0.5) * 0.08)); } };
+function brickRows(t, c, mortar, w = 8) { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = Math.floor(y / 4), off = row % 2 ? w / 2 : 0; const m = y % 4 === 3 || (x + off) % w === w - 1; t.set(x, y, m ? shade(mortar, 1 + (t.rnd() - 0.5) * 0.06) : shade(c, 1 + (t.rnd() - 0.5) * 0.1 + ((x + off) % w === 0 ? 0.06 : 0))); } }
+gens.stone_bricks = (t) => brickRows(t, 0x8e8e92, 0x5e5e62);
+gens.mossy_bricks = (t) => { brickRows(t, 0x8a8c88, 0x5a5c58); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const n = Math.sin(x * 0.8 + y * 0.3) + Math.cos(y * 0.9 - x * 0.2); if (n > 0.9 && t.rnd() < 0.85) t.set(x, y, [0x5d7f3a, 0x6f9445, 0x4f6e31][t.ri(3)]); } };
+function polished(t, c, edge) { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15; const hl = (x === 1 || y === 1) && !e; t.set(x, y, e ? edge : hl ? shade(c, 1.12) : shade(c, 1 + (t.rnd() - 0.5) * 0.04 - y * 0.004)); } }
+gens.polished_granite = (t) => { polished(t, 0xb47e6c, 0x8a5a4a); for (let i = 0; i < 6; i++) t.set(1 + t.ri(14), 1 + t.ri(14), 0x9a6252); };
+gens.polished_marble = (t) => { polished(t, 0xf2f0ec, 0xc8c6ce); for (let x = 2; x < 14; x++) if (t.rnd() < 0.5) t.set(x, Math.round(6 + Math.sin(x * 0.6) * 2), 0xd8d6de); };
+gens.marble_pillar = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const cap = y < 2 || y > 13; const flute = x % 4 === 1; t.set(x, y, cap ? shade(0xe4e2de, y === 1 || y === 14 ? 0.9 : 1.04) : shade(0xf0eee9, flute ? 0.84 : x % 4 === 3 ? 1.04 : 0.98)); } };
+gens.marble_pillar_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = Math.hypot(x - 7.5, y - 7.5); t.set(x, y, d > 7 ? 0xc8c6ce : shade(0xf0eee9, d < 3 ? 1.04 : d > 6 ? 0.92 : 1)); } };
+function metal(t, c, rivet) { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const e = x === 0 || y === 0 || x === 15 || y === 15; const seam = x === 7 || y === 7; t.set(x, y, e ? shade(c, 0.7) : seam ? shade(c, 0.82) : shade(c, 1.08 - (x + y) * 0.008 + (t.rnd() - 0.5) * 0.05)); } for (const [x, y] of [[2, 2], [12, 2], [2, 12], [12, 12], [5, 5], [9, 9]]) { t.set(x, y, rivet); t.set(x + 1, y + 1, shade(rivet, 0.7)); } }
+gens.copper_block = (t) => metal(t, 0xd8804a, 0xffc890);
+gens.iron_block = (t) => metal(t, 0xc8c8d0, 0xf4f4f8);
+gens.ruby_block = (t) => facets(t, 0xd8203a, 0xffc0cc, 0x8a0a20);
+gens.verdite_block = (t) => facets(t, 0x22c070, 0xc8ffe4, 0x0a7a48);
+const STAIN = { red: [0xe8303a, 0xff8a8a], blue: [0x3a6ae8, 0x9ac0ff], green: [0x3ac85a, 0xa8ffb8], yellow: [0xf0c030, 0xfff0a0], purple: [0x9a4ae0, 0xd8b0ff] };
+for (const [k, [c, hi]] of Object.entries(STAIN)) gens['stained_' + k] = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const lead = x === 0 || y === 0 || x === 15 || y === 15 || (x + y) % 8 === 0 || (x - y + 16) % 8 === 0;
+    const cell = (Math.floor((x + y) / 8) + Math.floor((x - y + 16) / 8)) % 3;
+    t.set(x, y, lead ? 0x2a2630 : shade(cell === 0 ? c : cell === 1 ? shade(c, 0.8) : hi, 1 + (t.rnd() - 0.5) * 0.06));
+  }
+};
+const LAMPC = { cyan: [0x7ff6ff, 0x2ad0e0], pink: [0xffb0e8, 0xff5ac0], green: [0xb0ffa0, 0x4ae05a], gold: [0xfff0b0, 0xffb830] };
+for (const [k, [a, b]] of Object.entries(LAMPC)) gens['lamp_' + k] = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const fr = x < 1 || x > 14 || y < 1 || y > 14; const d = Math.hypot(x - 7.5, y - 7.5); t.set(x, y, fr ? 0x4a4650 : d < 3 ? 0xffffff : d < 6 ? a : b); } };
+gens.bookshelf = (t) => {
+  gens.planks(t); const cols = [0xc83a3a, 0x3a6ac8, 0x3aa85a, 0xe0a030, 0x8a4ad0, 0x2a8a8a, 0xd87a2a];
+  for (const y0 of [1, 9]) { let x = 1; while (x < 15) { const w = 1 + t.ri(2), h = 5 + t.ri(2), c = cols[t.ri(cols.length)]; for (let xx = x; xx < Math.min(15, x + w); xx++) for (let y = y0 + 6 - h; y < y0 + 6; y++) t.set(xx, y, shade(c, xx === x ? 1.1 : 0.92)); x += w; } for (let x2 = 0; x2 < 16; x2++) t.set(x2, y0 + 6, 0x6a4a2a); }
+};
+gens.bounce_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const e = x < 1 || y < 1 || x > 14 || y > 14; const d = Math.hypot(x - 7.5, y - 7.5); const arrow = (y >= 3 && y <= 7 && Math.abs(x - 7.5) < y - 2.5) || (y > 7 && y < 13 && Math.abs(x - 7.5) < 1.6); t.set(x, y, e ? 0x3a3a42 : arrow ? 0xffffff : shade(d < 5 ? 0x8af05a : 0x5ad03a, 1 + (t.rnd() - 0.5) * 0.06)); } };
+gens.bounce_side = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const top = y < 3; const coil = !top && y < 14 && (y + Math.floor(x / 2)) % 3 === 0; t.set(x, y, top ? 0x6ae04a : coil ? 0xd8d8e0 : y >= 14 ? 0x5a5a62 : 0x3a3a42); } };
+gens.potion_flask = (t) => {
+  t.clear(); for (let y = 4; y < 7; y++) for (let x = 7; x < 9; x++) t.set(x, y, 0xd8eaff); t.set(7, 3, 0x8a6038); t.set(8, 3, 0x8a6038);
+  for (let y = 7; y < 15; y++) for (let x = 3; x < 13; x++) { const d = Math.hypot((x - 7.5) / 4.6, (y - 11) / 3.9); if (d > 1) continue; t.set(x, y, d > 0.82 ? 0xe8f4ff : y < 9 ? 0xffd0f0 : (x + y) % 5 === 0 ? 0xffffff : 0xff5ac0); }
+  t.set(5, 9, 0xffffff); t.set(5, 10, 0xffffff);
+};
+gens.shrine = (t) => { brickRows(t, 0x9a9aa2, 0x6a6a72); for (let y = 3; y < 13; y++) for (let x = 3; x < 13; x++) { const d = Math.hypot(x - 7.5, y - 7.5); if (d < 4.6) t.set(x, y, d < 1.6 ? 0xffffff : y < 8 ? 0x7ff6e6 : 0x2fb8a8); if (d >= 4.6 && d < 5.4) t.set(x, y, 0xffc94a); } for (let x = 3; x < 13; x++) if (Math.hypot(x - 7.5, 0.5) < 4.6) t.set(x, 8, 0xffc94a); };
+gens.shrine_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = Math.hypot(x - 7.5, y - 7.5); t.set(x, y, d < 3 ? 0xffffff : d < 5.5 ? 0x7ff6e6 : d < 6.5 ? 0xffc94a : 0x8a8a92); } };
+const CLOTHC = { white: 0xf2f2ee, red: 0xd83a3a, orange: 0xf08a2a, yellow: 0xf6d23a, green: 0x5ab84a, cyan: 0x3ac8d0, blue: 0x3a5ad8, purple: 0x8a4ad0, pink: 0xf08ab8, black: 0x2a2a32 };
+for (const [k, c] of Object.entries(CLOTHC)) gens['cloth_' + k] = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const w = ((x >> 1) + (y >> 1)) % 2; t.set(x, y, shade(c, (w ? 1.05 : 0.93) + (t.rnd() - 0.5) * 0.05)); } };
 for (let s = 0; s < 8; s++) {
   gens['crack' + s] = (t) => {
     t.clear(); const r = mulberry32(99);
@@ -262,7 +322,7 @@ export function buildAtlas(renderer) {
 // ---------- normal + gloss maps ----------
 // Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
 // (plus a soft bevel on block edges), A = glossiness for the specular highlight.
-const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05 };
+const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9 };
 const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
@@ -281,7 +341,7 @@ function buildNormalAtlas(renderer) {
       h[i] = hh;
     }
     let base = GLOSS[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.5 : name.endsWith('_ore') ? 0.14 : name.includes('log') ? 0.05 : 0.06;
-    const ore = name.endsWith('_ore') || name === 'crystal';
+    const ore = name.endsWith('_ore') || name === 'crystal' || name === 'amethyst';
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const H = (xx, yy) => h[Math.min(S - 1, Math.max(0, yy)) * S + Math.min(S - 1, Math.max(0, xx))];
       const dx = (H(x + 1, y) - H(x - 1, y)) * 0.5, dy = (H(x, y + 1) - H(x, y - 1)) * 0.5;
@@ -352,8 +412,24 @@ export function itemIcon(key) {
   else if (key === 'crystal') gem('#f0e4ff', '#9b6bff', '#5a32b8');
   else if (key === 'coal') { g.fillStyle = '#1c1c22'; g.beginPath(); g.moveTo(14, 40); g.lineTo(22, 16); g.lineTo(44, 12); g.lineTo(54, 34); g.lineTo(40, 54); g.lineTo(20, 52); g.closePath(); g.fill(); g.fillStyle = '#3a3a44'; g.beginPath(); g.moveTo(22, 16); g.lineTo(44, 12); g.lineTo(34, 30); g.closePath(); g.fill(); }
   else if (key === 'stick') { g.strokeStyle = '#8a6038'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(16, 50); g.lineTo(48, 14); g.stroke(); g.strokeStyle = '#b5834d'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(17, 46); g.lineTo(45, 15); g.stroke(); }
+  else if (key === 'copper' || key === 'iron') { const [a, b, c] = key === 'copper' ? ['#ffc890', '#d8783a', '#8a4a20'] : ['#f6ecdc', '#c8a888', '#7a5a40']; g.fillStyle = c; g.beginPath(); g.moveTo(12, 42); g.lineTo(20, 18); g.lineTo(42, 12); g.lineTo(54, 30); g.lineTo(46, 52); g.lineTo(22, 54); g.closePath(); g.fill(); g.fillStyle = b; g.beginPath(); g.moveTo(16, 40); g.lineTo(22, 20); g.lineTo(42, 16); g.lineTo(50, 31); g.lineTo(43, 48); g.lineTo(23, 50); g.closePath(); g.fill(); g.fillStyle = a; g.beginPath(); g.moveTo(22, 20); g.lineTo(42, 16); g.lineTo(34, 30); g.closePath(); g.fill(); }
+  else if (key === 'ruby') gem('#ffc0cc', '#e8203a', '#8a0a20');
+  else if (key === 'verdite') gem('#c8ffe4', '#22c070', '#0a6a40');
+  else if (key === 'amethyst') { for (const [x, h, w2, c] of [[22, 34, 7, '#9a5ae0'], [36, 46, 9, '#b07aff'], [48, 28, 6, '#8a4ad0']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - w2, 58); g.lineTo(x - w2 * 0.6, 58 - h * 0.75); g.lineTo(x, 58 - h); g.lineTo(x + w2 * 0.6, 58 - h * 0.75); g.lineTo(x + w2, 58); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(x - 2, 58 - h * 0.8, 3, h * 0.5); } }
+  else if (key === 'fiber') { g.strokeStyle = '#6ab84a'; g.lineWidth = 3.5; g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(18 + i * 5, 56); g.quadraticCurveTo(14 + i * 6, 32, 24 + i * 4, 8 + (i % 2) * 6); g.stroke(); } g.strokeStyle = '#c8a050'; g.lineWidth = 4; g.beginPath(); g.moveTo(16, 38); g.lineTo(48, 34); g.stroke(); }
+  else if (key === 'star_snack') { g.save(); g.translate(32, 33); g.fillStyle = '#ffd24a'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 11 : 25; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.fillStyle = '#ffeea0'; g.beginPath(); g.arc(-5, -5, 6, 0, 6.3); g.fill(); g.fillStyle = '#ff6aa8'; for (const [x, y] of [[6, 4], [-8, 6], [2, -10]]) { g.beginPath(); g.arc(x, y, 2.2, 0, 6.3); g.fill(); } g.restore(); }
+  else if (key === 'evo_crystal') { const gr = g.createLinearGradient(14, 8, 50, 58); gr.addColorStop(0, '#ff9ae0'); gr.addColorStop(0.35, '#ffe07a'); gr.addColorStop(0.65, '#7ff6e6'); gr.addColorStop(1, '#9a6aff'); g.fillStyle = gr; g.beginPath(); g.moveTo(32, 4); g.lineTo(50, 24); g.lineTo(40, 60); g.lineTo(24, 60); g.lineTo(14, 24); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.6)'; g.beginPath(); g.moveTo(32, 4); g.lineTo(38, 26); g.lineTo(32, 56); g.lineTo(26, 26); g.closePath(); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  else if (['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic'].includes(key)) {
+    const [c1, c2] = { cure: ['#a8fff0', '#18b8a0'], power_potion: ['#ffb0a0', '#e8302a'], guard_potion: ['#b0d0ff', '#2a5ad8'], swift_potion: ['#d8ffa0', '#5ac81a'], golden_revive: ['#fff6c0', '#e0a010'], team_tonic: ['#ffd0f0', '#b02ad8'] }[key];
+    g.fillStyle = '#d8eaff'; g.fillRect(26, 6, 12, 12); g.fillStyle = '#8a6038'; g.fillRect(25, 3, 14, 6);
+    const gr = g.createLinearGradient(0, 20, 0, 60); gr.addColorStop(0, c1); gr.addColorStop(1, c2);
+    g.fillStyle = 'rgba(220,240,255,0.9)'; g.beginPath(); g.moveTo(26, 18); g.lineTo(38, 18); g.lineTo(52, 44); g.quadraticCurveTo(54, 60, 32, 60); g.quadraticCurveTo(10, 60, 12, 44); g.closePath(); g.fill();
+    g.fillStyle = gr; g.beginPath(); g.moveTo(22, 30); g.lineTo(42, 30); g.lineTo(49, 45); g.quadraticCurveTo(50, 56, 32, 56); g.quadraticCurveTo(14, 56, 15, 45); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.ellipse(22, 44, 3, 7, 0.3, 0, Math.PI * 2); g.fill();
+    const sym = { cure: '+', power_potion: '▲', guard_potion: '◆', swift_potion: '»', golden_revive: '★', team_tonic: '♥' }[key]; g.fillStyle = '#fff'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText(sym, 32, 50);
+  }
   else if (key.startsWith('pick_')) {
-    const col = { pick_wood: ['#b5834d', '#8a6038'], pick_stone: ['#a8a8ac', '#6d6d72'], pick_cobalt: ['#7fb4ff', '#2a52c8'], pick_sun: ['#ffe58a', '#e0901a'] }[key];
+    const col = { pick_wood: ['#b5834d', '#8a6038'], pick_stone: ['#a8a8ac', '#6d6d72'], pick_iron: ['#f0e6dc', '#b8a898'], pick_cobalt: ['#7fb4ff', '#2a52c8'], pick_sun: ['#ffe58a', '#e0901a'], pick_ruby: ['#ff8aa0', '#d8203a'] }[key];
     g.strokeStyle = '#7a5230'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(14, 54); g.lineTo(42, 22); g.stroke();
     g.strokeStyle = col[1]; g.lineWidth = 11; g.beginPath(); g.arc(44, 22, 20, Math.PI * 0.72, Math.PI * 1.78); g.stroke(); g.strokeStyle = col[0]; g.lineWidth = 6; g.beginPath(); g.arc(44, 22, 20, Math.PI * 0.76, Math.PI * 1.74); g.stroke();
   }

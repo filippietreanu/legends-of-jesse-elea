@@ -101,6 +101,33 @@ export function folkTeam(kind, badges) {
   if (kind === 'goblin') return [{ species: 'waddlefrost', level: L }, { species: 'hollowisp', level: L + 1 }, { species: 'frostlop', level: L + 1 }, { species: 'jinglehoof', level: L + 3 }];
   return [{ species: 'giftling', level: clamp(L - 3, 3, 40) }, { species: 'waddlefrost', level: clamp(L - 2, 3, 40) }];
 }
+// ---------------------------------------------------------------- friends around the island (rematch once a day)
+export const FRIENDS = {
+  harry: { id: 500, name: 'Harry', scale: 0.8,
+    outfit: { skin: 0xf2c8a0, hair: 0x6a4a2a, hairStyle: 'spiky', style: 'cap', hat: 0xd83a3a, hatD: 0xffffff, jacket: 0xd83a3a, jacketD: 0xa82828, pants: 0x2a4a8a, scarf: 0xffffff, pin: 0xffd24a, pack: true },
+    roster: ['sparkit', 'cindermole', 'propellid', 'coilmoth'], reward: { orb: 5, swift_potion: 1, berry: 2 },
+    lines: { greet: "Hey, I'm Harry! I'm the fastest trainer on the island. Race you to a battle!", win: "No way, you're super fast too! Here, take these.", after: "Come back tomorrow for a rematch! I'll be training all day." } },
+  summer: { id: 501, name: 'Summer Rose', scale: 0.76,
+    outfit: { skin: 0xf6d2b4, hair: 0xc8743a, hairStyle: 'long', style: 'sunhat', hat: 0xfff0c8, hatD: 0xff8ab8, jacket: 0xffd25a, jacketD: 0xf0a83a, pants: 0xff9ac8, scarf: 0xff8ab8, clip: 0xff6a9a, pin: 0xff8ab8, pack: false },
+    roster: ['glimmerfly', 'capling', 'mossybara', 'prismite'], reward: { orb: 5, cure: 1, berry: 3 },
+    lines: { greet: "Hi, I'm Summer Rose! My Voxlings love the blossom trees. Want to battle?", win: "You're amazing! Here, these are for your team.", after: 'Come back tomorrow, my Voxlings will want another battle!' } },
+  josh: { id: 502, name: 'Josh', scale: 0.86,
+    outfit: { skin: 0xe8b890, hair: 0x2a1a10, hairStyle: 'messy', style: 'goggles', hat: 0x3a3a42, hatD: 0x7ff6ff, jacket: 0xf08a2a, jacketD: 0xc06a1a, pants: 0x3a3a42, scarf: 0x5a5a62, pin: 0x7ff6ff, pack: true },
+    roster: ['shardstag', 'mudsnout', 'frostlop', 'cindermole'], reward: { orb: 5, guard_potion: 1, iron: 2 },
+    lines: { greet: "Yo! I'm Josh. I climbed this whole mountain with my Voxlings. Think you can beat us?", win: 'Solid battle! You earned these, climber.', after: 'I found glowing crystal caves inside the mountains. Bring a good pickaxe!' } },
+  noah: { id: 503, name: 'Noah', scale: 0.8,
+    outfit: { skin: 0xd8a070, hair: 0xd8a050, hairStyle: 'messy', style: 'bandana', hat: 0x2ab8b0, hatD: 0x1a8a88, jacket: 0x2ab8b0, jacketD: 0x1a8a88, pants: 0xe8d8a8, scarf: 0xffd24a, pin: 0xffffff, pack: false },
+    roster: ['splatypus', 'narwhisk', 'propellid', 'mudsnout'], reward: { orb: 5, team_tonic: 1, berry: 2 },
+    lines: { greet: "Ahoy! I'm Noah. The sea Voxlings here are the best. Wanna see?", win: "Whoa, what a splash! Here's some treasure I found on the beach.", after: 'If you see a Narwhisk, follow it. People say they point to hidden treasure!' } },
+  smelly: { id: 504, name: 'Uncle Smelly Bum', scale: 1.04,
+    outfit: { skin: 0xf0c098, cheek: 0xff9a8a, hair: 0x8a6a4a, hairStyle: 'messy', beard: 0x8a6a4a, mustache: 0x7a5a3a, style: 'sunhat', hat: 0x7a8a4a, hatD: 0x5a6a3a, jacket: 0x7a8a3a, jacketD: 0x5a6a2a, pants: 0x8a5a3a, boot: 0x3a2a1a, scarf: 0xd8c83a, belt: 0x4a3a2a, pin: 0x9ac83a, pack: false },
+    roster: ['mudsnout', 'thornhog', 'capling', 'hollowisp'], reward: { orb: 6, star_snack: 1, berry: 2 },
+    lines: { greet: "Oh, hello there! Don't mind the smell, I had extra beans for lunch! Fancy a battle?", win: 'Phew! You blew me away! Here, take these… and maybe hold your nose.', after: 'Tip from your uncle: Mudsnouts LOVE a bit of mud. And so do I!', toots: ['*Toot!* Oops… excuse me!', '*Parp!* That was a squeaky one!', "*Pfffft!* Don't worry, that's just my secret attack!", '*Toot toot!* Hee hee, sorry!'] } },
+};
+export function friendTeam(key, badges) {
+  const F = FRIENDS[key]; const L = clamp(6 + Math.round(badges * 2), 5, 44); const n = badges < 2 ? 2 : badges < 5 ? 3 : 4;
+  return F.roster.slice(0, n).map((sp, i) => ({ species: sp, level: clamp(L - n + i + 1, 3, 50) }));
+}
 export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];
 export { GYM_ORDER };
 export const giftFor = (day, seed) => SANTA_GIFTS[Math.abs((day * 7 + (seed | 0)) % SANTA_GIFTS.length)];

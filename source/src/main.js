@@ -8,19 +8,21 @@ import { Player } from './player.js';
 import { initInput, input, endFrame, requestLock, exitLock, down, hit } from './input.js';
 import { Spawner } from './creatures/spawner.js';
 import { Creature } from './creatures/creature.js';
-import { SPECIES, SPECIES_BY_ID, STARTERS, makeMon, monStats, xpToNext, movesAt } from './creatures/species.js';
+import { SPECIES, SPECIES_BY_ID, STARTERS, makeMon, monStats, xpToNext, movesAt, evoOf, TYPES } from './creatures/species.js';
 import { VFX } from './vfx.js';
 import { Capture } from './capture.js';
 import { Audio } from './audio.js';
 import { Post } from './post.js';
 import { UI } from './ui.js';
-import { B, BLOCKS, ITEMS, IS_SOLID, IS_CROSS, isLeaves, isCrate, TOOL_OF } from './blocks.js';
+import { B, BLOCKS, ITEMS, IS_SOLID, IS_CROSS, isLeaves, isCrate, TOOL_OF, POTIONS } from './blocks.js';
 import { clamp, rand, randInt, wait, hexRgb, damp } from './util.js';
 import { Battle } from './battle.js';
 import { Menus } from './menus.js';
 import { Rangers, pickLine } from './rangers.js';
 import { Touch } from './touch.js';
-import { GYMS, GYM_ORDER, giftFor, XMAS_FOLK } from './npcs.js';
+import { GYMS, GYM_ORDER, giftFor, XMAS_FOLK, FRIENDS } from './npcs.js';
+import { Hera } from './hera.js';
+import { USABLE } from './touch.js';
 
 const SAVE_KEY = 'voxlings_save_v1', SET_KEY = 'voxlings_settings_v1';
 const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto' };
@@ -46,7 +48,7 @@ class Inventory {
 
 const G = window.VOX = {
   state: 'loading', settings: Object.assign({}, DEFAULTS), team: [], sanctuary: [], dayCount: 1, companion: null, companionOut: true,
-  inv: new Inventory(), regrow: [], started: false, playTime: 0, crateOpened: 0, badges: new Set(), champion: false, santaDay: 0, touchCapable: TOUCH_CAPABLE,
+  inv: new Inventory(), regrow: [], started: false, playTime: 0, crateOpened: 0, badges: new Set(), champion: false, santaDay: 0, touchCapable: TOUCH_CAPABLE, friendDays: {}, shrineDays: {}, pendingEvo: [], potionDay: 0, itemIcon,
   journal: {
     seen: new Set(), caught: new Set(),
     see(id) { if (!this.seen.has(id)) { this.seen.add(id); G.ui.toast(`New sighting: ${SPECIES_BY_ID[id].name}`, 'good', G.ui.portraits.get(id)); } },
@@ -145,6 +147,7 @@ async function createWorld(seed, sv, theme = 'classic') {
   await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z);
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
+  if (G.hera) { G.hera.dispose(); G.hera = null; }
   if (G.rangers) { G.rangers.build(new Set(sv && sv.seed === seed ? sv.rangers || [] : [])); wireNPCs(); }
   if (G.campfire) { G.scene.remove(G.campfire.grp); buildCampfire(); }
   if (G.terrain && G.renderer) G.terrain.preupload(G.renderer, G.scene, G.camera);
@@ -240,7 +243,7 @@ function loadSave() { try { const s = store.get(SAVE_KEY); return s ? JSON.parse
 function save() {
   if (!G.started) return;
   const P = G.player;
-  const data = { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, theme: G.world.theme, rangers: G.rangers.defeatedIds, regrow: G.regrow, seed: G.world.seed, edits: G.world.serializeEdits(), team: G.team, sanctuary: G.sanctuary, inv: G.inv.toJSON(), journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, player: { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch }, time: G.sky.time, day: G.dayCount, playTime: G.playTime, companionOut: G.companionOut };
+  const data = { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, theme: G.world.theme, rangers: G.rangers.defeatedIds, regrow: G.regrow, seed: G.world.seed, edits: G.world.serializeEdits(), team: G.team, sanctuary: G.sanctuary, inv: G.inv.toJSON(), journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, player: { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch }, time: G.sky.time, day: G.dayCount, playTime: G.playTime, companionOut: G.companionOut, friendDays: G.friendDays, shrineDays: G.shrineDays, potionDay: G.potionDay };
   if (!store.set(SAVE_KEY, JSON.stringify(data))) G.ui.toast('Could not save (storage unavailable)', 'fail');
   G.lastSave = performance.now();
 }
@@ -250,6 +253,7 @@ function applySave(sv) {
   G.player.pos.set(sv.player.x, sv.player.y + 0.05, sv.player.z); G.player.yaw = sv.player.yaw; G.player.pitch = sv.player.pitch;
   G.sky.time = sv.time ?? 0.3; G.dayCount = sv.day || 1; G.playTime = sv.playTime || 0; G.companionOut = sv.companionOut !== false; G.regrow = Array.isArray(sv.regrow) ? sv.regrow : [];
   G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; G.santaDay = sv.santaDay || 0;
+  G.friendDays = sv.friendDays || {}; G.shrineDays = sv.shrineDays || {}; G.potionDay = sv.potionDay || 0; for (const f of G.rangers.friends) f.beatDay = G.friendDays[f.id] ?? -1;
 }
 
 // ---------------------------------------------------------------- states
@@ -274,7 +278,7 @@ async function startNew() {
     await createWorld((Math.random() * 2e9) | 0, null, theme);
     document.getElementById('loading').classList.add('hidden');
   }
-  G.regrow = []; G.badges = new Set(); G.champion = false; G.santaDay = 0; G.rangers.build(new Set()); wireNPCs();
+  G.regrow = []; G.badges = new Set(); G.champion = false; G.santaDay = 0; G.friendDays = {}; G.shrineDays = {}; G.potionDay = 0; G.pendingEvo = []; G.rangers.build(new Set()); wireNPCs();
   G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.dayCount = 1; G.sky.time = 0.3; G.playTime = 0;
   G.inv.add('orb', 10); G.inv.add('berry', 4); G.inv.add('prism', 1); G.inv.add('pick_wood', 1); G.inv.slots[3] = 'pick_wood';
   const s = G.world.spawn; G.player.pos.set(s.x, s.y, s.z); G.player.yaw = 0; G.player.pitch = -0.12;
@@ -317,6 +321,7 @@ function enterPlay(fromSave) {
   G.state = 'play'; G.spawner.enabled = true; G.spawner.max = G.mobileMax || 24; G.ui.show('hud'); G.ui.closePanels(); G.audio.setMode(musicMode());
   G.ui.teamKey = ''; G.ui.hotKey = ''; G.ui.lastBiome = -1;
   respawnCompanion();
+  if (!G.hera) G.hera = new Hera(G); else G.hera.place();
   G.player.camInit = false;
   if (fromSave) G.ui.banner('Welcome back', `Day ${G.dayCount}`, 2400);
   requestLock();
@@ -356,6 +361,42 @@ G.gainXP = (m, amt) => {
     for (const l of learned) G.ui.toast(`${sp.name} learned a new move!`, 'good');
   }
   if (leveled) G.audio.sfx('levelup');
+  const nsp = SPECIES_BY_ID[m.species];
+  if (nsp.evo && m.level >= nsp.evo.level && !G.pendingEvo.includes(m)) { G.pendingEvo.push(m); if (G.state !== 'battle') G.runEvolutions(); }
+};
+G.runEvolutions = async () => {
+  if (G._evoBusy) return; G._evoBusy = true;
+  try { while (G.pendingEvo.length) { const m = G.pendingEvo.shift(); if (G.team.includes(m) || G.sanctuary.includes(m)) await evolveMon(m); await wait(400); } } finally { G._evoBusy = false; }
+};
+// The big moment: the Voxling glows, grows and turns into its evolved form
+async function evolveMon(m) {
+  const from = SPECIES_BY_ID[m.species], to = evoOf(from); if (!to) return false;
+  const c = G.companion && G.companion.mon === m && G.companion.alive ? G.companion : null;
+  G.audio.sfx('evolve'); G.ui.banner(`What? ${from.name} is evolving!`, 'Keep watching…', 2700);
+  if (c) { c.busy = true; const u = c.mat.userData.u; u.uFlashColor.value.setRGB(1, 1, 1); const s0 = c.size;
+    for (let i = 0; i < 16; i++) { u.uFlash.value = 0.6 + (i / 16) * 1.6; c.root.scale.setScalar(s0 * (1 + Math.sin(i * 1.3) * 0.12 * (i / 16))); G.vfx.burst('sparkle', c.center(new THREE.Vector3()), 6); await wait(160); }
+    G.vfx.burst('success', c.center(new THREE.Vector3()), 40, { speed: 0.7 }); }
+  else await wait(2600);
+  const before = monStats(m).hp; m.species = to.id; const after = monStats(m).hp; if (m.hp > 0) m.hp = Math.min(after, m.hp + Math.max(0, after - before));
+  const old = m.moves.slice(); m.moves = movesAt(to, m.level); const learned = m.moves.filter((x) => !old.includes(x));
+  const first = !G.journal.caught.has(to.id); G.journal.seen.add(to.id); G.journal.caught.add(to.id);
+  G.post.flash(0.55); G.audio.sfx('fanfare');
+  G.ui.banner(`${from.name} evolved into ${to.name}!`, `Lv ${m.level} · ${to.types.map((t) => TYPES[t].name).join(' / ')}`, 3600);
+  G.ui.toast(`${to.name} is bigger and stronger!`, 'bonus', G.ui.portraits.get(to.id, m.radiant));
+  if (learned.length) G.ui.toast(`${to.name} learned a new move!`, 'good');
+  if (c) { G.respawnCompanion(); if (G.companion) { G.companion.happyT = 2; G.vfx.burst('success', G.companion.center(new THREE.Vector3()), 50, { speed: 0.9 }); } }
+  G.ui.teamKey = '';
+  if (first) setTimeout(() => G.ui.capCard(to, m), 1400);
+  save(); return true;
+}
+G.evolveMon = evolveMon;
+// Items used on one particular Voxling (from the bag)
+G.useOn = (k, m) => {
+  const st = monStats(m); const sp = SPECIES_BY_ID[m.species];
+  if (k === 'star_snack') { if (m.level >= 60) { G.ui.toast(`${sp.name} is already at the top level!`, 'fail'); return false; } if (!G.inv.take(k)) return false; m.xp = 0; G.ui.toast(`${sp.name} gobbled up the Star Snack!`, 'good', itemIcon(k)); G.gainXP(m, xpToNext(m.level)); if (m.hp > 0) m.hp = Math.min(monStats(m).hp, m.hp + Math.ceil(monStats(m).hp * 0.2)); save(); return true; }
+  if (k === 'evo_crystal') { if (!sp.evo) { G.ui.toast(`${sp.name} can't evolve`, 'fail'); return false; } if (!G.inv.take(k)) return false; G.pendingEvo.push(m); G.runEvolutions(); return true; }
+  if (k === 'golden_revive' || k === 'revive') { if (m.hp > 0) return false; if (!G.inv.take(k)) return false; m.hp = Math.ceil(st.hp * (k === 'revive' ? 0.5 : 1)); G.audio.sfx('heal'); if (!G.companion && G.companionOut) respawnCompanion(); return true; }
+  return false;
 };
 G.onCaptured = (mon, c) => {
   const sp = SPECIES_BY_ID[mon.species]; const first = !G.journal.caught.has(mon.species);
@@ -431,7 +472,26 @@ function useItem(k) {
   if (G.inv.count(k) <= 0) { G.ui.toast(`No ${ITEMS[k].name} left`, 'fail'); return; }
   if (k === 'tonic') { const m = G.team.filter((x) => x.hp > 0 && x.hp < monStats(x).hp).sort((a, b) => a.hp / monStats(a).hp - b.hp / monStats(b).hp)[0]; if (!m) { G.ui.toast('Your team is already healthy'); return; } G.inv.take(k); m.hp = monStats(m).hp; G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is fully healed!`, 'good'); if (G.companion && G.companion.mon === m) { G.companion.hp = m.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 24); } }
   else if (k === 'revive') { const m = G.team.find((x) => x.hp <= 0); if (!m) { G.ui.toast('No one on your team needs reviving'); return; } G.inv.take(k); m.hp = Math.ceil(monStats(m).hp * 0.5); G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 'good'); if (!G.companion && G.companionOut) respawnCompanion(); }
+  else if (k === 'team_tonic') { if (!G.team.some((x) => x.hp > 0 && x.hp < monStats(x).hp)) { G.ui.toast('Your team is already healthy'); return; } G.inv.take(k); for (const m of G.team) if (m.hp > 0) m.hp = monStats(m).hp; if (G.companion && G.companion.mon) { G.companion.hp = G.companion.mon.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 30); } G.audio.sfx('heal'); G.ui.toast('Your whole team is fully healed!', 'good'); }
+  else if (k === 'golden_revive') { const m = G.team.find((x) => x.hp <= 0); if (!m) { G.ui.toast('No one on your team needs reviving'); return; } G.useOn(k, m); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is back with full HP!`, 'good'); }
+  else if (k === 'star_snack') { const m = G.team[0]; if (m) G.useOn(k, m); }
+  else if (k === 'evo_crystal') { const m = G.team.find((x) => evoOf(SPECIES_BY_ID[x.species])); if (!m) { G.ui.toast('None of your Voxlings can evolve right now', 'fail'); return; } G.useOn(k, m); }
+  else if (k === 'cure' || k.endsWith('_potion')) G.ui.toast('Save this for a battle: open Items in the battle menu', 'bonus', itemIcon(k));
   else if (k === 'lure') { G.inv.take(k); const n = G.spawner.lure(G.player.pos, 3); G.vfx.burst('hearts', tmpV.set(G.player.pos.x, G.player.pos.y + 1.6, G.player.pos.z), 14); G.audio.sfx('crate'); G.ui.toast(n ? 'A sweet scent drifts out… wild Voxlings are coming!' : 'Nothing seems to be nearby…', 'bonus'); }
+}
+const POTION_W = { cure: 18, power_potion: 14, guard_potion: 14, swift_potion: 14, tonic: 14, team_tonic: 6, golden_revive: 5, star_snack: 8, revive: 6 };
+function randomPotion() { let r = Math.random() * Object.values(POTION_W).reduce((a, b) => a + b, 0); for (const [k, w] of Object.entries(POTION_W)) { r -= w; if (r <= 0) return k; } return 'tonic'; }
+G.randomPotion = randomPotion;
+// a few new lost potions turn up around you every day
+function scatterPotions(n) {
+  const w = G.world, P = G.player.pos; let placed = 0;
+  for (let t = 0; t < 120 && placed < n; t++) {
+    const a = rand(0, Math.PI * 2), d = rand(16, 60); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
+    if (x < 4 || z < 4 || x >= W - 4 || z >= D - 4 || w.arenaAt(x, z, 2)) continue;
+    const g = w.groundAt(x, z); if (g <= SEA || g + 2 >= H) continue; const top = w.get(x, g, z), above = w.get(x, g + 1, z);
+    if (![B.GRASS, B.SAND, B.SNOW_GRASS, B.SNOW, B.DIRT, B.GRAVEL].includes(top) || (above !== B.AIR && !IS_CROSS[above])) continue;
+    w.setBlock(x, g + 1, z, B.POTION_FLASK); placed++;
+  }
 }
 function openCrate(x, y, z) {
   G.world.setBlock(x, y, z, B.AIR); updateMapPixel(x, z); G.crateOpened++;
@@ -442,9 +502,12 @@ function openCrate(x, y, z) {
   if (Math.random() < 0.15) rew.push(['sunstone', 1]);
   for (const [k, n] of rew) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', itemIcon(k)); }
   if (Math.random() < 0.3) { G.inv.add('coal', 2); G.ui.toast('+2 Coal', 'bonus', itemIcon('coal')); }
+  if (Math.random() < 0.5) { const k = randomPotion(); G.inv.add(k, 1); G.ui.toast(`+1 ${ITEMS[k].name}`, 'bonus', itemIcon(k)); }
+  if (Math.random() < 0.35) { const k = Math.random() < 0.6 ? 'copper' : 'iron'; const n = randInt(1, 3); G.inv.add(k, n); G.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', itemIcon(k)); }
   if (G.world.xmas && Math.random() < 0.35) { G.inv.add('tonic', 1); G.ui.toast('+1 Glow Tonic', 'bonus', itemIcon('tonic')); }
   G.audio.sfx('crate'); const p = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5); G.vfx.burst('success', p, 30, { speed: 0.5 }); G.vfx.burst('block', new THREE.Vector3(x, y, z), 14, { color: G.world.xmas ? 0xc8202a : 0xa0703e });
 }
+const TIER_NAME = { 1: 'a Wooden Pickaxe', 2: 'a Stone Pickaxe', 3: 'an Iron or Cobalt Pickaxe', 4: 'a Sunstone Pickaxe' };
 function breakBlock(h) {
   const w = G.world, d = BLOCKS[h.b];
   if (isCrate(h.b)) return openCrate(h.x, h.y, h.z);
@@ -456,7 +519,10 @@ function breakBlock(h) {
   if (drop === null && d.kind !== 'cross') drop = h.b;
   if (drop === 'self') drop = h.b;
   if (drop === 'leafdrop') { if (Math.random() < 0.06) { G.inv.add('berry', 1); G.ui.toast('+1 Glowberry', 'bonus', itemIcon('berry')); } drop = Math.random() < 0.25 ? h.b : null; }
-  if ((h.b === B.SUN_ORE || h.b === B.CRYSTAL) && (TOOL_OF(G.inv.selected())?.tier || 0) < 2) { G.ui.toast('Needs a Stone Pickaxe to collect', 'fail'); drop = null; }
+  if (d.needTier && (TOOL_OF(G.inv.selected())?.tier || 0) < d.needTier) { G.ui.toast(`Needs ${TIER_NAME[d.needTier]} to collect`, 'fail'); drop = null; }
+  if (drop === 'grassdrop') drop = Math.random() < 0.3 ? 'fiber' : null;
+  if (drop === 'potion') { const k = randomPotion(); G.inv.add(k, 1); G.ui.toast(`You found a ${ITEMS[k].name}!`, 'bonus', itemIcon(k)); G.audio.sfx('pickup'); G.vfx.burst('success', new THREE.Vector3(h.x + 0.5, h.y + 0.5, h.z + 0.5), 24, { speed: 0.5 }); drop = null; }
+  if (h.b === B.AMETHYST && drop) G.inv.add('amethyst', 1);
   if (drop === 'berrybush') { G.inv.add('berry', 2); G.ui.toast('+2 Glowberry', 'bonus', itemIcon('berry')); drop = null; }
   if (typeof drop === 'number') { const first = !G.inv.count('b:' + drop) && !G._craftTip && (drop === B.OAK_LOG || drop === B.BIRCH_LOG || drop === B.CHERRY_LOG || drop === B.PINE_LOG); G.inv.add('b:' + drop, 1); if (first) { G._craftTip = true; G.ui.hint('Tip: open your Bag (Tab) → Crafting to turn logs into planks, sticks and pickaxes', 7000); } }
   else if (typeof drop === 'string' && ITEMS[drop]) { G.inv.add(drop, 1); G.ui.toast(`+1 ${ITEMS[drop].name}`, 'bonus', itemIcon(drop)); }
@@ -478,6 +544,9 @@ function interactPrompt(bt, ct, rg) {
   if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) items.push(['E', G.sky.isNight ? 'Rest until morning' : 'Rest at campfire']);
   if (bt && isCrate(bt.b)) items.push(['E', bt.b === B.GIFT ? 'Open gift box' : 'Open supply crate']);
   if (bt && bt.b === B.BERRY_BUSH) items.push(['E', 'Pick Glowberries']);
+  if (bt && bt.b === B.ORB_SHRINE) { const A = shrineArena(bt); items.push(['E', A && G.shrineDays[shrineKey(A)] === G.dayCount ? 'Supply Shrine · recharging' : 'Collect gym supplies']); }
+  if (G.hera && !ct && !rg && G.hera.pos.distanceTo(P.pos) < 2.8) items.push(['E', 'Pet Hera']);
+  if (bt && bt.b === B.POTION_FLASK) items.push(['LMB', 'Pick up the potion']);
   if (ct) {
     if (sel === 'orb' || sel === 'prism') items.push(['RMB', `Throw ${sel === 'orb' ? 'Capture' : 'Prism'} Orb`]);
     else if (sel === 'berry') items.push(['RMB', 'Toss Glowberry']);
@@ -486,11 +555,24 @@ function interactPrompt(bt, ct, rg) {
   }
   G.ui.prompt(items);
 }
+function shrineArena(bt) { return G.world.arenas.find((A) => A.shrine && A.shrine.x === bt.x && A.shrine.y === bt.y && A.shrine.z === bt.z); }
+function shrineKey(A) { return A.type || A.theme || 'shrine'; }
+function useShrine(bt) {
+  const A = shrineArena(bt); const key = A ? shrineKey(A) : 'shrine';
+  if (G.shrineDays[key] === G.dayCount) { G.ui.toast('The shrine is recharging… come back tomorrow!', 'fail'); G.audio.sfx('miss'); return; }
+  G.shrineDays[key] = G.dayCount; const won = A && A.type && G.badges.has(A.type);
+  const rew = [['orb', won ? 8 : 5], [randomPotion(), 1]]; if (won) rew.push(['prism', 1]); if (A && A.theme === 'grand') rew.push(['prism', 2], ['team_tonic', 1]);
+  G.ui.toast(A && A.type ? `${GYMS[A.type].gym} Gym supplies!` : 'Grand Arena supplies!', 'bonus');
+  for (const [k, n] of rew) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', itemIcon(k)); }
+  G.audio.sfx('shrine'); G.vfx.burst('success', new THREE.Vector3(bt.x + 0.5, bt.y + 1.2, bt.z + 0.5), 36, { speed: 0.6 }); save();
+}
 function doInteract(bt) {
   const P = G.player;
+  if (G.hera && G.hera.pos.distanceTo(P.pos) < 2.8 && !(bt && (bt.b === B.ORB_SHRINE || isCrate(bt.b) || bt.b === B.BERRY_BUSH))) return G.hera.pet();
   if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) return rest();
   if (!bt) return;
   if (isCrate(bt.b)) return openCrate(bt.x, bt.y, bt.z);
+  if (bt.b === B.ORB_SHRINE) return useShrine(bt);
   if (bt.b === B.BERRY_BUSH) { G.world.setBlock(bt.x, bt.y, bt.z, B.BUSH_EMPTY); G.inv.add('berry', 2); G.ui.toast('+2 Glowberry', 'bonus', itemIcon('berry')); G.audio.sfx('pickup'); G.vfx.burst('hearts', new THREE.Vector3(bt.x + 0.5, bt.y + 0.8, bt.z + 0.5), 4); G.regrow.push({ x: bt.x, y: bt.y, z: bt.z, t: 240 }); }
 }
 async function rest() {
@@ -539,6 +621,11 @@ function update(dt) {
   }
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
+    if (G.hera && G.started && (st === 'play' || st === 'battle')) G.hera.update(dt);
+    if (G.started && st === 'play') {
+      if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
+      G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
+    }
     for (let i = G.regrow.length - 1; i >= 0; i--) { const r = G.regrow[i]; r.t -= dt; if (r.t < 0) { if (G.world.get(r.x, r.y, r.z) === B.BUSH_EMPTY) G.world.setBlock(r.x, r.y, r.z, B.BERRY_BUSH); G.regrow.splice(i, 1); } }
   }
   const focus = st === 'play' || st === 'battle' ? P.pos : G.world.camp;
@@ -600,6 +687,10 @@ function talkRanger(r) {
     else G.ui.toast(`Santa: “${L.given}”`);
     return;
   }
+  if (r.kind === 'friend') {
+    if (r.d.key === 'smelly' && Math.random() < 0.75) { const T = FRIENDS.smelly.lines.toots; G.audio.sfx('toot'); G.ui.toast(`${r.short}: “${T[Math.floor(Math.random() * T.length)]}”`); for (let i = 0; i < 8; i++) G.vfx.burst('smoke', tmpV.set(r.pos.x + rand(-0.4, 0.4), r.pos.y + rand(0.3, 1), r.pos.z + rand(-0.4, 0.4)), 2, { color: [0.55, 0.78, 0.22] }); }
+    G.ui.toast(`${r.name}: “${r.line(r.canBattle ? 'greet' : 'after')}”`, r.canBattle ? 'bonus' : ''); return;
+  }
   if (r.kind === 'tata') { const need = G.world.gyms.length - G.badges.size; G.ui.toast(`Tata: “${r.defeated ? r.line('after') : need > 0 ? r.line('greet') : r.line('ready')}”`, 'bonus'); if (need > 0) G.ui.toast(`Badges: ${G.badges.size} / ${G.world.gyms.length}`, 'good'); return; }
   const done = r.defeated && r.kind !== 'kid';
   G.ui.toast(`${r.name}: “${r.lines ? r.line(done ? 'after' : 'greet') : done ? pickLine('after', r.d.seed + G.playTime | 0) : pickLine('greet', r.d.seed)}”`, done ? '' : 'bonus');
@@ -613,7 +704,8 @@ function wireNPCs() {
 }
 const ITEM_NAME = (k) => (ITEMS[k] ? ITEMS[k].name : k);
 G.trainerWon = async (r) => {
-  const firstWin = !r.defeated; r.defeated = true;
+  const firstWin = !r.defeated; r.defeated = r.kind !== 'friend';
+  if (r.kind === 'friend') { r.beatDay = G.dayCount; G.friendDays[r.id] = G.dayCount; }
   for (const [k, n] of Object.entries(r.reward || {})) if (n > 0) { G.inv.add(k, n); G.ui.toast(`+${n} ${ITEM_NAME(k)}`, 'bonus', itemIcon(k)); }
   if (r.kind === 'leader') {
     const fresh = !G.badges.has(r.type); G.badges.add(r.type); const Gm = GYMS[r.type];
@@ -628,7 +720,7 @@ G.trainerWon = async (r) => {
     for (let i = 0; i < 9; i++) setTimeout(() => G.vfx.burst('success', tmpV.set(G.player.pos.x + rand(-3, 3), G.player.pos.y + 3, G.player.pos.z + rand(-3, 3)), 30, { speed: 1 }), i * 200);
     await wait(3600);
   } else {
-    G.ui.banner(r.kind === 'kid' ? `${r.short} is impressed!` : r.kind === 'goblin' ? 'Frostnip defeated!' : r.kind === 'santa' ? 'Ho ho ho!' : 'Trainer defeated!', r.name, 2600);
+    G.ui.banner(r.kind === 'friend' ? `${r.short} had a great battle!` : r.kind === 'kid' ? `${r.short} is impressed!` : r.kind === 'goblin' ? 'Frostnip defeated!' : r.kind === 'santa' ? 'Ho ho ho!' : 'Trainer defeated!', r.name, 2600);
     if (r.kind === 'kid') r.refreshTeam();
   }
   if (!firstWin && r.kind === 'kid') { /* rematch rewards are smaller (handled by refreshTeam) */ }
@@ -666,13 +758,13 @@ function playControls(dt) {
   if (throwable && (rmbClick || lmbClick)) {
     if (sel === 'berry') useBerry(ct, bt); else throwItem(sel, ct, bt);
     G.player.heldSwing = 1;
-  } else if ((sel === 'tonic' || sel === 'revive' || sel === 'lure') && rmbClick) { useItem(sel); G.player.heldSwing = 1; } else if (!throwable && rmbClick && bt && sel && sel.startsWith('b:') && inv.count(sel) > 0) {
+  } else if (USABLE.has(sel) && rmbClick) { useItem(sel); G.player.heldSwing = 1; } else if (!throwable && rmbClick && bt && sel && sel.startsWith('b:') && inv.count(sel) > 0) {
     placeBlock(bt, sel);
   } else if (!throwable && rmbClick && bt && (isCrate(bt.b) || bt.b === B.BERRY_BUSH)) doInteract(bt);
   // mining (hold LMB with non-throwable)
   const holding = (input.btn[0] && !throwable && !(input.dragLook && input._dragged)) || input.mineHold;
   if (holding && bt && BLOCKS[bt.b].hardness >= 0) {
-    if (!mining.active || mining.x !== bt.x || mining.y !== bt.y || mining.z !== bt.z) { mining.active = true; mining.x = bt.x; mining.y = bt.y; mining.z = bt.z; mining.t = 0; const tool = TOOL_OF(sel); const d = BLOCKS[bt.b]; const stoneLike = d.sound === 'stone' || d.sound === 'glass'; let need = d.hardness * 0.85 / (tool ? (stoneLike ? tool.tool : Math.sqrt(tool.tool)) : 1); if ((bt.b === B.SUN_ORE || bt.b === B.CRYSTAL) && (tool?.tier || 0) < 2) need *= 2.5; mining.need = Math.max(0.05, need); mining.hitT = 0; }
+    if (!mining.active || mining.x !== bt.x || mining.y !== bt.y || mining.z !== bt.z) { mining.active = true; mining.x = bt.x; mining.y = bt.y; mining.z = bt.z; mining.t = 0; const tool = TOOL_OF(sel); const d = BLOCKS[bt.b]; const stoneLike = d.sound === 'stone' || d.sound === 'glass'; let need = d.hardness * 0.85 / (tool ? (stoneLike ? tool.tool : Math.sqrt(tool.tool)) : 1); if (d.needTier && (tool?.tier || 0) < d.needTier) need *= 2.5; mining.need = Math.max(0.05, need); mining.hitT = 0; }
     mining.t += dt; mining.hitT -= dt;
     if (mining.hitT < 0) { mining.hitT = 0.22; G.audio.hitBlock(BLOCKS[bt.b].sound); G.player.throwT = 0.3; G.player.heldSwing = 1; if (BLOCKS[bt.b].kind !== 'cross') G.vfx.burst('block', new THREE.Vector3(bt.x, bt.y, bt.z), 2, { color: G.blockColor[bt.b] }); }
     const k = mining.t / mining.need;
@@ -711,8 +803,8 @@ function buildPlates() {
       const pos = new THREE.Vector3(r.pos.x, r.pos.y + r.height * 1.12 + 0.2, r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length();
       if (d > 30 || to.dot(camDir) < 0) continue;
       const near = r === curRanger || d < 9; const big = r.kind === 'leader' || r.kind === 'tata';
-      const col = r.type ? GYM_COLOR[r.type] : r.kind === 'tata' ? '#ffcf4a' : r.kind === 'santa' ? '#ff5f6d' : r.kind === 'goblin' ? '#8fe8ff' : r.kind === 'kid' ? '#4ff0d8' : 'rgba(255,95,109,.6)';
-      const sub = r.kind === 'leader' ? (r.defeated ? '✓ Badge earned' : `${GYMS[r.type].gym} · Lv ~${r.level}`) : r.kind === 'tata' ? (r.defeated ? '✓ You are Champion' : r.locked ? `Needs ${G.world.gyms.length} badges` : 'Ready to battle!') : r.kind === 'santa' ? (G.santaDay !== G.dayCount ? '🎁 Present waiting' : 'Merry Christmas!') : r.kind === 'kid' ? `Team Lv ~${r.level}` : r.defeated ? '✓ Defeated' : `Team Lv ~${r.level}`;
+      const col = r.type ? GYM_COLOR[r.type] : r.kind === 'tata' ? '#ffcf4a' : r.kind === 'santa' ? '#ff5f6d' : r.kind === 'goblin' ? '#8fe8ff' : r.kind === 'kid' ? '#4ff0d8' : r.kind === 'friend' ? '#7dffb2' : 'rgba(255,95,109,.6)';
+      const sub = r.kind === 'leader' ? (r.defeated ? '✓ Badge earned' : `${GYMS[r.type].gym} · Lv ~${r.level}`) : r.kind === 'tata' ? (r.defeated ? '✓ You are Champion' : r.locked ? `Needs ${G.world.gyms.length} badges` : 'Ready to battle!') : r.kind === 'santa' ? (G.santaDay !== G.dayCount ? '🎁 Present waiting' : 'Merry Christmas!') : r.kind === 'kid' ? `Team Lv ~${r.level}` : r.kind === 'friend' ? (r.canBattle ? `Team Lv ~${r.level}` : 'Rematch tomorrow') : r.defeated ? '✓ Defeated' : `Team Lv ~${r.level}`;
       const icon = r.canBattle && r.kind !== 'santa' && !(r.kind === 'tata' && r.locked) ? `<div class="alert x" style="font-size:${big ? 24 : 20}px">${big ? '★' : '⚔'}</div>` : '';
       out.push({ pos, html: `${icon}${near || big ? `<div class="card" style="border-color:${col}">${r.name}<span class="lv">${sub}</span></div>` : ''}` });
     }
@@ -726,6 +818,7 @@ function buildPlates() {
       else if (A.theme === 'goblin') html = `<div class="card" style="border-color:#8fe8ff">Frostnip's Hideout</div>`;
       if (html) out.push({ pos, html });
     }
+    if (G.hera && G.hera.root.visible) { const pos = new THREE.Vector3(G.hera.pos.x, G.hera.pos.y + 1.05, G.hera.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d < 7 && to.dot(camDir) > 0) out.push({ pos, html: `<div class="card" style="border-color:#ffb0c8;font-size:13px">Hera <span style="color:#ff8ab0">♥</span>${G.hera.digging > 0 ? '<span class="lv">digging…</span>' : ''}</div>` }); }
   }
   return out;
 }

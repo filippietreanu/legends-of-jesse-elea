@@ -120,6 +120,8 @@ function buildArena(w, A, theme) {
 }
 
 function spot(P, u, v, y) { const [x, z] = P(u, v); return { x: x + 0.5, y, z: z + 0.5 }; }
+// a supply shrine by the gate: once a day it hands out Capture Orbs and a potion
+function placeShrine(w, A) { const P = frame(A); const [x, z] = P(A.HU - 1, -(A.HV - 2)); w.setRaw(x, A.fy + 1, z, B.ORB_SHRINE); w.setRaw(x, A.fy + 2, z, B.AIR); A.shrine = { x, y: A.fy + 1, z }; }
 
 export function placeStructures(w) {
   const { W, D, H, SEA, BIOME } = w.K; const r = mulberry32((w.seed ^ 0x2c1b3c6d) >>> 0);
@@ -137,7 +139,7 @@ export function placeStructures(w) {
       A.leader = spot(P, -HU + 1, 0, A.fy + 1); A.side = [spot(P, -HU + 1, -2.2, A.fy + 1), spot(P, -HU + 1, 2.2, A.fy + 1)];
       A.kids = [spot(P, HU - 2, -4, A.fy + 1), spot(P, HU - 2, 4, A.fy + 1)];
       A.foeSpot = spot(P, -4, 0, A.fy + 1); A.playerSpot = spot(P, 7, 0, A.fy + 1); A.gate = spot(P, HU + 1, 0, A.fy + 9); A.yaw = Math.atan2(A.ex, A.ez);
-      w.grand = A; footprints.push(A);
+      placeShrine(w, A); w.grand = A; footprints.push(A);
     }
   }
   // eight gyms spread around the island, each in a fitting biome where possible
@@ -151,7 +153,7 @@ export function placeStructures(w) {
     const A = Object.assign(s, { HU, HV, theme: type, type, id: w.gyms.length }); prepGround(w, A); buildArena(w, A, type); const P = frame(A);
     A.leader = spot(P, -HU + 1, 0, A.fy + 1); A.apprentice = spot(P, HU - 2, HV - 2, A.fy + 1);
     A.foeSpot = spot(P, -4, 0, A.fy + 1); A.playerSpot = spot(P, 7, 0, A.fy + 1); A.gate = spot(P, HU + 1, 0, A.fy + 8); A.yaw = Math.atan2(A.ex, A.ez);
-    w.gyms.push(A); footprints.push(A);
+    placeShrine(w, A); w.gyms.push(A); footprints.push(A);
   }
   if (w.xmas) { buildVillage(w, r, footprints); buildGoblinHut(w, r, footprints); }
   // anything the builders paved over is gone

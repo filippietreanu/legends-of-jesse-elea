@@ -1,5 +1,6 @@
 // Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
 // Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
+export const USABLE = new Set(['tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion']);
 import { input } from './input.js';
 import { itemIcon } from './textures.js';
 
@@ -85,7 +86,7 @@ export class Touch {
     if (key === this.heldKey) return; this.heldKey = key;
     let mode = 'mine', label = 'Mine';
     if (n > 0 && (k === 'orb' || k === 'prism' || k === 'berry')) { mode = 'throw'; label = k === 'berry' ? 'Toss' : 'Throw'; }
-    else if (n > 0 && (k === 'tonic' || k === 'revive' || k === 'lure')) { mode = 'use'; label = 'Use'; }
+    else if (n > 0 && USABLE.has(k)) { mode = 'use'; label = 'Use'; }
     else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
     this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');
     if (k && n > 0) { img.src = itemIcon(k); img.style.display = ''; } else img.style.display = 'none';

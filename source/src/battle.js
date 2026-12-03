@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPECIES_BY_ID, MOVES, TYPES, effectiveness, statsFor, monStats, movesAt } from './creatures/species.js';
+import { SPECIES_BY_ID, MOVES, TYPES, ABILITIES, effectiveness, statsFor, monStats, movesAt } from './creatures/species.js';
 import { rand, clamp, wait, anim, damp, easeInOut, easeOutCubic } from './util.js';
 import { exitLock, requestLock, hit, input } from './input.js';
 import { typeDot } from './ui.js';
@@ -10,6 +10,14 @@ import { pickLine } from './rangers.js';
 const $ = (id) => document.getElementById(id);
 const UP = new THREE.Vector3(0, 1, 0);
 const STAGE = (s) => (s >= 0 ? (2 + s) / 2 : 2 / (2 - s));
+const STAT_NAME = { atk: 'Attack', def: 'Defense', spd: 'Speed', acc: 'Accuracy', eva: 'Evasion' };
+const STATUS_WORD = { burn: 'burned', chill: 'chilled', stun: 'held fast' };
+// battle items: key -> [name, short description]
+export const BATTLE_ITEMS = {
+  berry: ['Glowberry', 'Heals 50%'], tonic: ['Glow Tonic', 'Fully heals'], team_tonic: ['Team Tonic', 'Heals the whole team'],
+  cure: ['Cure Drop', 'Cures burns, chills and lowered stats'], power_potion: ['Power Potion', 'Attack ▲▲'], guard_potion: ['Guard Potion', 'Defense ▲▲'],
+  swift_potion: ['Swift Potion', 'Speed ▲▲'], revive: ['Revive Seed', 'Revives with half HP'], golden_revive: ['Golden Revive', 'Revives with full HP'],
+};
 const TYPE_FX = { ember: 'ember', tide: 'water', bloom: 'leaf', volt: 'spark', stone: 'rock', frost: 'ice', gale: 'wind', shade: 'shade', lumen: 'light', neutral: 'sparkle' };
 const TYPE_COL = { ember: [3, 1.1, 0.25], tide: [0.4, 1.4, 3], bloom: [0.6, 2.4, 0.5], volt: [3, 2.6, 0.6], stone: [1.2, 1, 0.8], frost: [1.4, 2.6, 3.2], gale: [1.4, 2.8, 2.4], shade: [1.6, 0.6, 3], lumen: [3, 2, 3], neutral: [2, 2, 2] };
 
@@ -23,11 +31,11 @@ export class Battle {
   // ------------------------------------------------------------------ setup
   makeAlly(mon) {
     const sp = SPECIES_BY_ID[mon.species]; const st = monStats(mon);
-    return { side: 'ally', mon, sp, name: sp.name, level: mon.level, hp: mon.hp, maxHp: st.hp, atk: st.atk, def: st.def, spd: st.spd, moves: mon.moves.slice(), st: { atk: 0, def: 0, spd: 0, acc: 0, eva: 0 }, status: null, statusT: 0, ent: null, radiant: mon.radiant };
+    return { side: 'ally', mon, sp, name: sp.name, level: mon.level, hp: mon.hp, maxHp: st.hp, atk: st.atk, def: st.def, spd: st.spd, moves: mon.moves.slice(), st: { atk: 0, def: 0, spd: 0, acc: 0, eva: 0 }, status: null, statusT: 0, ent: null, radiant: mon.radiant, ab: sp.ability };
   }
   makeFoe(c) {
     const st = statsFor(c.sp, c.level);
-    return { side: 'foe', c, sp: c.sp, name: c.sp.name, level: c.level, hp: c.hp, maxHp: c.maxHp, atk: st.atk, def: st.def, spd: st.spd, moves: movesAt(c.sp, c.level), st: { atk: 0, def: 0, spd: 0, acc: 0, eva: 0 }, status: null, statusT: 0, ent: c, radiant: c.radiant };
+    return { side: 'foe', c, sp: c.sp, name: c.sp.name, level: c.level, hp: c.hp, maxHp: c.maxHp, atk: st.atk, def: st.def, spd: st.spd, moves: movesAt(c.sp, c.level), st: { atk: 0, def: 0, spd: 0, acc: 0, eva: 0 }, status: null, statusT: 0, ent: c, radiant: c.radiant, ab: c.sp.ability };
   }
   placeEnt(ent, pos) {
     const sp = ent.sp; const p = pos.clone();
@@ -35,7 +43,7 @@ export class Battle {
     ent.pos.copy(p);
   }
   async startTrainer(ranger) {
-    const g = this.g; if (this.active || !ranger.canBattle) return;
+    const g = this.g; if (this.active || !ranger.canBattle || g._evoBusy) return;
     if (!g.team.some((m) => m.hp > 0)) { g.ui.toast('Your team needs rest first', 'fail'); return; }
     ranger.refreshTeam(); this.ranger = ranger; this.foeQueue = ranger.team.map((m) => Object.assign({}, m)); this.curBy = this.foeQueue[0].by || null;
     const A = ranger.arena; let fp, dir;
@@ -71,7 +79,7 @@ export class Battle {
   async start(wild, opts = {}) {
     const g = this.g;
     if (!opts.ranger) { this.ranger = null; this.foeQueue = []; }
-    if (this.active || !wild || !wild.alive || (wild.busy && !opts.ranger)) return;
+    if (this.active || !wild || !wild.alive || (wild.busy && !opts.ranger) || g._evoBusy) return;
     const lead = g.team.find((m) => m.hp > 0); if (!lead) { g.ui.toast('Your team needs rest first', 'fail'); return; }
     this.active = true; this.busy = true; this.turnN = 0; this.ended = false;
     g.state = 'battle'; g.suppressPause = true; exitLock();
@@ -176,9 +184,27 @@ export class Battle {
       $('bc-ally').querySelector('.hpt').textContent = `${Math.max(0, Math.round(this.dispHp.ally * a.maxHp))} / ${a.maxHp}`;
       return;
     }
-    $('bc-foe').innerHTML = `<div class="nm">${f.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${f.name} ${f.sp.types.map(typeDot).join('')}${this.g.journal.caught.has(f.sp.id) ? '<span class="caught" style="width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#4ff0d8 40%,#0f6f78)"></span>' : ''}<span class="lv">Lv ${f.level}</span></div><div class="${hpc(this.dispHp.foe)}"><div style="width:${clamp(this.dispHp.foe, 0, 1) * 100}%"></div></div><div class="st">${stl(f)}</div>`;
-    $('bc-ally').innerHTML = `<div class="nm">${a.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${a.name} ${a.sp.types.map(typeDot).join('')}<span class="lv">Lv ${a.level}</span></div><div class="${hpc(this.dispHp.ally)}"><div style="width:${clamp(this.dispHp.ally, 0, 1) * 100}%"></div></div><div class="hpt">${Math.max(0, Math.round(this.dispHp.ally * a.maxHp))} / ${a.maxHp}</div><div class="st">${stl(a)}</div>`;
+    $('bc-foe').innerHTML = `<div class="nm">${f.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${f.name} ${f.sp.types.map(typeDot).join('')}${this.g.journal.caught.has(f.sp.id) ? '<span class="caught" style="width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,#4ff0d8 40%,#0f6f78)"></span>' : ''}<span class="lv">Lv ${f.level}</span></div>${this.abLine(f)}<div class="${hpc(this.dispHp.foe)}"><div style="width:${clamp(this.dispHp.foe, 0, 1) * 100}%"></div></div><div class="st">${stl(f)}</div>`;
+    $('bc-ally').innerHTML = `<div class="nm">${a.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${a.name} ${a.sp.types.map(typeDot).join('')}<span class="lv">Lv ${a.level}</span></div>${this.abLine(a)}<div class="${hpc(this.dispHp.ally)}"><div style="width:${clamp(this.dispHp.ally, 0, 1) * 100}%"></div></div><div class="hpt">${Math.max(0, Math.round(this.dispHp.ally * a.maxHp))} / ${a.maxHp}</div><div class="st">${stl(a)}</div>`;
     this._cardsBuilt = true;
+  }
+  abLine(x) { const A = ABILITIES[x.ab]; return A ? `<div class="ab" title="${A.desc}">✦ ${A.name}</div>` : ''; }
+  abName(x) { return ABILITIES[x.ab] ? ABILITIES[x.ab].name : ''; }
+  abilityPop(x) {
+    if (!x.ent) return; const p = x.ent.center(new THREE.Vector3()); p.y += x.ent.height * 0.75; p.project(this.g.camera);
+    const el = document.createElement('div'); el.className = 'abpop'; el.style.left = (p.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = (-p.y * 0.5 + 0.5) * innerHeight + 'px'; el.textContent = '✦ ' + this.abName(x);
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1600); this.g.audio.sfx('buff');
+  }
+  async abilityLog(x, text, ms = 800) { this.abilityPop(x); await this.log(text, ms); }
+  canStatus(x, k) { if (x.status || x.hp <= 0) return false; if (x.ab === 'aurora_born') return false; if (k === 'chill' && x.ab === 'snow_cloak') return false; return true; }
+  async inflict(x, k) { x.status = k; x.statusT = k === 'stun' ? 2 : 3; if (k === 'chill') x.st.spd = clamp(x.st.spd - 1, -4, 4); this.renderCards(); await this.log(`${x.name} is ${STATUS_WORD[k]}!`, 700); }
+  async statChange(x, ch) {
+    const up = [], down = []; let big = false;
+    for (const k in ch) { if (k === 'chance') continue; const v = ch[k]; const before = x.st[k]; x.st[k] = clamp(x.st[k] + v, -4, 4); if (x.st[k] === before) continue; (v > 0 ? up : down).push(STAT_NAME[k]); if (Math.abs(v) > 1) big = true; }
+    this.renderCards();
+    if (up.length) await this.log(`${x.name}'s ${up.join(' and ')} ${big ? 'rose sharply' : 'rose'}!`, 700);
+    if (down.length) await this.log(`${x.name}'s ${down.join(' and ')} ${big ? 'fell sharply' : 'fell'}!`, 700);
+    if (!up.length && !down.length) await this.log(`${x.name}'s stats won't go any further!`, 650);
   }
   async log(text, ms = 900) { $('blog').textContent = text; if (ms) await wait(ms); }
   showMenu() {
@@ -186,11 +212,11 @@ export class Battle {
     $('blog').textContent = `What will ${a.name} do?`;
     $('bmoves').innerHTML = a.moves.map((id, i) => {
       const mv = MOVES[id]; const eff = mv.power ? effectiveness(mv.type, f.sp.types) : 1;
-      const tag = mv.power === 0 ? `<span class="eff" style="color:#9fb0cc">${mv.heal ? 'HEAL' : 'BOOST'}</span>` : eff > 1 ? '<span class="eff" style="color:#7dffb2">▲ STRONG</span>' : eff < 1 ? '<span class="eff" style="color:#ff8a8a">▼ WEAK</span>' : '';
-      return `<button class="mbtn" data-mv="${id}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? 'PWR ' + mv.power : (mv.desc || '')}</span>${mv.power ? `<span>ACC ${mv.acc}</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
+      const tag = mv.power === 0 ? `<span class="eff" style="color:#9fb0cc">${mv.heal ? 'HEAL' : (mv.foeStat || mv.inflict) ? 'TRICK' : 'BOOST'}</span>` : eff > 1 ? '<span class="eff" style="color:#7dffb2">▲ STRONG</span>' : eff < 1 ? '<span class="eff" style="color:#ff8a8a">▼ WEAK</span>' : '';
+      return `<button class="mbtn" data-mv="${id}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? 'PWR ' + mv.power : (mv.desc || '')}</span>${mv.priority ? '<span style="color:#7dffb2">FIRST</span>' : ''}${mv.power ? `<span>ACC ${mv.acc}</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
     }).join('');
     const inv = g.inv; const others = g.team.filter((m) => m.hp > 0 && m !== a.mon).length; const tr = !!this.ranger;
-    const healItems = ['berry', 'tonic', 'revive'].filter((k) => inv.count(k) > 0).length;
+    const healItems = Object.keys(BATTLE_ITEMS).filter((k) => inv.count(k) > 0).length;
     $('bacts').innerHTML = `<button class="mbtn" data-act="orb" ${inv.count('orb') && !tr ? '' : 'disabled'} title="${tr ? "You can't capture a Ranger's partner" : ''}"><img src="${itemIcon('orb')}" style="width:18px;height:18px;vertical-align:-4px"> Orb ×${inv.count('orb')} <span class="kk">O</span></button>
       <button class="mbtn" data-act="prism" ${inv.count('prism') && !tr ? '' : 'disabled'}><img src="${itemIcon('prism')}" style="width:18px;height:18px;vertical-align:-4px"> Prism ×${inv.count('prism')} <span class="kk">P</span></button>
       <button class="mbtn" data-act="items" ${healItems ? '' : 'disabled'}><img src="${itemIcon('tonic')}" style="width:18px;height:18px;vertical-align:-4px"> Items <span class="kk">B</span></button>
@@ -203,7 +229,10 @@ export class Battle {
   itemsMenu() {
     const g = this.g, a = this.ally, inv = g.inv; this.menuMode = 'items';
     const fainted = g.team.filter((m) => m.hp <= 0);
-    const opts = [['berry', 'Glowberry', 'Heals 50%', a.hp < a.maxHp], ['tonic', 'Glow Tonic', 'Fully heals', a.hp < a.maxHp], ['revive', 'Revive Seed', fainted.length ? `Revives ${SPECIES_BY_ID[fainted[0].species].name}` : 'No one needs it', fainted.length > 0]];
+    const hurtTeam = g.team.some((m) => m.hp > 0 && m.hp < monStats(m).hp) || a.hp < a.maxHp;
+    const usable = { berry: a.hp < a.maxHp, tonic: a.hp < a.maxHp, team_tonic: hurtTeam, cure: !!a.status || Object.values(a.st).some((v) => v < 0), power_potion: a.st.atk < 4, guard_potion: a.st.def < 4, swift_potion: a.st.spd < 4, revive: fainted.length > 0, golden_revive: fainted.length > 0 };
+    let keys = Object.keys(BATTLE_ITEMS).filter((k) => inv.count(k) > 0); if (!keys.length) keys = ['berry', 'tonic', 'revive'];
+    const opts = keys.map((k) => [k, BATTLE_ITEMS[k][0], (k === 'revive' || k === 'golden_revive') ? (fainted.length ? `Revives ${SPECIES_BY_ID[fainted[0].species].name}` : 'No one needs it') : BATTLE_ITEMS[k][1], usable[k]]);
     $('blog').textContent = 'Use which item?';
     $('bmoves').innerHTML = opts.map(([k, n, d, ok]) => `<button class="mbtn" data-it="${k}" ${inv.count(k) && ok ? '' : 'disabled'}><div class="mn"><img src="${itemIcon(k)}" style="width:18px;height:18px;vertical-align:-3px"> ${n} ×${inv.count(k)}</div><div class="ms"><span>${d}</span></div></button>`).join('');
     $('bacts').innerHTML = '<button class="mbtn" data-back="1">← Back</button>';
@@ -227,13 +256,13 @@ export class Battle {
     for (const id of f.moves) {
       const mv = MOVES[id]; let s;
       if (mv.heal) s = f.hp / f.maxHp < 0.4 ? 140 : 5;
-      else if (mv.power === 0) s = this.turnN < 2 && Math.random() < 0.5 ? 70 : 10;
+      else if (mv.power === 0) s = (mv.inflict && a.status) ? 2 : this.turnN < 2 && Math.random() < 0.5 ? 70 : 10;
       else s = mv.power * effectiveness(mv.type, a.sp.types) * (f.sp.types.includes(mv.type) ? 1.3 : 1) * (mv.acc / 100);
       s *= rand(0.75, 1.25); if (s > bs) { bs = s; best = id; }
     }
     return best;
   }
-  speedOf(x) { return x.spd * STAGE(x.st.spd) * (x.status === 'chill' ? 0.6 : 1); }
+  speedOf(x) { return x.spd * STAGE(x.st.spd) * (x.status === 'chill' ? 0.6 : 1) * (x.ab === 'swift_wings' || x.ab === 'quick_paws' ? 1.25 : 1); }
   async turn(action) {
     if (this.busy || this.ended) return; this.busy = true; this.hideMenu(); this.turnN++;
     const g = this.g, a = this.ally, f = this.foe; const foeMove = this.chooseFoeMove();
@@ -242,7 +271,10 @@ export class Battle {
       if (action.type === 'run' && this.ranger) { await this.log('You forfeit the battle.', 800); return this.end('fled'); }
       if (action.type === 'item') {
         const k = action.key; if (!g.inv.take(k)) { this.busy = false; return this.showMenu(); }
-        if (k === 'revive') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * 0.5); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
+        if (k === 'revive' || k === 'golden_revive') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * (k === 'golden_revive' ? 1 : 0.5)); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
+        else if (k === 'cure') { a.status = null; a.statusT = 0; for (const s in a.st) if (a.st[s] < 0) a.st[s] = 0; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 24); this.renderCards(); await this.log(`${a.name} feels fresh and ready!`, 900); }
+        else if (k === 'power_potion' || k === 'guard_potion' || k === 'swift_potion') { const st = { power_potion: 'atk', guard_potion: 'def', swift_potion: 'spd' }[k]; await this.fxBuff(a); await this.statChange(a, { [st]: 2 }); }
+        else if (k === 'team_tonic') { for (const m of g.team) if (m.hp > 0) m.hp = monStats(m).hp; a.hp = a.maxHp; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 40); this.renderCards(); await this.log('Your whole team recovered HP!', 900); }
         else { const h = k === 'tonic' ? a.maxHp : Math.ceil(a.maxHp * 0.5); a.hp = Math.min(a.maxHp, a.hp + h); a.mon.hp = a.hp; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 30); this.renderCards(); await this.log(`${a.name} recovered HP!`, 900); }
       } else
       if (action.type === 'run') {
@@ -261,7 +293,8 @@ export class Battle {
       } else if (action.type === 'switch') {
         await this.log(`Come back, ${a.name}!`, 500); await this.sendOut(action.mon, null, false); await this.log(`Go, ${this.ally.name}!`, 600);
       } else if (action.type === 'move') {
-        const aFirst = this.speedOf(a) * rand(0.95, 1.05) >= this.speedOf(f) * rand(0.95, 1.05);
+        const pa = (MOVES[action.id] && MOVES[action.id].priority) || 0, pf = (MOVES[foeMove] && MOVES[foeMove].priority) || 0;
+        const aFirst = pa !== pf ? pa > pf : this.speedOf(a) * rand(0.95, 1.05) >= this.speedOf(f) * rand(0.95, 1.05);
         const order = aFirst ? [[a, f, action.id], [f, a, foeMove]] : [[f, a, foeMove], [a, f, action.id]];
         for (const [att, def, mv] of order) {
           if (att.hp <= 0 || def.hp <= 0) continue;
@@ -276,6 +309,10 @@ export class Battle {
         if (x.hp <= 0) continue;
         if (x.status === 'burn') { const d = Math.max(1, Math.round(x.maxHp / 12)); x.hp = Math.max(0, x.hp - d); this.sync(x); this.flashHit(x.ent, [3, 1, 0.2]); g.vfx.burst('ember', x.ent.center(new THREE.Vector3()), 10); this.dmgNum(x.ent, d, '#ff8a4a'); await this.log(`${x.name} is hurt by its burn!`, 700); }
         if (x.status) { x.statusT--; if (x.statusT <= 0) { await this.log(`${x.name} is no longer ${x.status === 'burn' ? 'burned' : x.status === 'chill' ? 'chilled' : 'held fast'}.`, 600); x.status = null; } }
+        if (x.hp > 0 && x.hp < x.maxHp) {
+          const heal = (x.ab === 'glow_aura' || x.ab === 'aurora_born') ? x.maxHp / 16 : (x.ab === 'mud_bath' && x.hp < x.maxHp / 2) ? x.maxHp / 8 : 0;
+          if (heal) { const h = Math.max(1, Math.round(heal)); x.hp = Math.min(x.maxHp, x.hp + h); this.sync(x); g.vfx.burst('heal', x.ent.center(new THREE.Vector3()), 12); await this.abilityLog(x, x.ab === 'mud_bath' ? `${x.name} soothes itself with a mud bath!` : `${x.name}'s ${this.abName(x)} restored a little HP!`, 650); }
+        }
       }
       this.renderCards();
       if (await this.checkFaints()) return;
@@ -336,16 +373,31 @@ export class Battle {
     this.focusWant = att.ent.center(new THREE.Vector3());
     if (mv.power === 0) {
       if (mv.heal) { const h = Math.ceil(att.maxHp * mv.heal); att.hp = Math.min(att.maxHp, att.hp + h); this.sync(att); g.audio.sfx('heal'); await this.fxHeal(att); await this.log(`${att.name} recovered HP!`, 700); }
-      if (mv.self) { for (const k in mv.self) att.st[k] = clamp(att.st[k] + mv.self[k], -4, 4); g.audio.sfx('buff'); await this.fxBuff(att); await this.log(`${att.name}'s ${Object.keys(mv.self).map((k) => ({ atk: 'Attack', def: 'Defense', spd: 'Speed' })[k]).join(' and ')} rose!`, 700); }
+      if (mv.self) { g.audio.sfx('buff'); await this.fxBuff(att); await this.statChange(att, mv.self); }
+      if (mv.foeStat || mv.inflict) {
+        const accP = (mv.acc / 100) * STAGE(att.st.acc) / STAGE(def.st.eva);
+        if (Math.random() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${def.name} dodged it!`, 700); this.focusWant = null; return; }
+        await this.fx(mv, att, def, false, () => this.flashHit(def.ent, TYPE_COL[mv.type]));
+        if (mv.foeStat) await this.statChange(def, mv.foeStat);
+        if (mv.inflict) for (const k in mv.inflict) { if (Math.random() >= mv.inflict[k]) continue; if (this.canStatus(def, k)) await this.inflict(def, k); else if (mv.inflict[k] >= 1) await this.log(`It doesn't affect ${def.name}…`, 650); }
+      }
       this.renderCards(); this.focusWant = null; return;
     }
     const accP = (mv.acc / 100) * STAGE(att.st.acc) / STAGE(def.st.eva);
     if (Math.random() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${att.name}'s attack missed!`, 700); this.focusWant = null; return; }
+    if ((def.ab === 'slick_skin' || def.ab === 'snow_cloak') && Math.random() < 0.12) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.abilityLog(def, def.ab === 'snow_cloak' ? `${def.name} vanished into a flurry of snow!` : `${def.name} slipped right out of the way!`, 800); this.focusWant = null; return; }
     let result = null;
     await this.fx(mv, att, def, false, () => {
       const L = att.level; const A = att.atk * STAGE(att.st.atk) * (att.status === 'burn' ? 0.8 : 1); const Dd = def.def * STAGE(def.st.def);
-      const eff = effectiveness(mv.type, def.sp.types); const stab = att.sp.types.includes(mv.type) ? 1.3 : 1; const crit = Math.random() < 0.07;
-      let dmg = (((2 * L) / 5 + 2) * mv.power * (A / Dd)) / 50 + 2; dmg *= stab * eff * (crit ? 1.5 : 1) * rand(0.8, 0.95);
+      const eff = effectiveness(mv.type, def.sp.types); const stab = att.sp.types.includes(mv.type) ? 1.3 : 1;
+      const crit = Math.random() < 0.07 * (att.ab === 'lucky_star' ? 2 : att.ab === 'quick_paws' ? 1.5 : 1);
+      let ab = 1; const pops = [];
+      if (def.ab === 'thick_moss' && (mv.type === 'ember' || mv.type === 'frost')) { ab *= 0.75; pops.push(def); }
+      if (def.ab === 'crystal_hide' && eff > 1) { ab *= 0.7; pops.push(def); }
+      if (att.ab === 'last_stand' && att.hp <= att.maxHp / 3) { ab *= 1.5; pops.push(att); }
+      if (att.ab === 'night_veil' && mv.type === 'shade') ab *= g.sky && g.sky.isNight ? 1.4 : 1.2;
+      let dmg = (((2 * L) / 5 + 2) * mv.power * (A / Dd)) / 50 + 2; dmg *= stab * eff * ab * (crit ? 1.5 : 1) * rand(0.8, 0.95);
+      for (const x of pops) this.abilityPop(x);
       dmg = Math.max(1, Math.round(dmg)); def.hp = Math.max(0, def.hp - dmg); this.sync(def);
       result = { dmg, eff, crit };
       this.flashHit(def.ent, TYPE_COL[mv.type]); this.knock(def.ent, att.ent); this.shake = Math.min(1.2, 0.35 + dmg / def.maxHp * 2);
@@ -356,8 +408,15 @@ export class Battle {
     if (result) {
       if (result.crit) await this.log('A critical hit!', 600);
       if (result.eff > 1) await this.log("It's a strong match-up!", 650); else if (result.eff < 1) await this.log("It's not very strong…", 650);
-      if (def.hp > 0 && mv.status) for (const k in mv.status) if (!def.status && Math.random() < mv.status[k]) { def.status = k; def.statusT = k === 'stun' ? 2 : 3; if (k === 'chill') def.st.spd = clamp(def.st.spd - 1, -4, 4); this.renderCards(); await this.log(`${def.name} is ${k === 'burn' ? 'burned' : k === 'chill' ? 'chilled' : 'held fast'}!`, 700); }
-      if (def.hp > 0 && mv.foe && Math.random() < mv.foe.chance) { for (const k in mv.foe) if (k !== 'chance') def.st[k] = clamp(def.st[k] + mv.foe[k], -4, 4); this.renderCards(); await this.log(`${def.name}'s Attack fell!`, 600); }
+      if (def.hp > 0 && mv.status) for (const k in mv.status) if (Math.random() < mv.status[k] && this.canStatus(def, k)) await this.inflict(def, k);
+      if (def.hp > 0 && mv.foe && Math.random() < mv.foe.chance) await this.statChange(def, mv.foe);
+      // abilities that react to a hit
+      if (att.ab === 'frost_touch' && def.hp > 0 && Math.random() < 0.2 && this.canStatus(def, 'chill')) { this.abilityPop(att); await this.inflict(def, 'chill'); }
+      if (att.hp > 0) {
+        if ((def.ab === 'static_fuzz' || def.ab === 'spore_skin') && Math.random() < 0.2 && this.canStatus(att, 'stun')) { await this.abilityLog(def, def.ab === 'static_fuzz' ? `${def.name}'s fuzzy static zapped ${att.name}!` : `${att.name} breathed in ${def.name}'s spores!`, 700); await this.inflict(att, 'stun'); }
+        else if (def.ab === 'hot_coals' && Math.random() < 0.22 && this.canStatus(att, 'burn')) { await this.abilityLog(def, `${att.name} touched ${def.name}'s hot coals!`, 700); await this.inflict(att, 'burn'); }
+        if (def.ab === 'bramble_coat') { const d = Math.max(1, Math.round(att.maxHp / 12)); att.hp = Math.max(0, att.hp - d); this.sync(att); this.flashHit(att.ent, [0.6, 2.4, 0.5]); this.dmgNum(att.ent, d, '#9fe07a'); await this.abilityLog(def, `${att.name} got pricked by thorns!`, 700); }
+      }
     }
   }
   // ------------------------------------------------------------------ effects
@@ -424,6 +483,7 @@ export class Battle {
         await anim(0.5, (k) => beams.forEach((b, i) => { b.scale.x = b.scale.z = Math.sin(k * Math.PI) * (1.5 + i * 0.6); const h = (k * 2 + i * 0.33) % 1; b.material.color.setHSL(h, 1, 0.6).multiplyScalar(3); }));
         beams.forEach((b) => this.rmTemp(b)); hitNow(); vfx.burst('light', to, 40, { speed: 1.4 }); if (mv.fx === 'aurora') vfx.burst('ice', to, 30, { speed: 1.4 }); g.post.flash(0.2); break;
       }
+      case 'buff': { const c = A.clone(); this.ring(att.ent.pos.clone().setY(att.ent.pos.y + 0.1), col, 0.3, 3.2, 0.6); this.shake = 0.5; for (let i = 0; i < 4; i++) { vfx.burst(TYPE_FX[mv.type], c, 8, { speed: 1.2 }); await wait(70); } hitNow(); break; }
       default: await this.lunge(att, def, 0.6, 0.4, hitNow);
     }
     await wait(250);
@@ -449,5 +509,6 @@ export class Battle {
     g.audio.setMode(g.musicMode ? g.musicMode() : (g.sky.isNight ? 'night' : 'explore'));
     g.ui.teamKey = ''; g.save();
     requestLock();
+    if (g.runEvolutions && g.pendingEvo && g.pendingEvo.length) setTimeout(() => g.runEvolutions(), 700);
   }
 }

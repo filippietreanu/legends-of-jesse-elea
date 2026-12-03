@@ -56,6 +56,56 @@ export const MOVES = {
   prism_ray: { name: 'Prism Ray', type: 'lumen', power: 55, acc: 100, fx: 'beam' },
   mend_glow: { name: 'Mend Glow', type: 'lumen', power: 0, acc: 100, fx: 'heal', heal: 0.4, desc: 'Restores 40% HP.' },
   aurora_gale: { name: 'Aurora Gale', type: 'frost', power: 95, acc: 90, fx: 'aurora' },
+  // ---- extra moves (evolutions learn the big ones)
+  quick_dash: { name: 'Quick Dash', type: 'neutral', power: 40, acc: 100, fx: 'lunge', priority: 1, desc: 'Always strikes first.' },
+  body_slam: { name: 'Body Slam', type: 'neutral', power: 85, acc: 88, fx: 'lunge', status: { stun: 0.15 } },
+  roar: { name: 'Mighty Roar', type: 'neutral', power: 0, acc: 100, fx: 'buff', foeStat: { atk: -1 }, desc: "Lowers the foe's Attack." },
+  seed_bomb: { name: 'Seed Bomb', type: 'bloom', power: 65, acc: 100, fx: 'leafstorm' },
+  petal_dance: { name: 'Petal Dance', type: 'bloom', power: 100, acc: 85, fx: 'leafstorm' },
+  spore_cloud: { name: 'Spore Cloud', type: 'bloom', power: 0, acc: 85, fx: 'roots', inflict: { stun: 1 }, desc: 'Holds the foe fast.' },
+  flame_wheel: { name: 'Flame Wheel', type: 'ember', power: 65, acc: 100, fx: 'fireball', status: { burn: 0.12 } },
+  inferno_blast: { name: 'Inferno Blast', type: 'ember', power: 102, acc: 80, fx: 'eruption', status: { burn: 0.3 } },
+  heat_haze: { name: 'Heat Haze', type: 'ember', power: 0, acc: 100, fx: 'buff', self: { eva: 1, atk: 1 }, desc: 'Raises Attack and Evasion.' },
+  bubble_beam: { name: 'Bubble Beam', type: 'tide', power: 62, acc: 100, fx: 'waterjet', foe: { spd: -1, chance: 0.3 } },
+  hydro_cannon: { name: 'Hydro Cannon', type: 'tide', power: 102, acc: 82, fx: 'wave' },
+  mist_veil: { name: 'Mist Veil', type: 'tide', power: 0, acc: 100, fx: 'heal', heal: 0.2, self: { eva: 1 }, desc: 'Heals a little and raises Evasion.' },
+  spark_fang: { name: 'Spark Fang', type: 'volt', power: 65, acc: 100, fx: 'zap', status: { stun: 0.2 } },
+  thunder_crash: { name: 'Thunder Crash', type: 'volt', power: 102, acc: 80, fx: 'lightning', status: { stun: 0.2 } },
+  rock_roll: { name: 'Rock Roll', type: 'stone', power: 62, acc: 95, fx: 'boulder' },
+  quake: { name: 'Quake', type: 'stone', power: 100, acc: 85, fx: 'eruption' },
+  stone_wall: { name: 'Stone Wall', type: 'stone', power: 0, acc: 100, fx: 'buff', self: { def: 2 }, desc: 'Sharply raises Defense.' },
+  ice_fang: { name: 'Ice Fang', type: 'frost', power: 65, acc: 100, fx: 'frostbreath', status: { chill: 0.2 } },
+  blizzard_burst: { name: 'Blizzard Burst', type: 'frost', power: 102, acc: 80, fx: 'hail', status: { chill: 0.3 } },
+  gust_wing: { name: 'Gust Wing', type: 'gale', power: 62, acc: 100, fx: 'windslice' },
+  hurricane: { name: 'Hurricane', type: 'gale', power: 102, acc: 80, fx: 'tornado' },
+  feather_dance: { name: 'Feather Dance', type: 'gale', power: 0, acc: 100, fx: 'windslice', foeStat: { atk: -2 }, desc: "Sharply lowers the foe's Attack." },
+  shadow_bite: { name: 'Shadow Bite', type: 'shade', power: 65, acc: 100, fx: 'darkorb', foe: { def: -1, chance: 0.25 } },
+  nightmare_wave: { name: 'Nightmare Wave', type: 'shade', power: 100, acc: 85, fx: 'darkorb' },
+  fade_out: { name: 'Fade Out', type: 'shade', power: 0, acc: 100, fx: 'buff', self: { eva: 2 }, desc: 'Sharply raises Evasion.' },
+  sparkle_burst: { name: 'Sparkle Burst', type: 'lumen', power: 65, acc: 100, fx: 'beam' },
+  solar_lance: { name: 'Solar Lance', type: 'lumen', power: 100, acc: 88, fx: 'beam' },
+  dazzle: { name: 'Dazzle', type: 'lumen', power: 0, acc: 95, fx: 'beam', foeStat: { acc: -1 }, inflict: { stun: 0.35 }, desc: 'Lowers accuracy and may hold the foe fast.' },
+};
+
+// Passive abilities: every Voxling line has one (see battle.js for how each works)
+export const ABILITIES = {
+  thick_moss: { name: 'Thick Moss', desc: 'Takes 25% less damage from Ember and Frost moves.' },
+  last_stand: { name: 'Last Stand', desc: 'Moves hit 50% harder when below a third of its HP.' },
+  slick_skin: { name: 'Slick Skin', desc: 'Sometimes slips out of the way of attacks.' },
+  static_fuzz: { name: 'Static Fuzz', desc: 'Attackers may be held fast by a static shock.' },
+  crystal_hide: { name: 'Crystal Hide', desc: 'Strong match-ups do 30% less damage to it.' },
+  snow_cloak: { name: 'Snow Cloak', desc: 'Sometimes vanishes into the snow to dodge, and is never chilled.' },
+  swift_wings: { name: 'Swift Wings', desc: 'Its Speed is 25% higher.' },
+  night_veil: { name: 'Night Veil', desc: 'Shade moves are stronger, and even stronger at night.' },
+  glow_aura: { name: 'Glow Aura', desc: 'Restores a little HP at the end of every turn.' },
+  frost_touch: { name: 'Frost Touch', desc: 'Its hits may chill the foe.' },
+  spore_skin: { name: 'Spore Skin', desc: 'Attackers may breathe in spores and be held fast.' },
+  aurora_born: { name: 'Aurora Born', desc: 'Never gets a status problem and slowly heals each turn.' },
+  lucky_star: { name: 'Lucky Star', desc: 'Lands critical hits twice as often.' },
+  bramble_coat: { name: 'Bramble Coat', desc: 'Attackers get pricked by thorns.' },
+  mud_bath: { name: 'Mud Bath', desc: 'Heals when its HP drops below half.' },
+  hot_coals: { name: 'Hot Coals', desc: 'Attackers may get burned.' },
+  quick_paws: { name: 'Quick Paws', desc: 'Its Speed is 25% higher and it lands more critical hits.' },
 };
 
 const hsh = (x, y, z, s = 1) => hash3(x, y, z, s);
@@ -70,9 +120,25 @@ function eyes(m, parent, head, spots, col, hi = 0xffffff, glowEye = 0, glowHi = 
   }
 }
 
+// frontmost voxel of a part along +z at (x, y) — handy for placing eyes and noses on round heads
+function frontZ(p, x, y) { for (let z = 40; z >= -40; z--) if (p.has(x, y, z)) return z; return null; }
+function topY(p, x, z) { for (let y = 40; y >= -30; y--) if (p.has(x, y, z)) return y; return null; }
+function eyesFront(m, parent, head, x, ys, col, hi = 0xffffff, glowEye = 0, glowHi = 0) {
+  const z = frontZ(head, x, ys[0]); if (z === null) return;
+  eyes(m, parent, head, ys.map((y) => [x, y, frontZ(head, x, y) ?? z]), col, hi, glowEye, glowHi);
+}
+// recolour voxels across a model (or only some parts); fn returns a colour, [colour, glow] or null to keep
+function recolor(m, fn, names) { for (const p of names ? names.map((n) => m.byName[n]).filter(Boolean) : m.parts) for (const v of p.vox.values()) { const r = fn(v[3], v[4], v[0], v[1], v[2], p); if (r === null || r === undefined) continue; if (Array.isArray(r)) { v[3] = r[0]; v[4] = r[1]; } else v[3] = r; } }
+// push spikes outward from a part's surface (quills, crystals, thorns)
+function spikes(p, cx, cy, cz, test, len, col, tipCol, glow = 0, seed = 1) {
+  const add = [];
+  for (const v of p.vox.values()) { const [x, y, z] = v; if (!test(x, y, z) || !p.surface(x, y, z) || hsh(x, y, z, seed) > 0.32) continue; const dx = x + 0.5 - cx, dy = y + 0.5 - cy, dz = z + 0.5 - cz; const L = Math.hypot(dx, dy, dz) || 1; add.push([x, y, z, dx / L, dy / L, dz / L]); }
+  for (const [x, y, z, nx, ny, nz] of add) for (let k = 1; k <= len; k++) { const X = Math.round(x + nx * k), Y = Math.round(y + ny * k), Z = Math.round(z + nz * k); if (!p.has(X, Y, Z)) p.set(X, Y, Z, k === len ? tipCol : col, k === len ? glow : 0); }
+}
+
 export const SPECIES = [
   {
-    id: 'mossybara', xspawn: [[BI.MEADOW, 10], [BI.CHERRY, 12], [BI.FOREST, 6]], name: 'Mossybara', types: ['bloom'], rarity: 1, base: { hp: 62, atk: 48, def: 60, spd: 38 }, catchRate: 0.7,
+    id: 'mossybara', xspawn: [[BI.MEADOW, 10], [BI.CHERRY, 12], [BI.FOREST, 6]], name: 'Mossybara', types: ['bloom'], rarity: 1, base: { hp: 62, atk: 48, def: 60, spd: 38 }, catchRate: 0.7, ability: 'thick_moss',
     moves: [['pounce', 1], ['thorn_lash', 1], ['leafmend', 8], ['pollen_storm', 15]], temperament: 'calm', habitat: 'land', size: 1.0, speed: 1.2,
     spawn: [[BI.MEADOW, 40], [BI.FOREST, 18], [BI.CHERRY, 30], [BI.AUTUMN, 12], [BI.BEACH, 6]], time: 'day', group: [1, 3],
     cry: { base: 220, mod: 1.5, len: 0.35, shape: 'hum' },
@@ -99,7 +165,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'cindermole', xspawn: [[BI.MOUNTAIN, 30], [BI.SNOWPEAK, 8]], name: 'Cindermole', types: ['ember'], rarity: 1, base: { hp: 54, atk: 62, def: 50, spd: 46 }, catchRate: 0.62,
+    id: 'cindermole', xspawn: [[BI.MOUNTAIN, 30], [BI.SNOWPEAK, 8]], name: 'Cindermole', types: ['ember'], rarity: 1, base: { hp: 54, atk: 62, def: 50, spd: 46 }, catchRate: 0.62, ability: 'hot_coals',
     moves: [['pounce', 1], ['cinder_spit', 1], ['stoke', 8], ['magma_burrow', 15]], temperament: 'shy', habitat: 'land', size: 1.0, speed: 1.3, burrow: true,
     spawn: [[BI.DESERT, 50], [BI.MOUNTAIN, 30], [BI.AUTUMN, 10], [BI.SNOWPEAK, 4]], time: 'any', group: [1, 2],
     cry: { base: 330, mod: 3.1, len: 0.28, shape: 'chirp' },
@@ -125,7 +191,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'splatypus', xspawn: [[BI.BEACH, 30], [BI.RIVER, 40], [BI.OCEAN, 10]], name: 'Splatypus', types: ['tide'], rarity: 1, base: { hp: 58, atk: 50, def: 56, spd: 44 }, catchRate: 0.66,
+    id: 'splatypus', xspawn: [[BI.BEACH, 30], [BI.RIVER, 40], [BI.OCEAN, 10]], name: 'Splatypus', types: ['tide'], rarity: 1, base: { hp: 58, atk: 50, def: 56, spd: 44 }, catchRate: 0.66, ability: 'slick_skin',
     moves: [['pounce', 1], ['spout_shot', 1], ['tidal_rest', 8], ['riptide_slam', 15]], temperament: 'curious', habitat: 'amphibious', size: 1.0, speed: 1.1,
     spawn: [[BI.BEACH, 45], [BI.RIVER, 50], [BI.OCEAN, 14], [BI.MEADOW, 4]], time: 'any', group: [1, 2],
     cry: { base: 440, mod: 2.0, len: 0.25, shape: 'quack' },
@@ -149,7 +215,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'coilmoth', xspawn: [[BI.MEADOW, 12], [BI.FOREST, 14], [BI.CHERRY, 12]], name: 'Coilmoth', types: ['volt'], rarity: 2, base: { hp: 48, atk: 64, def: 42, spd: 70 }, catchRate: 0.48,
+    id: 'coilmoth', xspawn: [[BI.MEADOW, 12], [BI.FOREST, 14], [BI.CHERRY, 12]], name: 'Coilmoth', types: ['volt'], rarity: 2, base: { hp: 48, atk: 64, def: 42, spd: 70 }, catchRate: 0.48, ability: 'static_fuzz',
     moves: [['coil_zap', 1], ['wind_slice', 1], ['charge_up', 8], ['static_storm', 16]], temperament: 'shy', habitat: 'air', size: 1.0, speed: 1.6, hover: 2.2,
     spawn: [[BI.MEADOW, 18], [BI.FOREST, 16], [BI.CHERRY, 10], [BI.AUTUMN, 10]], time: 'dusk', group: [1, 2],
     cry: { base: 880, mod: 7.0, len: 0.22, shape: 'buzz' },
@@ -174,7 +240,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'shardstag', xspawn: [[BI.MOUNTAIN, 30], [BI.FOREST, 16], [BI.SNOWPEAK, 14]], name: 'Shardstag', types: ['stone'], rarity: 2, base: { hp: 66, atk: 66, def: 72, spd: 52 }, catchRate: 0.4,
+    id: 'shardstag', xspawn: [[BI.MOUNTAIN, 30], [BI.FOREST, 16], [BI.SNOWPEAK, 14]], name: 'Shardstag', types: ['stone'], rarity: 2, base: { hp: 66, atk: 66, def: 72, spd: 52 }, catchRate: 0.4, ability: 'crystal_hide',
     moves: [['headbonk', 1], ['shard_volley', 1], ['brace', 9], ['boulder_drop', 17]], temperament: 'shy', habitat: 'land', size: 1.15, speed: 2.2,
     spawn: [[BI.MOUNTAIN, 35], [BI.AUTUMN, 22], [BI.FOREST, 8], [BI.TUNDRA, 12], [BI.SNOWPEAK, 10]], time: 'any', group: [1, 2],
     cry: { base: 160, mod: 1.2, len: 0.6, shape: 'call' },
@@ -199,7 +265,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'frostlop', xspawn: [[BI.MEADOW, 35], [BI.FOREST, 18], [BI.SNOWPEAK, 35], [BI.BEACH, 20], [BI.MOUNTAIN, 20]], name: 'Frostlop', types: ['frost'], rarity: 1, base: { hp: 56, atk: 52, def: 50, spd: 60 }, catchRate: 0.64,
+    id: 'frostlop', xspawn: [[BI.MEADOW, 35], [BI.FOREST, 18], [BI.SNOWPEAK, 35], [BI.BEACH, 20], [BI.MOUNTAIN, 20]], name: 'Frostlop', types: ['frost'], rarity: 1, base: { hp: 56, atk: 52, def: 50, spd: 60 }, catchRate: 0.64, ability: 'snow_cloak',
     moves: [['pounce', 1], ['rime_breath', 1], ['brace', 7], ['hailshard', 15]], temperament: 'shy', habitat: 'land', size: 0.95, speed: 2.0, hop: true,
     spawn: [[BI.TUNDRA, 60], [BI.SNOWPEAK, 30], [BI.MOUNTAIN, 8]], time: 'any', group: [1, 3],
     cry: { base: 660, mod: 1.0, len: 0.18, shape: 'squeak' },
@@ -223,7 +289,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'propellid', xspawn: [[BI.MEADOW, 12], [BI.BEACH, 14], [BI.MOUNTAIN, 18]], name: 'Propellid', types: ['gale'], rarity: 2, base: { hp: 50, atk: 56, def: 52, spd: 68 }, catchRate: 0.5,
+    id: 'propellid', xspawn: [[BI.MEADOW, 12], [BI.BEACH, 14], [BI.MOUNTAIN, 18]], name: 'Propellid', types: ['gale'], rarity: 2, base: { hp: 50, atk: 56, def: 52, spd: 68 }, catchRate: 0.5, ability: 'swift_wings',
     moves: [['wind_slice', 1], ['pounce', 1], ['tailwind', 8], ['tempest_spin', 15]], temperament: 'curious', habitat: 'air', size: 1.0, speed: 2.0, hover: 2.6,
     spawn: [[BI.MEADOW, 20], [BI.BEACH, 15], [BI.DESERT, 25], [BI.MOUNTAIN, 20], [BI.CHERRY, 14]], time: 'day', group: [1, 1],
     cry: { base: 520, mod: 4.0, len: 0.3, shape: 'whirr' },
@@ -243,7 +309,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'hollowisp', xspawn: [[BI.FOREST, 16], [BI.MEADOW, 10], [BI.CHERRY, 8]], name: 'Hollowisp', types: ['shade'], rarity: 2, base: { hp: 50, atk: 68, def: 46, spd: 62 }, catchRate: 0.42,
+    id: 'hollowisp', xspawn: [[BI.FOREST, 16], [BI.MEADOW, 10], [BI.CHERRY, 8]], name: 'Hollowisp', types: ['shade'], rarity: 2, base: { hp: 50, atk: 68, def: 46, spd: 62 }, catchRate: 0.42, ability: 'night_veil',
     moves: [['gloom_pulse', 1], ['pounce', 1], ['brace', 8], ['phantom_grip', 15]], temperament: 'curious', habitat: 'air', size: 1.0, speed: 1.3, hover: 1.6,
     spawn: [[BI.FOREST, 16], [BI.AUTUMN, 18], [BI.MEADOW, 10], [BI.TUNDRA, 10], [BI.DESERT, 10], [BI.CHERRY, 8]], time: 'night', group: [1, 1],
     cry: { base: 140, mod: 0.5, len: 0.7, shape: 'moan' },
@@ -260,7 +326,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'prismite', xspawn: [[BI.CHERRY, 24], [BI.MEADOW, 8], [BI.SNOWPEAK, 10]], name: 'Prismite', types: ['lumen'], rarity: 3, base: { hp: 52, atk: 64, def: 58, spd: 64 }, catchRate: 0.34,
+    id: 'prismite', xspawn: [[BI.CHERRY, 24], [BI.MEADOW, 8], [BI.SNOWPEAK, 10]], name: 'Prismite', types: ['lumen'], rarity: 3, base: { hp: 52, atk: 64, def: 58, spd: 64 }, catchRate: 0.34, ability: 'glow_aura',
     moves: [['prism_ray', 1], ['pounce', 1], ['mend_glow', 9], ['static_storm', 18]], temperament: 'shy', habitat: 'air', size: 0.9, speed: 1.4, hover: 1.8,
     spawn: [[BI.CHERRY, 22], [BI.MEADOW, 10], [BI.SNOWPEAK, 8], [BI.FOREST, 6]], time: 'night', group: [1, 1],
     cry: { base: 990, mod: 2.5, len: 0.5, shape: 'chime' },
@@ -275,7 +341,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'narwhisk', xspawn: [[BI.OCEAN, 60]], name: 'Narwhisk', types: ['tide'], rarity: 2, base: { hp: 70, atk: 60, def: 58, spd: 48 }, catchRate: 0.48,
+    id: 'narwhisk', xspawn: [[BI.OCEAN, 60]], name: 'Narwhisk', types: ['tide'], rarity: 2, base: { hp: 70, atk: 60, def: 58, spd: 48 }, catchRate: 0.48, ability: 'last_stand',
     moves: [['spout_shot', 1], ['headbonk', 1], ['tidal_rest', 9], ['riptide_slam', 14]], temperament: 'curious', habitat: 'water', size: 1.2, speed: 1.8,
     spawn: [[BI.OCEAN, 60], [BI.RIVER, 8]], time: 'any', group: [1, 2],
     cry: { base: 300, mod: 0.8, len: 0.8, shape: 'song' },
@@ -294,7 +360,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'capling', xspawn: [[BI.FOREST, 24], [BI.CHERRY, 12]], name: 'Capling', types: ['bloom'], rarity: 1, base: { hp: 52, atk: 46, def: 58, spd: 40 }, catchRate: 0.75,
+    id: 'capling', xspawn: [[BI.FOREST, 24], [BI.CHERRY, 12]], name: 'Capling', types: ['bloom'], rarity: 1, base: { hp: 52, atk: 46, def: 58, spd: 40 }, catchRate: 0.75, ability: 'spore_skin',
     moves: [['pounce', 1], ['rootbind', 1], ['leafmend', 7], ['pollen_storm', 16]], temperament: 'calm', habitat: 'land', size: 0.85, speed: 0.9,
     spawn: [[BI.FOREST, 35], [BI.AUTUMN, 25], [BI.CHERRY, 15], [BI.MEADOW, 8]], time: 'any', group: [1, 3],
     cry: { base: 560, mod: 1.5, len: 0.2, shape: 'pop' },
@@ -312,7 +378,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'aurowl', xspawn: [[BI.SNOWPEAK, 6], [BI.MOUNTAIN, 2]], name: 'Aurowl', types: ['frost', 'lumen'], rarity: 5, base: { hp: 92, atk: 90, def: 84, spd: 86 }, catchRate: 0.07,
+    id: 'aurowl', xspawn: [[BI.SNOWPEAK, 6], [BI.MOUNTAIN, 2]], name: 'Aurowl', types: ['frost', 'lumen'], rarity: 5, base: { hp: 92, atk: 90, def: 84, spd: 86 }, catchRate: 0.07, ability: 'aurora_born',
     moves: [['prism_ray', 1], ['hailshard', 1], ['mend_glow', 1], ['aurora_gale', 1]], temperament: 'bold', habitat: 'land', size: 1.85, speed: 1.0, legendary: true,
     spawn: [[BI.SNOWPEAK, 3], [BI.TUNDRA, 1]], time: 'night', group: [1, 1],
     cry: { base: 260, mod: 1.25, len: 1.2, shape: 'hoot' },
@@ -335,7 +401,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'twinklefir', name: 'Twinklefir', types: ['bloom', 'lumen'], rarity: 2, base: { hp: 60, atk: 54, def: 64, spd: 44 }, catchRate: 0.5, xmasOnly: true, noHat: true,
+    id: 'twinklefir', name: 'Twinklefir', types: ['bloom', 'lumen'], rarity: 2, base: { hp: 60, atk: 54, def: 64, spd: 44 }, catchRate: 0.5, ability: 'bramble_coat', xmasOnly: true, noHat: true,
     moves: [['thorn_lash', 1], ['prism_ray', 1], ['mend_glow', 8], ['pollen_storm', 15]], temperament: 'curious', habitat: 'land', size: 1.0, speed: 1.0, hop: true,
     spawn: [], xspawn: [[BI.FOREST, 26], [BI.CHERRY, 30], [BI.MEADOW, 14]], time: 'any', group: [1, 2],
     cry: { base: 720, mod: 3.0, len: 0.4, shape: 'chime' },
@@ -353,7 +419,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'giftling', name: 'Giftling', types: ['neutral'], rarity: 2, base: { hp: 58, atk: 60, def: 60, spd: 58 }, catchRate: 0.48, xmasOnly: true, noHat: true,
+    id: 'giftling', name: 'Giftling', types: ['neutral'], rarity: 2, base: { hp: 58, atk: 60, def: 60, spd: 58 }, catchRate: 0.48, ability: 'lucky_star', xmasOnly: true, noHat: true,
     moves: [['pounce', 1], ['headbonk', 1], ['brace', 8], ['prism_ray', 14]], temperament: 'shy', habitat: 'land', size: 0.9, speed: 1.8, hop: true,
     spawn: [], xspawn: [[BI.CHERRY, 30], [BI.MEADOW, 16], [BI.FOREST, 8]], time: 'any', group: [1, 2],
     cry: { base: 620, mod: 2.0, len: 0.25, shape: 'pop' },
@@ -371,7 +437,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'jinglehoof', name: 'Jinglehoof', types: ['frost', 'gale'], rarity: 2, base: { hp: 64, atk: 62, def: 56, spd: 70 }, catchRate: 0.45, xmasOnly: true, noHat: true,
+    id: 'jinglehoof', name: 'Jinglehoof', types: ['frost', 'gale'], rarity: 2, base: { hp: 64, atk: 62, def: 56, spd: 70 }, catchRate: 0.45, ability: 'swift_wings', xmasOnly: true, noHat: true,
     moves: [['pounce', 1], ['wind_slice', 1], ['rime_breath', 6], ['tailwind', 10], ['tempest_spin', 16]], temperament: 'shy', habitat: 'land', size: 1.1, speed: 2.1,
     spawn: [], xspawn: [[BI.FOREST, 22], [BI.MEADOW, 16], [BI.TUNDRA, 26]], time: 'any', group: [2, 4],
     cry: { base: 240, mod: 1.6, len: 0.5, shape: 'call' },
@@ -398,7 +464,7 @@ export const SPECIES = [
     },
   },
   {
-    id: 'waddlefrost', name: 'Waddlefrost', types: ['tide', 'frost'], rarity: 1, base: { hp: 66, atk: 54, def: 58, spd: 42 }, catchRate: 0.62, xmasOnly: true, noHat: true,
+    id: 'waddlefrost', name: 'Waddlefrost', types: ['tide', 'frost'], rarity: 1, base: { hp: 66, atk: 54, def: 58, spd: 42 }, catchRate: 0.62, ability: 'frost_touch', xmasOnly: true, noHat: true,
     moves: [['pounce', 1], ['spout_shot', 1], ['rime_breath', 6], ['brace', 9], ['riptide_slam', 14], ['hailshard', 18]], temperament: 'curious', habitat: 'land', size: 0.9, speed: 1.1,
     spawn: [], xspawn: [[BI.BEACH, 45], [BI.TUNDRA, 18], [BI.SNOWPEAK, 12], [BI.MEADOW, 6]], time: 'any', group: [2, 5],
     cry: { base: 430, mod: 2.4, len: 0.16, shape: 'quack' },
@@ -421,9 +487,314 @@ export const SPECIES = [
       for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 1, 0.5], anim: { type: 'leg', phase: ph, amp: 0.35 } }); l.box(x, 0, -1, x + 1, 0, 2, beak); }
     },
   },
+  {
+    id: 'sparkit', name: 'Sparkit', types: ['volt'], rarity: 1, base: { hp: 50, atk: 58, def: 44, spd: 72 }, catchRate: 0.6, ability: 'quick_paws',
+    moves: [['pounce', 1], ['coil_zap', 1], ['quick_dash', 6], ['charge_up', 10], ['spark_fang', 15]], temperament: 'shy', habitat: 'land', size: 0.95, speed: 2.3,
+    spawn: [[BI.MEADOW, 22], [BI.DESERT, 18], [BI.MOUNTAIN, 14], [BI.AUTUMN, 10]], xspawn: [[BI.MEADOW, 12], [BI.MOUNTAIN, 10]], time: 'day', group: [1, 2],
+    cry: { base: 760, mod: 4.0, len: 0.2, shape: 'chirp' },
+    desc: 'A quick little fox that charges its tail by racing through dry grass. When it is happy, the zigzag on its back crackles.',
+    build(m) {
+      const fur = 0x3f6fa0, furD = 0x2c5078, belly = 0xe8eef6, stripe = 0xffd23a, tip = 0x7ff6ff;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'breathe' } });
+      body.ell(0, 6, -0.5, 3.6, 3.1, 6.0, fur);
+      body.paint((x, y) => (y < 5 ? belly : null));
+      body.paint((x, y, z) => { const zz = ((z % 4) + 4) % 4; const cx = zz < 2 ? 0.6 : -0.6; return y >= 8 && body.surface(x, y, z) && Math.abs(x + 0.5 - cx) < 1 ? [stripe, 0.55] : null; });
+      const head = m.part('head', { parent: 'body', pivot: [0, 8, 5], anim: { type: 'head' } });
+      head.ell(0, 9, 7, 3.2, 2.9, 3.0, fur);
+      head.box(-1, 7, 9, 0, 8, 11, belly); head.set(-1, 8, 11, 0x161c26).set(0, 8, 11, 0x161c26);
+      head.box(-4, 7, 6, -3, 8, 8, belly); head.box(2, 7, 6, 3, 8, 8, belly);
+      eyesFront(m, 'head', head, -2, [9, 10], 0x142033, 0xffffff);
+      for (const s of [-1, 1]) {
+        const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 2, 11.5, 7], anim: { type: 'ear', amp: 0.2 } });
+        for (const [x, y, z] of [[-3, 11, 6], [-2, 11, 6], [-3, 11, 7], [-2, 11, 7], [-3, 12, 6], [-2, 12, 6], [-3, 12, 7], [-2, 12, 7], [-3, 13, 6], [-2, 13, 6], [-2, 13, 7]]) e.set(M(x, s), y, z, z === 7 && y > 11 ? 0x23324e : fur);
+        e.set(M(-2, s), 14, 6, tip, 1);
+      }
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 1, 2, Math.PI], ['legBL', -3, -4, Math.PI], ['legBR', 1, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 3.5, z + 1], anim: { type: 'leg', phase: ph, amp: 0.75 } }); l.box(x, 0, z, x + 1, 3, z + 1, furD); l.box(x, 0, z + 1, x + 1, 0, z + 1, belly);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 7, -6], anim: { type: 'tail', amp: 0.5, speed: 5 } });
+      t.ell(0, 8, -8.5, 1.7, 1.7, 2.4, fur); t.ell(0, 10.2, -11, 1.9, 2.1, 1.9, stripe, 0.75); t.set(-1, 11, -11, tip, 1).set(0, 11, -12, tip, 1);
+    },
+  },
+  {
+    id: 'thornhog', name: 'Thornhog', types: ['bloom'], rarity: 1, base: { hp: 58, atk: 54, def: 66, spd: 40 }, catchRate: 0.62, ability: 'bramble_coat',
+    moves: [['pounce', 1], ['thorn_lash', 1], ['brace', 7], ['rootbind', 11], ['seed_bomb', 16]], temperament: 'shy', habitat: 'land', size: 0.9, speed: 1.4,
+    spawn: [[BI.FOREST, 22], [BI.AUTUMN, 20], [BI.CHERRY, 10], [BI.MEADOW, 6]], xspawn: [[BI.FOREST, 14]], time: 'any', group: [1, 2],
+    cry: { base: 520, mod: 2.2, len: 0.18, shape: 'squeak' },
+    desc: 'A round little forager whose quills are really leaves. Wild berries grow between them, and it shares them with friends.',
+    build(m) {
+      const q = [0x4f8a3a, 0x5f9e44, 0x3f7a30], tan = 0xd8aa78, tanD = 0xb08458;
+      const body = m.part('body', { pivot: [0, 5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5, 0, 4.4, 3.8, 5.0, q[0]);
+      body.paint((x, y, z) => (y < 3 || (z >= 3 && y < 6) ? tan : q[Math.floor(hsh(x, y, z, 2) * 3)]));
+      spikes(body, 0, 4, -0.5, (x, y, z) => y >= 5 && z < 4, 2, 0x4a8236, 0x8ac860, 0, 3);
+      body.paint((x, y, z) => (y >= 6 && z < 4 && body.surface(x, y, z) && hsh(x, y, z, 7) < 0.05 ? [0xff5a7a, 0.35] : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 4.5, 4], anim: { type: 'head' } });
+      head.ell(0, 4.5, 6, 2.6, 2.3, 2.4, tan); head.box(-1, 3, 8, 0, 4, 9, tanD); head.set(-1, 4, 9, 0x2a1a14).set(0, 4, 9, 0x2a1a14);
+      head.set(-2, 7, 5, tanD).set(1, 7, 5, tanD);
+      eyesFront(m, 'head', head, -2, [5, 6], 0x1a1410, 0xffffff);
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -3, -3, Math.PI], ['legBR', 2, -3, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 1.5, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.7 } }); l.box(x, 0, z, x, 1, z + 1, tanD);
+      }
+    },
+  },
+  {
+    id: 'mudsnout', name: 'Mudsnout', types: ['stone', 'tide'], rarity: 1, base: { hp: 68, atk: 56, def: 58, spd: 36 }, catchRate: 0.66, ability: 'mud_bath',
+    moves: [['pounce', 1], ['spout_shot', 1], ['brace', 6], ['shard_volley', 10], ['riptide_slam', 16]], temperament: 'calm', habitat: 'land', size: 0.95, speed: 1.1,
+    spawn: [[BI.RIVER, 14], [BI.FOREST, 12], [BI.BEACH, 10], [BI.AUTUMN, 10], [BI.MEADOW, 6]], xspawn: [[BI.FOREST, 8], [BI.BEACH, 8]], time: 'any', group: [1, 3],
+    cry: { base: 260, mod: 6.0, len: 0.3, shape: 'hum' },
+    desc: 'It rolls in riverbank mud until it is caked in a cool, crunchy shell. Splashing it with water makes it squeal with joy.',
+    build(m) {
+      const pink = 0xd8a090, pinkD = 0xb87e70, snout = 0xf0b4a4, mud = [0x6a4a30, 0x7a5a3a, 0x5a3e28];
+      const body = m.part('body', { pivot: [0, 5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5.5, 0, 4.2, 3.8, 5.6, pink);
+      body.paint((x, y, z) => (Math.sin(x * 0.9 + z * 0.3) + Math.cos(z * 0.8 + y * 0.5) > 0.85 || y < 3 ? mud[Math.floor(hsh(x, y, z, 4) * 3)] : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 6, 5], anim: { type: 'head' } });
+      head.ell(0, 6.5, 6.8, 3.2, 3.0, 2.6, pink);
+      head.box(-2, 5, 8, 1, 7, 9, snout); head.set(-1, 6, 9, 0x6a2e2e).set(0, 6, 9, 0x6a2e2e);
+      head.paint((x, y, z) => (y < 5 && hsh(x, y, z, 6) < 0.5 ? mud[0] : null));
+      eyesFront(m, 'head', head, -2, [8, 9], 0x1e1414, 0xffffff);
+      for (const s of [-1, 1]) { const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 2.5, 9, 6.5], anim: { type: 'ear', amp: 0.25 } }); for (const [x, y, z] of [[-3, 9, 6], [-3, 9, 7], [-4, 9, 7], [-4, 8, 8], [-3, 10, 6]]) e.set(M(x, s), y, z, pinkD); }
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -3, -4, Math.PI], ['legBR', 2, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 2.5, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.6 } }); l.box(x, 1, z, x, 2, z + 1, pinkD); l.box(x, 0, z, x, 0, z + 1, 0x3a2a22);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 6.5, -5.5], anim: { type: 'tail', amp: 0.6, speed: 9 } });
+      for (const [x, y, z] of [[-1, 6, -6], [-1, 7, -6], [-1, 7, -7], [0, 7, -7], [0, 6, -7]]) t.set(x, y, z, pinkD);
+    },
+  },
+  {
+    id: 'glimmerfly', name: 'Glimmerfly', types: ['lumen', 'bloom'], rarity: 2, base: { hp: 46, atk: 58, def: 44, spd: 74 }, catchRate: 0.5, ability: 'glow_aura',
+    moves: [['prism_ray', 1], ['wind_slice', 1], ['mend_glow', 8], ['pollen_storm', 14], ['sparkle_burst', 18]], temperament: 'curious', habitat: 'air', size: 0.85, speed: 1.5, hover: 2.0,
+    spawn: [[BI.MEADOW, 14], [BI.CHERRY, 18], [BI.FOREST, 6]], xspawn: [[BI.CHERRY, 10]], time: 'day', group: [1, 3],
+    cry: { base: 1100, mod: 3.0, len: 0.35, shape: 'chime' },
+    desc: 'Its wings soak up sunlight all day and glow softly at dusk. Flowers seem to bloom wherever a Glimmerfly has rested.',
+    build(m) {
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'hover' } });
+      body.box(-1, -1, -4, 0, 0, 2, 0x3a2a5a); body.paint((x, y, z) => (z % 2 === 0 ? 0x4a3a72 : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 0, 3], anim: { type: 'head' } });
+      head.ell(0, 0, 4.2, 1.9, 1.8, 1.7, 0x4a3a6a);
+      for (const s of [-1, 1]) { head.set(M(-2, s), 0, 4, 0x8ff8ff, 0.8); head.set(M(-2, s), 1, 4, 0xffffff, 0.8);
+        const a = m.part(s < 0 ? 'antL' : 'antR', { parent: 'head', pivot: [s * 0.5, 1.5, 5], anim: { type: 'ear', amp: 0.3 } });
+        for (const [x, y, z] of [[-1, 2, 5], [-1, 3, 6], [-2, 4, 6], [-2, 5, 7]]) a.set(M(x, s), y, z, 0x2a2040); a.set(M(-2, s), 6, 7, 0xffd24a, 1);
+        const pal = (e) => (e < 0.3 ? 0xff9ae0 : e < 0.62 ? 0xffd86a : e < 0.85 ? 0x7ae8ff : 0x5a4ab8);
+        const wf = m.part(s < 0 ? 'wingFL' : 'wingFR', { parent: 'body', pivot: [s * 1, 0, 1], anim: { type: 'wing', side: s, amp: 0.85, speed: 9 } });
+        for (let x = -13; x <= -1; x++) for (let z = -2; z <= 8; z++) { const e = ((x + 7) / 6.2) ** 2 + ((z - 3) / 5.2) ** 2; if (e > 1) continue; const spot = ((x + 7) ** 2 + (z - 4) ** 2) < 2.2; wf.set(M(x, s), 0, z, spot ? 0xffffff : pal(e), spot ? 1 : e < 0.85 ? 0.35 : 0); }
+        const wb = m.part(s < 0 ? 'wingBL' : 'wingBR', { parent: 'body', pivot: [s * 1, -0.5, -2], anim: { type: 'wing', side: s, amp: 0.7, speed: 9, phase: 0.5 } });
+        for (let x = -10; x <= -1; x++) for (let z = -10; z <= -1; z++) { const e = ((x + 5) / 4.6) ** 2 + ((z + 5) / 4.4) ** 2; if (e > 1) continue; wb.set(M(x, s), -1, z, pal(e), e < 0.85 ? 0.3 : 0); }
+      }
+    },
+  },
 ];
+
+// ---------------------------------------------------------------- evolutions
+// Each evolved form reuses its base model and adds decorations on top, so the family resemblance stays.
+const EVOLUTIONS = [
+  { from: 'mossybara', id: 'bloomybara', name: 'Bloomybara', level: 14,
+    moves: [['pounce', 1], ['thorn_lash', 1], ['pollen_storm', 15], ['seed_bomb', 18], ['body_slam', 22], ['leafmend', 8], ['petal_dance', 28]],
+    desc: 'When a Mossybara is truly happy, its moss bursts into a garden. Butterflies follow it everywhere it naps.',
+    deco(m) {
+      const B = m.byName.body, H = m.byName.head, F = m.byName.flower; const petals = [0xffb6d0, 0xfff07a, 0xffffff, 0xff8fb6], leaf = [0x4f9a40, 0x6fbe4a, 0x3f8a32];
+      for (const [x, z, k] of [[-3, -5, 0], [1, -4, 1], [-2, -1, 2], [2, 1, 3], [-3, 3, 1], [0, -2, 0], [1, 4, 2]]) { const y = topY(B, x, z); if (y === null) continue; for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) B.set(x + dx, y + 1, z + dz, petals[k], 0.2); B.set(x, y + 1, z, 0xffd84a, 0.45); }
+      B.paint((x, y, z, c) => (y >= 10 && B.surface(x, y, z) && hsh(x, y, z, 21) < 0.5 ? leaf[Math.floor(hsh(x, y, z, 3) * 3)] : null));
+      for (const [x, z] of [[-4, 6], [3, 6]]) { H.set(x, 14, z, 0x5aa648); for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) H.set(x + dx, 15, z + dz, 0xfff07a, 0.25); H.set(x, 15, z, 0xff9a3a, 0.4); }
+      for (let x = -4; x <= 3; x++) for (let z = 6; z <= 13; z++) { const d = (x + 0.5) ** 2 + (z - 9.5) ** 2; if (d > 5 && d < 13) F.set(x, 15, z, d < 8.5 ? 0xff8fb6 : 0xffc8dc, 0.15); }
+    } },
+  { from: 'cindermole', id: 'magmole', name: 'Magmole', level: 14, types: ['ember', 'stone'],
+    moves: [['pounce', 1], ['cinder_spit', 1], ['magma_burrow', 15], ['rock_roll', 17], ['flame_wheel', 20], ['stoke', 8], ['inferno_blast', 28]],
+    desc: 'Its back has cooled into basalt plates with lava glowing in the cracks. It can tunnel through solid rock in seconds.',
+    deco(m) {
+      const B = m.byName.body, H = m.byName.head; const rock = [0x2a2422, 0x3a3230, 0x4a403c], lava = [0xff6a1a, 0xff9a2a, 0xffc040];
+      for (let z = -6; z <= 4; z += 2) { const y = topY(B, -1, z); if (y === null) continue; const h = z > -3 && z < 3 ? 4 : 3; for (let k = 1; k <= h; k++) for (const x of [-2, -1, 0, 1]) { if ((x === -2 || x === 1) && k > h - 2) continue; const seam = x === -1 || x === 0 ? k === h || k === 1 : false; B.set(x, y + k, z, seam ? lava[(k + z + 9) % 3] : rock[(k + z + 9) % 3], seam ? 1 : 0); } }
+      B.paint((x, y, z, c, ) => (B.surface(x, y, z) && y > 4 && hsh(x, y, z, 17) < 0.08 ? [lava[2], 1] : null));
+      H.set(-1, 9, 9, rock[1]).set(0, 9, 9, rock[1]).set(-1, 10, 9, lava[2], 1).set(0, 10, 9, lava[0], 1).set(-1, 11, 10, lava[2], 1);
+    } },
+  { from: 'splatypus', id: 'torrentypus', name: 'Torrentypus', level: 14,
+    moves: [['pounce', 1], ['spout_shot', 1], ['riptide_slam', 15], ['bubble_beam', 18], ['quick_dash', 21], ['tidal_rest', 8], ['hydro_cannon', 28]],
+    desc: 'It rides waterfalls upstream just for fun. The glowing stripes on its back pulse like waves.',
+    deco(m) {
+      const B = m.byName.body, H = m.byName.head, T = m.byName.tail; const fin = 0x5fc6e6, finD = 0x2f8fc0, glow = 0x9ff4ff;
+      for (let z = -4; z <= 3; z++) { const y = topY(B, -1, z); if (y === null) continue; const h = Math.max(1, Math.round(3.4 - Math.abs(z + 0.5) * 0.7)); for (let k = 1; k <= h; k++) for (const x of [-1, 0]) B.set(x, y + k, z, k === h ? glow : fin, k === h ? 0.6 : 0.15); }
+      for (let z = 6; z <= 9; z++) { const y = topY(H, -1, z); if (y !== null) for (const x of [-1, 0]) { H.set(x, y + 1, z, fin, 0.2); if (z > 6 && z < 9) H.set(x, y + 2, z, glow, 0.6); } }
+      for (let x = -5; x <= 4; x++) T.set(x, 4, -13, Math.abs(x + 0.5) > 3 ? glow : finD, Math.abs(x + 0.5) > 3 ? 0.6 : 0);
+      for (let x = -4; x <= 3; x++) T.set(x, 4, -14, glow, 0.6);
+      B.paint((x, y, z, c) => (B.surface(x, y, z) && y >= 6 && c === 0x5fc6e6 ? [glow, 0.4] : null));
+    } },
+  { from: 'coilmoth', id: 'stormmoth', name: 'Stormmoth', level: 16, types: ['volt', 'gale'],
+    moves: [['coil_zap', 1], ['wind_slice', 1], ['static_storm', 16], ['gust_wing', 19], ['spark_fang', 22], ['charge_up', 8], ['thunder_crash', 30]],
+    desc: 'Storm clouds gather wherever it flies. Lightning flickers along the jagged edges of its wings.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xfff3b0 ? 0xbcd0ff : c === 0xd8b44a ? 0x3a4aa8 : c === 0x5ef0ff ? [0xfff06a, 1] : c === 0xf2ead2 ? 0x2a3050 : c === 0xf7f0dc ? 0x3a4270 : c === 0xffd23f ? [0xfff06a, 0.6] : null));
+      for (const s of [-1, 1]) {
+        const wf = m.byName[s < 0 ? 'wingFL' : 'wingFR'];
+        for (const [x, z] of [[-15, 3], [-16, 4], [-17, 4], [-16, 5], [-15, 6], [-17, 6], [-18, 7], [-14, 7], [-13, 8], [-12, 8], [-14, -3], [-15, -4], [-16, -4]]) wf.set(M(x, s), 1, z, 0xfff06a, 1);
+        const a = m.byName[s < 0 ? 'antL' : 'antR']; a.set(M(-4, s), 9, 9, 0x8a7040).set(M(-5, s), 10, 9, 0xfff06a, 1);
+      }
+    } },
+  { from: 'shardstag', id: 'geostag', name: 'Geostag', level: 16, types: ['stone', 'lumen'],
+    moves: [['headbonk', 1], ['shard_volley', 1], ['brace', 9], ['boulder_drop', 17], ['sparkle_burst', 20], ['stone_wall', 24], ['quake', 30]],
+    desc: 'Its crystal antlers are said to hold the starlight of a thousand winters. Golden veins sparkle in its stony hide.',
+    deco(m) {
+      const B = m.byName.body; const cry = 0xb07cff, cryL = 0xe0c8ff;
+      for (const s of [-1, 1]) { const a = m.byName[s < 0 ? 'antlerL' : 'antlerR']; for (const [x, y, z, t] of [[-4, 25, 8, 0], [-5, 26, 8, 0], [-5, 27, 7, 1], [-6, 26, 9, 0], [-7, 27, 9, 1], [-3, 25, 6, 0], [-3, 26, 5, 1], [-6, 25, 10, 0], [-6, 26, 11, 1], [-2, 23, 12, 0], [-2, 24, 13, 1]]) a.set(M(x, s), y, z, t ? cryL : cry, t ? 1 : 0.85); }
+      for (const [x, z, h] of [[-1, -4, 3], [0, -1, 2], [-1, 2, 3], [-2, -2, 2], [1, 1, 2]]) { const y = topY(B, x, z); if (y === null) continue; for (let k = 1; k <= h; k++) B.set(x, y + k, z, k === h ? cryL : cry, k === h ? 1 : 0.8); }
+      B.paint((x, y, z, c) => (B.surface(x, y, z) && c !== cry && c !== cryL && hsh(x, y, z, 11) < 0.05 ? [0xffe08a, 0.7] : null));
+    } },
+  { from: 'frostlop', id: 'blizzlop', name: 'Blizzlop', level: 14,
+    moves: [['pounce', 1], ['rime_breath', 1], ['hailshard', 15], ['ice_fang', 18], ['quick_dash', 21], ['brace', 7], ['blizzard_burst', 28]],
+    desc: 'It wears a crown of ice that never melts. One thump of its big foot can start a snowfall.',
+    deco(m) {
+      const H = m.byName.head; const ice = 0x9fd8ff, iceL = 0xd8f4ff;
+      for (const [x, h] of [[-3, 1], [-2, 2], [-1, 3], [0, 3], [1, 2], [2, 1]]) { const y = topY(H, x, 4); if (y === null) continue; for (let k = 1; k <= h; k++) H.set(x, y + k, 4, k === h ? iceL : ice, 0.7); }
+      for (let x = -5; x <= 4; x++) for (let z = 0; z <= 7; z++) { const d = ((x + 0.5) / 4.6) ** 2 + ((z - 3.5) / 3.8) ** 2; if (d < 1 && d > 0.45) { H.set(x, 6, z, 0xffffff); if (d > 0.7 && hsh(x, 6, z, 5) < 0.5) H.set(x, 7, z, 0xf4f8ff); } }
+      for (const s of [-1, 1]) { const e = m.byName[s < 0 ? 'earL' : 'earR']; for (const z of [3, 4, 5]) { e.set(M(-5, s), 4, z, ice, 0.6); e.set(M(-4, s), 4, z, ice, 0.6); } e.set(M(-5, s), 3, 4, iceL, 1).set(M(-4, s), 3, 4, iceL, 1); }
+    } },
+  { from: 'propellid', id: 'cyclonid', name: 'Cyclonid', level: 16, types: ['gale', 'stone'],
+    moves: [['wind_slice', 1], ['pounce', 1], ['tempest_spin', 15], ['rock_roll', 18], ['gust_wing', 21], ['tailwind', 8], ['hurricane', 29]],
+    desc: 'An armored flyer with twin rotors. It can hover perfectly still in the middle of a hurricane.',
+    deco(m) {
+      const B = m.byName.body, P = m.byName.prop, H = m.byName.head;
+      B.paint((x, y, z) => (y >= 1 && B.surface(x, y, z) ? ((Math.abs(x + 0.5) + Math.abs(z + 0.5)) % 4 < 1 ? 0x9aaaa6 : 0x3a6a64) : null));
+      for (let k = 0; k < 3; k++) { const a = ((k + 0.5) / 3) * Math.PI * 2; for (let r = 1; r <= 7; r++) { const x = Math.round(Math.cos(a) * r - 0.5), z = Math.round(Math.sin(a) * r - 0.5); P.set(x, 5, z, r >= 6 ? 0xffd86a : 0xdfe8ee, r >= 6 ? 0.5 : 0); } }
+      P.box(-1, 5, -1, 0, 5, 0, 0x8a8f98);
+      H.set(-1, 2, 8, 0x9aaaa6).set(0, 2, 8, 0x9aaaa6).set(-1, 3, 8, 0x9aaaa6).set(-1, 4, 9, 0xffd86a, 0.6);
+    } },
+  { from: 'hollowisp', id: 'duskwisp', name: 'Duskwisp', level: 16, types: ['shade', 'ember'],
+    moves: [['gloom_pulse', 1], ['pounce', 1], ['phantom_grip', 15], ['flame_wheel', 18], ['shadow_bite', 21], ['fade_out', 24], ['nightmare_wave', 29]],
+    desc: 'A crown of ghostly flame flickers on its head. It guides lost travellers home through the dark woods.',
+    deco(m) {
+      const B = m.byName.body; const fl = [0xff7a3a, 0xffb04a, 0xc48cff, 0x9a5cff];
+      for (let x = -3; x <= 2; x++) for (let z = -3; z <= 2; z++) { if (hsh(x, 9, z, 2) < 0.35) continue; const h = 1 + Math.floor(hsh(x, 8, z, 4) * 3.2); for (let k = 0; k < h; k++) B.set(x, 8 + k, z, fl[(k + ((x + z + 20) % 2) * 2) % 4], 1); }
+      recolor(m, (c) => (c === 0x8a5cff ? [0xff8a3a, 1] : null), ['orb0', 'orb1', 'orb2']);
+      recolor(m, (c, g) => (c === 0xc48cff && g >= 1 ? [0xffb04a, 1] : null), ['body']);
+      for (let k = 3; k < 5; k++) { const o = m.part('orb' + k, { parent: 'body', pivot: [0, 2 + k, 0], anim: { type: 'orbit', speed: 1.2 + k * 0.3, phase: k * 1.7 } }); o.box(-8, 2 + k, -1, -7, 3 + k, 0, 0xc48cff, 0.9); }
+    } },
+  { from: 'prismite', id: 'prismaria', name: 'Prismaria', level: 18,
+    moves: [['prism_ray', 1], ['pounce', 1], ['static_storm', 18], ['sparkle_burst', 20], ['dazzle', 23], ['mend_glow', 9], ['solar_lance', 30]],
+    desc: 'A ring of light spins around it, splitting every sunbeam into rainbows.',
+    deco(m) {
+      const B = m.byName.body; const pal = [0xbff3ff, 0xd8c8ff, 0xffd6f5, 0xfff7c0, 0xc8ffe0];
+      for (let y = 4; y <= 7; y++) { B.set(-1, y, -1, pal[y % 5], 0.8); if (y < 6) { B.set(0, y, -1, pal[(y + 1) % 5], 0.7); B.set(-1, y, 0, pal[(y + 2) % 5], 0.7); B.set(0, y, 0, pal[(y + 3) % 5], 0.7); } }
+      for (let y = -4; y >= -7; y--) { B.set(-1, y, -1, pal[(-y) % 5], 0.8); if (y > -6) { B.set(0, y, 0, pal[(-y + 2) % 5], 0.7); B.set(-1, y, 0, pal[(-y + 1) % 5], 0.7); } }
+      const halo = m.part('halo', { parent: 'body', pivot: [0, 0, 0], anim: { type: 'spin', speed: 1.1 } });
+      for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2; halo.set(Math.round(Math.cos(a) * 7.5 - 0.5), 0, Math.round(Math.sin(a) * 7.5 - 0.5), pal[k % 5], 1); }
+    } },
+  { from: 'narwhisk', id: 'glaciwhisk', name: 'Glaciwhisk', level: 16, types: ['tide', 'frost'],
+    moves: [['spout_shot', 1], ['headbonk', 1], ['riptide_slam', 14], ['ice_fang', 18], ['bubble_beam', 21], ['tidal_rest', 9], ['blizzard_burst', 28]],
+    desc: 'Its horn has turned to living ice. Pods of Glaciwhisk sing beneath the frozen sea.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x5d7fa8 ? 0x8fc8e8 : c === 0x4a6890 ? 0x6aa8d8 : c === 0xf3ead6 ? [0xd8f6ff, 0.5] : c === 0xc8bca0 ? [0x9fe0ff, 0.5] : null));
+      const Hn = m.byName.horn; for (let z = 17; z <= 19; z++) Hn.set(-1, 1, z, 0xd8f6ff, 0.7);
+      const B = m.byName.body; for (const z of [-4, -1, 2]) { const y = topY(B, -1, z); if (y === null) continue; const h = z === -1 ? 3 : 2; for (let k = 1; k <= h; k++) B.set(-1, y + k, z, k > 1 ? 0xd8f6ff : 0x9fe0ff, 0.6); }
+    } },
+  { from: 'capling', id: 'fungrove', name: 'Fungrove', level: 14, types: ['bloom', 'lumen'],
+    moves: [['pounce', 1], ['rootbind', 1], ['pollen_storm', 16], ['sparkle_burst', 18], ['spore_cloud', 22], ['leafmend', 7], ['solar_lance', 30]],
+    desc: 'Tiny mushrooms sprout on its giant cap and glow like lanterns. Forest Voxlings gather under it when it rains.',
+    deco(m) {
+      const C = m.byName.cap;
+      recolor(m, (c) => (c === 0x2f8f9e ? 0x6a3fb8 : c === 0x7ffff0 ? [0xffe07a, 1] : null), ['cap']);
+      for (let x = -8; x <= 7; x++) for (let z = -8; z <= 7; z++) { const d = (x + 0.5) ** 2 + (z + 0.5) ** 2; if (d <= 7.6 * 7.6 && d > 6.6 * 6.6) C.set(x, 7, z, 0x6a3fb8); }
+      for (const [x, z, h, col] of [[-4, -2, 2, 0x7ffff0], [3, 1, 3, 0xffe07a], [0, -5, 2, 0xff9ae0], [-2, 4, 1, 0x7ffff0]]) { const y = topY(C, x, z); if (y === null) continue; for (let k = 1; k <= h; k++) C.set(x, y + k, z, 0xefe3c8); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) C.set(x + a, y + h + 1, z + b, a === 0 && b === 0 ? 0xffffff : col, 0.9); }
+    } },
+  { from: 'twinklefir', id: 'evergleam', name: 'Evergleam', level: 16,
+    moves: [['thorn_lash', 1], ['prism_ray', 1], ['pollen_storm', 15], ['seed_bomb', 18], ['sparkle_burst', 22], ['mend_glow', 8], ['petal_dance', 28]],
+    desc: 'A grand little tree wrapped in golden garland. Its star shines bright enough to guide travellers home. Holiday special.',
+    deco(m) {
+      const B = m.byName.body, S = m.byName.star;
+      B.paint((x, y, z, c) => (B.surface(x, y, z) && !B.has(x, y + 1, z) && hsh(x, y, z, 13) < 0.45 && B.get(x, y, z)[4] === 0 ? 0xf4f8ff : null));
+      for (let k = 0; k < 64; k++) { const t = k / 64; const y = 3 + Math.round(t * 9.5); const a = t * Math.PI * 5; const r = (14 - y) * 0.4 + 1.25; B.set(Math.round(Math.cos(a) * r - 0.5), y, Math.round(Math.sin(a) * r - 0.5), k % 3 ? 0xffd24a : 0xfff6e0, 0.8); }
+      for (const [x, y, z] of [[-3, 15, 0], [2, 15, 0], [-1, 17, 0], [0, 17, 0], [-1, 18, 0], [-2, 16, 0], [1, 16, 0]]) S.set(x, y, z, 0xffe680, 1.3);
+    } },
+  { from: 'giftling', id: 'parcelord', name: 'Parcelord', level: 16,
+    moves: [['pounce', 1], ['headbonk', 1], ['prism_ray', 14], ['quick_dash', 18], ['roar', 20], ['body_slam', 24], ['brace', 8]],
+    desc: 'A royal present with a golden bow. Legend says it holds exactly what you wished for, if only it would sit still. Holiday special.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xc8202a ? 0x5a2aa8 : c === 0xa81820 ? 0x4a1f90 : c === 0x7a1018 ? 0x2a1050 : null));
+      const L = m.byName.lid; for (const [x, y, z] of [[-4, 12, 0], [-4, 13, 0], [-3, 14, 0], [-2, 13, 0], [3, 12, 0], [3, 13, 0], [2, 14, 0], [1, 13, 0], [-1, 12, 0], [0, 12, 0], [-1, 12, 1], [0, 12, -1]]) L.set(x, y, z, 0xffd24a, 0.6);
+      const B = m.byName.body; for (const [x, y, z] of [[-4, 6, 1], [3, 6, -2], [-2, 3, 3], [1, 7, -4]]) B.set(x, y, z, 0x7ffff0, 1);
+    } },
+  { from: 'jinglehoof', id: 'jinglestag', name: 'Jinglestag', level: 16,
+    moves: [['pounce', 1], ['wind_slice', 1], ['rime_breath', 6], ['tempest_spin', 16], ['ice_fang', 18], ['tailwind', 10], ['hurricane', 26], ['blizzard_burst', 30]],
+    desc: 'Golden bells ring on its great antlers as it bounds through the snowy woods. Herds are led by the one with the loudest bells. Holiday special.',
+    deco(m) {
+      const B = m.byName.body;
+      for (const s of [-1, 1]) { const a = m.byName[s < 0 ? 'antlerL' : 'antlerR']; for (const [x, y, z, t] of [[-5, 26, 7, 0], [-6, 27, 7, 1], [-7, 26, 9, 0], [-8, 27, 9, 1], [-4, 26, 6, 0], [-4, 27, 5, 1], [-3, 24, 12, 0], [-3, 25, 13, 1]]) a.set(M(x, s), y, z, t ? 0xfff2c0 : 0xdcc8a0, t ? 0.4 : 0);
+        for (const [x, y, z] of [[-6, 26, 7], [-8, 26, 9], [-4, 26, 5]]) a.set(M(x, s), y - 1, z, 0xffd24a, 0.9); }
+      for (let x = -5; x <= 4; x++) for (let y = 8; y <= 14; y++) if (B.has(x, y, 2) && B.surface(x, y, 2)) B.set(x, y, 2, 0xc8202a);
+      for (const z of [-3, 0, 3]) { B.set(-5, 10, z, 0xffd24a, 0.9); B.set(4, 10, z, 0xffd24a, 0.9); }
+    } },
+  { from: 'waddlefrost', id: 'emperfrost', name: 'Emperfrost', level: 14,
+    moves: [['pounce', 1], ['spout_shot', 1], ['rime_breath', 6], ['riptide_slam', 14], ['hailshard', 18], ['body_slam', 21], ['brace', 9], ['blizzard_burst', 28]],
+    desc: 'A proud penguin with a golden collar and an icy crown. It leads its colony through the coldest blizzards. Holiday special.',
+    deco(m) {
+      const H = m.byName.head, B = m.byName.body;
+      H.paint((x, y, z) => (y >= 11 && y <= 13 && z >= 0 && z <= 2 && Math.abs(x + 0.5) >= 2 && H.surface(x, y, z) ? 0xffc83a : null));
+      B.paint((x, y, z) => (y >= 8 && y <= 9 && z >= 1 && B.surface(x, y, z) && Math.abs(x + 0.5) < 3 ? 0xfff2c8 : null));
+      for (const [x, h] of [[-2, 1], [-1, 2], [0, 2], [1, 1]]) { const y = topY(H, x, 0); if (y === null) continue; for (let k = 1; k <= h; k++) H.set(x, y + k, 0, 0x9fe8ff, 0.8); }
+      for (let y = 3; y <= 9; y++) B.set(1, y, -4, 0xd8202a).set(2, y, -4, 0xd8202a);
+    } },
+  { from: 'sparkit', id: 'boltail', name: 'Boltail', level: 16,
+    moves: [['pounce', 1], ['coil_zap', 1], ['quick_dash', 6], ['spark_fang', 15], ['static_storm', 19], ['charge_up', 10], ['thunder_crash', 28]],
+    desc: 'Its tail stores enough lightning to light up a whole village. It runs so fast that thunder can never catch it.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x3f6fa0 ? 0x2f4f8a : c === 0x2c5078 ? 0x1f3866 : null));
+      const T = m.byName.tail, H = m.byName.head;
+      for (const [x, y, z, w] of [[0, 12, -12, 0], [-1, 13, -12, 0], [-1, 14, -13, 0], [0, 15, -13, 1], [0, 16, -14, 0], [-1, 17, -14, 1], [-1, 12, -13, 1], [0, 13, -13, 1]]) T.set(x, y, z, w ? 0xffffff : 0xffd23a, 1);
+      for (const [x, y, z] of [[-4, 11, 5], [3, 11, 5], [-4, 10, 4], [3, 10, 4], [-3, 12, 4], [2, 12, 4], [-1, 12, 4], [0, 13, 4]]) H.set(x, y, z, 0xffd23a, 0.7);
+      for (const n of ['legFL', 'legFR', 'legBL', 'legBR']) m.byName[n].paint((x, y) => (y === 2 ? [0xffd23a, 0.5] : null));
+    } },
+  { from: 'thornhog', id: 'brambleback', name: 'Brambleback', level: 16, types: ['bloom', 'shade'],
+    moves: [['pounce', 1], ['thorn_lash', 1], ['rootbind', 11], ['seed_bomb', 16], ['shadow_bite', 19], ['bramble_lash', 23], ['brace', 7], ['petal_dance', 28]].filter(([k]) => k !== 'bramble_lash'),
+    desc: 'Its leafy quills have grown into thorny brambles with glowing berries. Only its best friends are allowed to pet it.',
+    deco(m) {
+      const B = m.byName.body;
+      recolor(m, (c) => (c === 0x4f8a3a || c === 0x5f9e44 || c === 0x3f7a30 || c === 0x4a8236 ? 0x3a4a34 : c === 0x8ac860 ? [0xb07aff, 0.5] : c === 0xff5a7a ? [0xc060ff, 0.9] : null), ['body']);
+      spikes(B, 0, 4, -0.5, (x, y, z) => y >= 6 && z < 3, 3, 0x2a3626, 0xd8b0ff, 0.6, 9);
+    } },
+  { from: 'mudsnout', id: 'bogboar', name: 'Bogboar', level: 15,
+    moves: [['pounce', 1], ['spout_shot', 1], ['shard_volley', 10], ['riptide_slam', 16], ['rock_roll', 19], ['body_slam', 22], ['brace', 6], ['quake', 30]],
+    desc: 'Moss and smooth stones have grown on its muddy back. It is very gentle, but nothing can push it over.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xd8a090 ? 0x9a6a50 : c === 0xb87e70 ? 0x7a5040 : c === 0xf0b4a4 ? 0xc89a88 : null));
+      const B = m.byName.body, H = m.byName.head;
+      B.paint((x, y, z) => (y >= 8 && B.surface(x, y, z) && hsh(x, y, z, 3) < 0.6 ? [0x5f8a3a, 0x6f9a45, 0x4f7a30][Math.floor(hsh(x, y, z, 8) * 3)] : null));
+      for (let z = -4; z <= 3; z += 2) { const y = topY(B, -1, z); if (y === null) continue; B.set(-1, y + 1, z, 0x8a8a90).set(0, y + 1, z, 0x9a9aa0).set(-1, y + 1, z + 1, 0x7a7a80).set(0, y + 2, z, 0xa8a8ae); }
+      for (const s of [-1, 1]) H.set(M(-3, s), 5, 9, 0xeae2d2).set(M(-3, s), 6, 10, 0xeae2d2).set(M(-3, s), 7, 10, 0xfaf6ee);
+    } },
+  { from: 'glimmerfly', id: 'radiawing', name: 'Radiawing', level: 18, types: ['lumen', 'gale'],
+    moves: [['prism_ray', 1], ['wind_slice', 1], ['pollen_storm', 14], ['sparkle_burst', 18], ['gust_wing', 21], ['dazzle', 24], ['mend_glow', 8], ['solar_lance', 30]],
+    desc: 'Its golden wings shine like a sunrise. Seeing one is said to bring a whole day of good luck.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x5a4ab8 ? [0xffd24a, 0.6] : c === 0xff9ae0 ? [0xfff2c8, 0.5] : null), ['wingFL', 'wingFR', 'wingBL', 'wingBR']);
+      for (const s of [-1, 1]) { const wf = m.byName[s < 0 ? 'wingFL' : 'wingFR']; for (const [x, z] of [[-14, 3], [-15, 3], [-16, 2], [-14, 6], [-15, 7], [-13, 9], [-12, 10], [-10, 10], [-14, 0], [-15, -1]]) wf.set(M(x, s), 0, z, 0xffe680, 1); }
+      const t = m.part('streamer', { parent: 'body', pivot: [0, -1, -4], anim: { type: 'tail', amp: 0.4, speed: 3 } });
+      for (let k = 0; k < 7; k++) { const y = -1 - Math.floor(k * 0.4); t.set(-1, y, -5 - k, k % 2 ? 0xfff2c8 : 0xffd24a, 0.8); t.set(0, y, -5 - k, k % 2 ? 0x7ae8ff : 0xffd24a, 0.8); }
+    } },
+];
+function makeEvolution(b, e) {
+  const k = e.boost || 1.3, st = b.base; const thin = (list) => (list ? list.map(([bi, w]) => [bi, Math.max(1, Math.round(w * 0.15))]) : list);
+  const sp = Object.assign({}, b, {
+    id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
+    base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
+    catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
+    desc: e.desc, build(m) { b.build(m); e.deco(m); },
+  });
+  b.evo = { to: e.id, level: e.level };
+  return sp;
+}
+for (const e of EVOLUTIONS) { const i = SPECIES.findIndex((x) => x.id === e.from); SPECIES.splice(i + 1, 0, makeEvolution(SPECIES[i], e)); }
 export const SPECIES_BY_ID = {}; SPECIES.forEach((s, i) => { s.index = i + 1; SPECIES_BY_ID[s.id] = s; });
 export const STARTERS = ['mossybara', 'cindermole', 'splatypus'];
+// the right form of a species for a given level (trainers' Voxlings evolve, young ones stay small)
+export function formForLevel(id, level) {
+  let sp = SPECIES_BY_ID[id]; if (!sp) return id;
+  while (sp.evoFrom && level < sp.minLevel) sp = SPECIES_BY_ID[sp.evoFrom];
+  while (sp.evo && level >= sp.evo.level) sp = SPECIES_BY_ID[sp.evo.to];
+  return sp.id;
+}
+export const evoOf = (sp) => (sp && sp.evo ? SPECIES_BY_ID[sp.evo.to] : null);
+export const preEvoOf = (sp) => (sp && sp.evoFrom ? SPECIES_BY_ID[sp.evoFrom] : null);
 
 export function statsFor(sp, level) {
   const b = sp.base; const L = level;
