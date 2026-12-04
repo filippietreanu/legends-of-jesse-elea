@@ -113,7 +113,7 @@ function mergeSkinned(parts, scale) {
   return geo;
 }
 // Builds one skinned mesh per model (a single draw call); every part is a bone that can be animated
-export function instantiate(cacheKey, buildFn, material) {
+function entryFor(cacheKey, buildFn) {
   let entry = geoCache.get(cacheKey);
   if (!entry) {
     const mb = new ModelBuilder(); buildFn(mb);
@@ -124,6 +124,12 @@ export function instantiate(cacheKey, buildFn, material) {
     for (const p of parts) p.geo.dispose();
     geoCache.set(cacheKey, entry);
   }
+  return entry;
+}
+// one static geometry for a model (all parts in place), for scenery drawn many times with an InstancedMesh
+export function modelGeometry(cacheKey, buildFn) { return entryFor(cacheKey, buildFn).merged; }
+export function instantiate(cacheKey, buildFn, material) {
+  const entry = entryFor(cacheKey, buildFn);
   const root = new THREE.Group(); const body = new THREE.Group(); root.add(body);
   const s = entry.scale; const byName = {}; const boxes = {};
   const rootBone = new THREE.Bone(); const bones = [rootBone];

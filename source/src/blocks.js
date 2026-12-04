@@ -21,6 +21,7 @@ export const B = {
   THATCH: 124, DARK_PLANKS: 125, CARVED_WOOD: 126, HEATHER: 127, FROSTBLOOM: 128, ELDER_LOG: 129, ELDER_LEAVES: 130, GOLDEN_APPLE: 131, ICE_BRICK: 132, CLOUD: 133,
   FARMLAND: 134, WHEAT_1: 135, WHEAT_2: 136, WHEAT_3: 137, CARROT_1: 138, CARROT_2: 139, CARROT_3: 140, PUMPKIN_1: 141, PUMPKIN_2: 142, PUMPKIN_3: 143, SAPLING: 144, MARBLE_COLUMN: 145, GOLD_TRIM: 146,
   SANDSTONE_BRICK: 147, HIEROGLYPH: 148, LAPIS_TILE: 149, PALM_LOG: 150, PALM_LEAVES: 151, PAPYRUS: 152, MUD_BRICK: 153, TREASURE: 154, OBELISK: 155, PYRAMID_STONE: 156, TOMB_SEAL: 157, LOTUS: 158, TOMB_GLYPH: 159,
+  SEASHELL: 160, DOCK_PLANK: 161,
 };
 
 const defs = [];
@@ -170,6 +171,9 @@ def(B.PYRAMID_STONE, { name: 'Pyramid Stone', tex: { all: 'pyramid_stone' }, har
 def(B.TOMB_SEAL, { name: 'Tomb Seal', tex: { all: 'tomb_seal' }, emissive: 0.45, hardness: -1, placeable: false });
 def(B.LOTUS, plant('Lotus Flower', 'lotus', { drop: 'self' }));
 def(B.TOMB_GLYPH, { name: 'Ancient Carvings', tex: { top: 'pyramid_stone', side: 'hieroglyph', bottom: 'pyramid_stone' }, hardness: -1, placeable: false });
+// the beach: seashells to pick up and the weathered planks of the dock
+def(B.SEASHELL, plant('Seashell', 'seashell', { drop: 'seashell', sway: 0, sound: 'glass', placeable: false }));
+def(B.DOCK_PLANK, { name: 'Dock Planks', tex: { all: 'dock_plank' }, hardness: 0.8, sound: 'wood' });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -314,14 +318,28 @@ export const ITEMS = {
   gloom_shard: { name: 'Gloom Shard', desc: 'Dropped by night monsters. Crafts into Energy Cells.' },
   ember_core: { name: 'Ember Core', desc: 'A warm core dropped by Cinder Imps. Crafts into Fire Fuel and the Lava Blade.' },
   frost_core: { name: 'Frost Core', desc: 'An icy core dropped by Snow Grumps. Crafts into the Freeze Ray.' },
+  // ---- boats and fishing
+  boat: { name: 'Speed Boat', desc: 'A zippy speed boat for the sea, rivers and lakes. Aim at the water to put it in, then press E to ride. Space honks the horn!', vehicle: true },
+  jetski: { name: 'Jet Ski', desc: 'A splashy jet ski that zooms over the waves. Aim at the water to put it in, then press E to ride. Space jumps over the waves!', vehicle: true },
+  fishing_rod: { name: 'Fishing Rod', desc: 'Aim at water and click (or tap Cast) to cast. When the float dips under, click again quickly to reel in! You might even hook a water Voxling.' },
+  fish: { name: 'Silverfin', desc: 'A fresh, wriggly fish. Eat it for 1 heart, or grill it (Crafting → Food & Farm) for 3 hearts.' },
+  salmon: { name: 'Rosy Salmon', desc: 'A big pink fish from cool rivers and fjords. Eat it for 1 heart, or grill it for 3 hearts.' },
+  tropical_fish: { name: 'Rainbow Fish', desc: 'A fish with every colour of the rainbow, from warm seas. Tata pays well for it!' },
+  pufferfish: { name: 'Puffer Fish', desc: 'It puffs up into a spiky ball when it is surprised. Better not eat it! Tata collects them.' },
+  golden_fish: { name: 'Golden Fish', desc: 'A rare fish that shines like real gold. Tata pays 60 coins for one!' },
+  cooked_fish: { name: 'Grilled Fish', desc: 'Hot and tasty. Restores 3 hearts, and your pets get a nibble too.' },
+  old_boot: { name: 'Soggy Boot', desc: 'Someone lost a boot in the water. It is full of seaweed! Tata will take it off your hands.' },
+  message_bottle: { name: 'Message in a Bottle', desc: 'A bottle with a rolled-up note inside. Use it to read the message!' },
+  seashell: { name: 'Seashell', desc: 'A pretty shell from the beach. Hold it to your ear and you can hear the sea! Tata buys shells.' },
 };
 export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];
 export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };
-export const VEHICLES = ['kart', 'heli', 'plane'];
+export const VEHICLES = ['kart', 'heli', 'plane', 'boat', 'jetski'];
+export const FISH = ['fish', 'salmon', 'tropical_fish', 'pufferfish', 'golden_fish'];
 // Minecraft-style durability: how many uses a weapon or tool has before it breaks (gifts from the gods never break)
-export const DURABILITY = { armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
+export const DURABILITY = { boat: 70, jetski: 50, fishing_rod: 160, armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
 // what it takes to fix one up again (Bag → Crafting → Repair)
-export const REPAIR = { armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
+export const REPAIR = { boat: [['b:' + B.PLANKS, 3], ['iron', 1]], jetski: [['iron', 2], ['copper', 1]], fishing_rod: [['stick', 1], ['fiber', 2]], armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
   sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
   blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);

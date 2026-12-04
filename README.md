@@ -20,12 +20,19 @@ An original voxel creature-catching adventure that runs in the browser on phones
   - **The Temple of the Sun:** battle Anubis, Bastet and Thoth, then Ra. Their gifts are the Ankh of Life (your hearts heal by themselves), the Nine Lives Charm (it catches you once a day), the Scroll of Thoth (Voxlings learn faster) and the Sun Disc (it brings the morning), plus the Pharaoh's Crown.
   - **Queen Nefera's village** on the Nile, with mud-brick houses, a palace, a market, wheat fields and a boat at the jetty. The Queen has a basket of gifts every day. You'll also meet Tutu, Nefi and Professor Amira the explorer.
   - **Eleven new Voxlings**: Snappadile, Fennix, Scarabix, Ibisu, Cobrette and Hippuddle, their evolutions Crocolossus, Fennaflare, Sunscarab and Cobraja, and the legendary **Solarion**, which only appears once you have the Sun Staff. At night, mummies shuffle out of the sand.
+- **The Coral Bay Beach Club** on Sunsand's coast: a sandy beach with striped umbrellas, sun loungers, towels, surfboards, beach balls, a lifeguard tower, a sandcastle and seashells to collect, and a wooden dock with lanterns out into the turquoise sea.
+  - **Speed boats and jet skis** wait at the dock, free to borrow. They go back to the dock by themselves when you leave them. The jet ski jumps over the waves and the speed boat has a horn.
+  - **Captain Marina** runs the club. She gives you a spare fishing rod, sets a fishing challenge every day and battles with her water Voxlings.
+  - The **Coconut Shack** hands out cold coconut drinks that make you feel better. Little **crabs** scuttle about on the sand, seagulls glide overhead and dolphins leap through the waves.
+- **Fishing:** craft a Fishing Rod (or get one from Captain Marina), cast into any sea, river or lake and reel in when the float dips under. Catch fish to eat, grill or sell, Rainbow Fish, Puffer Fish and the rare Golden Fish, funny junk, seashells, little treasures and messages in bottles. Sometimes a **water Voxling** bites and leaps out for a battle.
+- **Eight new water Voxlings:** Finnick, Puffbub, Jellybell, Rayglide and Glimmangler, the evolutions Finblade and Pufflord, and the legendary **Lumawhale**, which only bites at night in deep water.
+- **Boats of your own:** craft a Speed Boat or a Jet Ski (Crafting → Vehicles) and launch it on any water, on every island.
 - **Capture Orbs** are sleek red orbs with a gold seam and star: they swing open to pull a Voxling inside, then wobble while you wait.
 - **Armour and the Sky Suit:** craft Copper, Iron, Ruby or Dragon Scale Armour (Bag → Crafting → Armour) and it shows on your character and takes the sting out of monster hits. The **Sky Suit** is a steel-and-teal flying suit with a visor helmet, a jetpack and rocket boots. Fly anywhere on suit power that refills on the ground.
 - **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home.
 - **Settings that fit everyone:** a tidy pause menu with big buttons, and Settings in four sections (Graphics, Sound, Controls, Game): brightness, camera shake, day length, minimap and quest list on/off, tips on/off, jacket colour, touch button size, a left-handed layout, vibration and a reset button. Menus fit phones, tablets and computers.
 - **Saved Games:** three save slots (one for each player), a Save button in the pause menu, and backup files you can download and load again. A new adventure never wipes an old one.
-- **67 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
+- **75 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
 - **Friends** to battle every day: Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
@@ -34,12 +41,12 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
 - **Night monsters** (Gloomlets, Grumblestones, Snow Grumps, Cinder Imps and mummies) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
 - **Hearts and Health Potions**, **TNT**, **fireworks**, **daily quests** and **coins**.
-- **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs. They burn fuel, take damage and can be wrecked, so keep fuel in your bag and repair them.
+- **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, a Sky Plane that drops bombs, a Speed Boat and a Jet Ski. They burn fuel, take damage and can be wrecked, so keep fuel in your bag and repair them.
 - **Wear and tear, like Minecraft:** weapons wear out and break and blasters run out of ammo. Repair them with materials or craft new ones.
 - **Injuries:** Voxlings, Hera, the cats and your dragon stay hurt after a lost fight until you give them a **Restore Potion**.
 - **Pets at home:** send Hera, the cats or your dragon home to play solo and call them back any time. Turn on **Peaceful mode** in Settings and monsters won't attack.
 - **Build your own house:** craft a house kit (cabin, cottage or Viking longhouse) from the blocks you've mined. Your first house becomes your base and respawn point. Build your pets a Dog Kennel, Cat House, Dragon Roost or Pet Garden next to it.
-- **Farm animals and farming:** chickens, cows, pigs, sheep and rabbits wander the meadows. Collect eggs, milk cows, shear sheep and ride pigs, and lead animals home with their favourite food. Plant wheat, carrots, pumpkins and saplings, watch them grow and harvest them.
+- **Farm animals and farming:** chickens, cows, pigs, sheep and rabbits wander the meadows, and crabs live on the beaches. Collect eggs, milk cows, shear sheep and ride pigs, and lead animals home with their favourite food. Plant wheat, carrots, pumpkins and saplings, watch them grow and harvest them.
 - **Play together:** open the pause menu and choose **Play together** to get a link (or a 5-letter code) for up to three friends. They open it and appear next to you on your island: you see each other, build and blow things up together, fight night monsters together and send quick messages. Everyone keeps their own Voxlings, bag, pets and coins. It connects the devices directly (PeerJS's free service only introduces them), so both games need to be open at the same time.
 
 ## Controls
@@ -47,7 +54,8 @@ An original voxel creature-catching adventure that runs in the browser on phones
 **Phone / tablet:** play in landscape.
 - Left thumb moves; push the stick to the edge to sprint.
 - Right thumb looks around.
-- The big button throws, uses, places, swings or fires the item you're holding. Mine, Jump and Sneak have their own buttons (Up, Down and Rocket in the helicopter, Bomb in the plane).
+- The big button throws, uses, places, swings or fires the item you're holding. Mine, Jump and Sneak have their own buttons (Up, Down and Rocket in the helicopter, Bomb in the plane, Hop on the jet ski and Horn in the speed boat).
+- With the fishing rod, the big button says Cast, then Reel! when a fish bites.
 - Tap a pet's card in the corner to switch it between Follow, Attack, Stay and Home.
 - In the Sky Suit, double-tap Jump to take off, then hold Up to rise and Down to sink.
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
@@ -60,6 +68,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - Right-click throws or places, and holding the left button mines.
 - X (or double-tap Space) takes off in the Sky Suit: hold Space to rise, C to sink and Shift to zoom; sink to the ground to land.
 - F battles, E talks, rides a vehicle, the dragon, a pig or a camel, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
+- With the fishing rod, click to cast and click again when the float dips under. On the jet ski Space jumps; in the speed boat Space sounds the horn.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
 - Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.
 - V switches the camera and F3 shows the frame rate.

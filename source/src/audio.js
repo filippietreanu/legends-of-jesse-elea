@@ -1,5 +1,7 @@
 // Procedural audio: synthesized SFX, creature cries, ambience and generative music
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
+// engine voices: [base pitch Hz, noise band Hz, noise level] (boats burble and slosh, jet skis whine and spray)
+const ENGINES = { kart: [60, 900, 0.3], heli: [38, 320, 0.9], plane: [80, 900, 0.3], boat: [46, 650, 0.55], jetski: [88, 1500, 0.5] };
 export class Audio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, music: 0.45, sfx: 0.8 }; this.mode = 'title'; this.beat = 0; this.next = 0; this.started = false; this.ambT = 0; }
   init() {
@@ -83,6 +85,14 @@ export class Audio {
       case 'freeze': this.tone(2400 * p, t, 0.3, { vol: 0.05, type: 'triangle', to: 900, verb: 0.4 }); for (let i = 0; i < 4; i++) this.tone(2800 + Math.random() * 1500, t + i * 0.04, 0.12, { vol: 0.025, verb: 0.4 }); this.noise(t, 0.3, { f: 6000, ft: 'highpass', vol: 0.05 }); break;
       case 'rocket': this.noise(t, 0.7, { f: 400, fTo: 1600, ft: 'bandpass', q: 0.7, vol: 0.25, a: 0.02 }); this.tone(160, t, 0.3, { vol: 0.12, to: 60 }); break;
       case 'whoosh': this.noise(t, 0.8, { f: 600, fTo: 3200, ft: 'bandpass', q: 1, vol: 0.12, a: 0.05 }); break;
+      // ---- boats and fishing
+      case 'splash': this.noise(t, 0.5, { f: 1800, fTo: 500, ft: 'bandpass', q: 0.7, vol: 0.16 * p, a: 0.01 }); this.noise(t + 0.05, 0.3, { f: 4200, ft: 'highpass', vol: 0.05 * p }); break;
+      case 'horn': [0, 0.34].forEach((d) => { this.tone(330, t + d, 0.26, { vol: 0.1, type: 'square', lp: 1400 }); this.tone(415, t + d, 0.26, { vol: 0.07, type: 'square', lp: 1400 }); }); break;
+      case 'cast': this.noise(t, 0.35, { f: 900, fTo: 3800, ft: 'bandpass', q: 1.4, vol: 0.1, a: 0.02 }); for (let i = 0; i < 6; i++) this.tone(2200 + i * 90, t + 0.02 + i * 0.04, 0.03, { vol: 0.025, type: 'square' }); break;
+      case 'plop': this.tone(520, t, 0.14, { vol: 0.12, type: 'sine', to: 180 }); this.noise(t + 0.02, 0.22, { f: 1500, ft: 'bandpass', q: 1, vol: 0.06 }); break;
+      case 'bite': this.tone(NOTE(84), t, 0.08, { vol: 0.09, type: 'triangle' }); this.tone(NOTE(88), t + 0.09, 0.12, { vol: 0.09, type: 'triangle' }); this.tone(300, t, 0.2, { vol: 0.08, to: 120 }); break;
+      case 'reel': for (let i = 0; i < 10; i++) this.tone(1600 + (i % 2) * 300, t + i * 0.045, 0.025, { vol: 0.035, type: 'square' }); break;
+      case 'catch': [72, 76, 79, 84].forEach((n, i) => this.tone(NOTE(n), t + i * 0.07, 0.16, { vol: 0.07, type: 'triangle', verb: 0.3 })); this.noise(t, 0.3, { f: 2000, ft: 'bandpass', vol: 0.06 }); break;
       case 'pop': this.noise(t, 0.45, { f: 2500, fTo: 300, vol: 0.22, verb: 0.4 }); this.tone(220, t, 0.25, { vol: 0.12, to: 60 }); for (let i = 0; i < 8; i++) this.noise(t + 0.15 + Math.random() * 0.6, 0.05, { f: 5000, ft: 'highpass', vol: 0.05 }); break;
       case 'boom': this.noise(t, 1.7, { f: 1400, fTo: 70, vol: 0.5 * p, a: 0.004, verb: 0.35 }); this.tone(95, t, 1.0, { vol: 0.42 * p, to: 30, glide: 0.7 }); this.tone(52, t, 1.3, { vol: 0.28 * p, to: 24, type: 'triangle' }); this.noise(t + 0.05, 0.25, { f: 3500, fTo: 600, vol: 0.18 * p }); break;
       case 'fuse': this.noise(t, 2.9, { f: 5200, ft: 'highpass', vol: 0.06, a: 0.05 }); this.noise(t, 2.9, { f: 2200, ft: 'bandpass', q: 2, vol: 0.035, a: 0.05 }); break;
@@ -114,6 +124,8 @@ export class Audio {
       case 'chirp': this.tone(900 * p, t, 0.12, { vol: 0.07, type: 'triangle', to: 1500 * p }); this.tone(1300 * p, t + 0.1, 0.16, { vol: 0.05, type: 'triangle', to: 800 * p }); break;
       case 'flap': this.noise(t, 0.22, { f: 300 * p, fTo: 110 * p, ft: 'lowpass', vol: 0.16, a: 0.04 }); break;
       case 'crack': this.noise(t, 0.07, { f: 3800, ft: 'highpass', vol: 0.18 }); this.tone(950, t, 0.06, { vol: 0.05, type: 'square', to: 480, lp: 3000 }); this.noise(t + 0.07, 0.06, { f: 2600, vol: 0.12 }); break;
+      case 'gull': [0, 0.24, 0.48].forEach((d, i) => this.tone((1650 - i * 120) * p, t + d, 0.2, { vol: 0.04, type: 'sawtooth', to: (1050 - i * 80) * p, lp: 2600, q: 3, vib: 11, vibAmt: 26, verb: 0.35 })); break;
+      case 'snip': [0, 0.09].forEach((d) => { this.noise(t + d, 0.035, { f: 5200 * p, ft: 'bandpass', q: 3, vol: 0.08 }); this.tone(2400 * p, t + d, 0.03, { vol: 0.022, type: 'square', lp: 5000 }); }); break;
       case 'hatch': [72, 76, 79, 84, 88, 91].forEach((n, i) => this.tone(NOTE(n), t + i * 0.09, 0.6, { vol: 0.08, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 3000, ft: 'bandpass', q: 0.7, vol: 0.14 }); break;
     }
   }
@@ -144,16 +156,17 @@ export class Audio {
     if (this.eng) { const e = this.eng; e.g.gain.setTargetAtTime(0.0001, this.now, 0.12); setTimeout(() => { try { e.o.stop(); e.n.stop(); if (e.lfo) e.lfo.stop(); } catch (er) { /* already stopped */ } }, 700); this.eng = null; }
     if (!on) return;
     const g = c.createGain(); g.gain.value = 0.0001; g.connect(this.sfxBus); const chop = c.createGain(); chop.connect(g); const mix = c.createGain(); mix.connect(chop);
-    const o = c.createOscillator(); o.type = type === 'heli' ? 'triangle' : 'sawtooth'; o.frequency.value = type === 'plane' ? 80 : type === 'heli' ? 38 : 60;
+    const E = ENGINES[type] || ENGINES.kart;
+    const o = c.createOscillator(); o.type = type === 'heli' ? 'triangle' : 'sawtooth'; o.frequency.value = E[0];
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 500; o.connect(lp); lp.connect(mix);
-    const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = type === 'heli' ? 320 : 900; nf.Q.value = 0.8; const ng = c.createGain(); ng.gain.value = type === 'heli' ? 0.9 : 0.3; n.connect(nf); nf.connect(ng); ng.connect(mix);
-    let lfo = null; if (type === 'heli') { chop.gain.value = 0.5; lfo = c.createOscillator(); lfo.frequency.value = 8; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(chop.gain); lfo.start(); } else chop.gain.value = 1;
+    const n = c.createBufferSource(); n.buffer = this.noiseBuf; n.loop = true; const nf = c.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = E[1]; nf.Q.value = 0.8; const ng = c.createGain(); ng.gain.value = E[2]; n.connect(nf); nf.connect(ng); ng.connect(mix);
+    let lfo = null; if (type === 'heli' || type === 'boat') { const deep = type === 'heli' ? 0.5 : 0.22; chop.gain.value = 1 - deep; lfo = c.createOscillator(); lfo.frequency.value = type === 'heli' ? 8 : 13; const lg = c.createGain(); lg.gain.value = deep; lfo.connect(lg); lg.connect(chop.gain); lfo.start(); } else chop.gain.value = 1;
     o.start(); n.start(); this.eng = { type, o, n, g, lp, nf, lfo }; g.gain.setTargetAtTime(0.06, this.now, 0.3);
   }
   engineUpdate(k) {
-    const e = this.eng; if (!e) return; k = Math.max(0, Math.min(1.5, k)); const t = this.now; const base = e.type === 'plane' ? 80 : e.type === 'heli' ? 38 : 60;
-    e.o.frequency.setTargetAtTime(base * (1 + k * 1.5), t, 0.12); e.lp.frequency.setTargetAtTime(350 + k * 1300, t, 0.12); e.nf.frequency.setTargetAtTime((e.type === 'heli' ? 280 : 700) + k * 900, t, 0.12);
-    if (e.lfo) e.lfo.frequency.setTargetAtTime(5 + k * 9, t, 0.25);
+    const e = this.eng; if (!e) return; k = Math.max(0, Math.min(1.5, k)); const t = this.now; const E = ENGINES[e.type] || ENGINES.kart; const base = E[0];
+    e.o.frequency.setTargetAtTime(base * (1 + k * 1.5), t, 0.12); e.lp.frequency.setTargetAtTime(350 + k * 1300, t, 0.12); e.nf.frequency.setTargetAtTime(E[1] * 0.78 + k * 900, t, 0.12);
+    if (e.lfo) e.lfo.frequency.setTargetAtTime(e.type === 'boat' ? 11 + k * 14 : 5 + k * 9, t, 0.25);
     e.g.gain.setTargetAtTime(0.045 + Math.min(1, k) * 0.085, t, 0.15);
   }
   flame(on) {

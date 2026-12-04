@@ -4,6 +4,7 @@ import { mulberry32, hash2, hash3, clamp, lerp, smoothstep, srgbToLin, hexRgb } 
 import { placeStructures, arenaLocal } from './structures.js';
 import { NORSE_BIOME_NAMES, carveFjords, buildWorldTree, placeSprings, placeRuneStones, tidyNorse } from './norse.js';
 import { EGYPT_BIOME_NAMES, makeNile, palm, acacia, giantPalms, placeOases, tidyEgypt } from './egypt.js';
+import { buildBeachClub } from './beachgen.js';
 
 export const W = 384, D = 384, H = 96, SEA = 30;
 export const BIOME = { OCEAN: 0, BEACH: 1, MEADOW: 2, FOREST: 3, CHERRY: 4, AUTUMN: 5, DESERT: 6, TUNDRA: 7, MOUNTAIN: 8, SNOWPEAK: 9, RIVER: 10 };
@@ -493,6 +494,8 @@ export class World {
     this.potions = this.potions.filter((p) => this.get(p.x, p.y, p.z) === B.POTION_FLASK);
     if (this.norse) tidyNorse(this);
     if (this.egypt) tidyEgypt(this);
+    // v1.11: the beach club goes in last, with its own random numbers, so the rest of the island is unchanged
+    this.beach = null; if (this.egypt) try { buildBeachClub(this); } catch (e) { console.warn('beach club', e); this.beach = null; }
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) this.recomputeColumn(x, z);
     onProgress(0.72, 'Island ready');
   }

@@ -105,6 +105,12 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 @keyframes pop { from { transform: scale(0.2); } to { transform: scale(1); } }
 #breakbar { position: absolute; left: 50%; top: calc(50% + 24px); transform: translateX(-50%); width: 60px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
 #breakbar > div { height: 100%; background: #fff; width: 0; }
+/* fishing: a bouncing call to reel in when the float dips under */
+#fish-alert { position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 30; pointer-events: none; padding: 10px 22px; border-radius: 999px; font-weight: 900; font-size: 22px; color: #fff; background: linear-gradient(180deg, #ff5a5a, #d8202a); box-shadow: 0 6px 22px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.35); text-shadow: 0 2px 3px rgba(0,0,0,.35); animation: fishbite .32s ease-in-out infinite alternate; }
+#fish-alert.hidden { display: none; }
+@keyframes fishbite { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.12); } }
+#t-act.bite { animation: fishbite2 .3s ease-in-out infinite alternate; box-shadow: 0 0 0 4px #ff5a5a, 0 0 24px #ff5a5a; }
+@keyframes fishbite2 { from { transform: scale(1); } to { transform: scale(1.12); } }
 #hint { position: absolute; left: 50%; bottom: 124px; transform: translateX(-50%); font-weight: 800; font-size: 14px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 6px #000; text-align: center; transition: opacity .6s; }
 #fps { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font: 700 12px monospace; color: rgba(255,255,255,0.6); }
 /* panels */

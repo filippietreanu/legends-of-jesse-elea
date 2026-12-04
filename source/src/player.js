@@ -131,6 +131,11 @@ export function humanBuilder(o = {}) {
       head.box(-5, 21, -5, 4, 24, 4, P.hat); head.paint((x, y, z) => (y >= 21 && (x === -5 || x === 4 || z === -5 || y === 24) ? st(y) : null));
       for (const sd of [-1, 1]) for (let y = 13; y <= 21; y++) { head.set(M(-5, sd), y, 1, st(y)).set(M(-5, sd), y, 2, st(y)); head.set(M(-6, sd), y, 0, st(y)); }
       head.box(-5, 21, 5, 4, 21, 5, 0xffd24a, 0.25); head.set(-1, 22, 5, 0xffd24a, 0.4).set(0, 22, 5, 0xffd24a, 0.4).set(-1, 23, 5, 0xd8402a, 0.5);
+    } else if (P.style === 'captain') {
+      // a white sailor's cap with a dark band and peak, and a gold anchor badge on the front
+      head.box(-5, 22, -5, 4, 24, 4, P.hat); head.box(-4, 25, -4, 3, 25, 3, P.hat); head.box(-5, 22, -5, 4, 22, 4, P.hatD);
+      head.box(-4, 21, 4, 3, 21, 6, P.hatD); head.carve((x, y, z) => y === 21 && z === 6 && (x === -4 || x === 3));
+      head.set(-1, 24, 5, 0xffd24a, 0.4).set(0, 24, 5, 0xffd24a, 0.4).set(-1, 23, 5, 0xffd24a, 0.3).set(0, 23, 5, 0xffd24a, 0.3).set(-2, 23, 5, 0xffd24a, 0.3).set(1, 23, 5, 0xffd24a, 0.3);
     } else if (P.style === 'elf') {
       head.box(-5, 22, -5, 4, 22, 4, P.hatD); for (let k = 0; k < 6; k++) { const r = 4 - Math.floor(k * 0.7); head.box(-r, 23 + k, -r - Math.floor(k / 2), r - 1, 23 + k, r - 1 - Math.floor(k / 2), P.hat); } head.box(-1, 29, -5, 0, 29, -4, 0xffd24a, 0.6);
     }

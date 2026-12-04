@@ -105,6 +105,27 @@ function rabbit(col) {
     for (const [n, lx, lz, long] of [['legFL', -2, 1, 0], ['legFR', 1, 1, 0], ['legBL', -2, -2, 1], ['legBR', 1, -2, 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 1.5, lz + 0.5] }); L.box(lx, 0, lz, lx, 1, lz, col); if (long) L.box(lx, 0, lz + 1, lx, 0, lz + 1, light); else L.set(lx, 0, lz + 1, light); }
   };
 }
+// a little beach crab: a speckled orange shell, eyes on stalks, two big claws and three legs on each side. It is built
+// facing +x, so walking "forwards" makes it scuttle sideways, the way crabs do.
+function crab(m) {
+  const shell = 0xe8562a, dark = 0xbe3a1a, belly = 0xf8d2a8, eye = 0x1a1420;
+  const b = m.part('body', { pivot: [0, 2, 0] });
+  b.ell(0, 3, 0, 2.9, 1.8, 4.3, shell);
+  b.paint((x, y, z) => (y <= 1 ? belly : y >= 4 && hash3(x, y, z, 5) < 0.22 ? dark : null));
+  for (const s of [-1, 1]) { const z = s < 0 ? -2 : 1, zo = s < 0 ? -3 : 2; b.box(2, 4, z, 2, 6, z, shell); b.box(2, 7, Math.min(z, zo), 3, 8, Math.max(z, zo), eye); b.set(3, 8, zo, 0xffffff, 0.25); }
+  b.set(2, 3, -1, dark).set(2, 3, 0, dark); // a little mouth
+  const mz = (s, z) => (s < 0 ? z : -1 - z); // mirror left to right
+  for (const s of [-1, 1]) {
+    const c = m.part(s < 0 ? 'clawL' : 'clawR', { parent: 'body', pivot: [2, 3, s * 3.5] });
+    for (const [x, z] of [[2, -3], [2, -4], [3, -4], [3, -5]]) if (!b.has(x, 3, mz(s, z))) c.set(x, 3, mz(s, z), shell);
+    // the pincer: a chunky palm, a long upper finger and a shorter lower one, with dark tips
+    for (let z = -7; z <= -5; z++) { const zz = mz(s, z); c.box(4, 2, zz, 5, 4, zz, shell); c.set(6, 4, zz, shell).set(7, 4, zz, dark).set(6, 2, zz, dark); }
+  }
+  for (const s of [-1, 1]) {
+    const L = m.part(s < 0 ? 'legL' : 'legR', { parent: 'body', pivot: [0, 2.5, s * 3.5] });
+    for (const x of [-3, -1, 1]) { for (let z = -1; z >= -6; z--) if (!b.has(x, 2, mz(s, z))) L.set(x, 2, mz(s, z), shell); L.set(x, 1, mz(s, -7), shell).set(x, 0, mz(s, -7), dark); }
+  }
+}
 export const ANIMALS = {
   chicken: { name: 'Chicken', build: chicken, size: 0.95, speed: 1.6, cry: 'cluck', pitch: 1, flee: 4.5, w: 3 },
   cow: { name: 'Cow', build: cow, size: 1.0, speed: 1.3, cry: 'moo', pitch: 1, flee: 4, w: 2 },
@@ -112,12 +133,13 @@ export const ANIMALS = {
   pig: { name: 'Pig', build: pig, size: 1.0, speed: 1.5, cry: 'oink', pitch: 1, flee: 4.5, w: 2, cam: 5.5 },
   camel: { name: 'Camel', build: camel, size: 1.25, speed: 1.4, cry: 'moan', pitch: 0.55, flee: 4, w: 2, cam: 7.2, seat: [0, 1.32, -0.18], ride: [7, 10.5] },
   rabbit: { name: 'Rabbit', build: rabbit(0xb08860), size: 0.95, speed: 3, cry: 'squeak', pitch: 1.3, flee: 6.5, w: 2, hop: true, shy: true },
+  crab: { name: 'Crab', build: crab, size: 1.0, speed: 1.9, cry: 'snip', pitch: 1, flee: 4.2, w: 2, shy: 'fast' }, // crabs only scuttle off if you run at them
 };
 const TYPES = Object.keys(ANIMALS);
 const GRASSY = new Set([B.GRASS, B.SNOW_GRASS]);
 const PIG_SEAT = { seat: [0, 0.8, -0.05], cam: 5.5, half: [0.45, 0.6] };
 // each animal's favourite food (Glowberries work for everyone)
-const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates' };
+const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates', crab: 'fish' };
 
 export class Animal {
   constructor(g, type, pos, o = {}) {
@@ -178,7 +200,7 @@ export class Animal {
       face = Math.atan2(dx, dz); want = d > 3 ? clamp(d, 0, 4.5) : 0;
       // led home: it moves in at your base for good
       const Hs = this.homeSpot(); if (!this.tame && Hs && g.homes && g.homes.base && Math.hypot(Hs.x - this.pos.x, Hs.z - this.pos.z) < 7) this.settle();
-    } else if (D0.shy && d < 6 && !g.player.crouch && g.state === 'play') { face = Math.atan2(-dx, -dz); want = D0.flee * 0.8; }
+    } else if (g.state === 'play' && (D0.shy === 'fast' ? d < 5 && (g.player.sprinting || g.riding) : D0.shy && d < 6 && !g.player.crouch)) { face = Math.atan2(-dx, -dz); want = D0.flee * 0.8; }
     else {
       // wander about (tame ones stay near home), now and then stop for a nibble of grass
       this.wanderT -= dt; const Hs = this.tame ? this.homeSpot() : null;
@@ -187,6 +209,7 @@ export class Animal {
       else if (this.wanderT < 0) { const r = Hs ? (Hs.r || 4) : 7; const cx = Hs ? Hs.x : this.pos.x, cz = Hs ? Hs.z : this.pos.z; const a = rand(0, Math.PI * 2), rr = rand(1, r); this.goal = { x: cx + Math.cos(a) * rr, z: cz + Math.sin(a) * rr }; }
       if (this.graze > 0) this.graze -= dt;
       if (g.sky && g.sky.isNight && !this.goal) want = 0;
+      if (this.type === 'crab' && !this.goal && d < 4.5) face = Math.atan2(dx, dz) - Math.PI / 2; // crabs turn to look at you
     }
     if (face !== null) this.yaw += angleDiff(this.yaw, face) * Math.min(1, dt * 6);
     this.speed = damp(this.speed, want, 5, dt);
@@ -231,6 +254,7 @@ export class Animal {
     const nib = this.graze > 0 && this.speed < 0.2 ? 1 : 0;
     if (p.head) { p.head.rotation.x = nib * (0.7 + Math.sin(t * 9) * 0.12) + (this.type === 'chicken' && this.speed > 0.2 ? Math.sin(ph * 2) * 0.2 : 0); p.head.rotation.z = this.dizzyT > 0 ? Math.sin(t * 9) * 0.3 : 0; }
     if (p.tail) p.tail.rotation.y = Math.sin(t * (this.happyT > 0 ? 12 : 3)) * 0.4;
+    if (p.clawL) { const wave = this.happyT > 0 ? 0.45 + Math.sin(t * 13) * 0.35 : this.fleeT > 0 ? 0.35 : Math.pow(Math.max(0, Math.sin(t * 1.3)), 8) * 0.35; p.clawL.rotation.z = wave; p.clawR.rotation.z = this.happyT > 0 ? 0.45 + Math.sin(t * 13 + 1.6) * 0.35 : wave; p.clawL.rotation.y = -Math.sin(t * 5) * 0.06 * run; p.clawR.rotation.y = Math.sin(t * 5) * 0.06 * run; }
     if (this.happyT > 1.5 && this.onGround) this.pos.y += Math.max(0, Math.sin(t * 12)) * 0.02;
   }
   dispose() { this.g.scene.remove(this.root); this.mat.dispose(); }
@@ -249,12 +273,19 @@ export class Animals {
   bonk(a, from) { a.bonk(from); if (performance.now() - (this._msgT || 0) > 6000) { this._msgT = performance.now(); this.g.ui.toast(`Bonk! The ${a.name.toLowerCase()} is a bit dizzy, but it's fine. Animals never get hurt.`, ''); } }
   scare(from, dir, range) { for (const a of this.list) { const to = tv2.copy(a.center(tv)).sub(from); const d = to.length(); if (d < range + 1 && to.dot(dir) / (d || 1) > 0.8) a.scare(from); } }
   blast(pos, reach) { for (const a of this.list) if (a.pos.distanceTo(pos) < reach + 1) a.bonk(pos); }
+  shore(x, z) { const w = this.g.world; for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [2, -2], [-2, 2], [-2, -2]]) if (w.get(x + dx, SEA, z + dz) === B.WATER) return true; return false; }
   // wild animals wander into the grassy places near you (never inside gyms or towns)
   trySpawn() {
     const g = this.g, w = g.world, P = g.player.pos; if (w.lava) return;
     const a = rand(0, Math.PI * 2), d = rand(26, 54); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 4)) return; const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 14) return;
-    const gy = w.groundAt(x, z); if (gy <= SEA + 1) return; const top = w.get(x, gy, z);
+    const gy = w.groundAt(x, z); const top = w.get(x, gy, z);
+    // little crabs on sandy shores right by the water
+    if (top === B.SAND && gy >= SEA && gy <= SEA + 2 && w.get(x, gy + 1, z) === B.AIR && !IS_SOLID[w.get(x, gy + 2, z)] && this.shore(x, z)) {
+      if (this.list.filter((a) => a.type === 'crab' && !a.tame).length >= 4) return;
+      const n = 1 + (Math.random() < 0.45 ? 1 : 0); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > SEA) this.list.push(new Animal(g, 'crab', new THREE.Vector3(px, f, pz))); } return;
+    }
+    if (gy <= SEA + 1) return;
     if (w.egypt && (top === B.SAND || top === B.GRAVEL) && !IS_SOLID[w.get(x, gy + 1, z)] && !IS_SOLID[w.get(x, gy + 2, z)] && !IS_SOLID[w.get(x, gy + 3, z)]) {
       if (this.list.filter((a) => a.type === 'camel' && !a.tame).length >= 3) return;
       const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-2, 2), pz = z + 0.5 + rand(-2, 2); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > 0) this.list.push(new Animal(g, 'camel', new THREE.Vector3(px, f, pz))); } return;
@@ -276,4 +307,4 @@ export class Animals {
   }
 }
 void isLeaves; void tv2;
-export { chicken, cow, sheep, pig, rabbit };
+export { chicken, cow, sheep, pig, rabbit, crab };

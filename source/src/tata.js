@@ -26,7 +26,7 @@ const SELL = {
   ['b:' + B.COBBLE]: [10, 4], ['b:' + B.DIRT]: [10, 2], ['b:' + B.SAND]: [10, 3], ['b:' + B.GRAVEL]: [10, 3], ['b:' + B.PLANKS]: [10, 4], ['b:' + B.GRANITE]: [10, 5], ['b:' + B.MARBLE]: [10, 5], ['b:' + B.BASALT]: [10, 5],
   ['b:' + B.SNOW]: [10, 2], ['b:' + B.ASH]: [10, 2], ['b:' + B.SANDSTONE]: [10, 4], ['b:' + B.CLAY]: [10, 4], ['b:' + B.MAGMA_ROCK]: [5, 6], ['b:' + B.OBSIDIAN]: [3, 8],
   ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
-  golden_scarab: [1, 25], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
+  golden_scarab: [1, 25], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], fish: [2, 3], salmon: [1, 3], tropical_fish: [1, 12], pufferfish: [1, 15], golden_fish: [1, 60], seashell: [2, 3], old_boot: [1, 1], cooked_fish: [2, 4], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
   coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
   fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],
   wheat: [3, 3], carrot: [3, 3], pumpkin: [1, 4], egg: [2, 3], milk: [1, 3], dragon_scale: [1, 12],
@@ -65,8 +65,13 @@ export class Tata {
     if (g.world.temple && !g.egyptHero) { const T = g.world.temple; tips.push(`The gods of Egypt wait in the Temple of the Sun, ${Math.round(Math.hypot(T.cx - P.x, T.cz - P.z))} blocks ${dirName(T.cx - P.x, T.cz - P.z)} of here. Beat Anubis, Bastet and Thoth for amazing gifts, then face Ra!`); }
     if (g.world.sphinx && g.sphinxDay !== g.dayCount) { const S = g.world.sphinx; tips.push(`The Sphinx asks one riddle every day, ${Math.round(Math.hypot(S.x - P.x, S.z - P.z))} blocks ${dirName(S.x - P.x, S.z - P.z)} of here. Answer it right for a treasure!`); }
     if (TREASURES.some((k) => inv.count(k) > 0)) tips.push('You have treasure from Sunsand! I\'ll buy Golden Scarabs, Gold Bars and Lapis Gems for lots of coins. Look in my Sell tab.');
+    if (g.world.beach && inv.count('fishing_rod') <= 0) tips.push('Captain Marina at the Coral Bay Beach Club has a spare fishing rod for you, and the speed boats and jet skis at her dock are free to ride!');
+    if (inv.count('fishing_rod') > 0 && !(g.fishCaught > 0)) tips.push('With your fishing rod, aim at the water and click to cast. When the float dips under, click again quickly! Sometimes a water Voxling bites, and then you can battle and catch it.');
+    if (['tropical_fish', 'pufferfish', 'golden_fish', 'seashell'].some((k) => inv.count(k) > 0)) tips.push('I collect Rainbow Fish, Puffer Fish, Golden Fish and seashells. Look in my Sell tab!');
+    if (!g.vehicles.list.some((v) => v.def && v.def.water && !v.rental) && inv.count('boat') + inv.count('jetski') <= 0 && inv.count('iron') >= 4) tips.push('You can build your own Speed Boat (planks, iron and copper) or a Jet Ski in Crafting → Vehicles. They float on the sea, rivers and lakes!');
     if (g.world.olympus && !g.olympusHero) { const O = g.world.olympus; tips.push(`Look up! The gods of Olympus live on a cloud ${Math.round(Math.hypot(O.x - P.x, O.z - P.z))} blocks ${dirName(O.x - P.x, O.z - P.z)} of here. Climb the cloud stairs and beat them for amazing gifts.`); }
-    if (g.health && g.health.hp <= 10) tips.push('You look a bit bumped and bruised, champ. Drink a Health Potion, or have a rest by the campfire.');
+    if (g.health && g.health.hp <= 10) tips.push(g.world.beach ? 'You look a bit bumped and bruised, champ. Drink a Health Potion, rest by the campfire, or get a cold coconut drink at the Coconut Shack on the beach.' : 'You look a bit bumped and bruised, champ. Drink a Health Potion, or have a rest by the campfire.');
+    if (Math.random() < 0.3) tips.push('Little crabs live on sandy beaches by the sea. Walk up slowly, and they will wave their claws at you. If you run at them, they scuttle away sideways!');
     const loose = RUNES.filter((r) => inv.count(r) > 0);
     if (loose.length && g.pets && g.pets.hera.runes.length < 3) tips.push(`You've got a ${ITEMS[loose[0]].name} in your bag! Open your Bag, go to Pets, and put it on Hera's collar. She'll love it.`);
     if (!['sword_wood', 'sword_stone', 'sword_iron', 'sword_ruby', 'sword_lava', 'blaster', 'flamethrower', 'freeze_ray', 'rocket_launcher'].some((k) => inv.count(k) > 0) && g.settings.monsters !== false) tips.push('Night monsters come out after dark. Craft a Wooden Sword (2 planks and a stick) so you can bonk them, and set Hera to Attack with H.');

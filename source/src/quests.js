@@ -13,6 +13,7 @@ const POOL = [
   { id: 'dig', text: (n) => `Find ${n} treasure${n > 1 ? 's' : ''} with Hera`, n: [1, 2], reward: [['star_snack', 1]] },
   { id: 'potion', text: (n) => `Find ${n} lost potion${n > 1 ? 's' : ''}`, n: [1, 3], reward: [['tonic', 1], ['health_potion', 1]] },
   { id: 'boom', text: (n) => `Blow up ${n} TNT`, n: [2, 3], reward: [['rocket', 4], ['b:115', 2]], ok: (g) => g.inv.count('b:115') > 0 || g.inv.count('coal') > 1 },
+  { id: 'fish', text: (n) => `Catch ${n} fish`, n: [2, 4], reward: [['prism', 1], ['cooked_fish', 2]], ok: (g) => g.inv.count('fishing_rod') > 0 },
   { id: 'ride', text: (n) => `Travel ${n} blocks in a vehicle`, n: [150, 300], reward: [['fuel', 12], ['energy_cell', 8]], ok: (g) => g.vehicles && (g.vehicles.list.length > 0 || VEHICLES.some((k) => g.inv.count(k) > 0)) },
 ];
 export class Quests {

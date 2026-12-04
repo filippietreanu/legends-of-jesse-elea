@@ -284,6 +284,24 @@ export function egyptTeam(kind, i, badges) {
   if (kind === 'explorer') return [{ species: 'scarabix', level: clamp(L - 3, 4, 40) }, { species: 'fennix', level: clamp(L - 2, 4, 40) }, { species: 'cobrette', level: clamp(L - 1, 4, 40) }];
   return [{ species: i ? 'scarabix' : 'snappadile', level: clamp(L - 5, 3, 40) }, { species: i ? 'ibisu' : 'fennix', level: clamp(L - 4, 3, 40) }];
 }
+// the Coral Bay Beach Club on Sunsand's coast
+export const BEACH_FOLK = {
+  captain: { id: 780, name: 'Captain Marina', scale: 1.02,
+    outfit: { skin: 0xe8b48c, hair: 0x9a4a24, hairStyle: 'long', style: 'captain', hat: 0xf8f8fa, hatD: 0x1c1c26, jacket: 0x1e2e5a, jacketD: 0x16224a, shirt: 0xf4f4f6, pants: 0xf4f4f6, boot: 0x3a2a1c, scarf: 0xd8402a, pin: 0xffd24a, trim: 0xffd24a, pack: false, iris: 0x2a7ab8, cheek: 0xf0a090 },
+    lines: {
+      greet: 'Ahoy there! Welcome to the Coral Bay Beach Club! Borrow a speed boat or a jet ski from the dock, cast a line off the end, and keep an eye out for dolphins!',
+      win: 'Shiver me timbers, you sail a fine battle! Take these, little captain.',
+      after: 'Fair winds! Come back and fish with me any time. The big ones bite at night.',
+      rod: 'You haven\'t got a fishing rod? Here, take my spare one! Aim at the water and click to cast. When the float dips under, click again quick!',
+      challenge: 'Here\'s my daily challenge: catch 3 fish today and come back for a prize!',
+      prize: 'Three fish! What a catch! Here\'s your prize, captain.',
+      done: 'You already won today\'s fishing challenge. Come back tomorrow for a new one!',
+    } },
+};
+export function beachTeam(badges) {
+  const L = clamp(leaderLevel(badges) + 1, 7, 52);
+  return [{ species: 'finnick', level: L - 3 }, { species: 'puffbub', level: L - 2 }, { species: 'jellybell', level: L - 1 }, { species: 'rayglide', level: L }];
+}
 export const QUEEN_GIFTS = [[['dates', 3], ['berry', 3]], [['dates', 2], ['health_potion', 1], ['orb', 2]], [['golden_scarab', 1], ['dates', 2]], [['dates', 2], ['tonic', 1], ['lapis', 1]], [['dates', 2], ['prism', 1], ['berry', 2]]];
 export const queenGiftFor = (day, seed) => QUEEN_GIFTS[Math.abs((day * 3 + (seed | 0)) % QUEEN_GIFTS.length)];
 export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];

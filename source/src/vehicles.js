@@ -1,4 +1,5 @@
-// Vehicles to craft and ride: a Hover Kart (floats over land, water and even lava), a Helicopter and a Sky Plane.
+// Vehicles to craft and ride: a Hover Kart (floats over land, water and even lava), a Helicopter, a Sky Plane,
+// and on the water a Speed Boat and a Jet Ski.
 // Place one with right-click, press E to hop in or out, and G to pack it back into your bag.
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
@@ -44,15 +45,63 @@ function plane(m) {
   b.box(-1, 1, -17, 0, 2, -16, 0x2a2a30);
   const p = m.part('prop', { parent: 'body', pivot: [-0.5, 6.5, 20.5] }); p.box(-1, -1, 20, 0, 14, 20, 0x3a3a40); p.box(-8, 6, 20, 7, 7, 20, 0x3a3a40); p.box(-1, 6, 21, 0, 7, 21, 0xe8302a);
 }
+// a speed boat: white hull with a red waterline stripe and navy bottom, a windscreen, two seats up front, a bench at the
+// back, chrome rails and a big outboard motor with a spinning propeller
+function speedboat(m) {
+  const b = m.part('body', { pivot: [0, 3, 0] });
+  const white = 0xf6f6fa, navy = 0x23325e, red = 0xe8303a, teak = 0xb07a48, teakD = 0x9a6638, blue = 0x2a6ad8;
+  const hw = (z) => (z <= 6 ? 7 : Math.max(0.6, 7 - (z - 6) * 0.5));
+  for (let z = -20; z <= 19; z++) {
+    const w0 = hw(z);
+    for (let y = 0; y <= 6; y++) {
+      if (z > 6 && y < Math.floor((z - 6) * 0.35)) continue;
+      const w = w0 * (0.5 + 0.5 * Math.min(1, y / 4));
+      for (let x = -Math.ceil(w); x < Math.ceil(w); x++) { if (Math.abs(x + 0.5) > w + 0.15) continue; b.set(x, y, z, y <= 1 ? navy : y === 2 ? red : y === 4 && z < 14 ? blue : white); }
+    }
+  }
+  // the open cockpit with a teak floor, and a covered foredeck
+  b.carve((x, y, z) => y >= 3 && z >= -17 && z <= 5 && Math.abs(x + 0.5) <= 5.6);
+  for (let z = -17; z <= 5; z++) for (let x = -6; x <= 5; x++) if (Math.abs(x + 0.5) <= 5.6) b.set(x, 2, z, (x + z) % 3 === 0 ? teakD : teak);
+  for (let z = 7; z <= 18; z++) for (let x = -7; x <= 6; x++) if (b.has(x, 6, z) && !b.has(x, 7, z)) b.set(x, 6, z, x === -1 || x === 0 ? 0xe8e8ee : white);
+  // windscreen and the wheel
+  for (let x = -6; x <= 5; x++) for (let y = 7; y <= 9; y++) { const edge = x === -6 || x === 5 || y === 9; b.set(x, y, 5 - (y - 7 > 1 ? 1 : 0), edge ? 0x3a3a44 : 0x9ad8ff, edge ? 0 : 0.12); }
+  b.box(-4, 4, 3, -2, 5, 4, 0x2a2a30); b.set(-3, 6, 3, 0x2a2a30).set(-4, 7, 3, 0x2a2a30).set(-2, 7, 3, 0x2a2a30).set(-3, 8, 3, 0x2a2a30);
+  // seats: two up front and a bench across the back, white with blue piping
+  for (const x0 of [-5, 1]) { b.box(x0, 3, -2, x0 + 3, 4, 1, 0xffffff); b.box(x0, 5, -3, x0 + 3, 7, -2, 0xffffff); b.box(x0, 4, -3, x0 + 3, 4, 1, blue); }
+  b.box(-5, 3, -16, 4, 4, -13, 0xffffff); b.box(-5, 5, -17, 4, 6, -16, 0xffffff); b.box(-5, 4, -16, 4, 4, -16, blue);
+  // chrome rails along the sides and bow lights (red on the left, green on the right)
+  for (let z = -16; z <= 15; z++) { const w = hw(z); b.set(-Math.ceil(w), 7, z, 0xd8dce4, 0.15); b.set(Math.ceil(w) - 1, 7, z, 0xd8dce4, 0.15); }
+  b.carve((x, y, z) => y === 7 && z >= -12 && z <= 2 && Math.abs(x + 0.5) > 6);
+  b.set(-2, 7, 16, 0xff3a3a, 0.9).set(1, 7, 16, 0x3aff6a, 0.9);
+  // the outboard motor, with a stripe on the cowl
+  b.box(-2, 3, -23, 1, 10, -21, 0x2e2e36); b.box(-2, 8, -24, 1, 10, -23, 0x3a3a44); b.box(-2, 9, -24, 1, 9, -21, 0xffd24a, 0.2); b.box(-1, -1, -23, 0, 2, -22, 0x2e2e36);
+  const p = m.part('prop', { parent: 'body', pivot: [-0.5, -0.5, -23.5] }); p.box(-1, -2, -24, 0, 1, -24, 0xb8bcc8); p.box(-3, -1, -24, 2, 0, -24, 0xb8bcc8);
+}
+// a jet ski: a sunny yellow body with a teal stripe, a black saddle, handlebars and a little windscreen
+function jetski(m) {
+  const b = m.part('body', { pivot: [0, 3, 0] });
+  const yel = 0xffd024, teal = 0x18b8c8, dark = 0x26262e;
+  for (let z = -14; z <= 13; z++) {
+    const w = z <= 4 ? 4.5 : Math.max(0.6, 4.5 - (z - 4) * 0.45);
+    for (let y = 0; y <= 5; y++) { if (z > 6 && y < Math.floor((z - 6) * 0.4)) continue; const ww = w * (0.55 + 0.45 * Math.min(1, y / 3)); for (let x = -5; x <= 4; x++) if (Math.abs(x + 0.5) <= ww + 0.1) b.set(x, y, z, y <= 1 ? dark : y === 2 ? teal : yel); }
+  }
+  b.box(-2, 6, -9, 1, 7, 2, dark); b.box(-2, 8, -8, 1, 8, 0, dark); b.paint((x, y, z) => (y === 8 && (x === -1 || x === 0) ? 0x4a4a54 : null));
+  for (let z = 3; z <= 9; z++) { const top = 6 + Math.max(0, Math.min(3, 9 - z)); for (let y = 6; y <= top; y++) for (let x = -3; x <= 2; x++) b.set(x, y, z, y === top ? teal : yel); }
+  b.box(-1, 7, 5, 0, 10, 6, dark); b.box(-5, 11, 5, 4, 11, 5, dark); b.box(-6, 11, 5, -6, 11, 5, 0xff5a3a); b.box(5, 11, 5, 5, 11, 5, 0xff5a3a);
+  b.box(-2, 10, 8, 1, 11, 8, 0x9ad8ff, 0.12);
+  b.box(-3, 4, -14, 2, 5, -11, dark); b.box(-1, 1, -15, 0, 2, -15, 0x4a4a54); b.set(-3, 5, 12, 0xff3a3a, 0.8).set(2, 5, 12, 0x3aff6a, 0.8);
+}
 export const VDEF = {
   kart: { build: kart, seat: [0, 0.62, -0.33], cam: 6.2, half: [0.6, 0.7], scale: 1 },
   heli: { build: heli, seat: [0, 0.62, 0.02], cam: 9.5, half: [0.95, 1.55], scale: 1.7 },
   plane: { build: plane, seat: [0, 0.6, 0.32], cam: 11.5, half: [0.6, 2.0], scale: 1.4 },
+  boat: { build: speedboat, seat: [-0.2, 0.42, -0.04], cam: 8.6, half: [0.62, 1.72], scale: 1.25, draft: 0.24, water: true },
+  jetski: { build: jetski, seat: [-0.04, 0.66, -0.25], cam: 6.6, half: [0.34, 1.0], scale: 1.05, draft: 0.14, water: true },
 };
-const HELP = { kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off' };
-const HELP_TOUCH = { kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot' };
+const HELP = { boat: 'W/S drive · A/D steer · Shift full speed · Space honks the horn', jetski: 'W/S zoom · A/D steer · Shift boost · Space jumps the waves', kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off' };
+const HELP_TOUCH = { boat: 'Stick to drive and steer · Horn to honk', jetski: 'Stick to zoom and steer · Jump to hop the waves', kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot' };
 // fuel: a full tank is 100; every Fire Fuel in your bag tops it up by 10 (they are used up automatically)
-export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1 };
+export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1, boat: 0.8, jetski: 0.75 };
 
 export class Vehicle {
   constructor(g, type, x, y, z, h) {
@@ -73,7 +122,7 @@ export class Vehicle {
   hurt(n) { this.damage(n); }
   burn(dt, k) {
     // use fuel, topping the tank up from the Fire Fuel in your bag
-    const g = this.g; if (k > 0) this.fuel = Math.max(0, this.fuel - FUEL_USE[this.type] * k * dt);
+    const g = this.g; if (this.rental) { this.fuel = 100; return; } if (k > 0) this.fuel = Math.max(0, this.fuel - FUEL_USE[this.type] * k * dt);
     if (this.fuel < 60 && g.inv.count('fuel') > 0) { g.inv.take('fuel'); this.fuel = Math.min(100, this.fuel + 10); if (!g._fuelTip) { g._fuelTip = true; g.ui.toast(`Your ${this.name} runs on Fire Fuel from your bag. Craft more from coal!`, 'bonus', g.itemIcon('fuel')); } }
     if (this.empty && this.rider && performance.now() - (this._emptyT || 0) > 6000) { this._emptyT = performance.now(); g.ui.toast(`Your ${this.name} is out of fuel! Craft Fire Fuel from coal (Bag → Crafting → Ammo & Boom).`, 'fail', g.itemIcon('fuel')); }
   }
@@ -89,6 +138,7 @@ export class Vehicle {
     const w = this.g.world; this.bob += dt;
     if (this.type === 'kart') this.updKart(dt, c);
     else if (this.type === 'heli') this.updHeli(dt, c);
+    else if (this.def.water) this.updBoat(dt, c);
     else this.updPlane(dt, c);
     this.pos.x = clamp(this.pos.x, 2, W - 2); this.pos.z = clamp(this.pos.z, 2, D - 2); if (this.pos.y > H + 50) { this.pos.y = H + 50; this.vy = Math.min(0, this.vy); }
     if (this.pos.y < 1) this.pos.y = Math.max(1, w.groundAt(this.pos.x, this.pos.z) + 1);
@@ -119,6 +169,54 @@ export class Vehicle {
     this.vel.set(fx * this.speed, this.vy, fz * this.speed); this.spin = this.speed;
     if (c && Math.abs(this.speed) > 3 && Math.random() < 0.25) { const w = this.g.world; const under = w.get(Math.floor(this.pos.x), Math.floor(this.pos.y - hover - 0.5), Math.floor(this.pos.z)); this.g.vfx.burst(under === B.WATER || this.pos.y - hover < SEA + 1.2 ? 'splash' : 'dust', tv.set(this.pos.x - fx * 1.2, this.pos.y - hover + 0.1, this.pos.z - fz * 1.2), 1); }
     if (c) this.g.combat.ram(this);
+  }
+  // the top of the water under a point (sea, river or lake at any height), or -1 if there is none
+  waterTop(x, z, y0) {
+    const w = this.g.world, xi = Math.floor(x), zi = Math.floor(z);
+    for (let y = Math.floor(y0) + 1; y >= Math.floor(y0) - 3; y--) { const b = w.get(xi, y, zi); if (b === B.WATER) return y + 0.9; if (IS_SOLID[b]) return -1; }
+    return -1;
+  }
+  // speed boats and jet skis float and plane on any water; on sand they only crawl, so you can push them back in
+  updBoat(dt, c) {
+    const g = this.g, w = g.world, d = this.def, jet = this.type === 'jetski';
+    if (c) this.burn(dt, Math.min(1, Math.abs(this.speed) / 18) * 0.85 + 0.12); const out = this.empty;
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const surf = this.waterTop(this.pos.x, this.pos.z, this.pos.y + d.draft + 0.4); const afloat = surf > 0;
+    const fwd = c && !out ? c.fwd : 0, turn = c ? c.turn : 0, boost = !!(c && c.boost);
+    const top = afloat ? (jet ? (boost ? 27 : 19) : (boost ? 25 : 17)) : 2;
+    this.speed = damp(this.speed, fwd * top * (fwd < 0 ? 0.4 : 1), fwd ? (afloat ? 1.5 : 3) : (afloat ? 0.6 : 5), dt);
+    if (!afloat && Math.abs(this.speed) > top) this.speed = Math.sign(this.speed) * top;
+    const grip = Math.min(1, Math.abs(this.speed) / 5);
+    this.h -= turn * dt * (jet ? 1.7 + grip * 1.3 : 1.0 + grip * 0.9) * (this.speed < -0.3 ? -1 : 1) * (Math.abs(this.speed) > 0.5 || !c ? 1 : 0.6);
+    // move, unless land, rocks or the dock are in the way (flat sand at the water's edge is fine: you can beach it)
+    const L = d.half[1], nx = this.pos.x + fx * this.speed * dt, nz = this.pos.z + fz * this.speed * dt;
+    const sg = this.speed >= 0 ? 1 : -1, ax = nx + fx * sg * L, az = nz + fz * sg * L, hull = this.pos.y + 0.35;
+    let blocked = this.solidAt(ax, hull, az) || this.solidAt(ax, hull + 0.9, az);
+    if (!blocked) { const s2 = this.waterTop(ax, az, this.pos.y + 1); const f2 = w.floorBelow(ax, this.pos.y + 1.2, az, 3); if (s2 < 0 && f2 > 0 && f2 > (afloat ? surf : this.pos.y) + 0.35) blocked = true; }
+    if (blocked) { const sp = Math.abs(this.speed); if (sp > 8) { g.audio.sfx('bump'); g.shake = Math.max(g.shake || 0, 0.25); this.damage((sp - 8) * 0.5); g.vfx.burst('splash', tv.set(ax, this.pos.y + 0.5, az), 8); } this.speed *= -0.25; }
+    else { this.pos.x = nx; this.pos.z = nz; }
+    // float on the swell, or sit on the sand when beached
+    const s = this.waterTop(this.pos.x, this.pos.z, this.pos.y + d.draft + 0.4);
+    const ground = w.floorBelow(this.pos.x, this.pos.y + 0.8, this.pos.z, 4);
+    const want = s > 0 ? s - d.draft + Math.sin(this.bob * 2.1) * 0.035 : ground > 0 ? ground : this.pos.y - 1;
+    if (c && c.jump && jet && this.onGround && s > 0) { this.vy = 6.2; this.onGround = false; g.audio.sfx('boing', 1.4); g.vfx.burst('splash', tv.set(this.pos.x, s, this.pos.z), 6); }
+    if (c && c.jump && !jet && (this._hornT == null || this.bob - this._hornT > 0.75)) { this._hornT = this.bob; g.audio.sfx('horn'); }
+    this.vy -= 22 * dt; this.pos.y += this.vy * dt;
+    if (this.pos.y <= want) {
+      if (this.vy < -5 && s > 0) { g.audio.sfx('splash', 1); g.vfx.burst('splash', tv.set(this.pos.x, s, this.pos.z), 12); }
+      this.pos.y = s > 0 ? Math.max(want - 0.3, damp(this.pos.y, want, 10, dt)) : want; this.vy = 0; this.onGround = true;
+    } else this.onGround = this.pos.y - want < 0.15;
+    // nose up when planing, lean into the turns, rock on the waves
+    const sf = clamp(Math.abs(this.speed) / 20, 0, 1), wave = s > 0 ? Math.sin(this.bob * 1.9) * 0.025 * (1 + sf) : 0;
+    this.pitch = damp(this.pitch, (this.onGround ? sf * (jet ? 0.06 : 0.1) : 0.12) + wave, 4, dt);
+    this.roll = damp(this.roll, turn * sf * (jet ? 0.32 : 0.16) + (s > 0 ? Math.sin(this.bob * 1.4 + 1) * 0.03 : 0), 4, dt);
+    this.vel.set(fx * this.speed, this.vy, fz * this.speed); this.spin = this.speed * 3;
+    // spray from the bow and a foamy wake behind
+    if (s > 0 && Math.abs(this.speed) > 2.5) {
+      if (Math.random() < 0.12 + sf * 0.3) g.vfx.burst('splash', tv.set(this.pos.x - fx * L * 0.95 + rand(-0.25, 0.25), s + 0.02, this.pos.z - fz * L * 0.95 + rand(-0.25, 0.25)), 1);
+      if (Math.random() < sf * 0.32) { const sd = Math.random() < 0.5 ? -1 : 1; g.vfx.burst('splash', tv.set(this.pos.x + fx * L * 0.55 - fz * sd * d.half[0] * 1.1, s + 0.08, this.pos.z + fz * L * 0.55 + fx * sd * d.half[0] * 1.1), 1); }
+    }
+    if (c) g.combat.ram(this);
   }
   updHeli(dt, c) {
     const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -Math.cos(this.h), rz = Math.sin(this.h);
@@ -172,9 +270,19 @@ export class Vehicle {
 
 export class Vehicles {
   constructor(g) { this.g = g; this.list = []; this.rideDist = 0; this.idleLook = 0; }
-  near(P, r = 3.4) { let best = null, bd = r; for (const v of this.list) { const d = Math.hypot(v.pos.x - P.x, v.pos.z - P.z) + Math.max(0, Math.abs(v.pos.y - P.y) - 1.5); if (d < bd) { bd = d; best = v; } } return best; }
+  near(P, r = 3.4) {
+    let best = null, bd = r;
+    for (const v of this.list) {
+      let dx = v.pos.x - P.x, dz = v.pos.z - P.z;
+      // boats are long: measure to the nearest point along the hull, not just the middle
+      if (v.def && v.def.water) { const fx = Math.sin(v.h), fz = Math.cos(v.h), L = v.def.half[1] * 0.8; const k = clamp(-(dx * fx + dz * fz), -L, L); dx += fx * k; dz += fz * k; }
+      const d = Math.hypot(dx, dz) + Math.max(0, Math.abs(v.pos.y - P.y) - 1.5); if (d < bd) { bd = d; best = v; }
+    }
+    return best;
+  }
   place(type, bt) {
-    const g = this.g, w = g.world; if (!bt) { g.ui.toast('Aim at the ground to put it down', 'fail'); return false; }
+    const g = this.g, w = g.world; if (VDEF[type] && VDEF[type].water) return this.launch(type, bt);
+    if (!bt) { g.ui.toast('Aim at the ground to put it down', 'fail'); return false; }
     const x = bt.x + bt.nx + 0.5, z = bt.z + bt.nz + 0.5; let y = bt.y + bt.ny; const f = w.floorBelow(x, y + 0.5, z, 6); if (f > 0) y = f;
     // only the space the vehicle needs: small bumps underneath are fine, it rides over them
     const room = type === 'plane' ? 2 : type === 'heli' ? 1 : 0;
@@ -205,7 +313,12 @@ export class Vehicles {
     g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false;
     // step out to the left side, onto solid ground if possible
     const rx = -Math.cos(v.h), rz = Math.sin(v.h); let placed = false;
-    for (const [sx, sz] of [[rx, rz], [-rx, -rz], [-Math.sin(v.h), -Math.cos(v.h)], [Math.sin(v.h), Math.cos(v.h)]]) {
+    const boat = v.def && v.def.water; const dirs = [[rx, rz], [-rx, -rz], [-Math.sin(v.h), -Math.cos(v.h)], [Math.sin(v.h), Math.cos(v.h)]];
+    if (boat) {
+      // step onto a dock or the beach if there is one close by, otherwise hop into the water next to the boat
+      for (const dist of [1.4, 2.2, 3.0, 3.8]) { for (const [sx, sz] of dirs) { const x = v.pos.x + sx * dist, z = v.pos.z + sz * dist; const f = g.world.floorBelow(x, v.pos.y + 2.6, z, 4); if (f > 0 && f >= v.pos.y - 0.1 && !P.colliding(x, f + 0.02, z) && !P.colliding(x, f + 0.6, z)) { P.pos.set(x, f + 0.02, z); placed = true; break; } } if (placed) break; }
+      if (!placed) for (const [sx, sz] of dirs) { const x = v.pos.x + sx * 1.7, z = v.pos.z + sz * 1.7; if (!P.colliding(x, v.pos.y + 0.1, z)) { P.pos.set(x, v.pos.y + 0.1, z); placed = true; break; } }
+    } else for (const [sx, sz] of dirs) {
       for (const dist of [1.6, 2.4, 3.2]) { const x = v.pos.x + sx * dist, z = v.pos.z + sz * dist; const f = g.world.floorBelow(x, v.pos.y + 1.5, z, v.onGround ? 4 : 60); const y = f > 0 ? f : v.pos.y; if (!P.colliding(x, y + 0.02, z) && !P.colliding(x, y + 0.6, z)) { P.pos.set(x, (v.onGround ? y : v.pos.y) + 0.02, z); placed = true; break; } }
       if (placed) break;
     }
@@ -217,9 +330,31 @@ export class Vehicles {
     document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
   }
   packUp(v) {
-    const g = this.g; if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
+    const g = this.g; if (v.rental) { g.ui.toast(`This ${v.name} belongs to the Beach Club, so it stays here. Craft your own in Bag → Crafting → Vehicles!`, 'fail', g.itemIcon(v.type)); return; }
+    if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
     this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.inv.wear[v.type] = Math.round(v.maxHp - v.hp); g.inv.tank = g.inv.tank || {}; g.inv.tank[v.type] = Math.round(v.fuel); g.audio.sfx('pickup');
     g.ui.toast(`${ITEMS[v.type].name} packed into your bag`, 'good', g.itemIcon(v.type)); g.inv.assign(v.type);
+  }
+  // boats go in the water: find open water near where you are aiming (the sea, a river or a lake)
+  launch(type, bt) {
+    const g = this.g, w = g.world, P = g.player.pos; const d = VDEF[type];
+    const dir = g.player.viewDir ? g.player.viewDir(tv2) : tv2.set(-Math.sin(g.player.yaw), 0, -Math.cos(g.player.yaw));
+    let ax, az;
+    if (bt) { ax = bt.x + bt.nx + 0.5; az = bt.z + bt.nz + 0.5; } else { ax = P.x + dir.x * 4; az = P.z + dir.z * 4; }
+    const top = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z); for (let y = Math.floor(P.y) + 3; y >= Math.floor(P.y) - 8; y--) { const b = w.get(xi, y, zi); if (b === B.WATER) return w.get(xi, y + 1, zi) === B.AIR ? y : -1; if (IS_SOLID[b]) return -1; } return -1; };
+    const open = (x, z, y) => { for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) if (top(x + dx, z + dz) !== y) return false; return true; };
+    let best = null, bd = 1e9;
+    for (let r = 0; r <= 5 && !(best && r > 2); r++) for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const x = Math.floor(ax) + dx + 0.5, z = Math.floor(az) + dz + 0.5; const y = top(x, z); if (y < 0 || !open(x, z, y)) continue;
+      const dd = Math.hypot(x - ax, z - az) + Math.abs(y - P.y) * 0.3; if (Math.hypot(x - P.x, z - P.z) < 1.4) continue; if (dd < bd) { bd = dd; best = { x, y, z }; }
+    }
+    if (!best) { g.ui.toast(`The ${ITEMS[type].name} needs water! Aim at the sea, a river or a lake nearby.`, 'fail', g.itemIcon(type)); return false; }
+    if (!g.inv.take(type)) return false;
+    const v = new Vehicle(g, type, best.x, best.y + 0.9 - d.draft, best.z, g.player.yaw + Math.PI); this.list.push(v);
+    v.hp = Math.max(1, v.maxHp - (g.inv.wear[type] || 0)); g.inv.wear[type] = 0; if (g.inv.tank && g.inv.tank[type] != null) { v.fuel = g.inv.tank[type]; delete g.inv.tank[type]; }
+    g.vfx.burst('splash', tv.set(best.x, best.y + 0.9, best.z), 14); g.audio.sfx('splash', 1.1); g.audio.sfx('place');
+    g.ui.toast(`${ITEMS[type].name} in the water! Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to hop in`, 'bonus', g.itemIcon(type));
+    return true;
   }
   // riding: read the controls, fly/drive, and keep Jesse in the seat
   control(dt) {
@@ -258,10 +393,11 @@ export class Vehicles {
   wreck(v) {
     const g = this.g; const at = v.pos.clone(); at.y += 0.8; if (g.riding === v) this.dismount(true); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1);
     g.combat.explodeFx(at, 0.9); g.vfx.burst('rock', at, 16, { color: [0.4, 0.4, 0.45], speed: 1.6 }); v.dispose();
+    if (v.rental) { g.ui.banner(`The ${v.name} sprang a leak!`, 'Don\'t worry: the Beach Club will have it fixed and back at the dock soon.', 3200); if (g.beachClub) g.beachClub.wrecked(v); return; }
     const scrap = v.type === 'kart' ? [['iron', 1], ['copper', 1]] : [['iron', 2], ['copper', 1]]; for (const [k, n] of scrap) g.inv.add(k, n);
     g.ui.banner(`Your ${v.name} was wrecked!`, 'You saved some scrap: iron and copper. Craft a new one in Bag → Vehicles.', 3600); g.save && g.save();
   }
-  toJSON() { return this.list.map((v) => ({ t: v.type, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), h: +v.h.toFixed(3), hp: Math.round(v.hp), f: Math.round(v.fuel) })); }
+  toJSON() { return this.list.filter((v) => !v.rental).map((v) => ({ t: v.type, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), h: +v.h.toFixed(3), hp: Math.round(v.hp), f: Math.round(v.fuel) })); }
   load(arr) { this.clear(); for (const o of arr || []) if (VDEF[o.t]) { const v = new Vehicle(this.g, o.t, o.x, o.y, o.z, o.h || 0); if (o.hp != null) v.hp = clamp(o.hp, 1, v.maxHp); if (o.f != null) v.fuel = clamp(o.f, 0, 100); this.list.push(v); } }
   clear() { if (this.g.riding) this.dismount(true); for (const v of this.list) v.dispose(); this.list = []; }
 }

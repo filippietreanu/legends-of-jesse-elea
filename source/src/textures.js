@@ -451,6 +451,18 @@ gens.tomb_seal = (t) => {
   for (let x = 4; x <= 11; x++) t.set(x, 3, 0xffd24a);
 };
 gens.lotus = (t) => { t.clear(); for (let y = 9; y < S; y++) t.set(7, y, 0x3a8a3a); for (const [x, y] of [[5, 12], [4, 11], [9, 13], [10, 12]]) t.set(x, y, 0x4aa84a); const pet = [[7, 3], [6, 4], [8, 4], [5, 5], [9, 5], [4, 6], [10, 6], [6, 6], [8, 6], [7, 5], [7, 6], [7, 4], [5, 7], [9, 7], [6, 7], [8, 7], [7, 7], [4, 7], [10, 7], [6, 8], [7, 8], [8, 8]]; for (const [x, y] of pet) t.set(x, y, y < 5 ? 0xffd8f0 : x === 7 ? 0xff9ad0 : 0xffb8e0); t.set(7, 7, 0xffd24a); };
+// the beach: a scallop shell lying on the sand, and grey-brown sun-bleached dock planks with nail heads
+gens.seashell = (t) => {
+  t.clear(); const rows = [[9, 1], [10, 2], [11, 3], [12, 4], [13, 4], [14, 3]];
+  for (const [y, hw] of rows) for (let x = 7 - hw; x <= 8 + hw; x++) { const rib = (x + 16) % 2 === 0; t.set(x, y, y === 9 ? 0xffffff : rib ? 0xffc0b0 : y < 12 ? 0xfff4ee : 0xffe2d6); }
+  t.set(6, 15, 0xffb4a0); t.set(7, 15, 0xffc8b8); t.set(8, 15, 0xffc8b8); t.set(9, 15, 0xffb4a0); t.set(7, 10, 0xffffff); t.set(6, 11, 0xffffff);
+  for (const [x, y, c] of [[2, 13, 0xf6e6c8], [3, 13, 0xe8c8a0], [3, 14, 0xd8b088], [2, 14, 0xf6e6c8], [13, 14, 0xa8d8e8], [14, 14, 0x88c0d8], [14, 13, 0xc8e8f0]]) t.set(x, y, c);
+};
+gens.dock_plank = (t) => {
+  const tones = [0xa08e74, 0x8e7e68, 0xa89882, 0x94826c];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = y >> 2, off = (row * 7) % 16; const gap = y % 4 === 3, seam = (x + off) % 16 === 0; const grain = ((x * 5 + row * 3) % 9) === 0 ? -0.07 : 0; t.set(x, y, gap ? 0x4a4036 : seam ? shade(tones[row], 0.72) : shade(tones[row], 1 + (t.rnd() - 0.5) * 0.1 + grain)); }
+  for (let row = 0; row < 4; row++) { const off = (row * 7) % 16; t.set((off + 2) % 16, row * 4 + 1, 0x5a5048); t.set((off + 13) % 16, row * 4 + 1, 0x5a5048); }
+};
 export const TEX_NAMES = Object.keys(gens);
 export const TEX_INDEX = {}; TEX_NAMES.forEach((n, i) => (TEX_INDEX[n] = i));
 export const TEX_DATA = {};
@@ -689,6 +701,8 @@ function bottle(g, c1, c2, sym, big) {
   if (sym) sym(); g.restore();
 }
 function heart(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); g.moveTo(x, y + r * 0.9); g.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.7, y - r * 1.2, x, y - r * 0.4); g.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.5, y - r * 0.1, x, y + r * 0.9); g.fill(); }
+// a rounded rectangle path (older phone browsers lack ctx.roundRect)
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 function drawNewIcon(g, key) {
   const P = (d, x, y, sc, fill) => { g.save(); g.translate(x, y); g.scale(sc, sc); g.fillStyle = fill; g.fill(new Path2D(d)); g.restore(); };
   if (key === 'coin') { const gr = g.createRadialGradient(26, 24, 3, 32, 32, 26); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#ffc83a'); gr.addColorStop(1, '#b07a12'); g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 26, 0, 6.3); g.fill(); g.strokeStyle = '#8a5a0a'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 20, 0, 6.3); g.stroke(); P(RUNE_GLYPH.rune_treasure, 20, 20, 1.0, '#a86a0a'); return; }
@@ -788,6 +802,69 @@ function drawNewIcon(g, key) {
     g.fillStyle = '#2a4ab8'; g.beginPath(); g.moveTo(14, 56); g.lineTo(18, 18); g.quadraticCurveTo(32, 6, 46, 18); g.lineTo(50, 56); g.closePath(); g.fill();
     g.strokeStyle = '#ffd24a'; g.lineWidth = 3; for (let y = 24; y <= 50; y += 7) { g.beginPath(); g.moveTo(16, y); g.lineTo(48, y); g.stroke(); }
     g.fillStyle = '#ffd24a'; g.fillRect(14, 50, 36, 6); g.fillStyle = '#ff5a2a'; g.beginPath(); g.arc(32, 22, 4, 0, 6.3); g.fill(); g.fillStyle = '#ffd24a'; g.fillRect(31, 10, 2, 8); return;
+  }
+  // ---- boats and fishing
+  const fishShape = (body, belly, fin, deco) => {
+    g.fillStyle = fin; g.beginPath(); g.moveTo(14, 32); g.lineTo(3, 20); g.lineTo(6, 32); g.lineTo(3, 44); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(28, 21); g.quadraticCurveTo(34, 10, 42, 19); g.closePath(); g.fill();
+    const gr = g.createLinearGradient(0, 18, 0, 46); gr.addColorStop(0, body); gr.addColorStop(0.62, body); gr.addColorStop(1, belly);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(33, 32, 21, 12.5, 0, 0, Math.PI * 2); g.fill();
+    if (deco) deco();
+    g.fillStyle = fin; g.beginPath(); g.moveTo(30, 36); g.quadraticCurveTo(36, 46, 40, 38); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(45, 28, 4.2, 0, 6.3); g.fill(); g.fillStyle = '#18121c'; g.beginPath(); g.arc(46, 28, 2.4, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(46.8, 27, 0.9, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1.5; g.beginPath(); g.arc(40, 32, 7, -0.9, 0.9); g.stroke();
+    g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(31, 25, 9, 2.6, -0.15, 0, 6.3); g.fill();
+  };
+  if (key === 'fish') { fishShape('#8fb8d8', '#eef6fa', '#5a86b0', () => { g.fillStyle = 'rgba(70,110,160,.35)'; for (const x of [22, 28, 34]) { g.beginPath(); g.ellipse(x, 30, 1.8, 7, 0, 0, 6.3); g.fill(); } }); return; }
+  if (key === 'salmon') { fishShape('#f08a7a', '#ffe0d4', '#c85a50', () => { g.fillStyle = '#b84a44'; for (const [x, y] of [[22, 26], [28, 24], [34, 25], [25, 30], [31, 29]]) { g.beginPath(); g.arc(x, y, 1.4, 0, 6.3); g.fill(); } }); return; }
+  if (key === 'golden_fish') { g.shadowColor = '#ffd24a'; g.shadowBlur = 10; fishShape('#ffd24a', '#fff2b0', '#e0a010', () => { g.fillStyle = 'rgba(255,255,255,.5)'; for (const x of [21, 27, 33]) { g.beginPath(); g.ellipse(x, 31, 1.6, 7, 0, 0, 6.3); g.fill(); } }); g.shadowBlur = 0; g.fillStyle = '#fff'; for (const [x, y, r] of [[52, 12, 3], [12, 50, 2.4], [56, 46, 1.8]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, rr = i % 2 ? r * 0.35 : r; g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } g.fill(); } return; }
+  if (key === 'tropical_fish') { fishShape('#3ab8ff', '#e8fbff', '#ff5a8a', () => { g.save(); g.beginPath(); g.ellipse(33, 32, 21, 12.5, 0, 0, Math.PI * 2); g.clip(); for (const [x, c] of [[18, '#ffd24a'], [25, '#ff7a3a'], [32, '#ff5a8a'], [39, '#9a6aff']]) { g.fillStyle = c; g.fillRect(x, 18, 4, 30); } g.restore(); }); return; }
+  if (key === 'cooked_fish') { g.fillStyle = '#f4f0ea'; g.beginPath(); g.ellipse(32, 46, 27, 9, 0, 0, 6.3); g.fill(); g.fillStyle = '#d8d0c4'; g.beginPath(); g.ellipse(32, 47, 21, 6, 0, 0, 6.3); g.fill(); g.save(); g.translate(0, -4); fishShape('#c87a3a', '#e8a860', '#9a5a2a', () => { g.strokeStyle = '#6a3a1a'; g.lineWidth = 2.4; for (const x of [20, 28, 36]) { g.beginPath(); g.moveTo(x, 22); g.lineTo(x + 6, 42); g.stroke(); } }); g.restore(); g.fillStyle = '#5ac84a'; g.beginPath(); g.ellipse(50, 44, 5, 2.4, 0.5, 0, 6.3); g.fill(); return; }
+  if (key === 'pufferfish') {
+    g.fillStyle = '#d8a020'; for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; g.beginPath(); g.moveTo(32 + Math.cos(a - 0.12) * 18, 33 + Math.sin(a - 0.12) * 18); g.lineTo(32 + Math.cos(a) * 27, 33 + Math.sin(a) * 27); g.lineTo(32 + Math.cos(a + 0.12) * 18, 33 + Math.sin(a + 0.12) * 18); g.fill(); }
+    const gr = g.createRadialGradient(27, 26, 3, 32, 33, 21); gr.addColorStop(0, '#fff6b0'); gr.addColorStop(0.6, '#ffd24a'); gr.addColorStop(1, '#e0a020'); g.fillStyle = gr; g.beginPath(); g.arc(32, 33, 20, 0, 6.3); g.fill();
+    g.fillStyle = '#fff4dc'; g.beginPath(); g.ellipse(32, 42, 13, 8, 0, 0, 6.3); g.fill(); g.fillStyle = '#c8701a'; for (const [x, y] of [[22, 22], [30, 18], [40, 22], [44, 30]]) { g.beginPath(); g.arc(x, y, 2, 0, 6.3); g.fill(); }
+    for (const x of [24, 40]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 31, 5, 0, 6.3); g.fill(); g.fillStyle = '#18121c'; g.beginPath(); g.arc(x + 1, 31, 3, 0, 6.3); g.fill(); }
+    g.fillStyle = '#ff7a8a'; g.beginPath(); g.ellipse(32, 40, 4, 3, 0, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'fishing_rod') {
+    g.strokeStyle = '#3a2a1c'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(10, 58); g.lineTo(52, 8); g.stroke();
+    g.strokeStyle = '#a86a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 58); g.lineTo(22, 44); g.stroke();
+    g.fillStyle = '#c8ccd4'; g.beginPath(); g.arc(19, 44, 6, 0, 6.3); g.fill(); g.fillStyle = '#6a7080'; g.beginPath(); g.arc(19, 44, 2.4, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(52, 8); g.quadraticCurveTo(60, 30, 50, 46); g.stroke();
+    g.fillStyle = '#ff3a3a'; g.beginPath(); g.arc(50, 49, 5, Math.PI, 0); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(50, 49, 5, 0, Math.PI); g.fill(); return;
+  }
+  if (key === 'old_boot') {
+    g.fillStyle = '#6a4a2e'; g.beginPath(); g.moveTo(16, 8); g.lineTo(34, 8); g.lineTo(34, 36); g.lineTo(54, 42); g.quadraticCurveTo(58, 52, 50, 54); g.lineTo(14, 54); g.closePath(); g.fill();
+    g.fillStyle = '#4a321e'; g.fillRect(12, 52, 44, 6); g.fillStyle = '#8a6a48'; g.fillRect(16, 8, 18, 5);
+    g.strokeStyle = '#d8c8a0'; g.lineWidth = 1.6; for (let y = 18; y <= 32; y += 5) { g.beginPath(); g.moveTo(22, y); g.lineTo(30, y + 2); g.stroke(); }
+    g.strokeStyle = '#3aa850'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(24, 10); g.quadraticCurveTo(18, 2, 26, -2); g.moveTo(28, 10); g.quadraticCurveTo(36, 4, 32, -2); g.stroke(); return;
+  }
+  if (key === 'message_bottle') {
+    g.save(); g.translate(32, 32); g.rotate(-0.6); g.fillStyle = 'rgba(160,220,200,.55)'; rrect(g, -11, -14, 22, 36, 8); g.fill(); g.fillRect(-5, -24, 10, 12);
+    g.fillStyle = '#a8784a'; g.fillRect(-5, -29, 10, 7); g.fillStyle = '#f4e8c8'; g.fillRect(-6, -8, 12, 22); g.strokeStyle = '#c8a878'; g.lineWidth = 1.2; for (let y = -4; y <= 10; y += 4) { g.beginPath(); g.moveTo(-4, y); g.lineTo(4, y); g.stroke(); }
+    g.strokeStyle = '#d8402a'; g.lineWidth = 2; g.beginPath(); g.moveTo(-6, 3); g.lineTo(6, 3); g.stroke(); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(-8, -10, 3, 24); g.restore(); return;
+  }
+  if (key === 'seashell') {
+    const gr = g.createLinearGradient(0, 10, 0, 56); gr.addColorStop(0, '#fff2ea'); gr.addColorStop(1, '#f6a890'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(32, 54); for (let i = 0; i <= 8; i++) { const a = Math.PI + (i / 8) * Math.PI; g.quadraticCurveTo(32 + Math.cos(a - 0.2) * 30, 52 + Math.sin(a - 0.2) * 44, 32 + Math.cos(a) * 26, 52 + Math.sin(a) * 40); } g.closePath(); g.fill();
+    g.strokeStyle = '#e08a72'; g.lineWidth = 2; for (let i = 1; i < 8; i++) { const a = Math.PI + (i / 8) * Math.PI; g.beginPath(); g.moveTo(32, 54); g.lineTo(32 + Math.cos(a) * 25, 52 + Math.sin(a) * 38); g.stroke(); }
+    g.fillStyle = '#f0a08a'; g.fillRect(24, 52, 16, 6); return;
+  }
+  if (key === 'boat') {
+    g.fillStyle = '#7fd0ff'; g.globalAlpha = 0.6; g.beginPath(); g.ellipse(32, 52, 30, 6, 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#f6f6fa'; g.beginPath(); g.moveTo(4, 34); g.lineTo(60, 34); g.quadraticCurveTo(58, 46, 46, 50); g.lineTo(12, 50); g.closePath(); g.fill();
+    g.fillStyle = '#e8303a'; g.beginPath(); g.moveTo(5, 38); g.lineTo(59, 38); g.lineTo(57, 42); g.lineTo(7, 42); g.closePath(); g.fill();
+    g.fillStyle = '#2a6ad8'; g.fillRect(10, 30, 40, 4); g.fillStyle = 'rgba(160,220,255,.85)'; g.beginPath(); g.moveTo(34, 30); g.lineTo(40, 20); g.lineTo(46, 20); g.lineTo(44, 30); g.closePath(); g.fill();
+    g.fillStyle = '#3a3a44'; g.fillRect(2, 26, 6, 16); g.fillStyle = '#ffd24a'; g.fillRect(14, 26, 10, 5); g.fillStyle = '#fff'; for (const x of [8, 16, 50]) { g.beginPath(); g.arc(x, 54, 2.2, 0, 6.3); g.fill(); } return;
+  }
+  if (key === 'jetski') {
+    g.fillStyle = '#7fd0ff'; g.globalAlpha = 0.6; g.beginPath(); g.ellipse(32, 52, 28, 5, 0, 0, 6.3); g.fill(); g.globalAlpha = 1;
+    g.fillStyle = '#ffd024'; g.beginPath(); g.moveTo(6, 38); g.lineTo(58, 36); g.quadraticCurveTo(56, 46, 46, 48); g.lineTo(10, 48); g.closePath(); g.fill();
+    g.fillStyle = '#18b8c8'; g.beginPath(); g.moveTo(8, 42); g.lineTo(58, 40); g.lineTo(54, 45); g.lineTo(10, 46); g.closePath(); g.fill();
+    g.fillStyle = '#26262e'; rrect(g, 14, 30, 22, 8, 4); g.fill(); g.fillStyle = '#ffd024'; g.beginPath(); g.moveTo(36, 38); g.lineTo(44, 26); g.lineTo(52, 30); g.lineTo(50, 38); g.closePath(); g.fill();
+    g.strokeStyle = '#26262e'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(40, 22); g.lineTo(52, 22); g.stroke(); g.beginPath(); g.moveTo(46, 22); g.lineTo(46, 28); g.stroke();
+    g.fillStyle = '#fff'; for (const [x, y] of [[4, 44], [8, 50], [2, 50]]) { g.beginPath(); g.arc(x, y, 2.4, 0, 6.3); g.fill(); } return;
   }
   if (key === 'laurel') { g.strokeStyle = '#3aa850'; g.lineWidth = 3; g.beginPath(); g.arc(32, 34, 20, Math.PI * 0.75, Math.PI * 2.25); g.stroke(); g.fillStyle = '#5ad86a'; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.8 + i * Math.PI * 0.18; g.beginPath(); g.ellipse(32 + Math.cos(a) * 20, 34 + Math.sin(a) * 20, 6, 3, a + 1.2, 0, 6.3); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 14, 4, 0, 6.3); g.fill(); return; }
   if (key.startsWith('armor_') || key === 'sky_suit') {

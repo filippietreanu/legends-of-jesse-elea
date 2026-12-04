@@ -929,6 +929,129 @@ export const SPECIES = [
       for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'footL' : 'footR', { parent: 'body', pivot: [s * 1.5, -3, 1], anim: { type: 'dangle', phase: s } }); f.box(Math.min(M(-2, s), M(-1, s)), -5, 0, Math.max(M(-2, s), M(-1, s)), -4, 2, gold); }
     },
   },
+  // ---------------------------------------------------------------- water Voxlings (v1.11): most easily caught with a fishing rod
+  {
+    id: 'finnick', name: 'Finnick', types: ['tide'], rarity: 1, base: { hp: 50, atk: 54, def: 46, spd: 70 }, catchRate: 0.62, ability: 'slick_skin', fish: true,
+    moves: [['spout_shot', 1], ['quick_dash', 1], ['bubble_beam', 9], ['mist_veil', 13], ['riptide_slam', 17]], temperament: 'curious', habitat: 'water', size: 0.75, speed: 2.2,
+    spawn: [[BI.OCEAN, 26], [BI.RIVER, 26], [BI.BEACH, 6]], xspawn: [[BI.OCEAN, 18]], nspawn: [[BI.OCEAN, 22], [BI.RIVER, 22]], espawn: [[BI.OCEAN, 26], [BI.RIVER, 26]], time: 'any', group: [1, 3],
+    cry: { base: 1150, mod: 8, len: 0.14, shape: 'chirp' },
+    desc: 'A quick little fish with a big striped fin. Schools of Finnick flash silver when they all turn at once.',
+    build(m) {
+      const back = 0x3a78c8, side = 0xa8d0ee, belly = 0xf4fbff, fin = 0x5aa8e8, stripe = 0x2a5aa8;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 2.6, 3.0, 6.2, side);
+      body.paint((x, y, z) => (y >= 2 ? back : y <= -2 ? belly : y === 0 && Math.abs(x + 0.5) > 1.5 ? stripe : null));
+      eyes(m, 'body', body, [[-3, 1, 3], [-3, 2, 3]], 0x14101c, 0xffffff);
+      { const fz = frontZ(body, -1, -1); if (fz !== null) body.set(-1, -1, fz + 1, 0xe87a8a).set(0, -1, fz + 1, 0xe87a8a); }
+      const df = m.part('dfin', { parent: 'body', pivot: [0, 3, 0], anim: { type: 'sway' } });
+      for (let z = -4; z <= 2; z++) { const h = Math.max(1, Math.round(3 - Math.abs(z + 1) * 0.6)); for (let y = 3; y <= 2 + h; y++) for (const x of [-1, 0]) df.set(x, y, z, z % 2 === 0 && y === 2 + h ? 0xffffff : fin); }
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 2.5, -1, 1], anim: { type: 'fin', side: s } }); f.box(Math.min(M(-5, s), M(-3, s)), -1, 0, Math.max(M(-5, s), M(-3, s)), -1, 2, fin); f.set(M(-5, s), -2, 0, fin); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -5], anim: { type: 'tail', amp: 0.5, speed: 7 } });
+      t.box(-1, -1, -7, 0, 0, -5, side); for (let k = 0; k < 4; k++) { t.box(-1, 1 + k, -8 - k, 0, 1 + k, -7 - k, fin); t.box(-1, -2 - k, -8 - k, 0, -2 - k, -7 - k, fin); }
+    },
+  },
+  {
+    id: 'puffbub', name: 'Puffbub', types: ['tide'], rarity: 1, base: { hp: 66, atk: 44, def: 70, spd: 34 }, catchRate: 0.6, ability: 'bramble_coat', fish: true,
+    moves: [['spout_shot', 1], ['brace', 1], ['bubble_beam', 8], ['tidal_rest', 12], ['body_slam', 18]], temperament: 'shy', habitat: 'water', size: 0.8, speed: 1.0,
+    spawn: [[BI.OCEAN, 18], [BI.BEACH, 10]], xspawn: [[BI.OCEAN, 6]], nspawn: [[BI.OCEAN, 6]], espawn: [[BI.OCEAN, 26], [BI.BEACH, 14]], time: 'any', group: [1, 2],
+    cry: { base: 620, mod: 3, len: 0.3, shape: 'squeak' },
+    desc: 'When something surprises it, Puffbub gulps water and puffs up into a spiky ball twice its size. Then it giggles and lets the water out.',
+    build(m) {
+      const yel = 0xffd24a, yelD = 0xf0b030, spot = 0xe0862a, belly = 0xfff4d0, fin = 0xffa63a, lip = 0xff8a9a;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 4.2, 4.0, 4.6, yel);
+      body.paint((x, y, z) => (y <= -2 ? belly : hsh(x, y, z, 7) < 0.12 && y > -1 ? spot : y >= 3 ? yelD : null));
+      spikes(body, 0, 0, 0, (x, y, z) => z < 3 && y > -3, 1, yelD, 0xfff0c0, 0, 5);
+      eyes(m, 'body', body, [[-3, 1, 3], [-3, 2, 3]], 0x14101c, 0xffffff);
+      { const fz = frontZ(body, -1, -1); if (fz !== null) { body.box(-2, -2, fz + 1, 1, -1, fz + 1, lip); body.set(-1, -2, fz + 2, 0x8a3a4a).set(0, -2, fz + 2, 0x8a3a4a); } }
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 4, 0, 1], anim: { type: 'fin', side: s } }); f.box(Math.min(M(-6, s), M(-5, s)), -1, 0, Math.max(M(-6, s), M(-5, s)), 0, 2, fin); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -4], anim: { type: 'tail', amp: 0.45, speed: 6 } });
+      t.box(-1, -1, -6, 0, 0, -5, yelD); for (let k = 0; k < 3; k++) for (let y = -1 - k; y <= k; y++) t.set(-1, y, -7 - k, fin).set(0, y, -7 - k, fin);
+    },
+  },
+  {
+    id: 'jellybell', name: 'Jellybell', types: ['tide', 'volt'], rarity: 2, base: { hp: 54, atk: 62, def: 48, spd: 52 }, catchRate: 0.45, ability: 'static_fuzz', fish: true,
+    moves: [['coil_zap', 1], ['spout_shot', 1], ['bubble_beam', 10], ['spark_fang', 14], ['static_storm', 20]], temperament: 'calm', habitat: 'water', size: 0.85, speed: 0.8,
+    spawn: [[BI.OCEAN, 14]], xspawn: [[BI.OCEAN, 10]], nspawn: [[BI.OCEAN, 12]], espawn: [[BI.OCEAN, 18]], time: 'any', group: [1, 3],
+    cry: { base: 1500, mod: 12, len: 0.25, shape: 'chime' },
+    desc: 'It drifts along like a little glowing bell. Its ribbon tentacles tingle with electricity, so give it a gentle wave instead of a hug.',
+    build(m) {
+      const bell = 0xd8a8ff, rim = 0xff9ad8, top = 0xf0d8ff, tent = [0xffb8e8, 0xc8a8ff, 0xa8e8ff];
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'wobble' } });
+      for (let y = 0; y <= 6; y++) { const r = 4.6 * Math.sqrt(Math.max(0, 1 - (y / 6.8) ** 2)); for (let x = -5; x <= 4; x++) for (let z = -5; z <= 4; z++) { const d = Math.hypot(x + 0.5, z + 0.5); if (d <= r && (d > r - 1.6 || y >= 5)) body.set(x, y, z, y === 0 ? rim : y >= 5 ? top : bell, y === 0 ? 0.5 : 0.35); } }
+      for (const s of [-1, 1]) { const zf = frontZ(body, M(-2, s), 3) ?? 3; body.set(M(-2, s), 3, zf, 0x2a1838, 0).set(M(-2, s), 4, frontZ(body, M(-2, s), 4) ?? zf, 0xffffff, 0.5); body.set(M(-3, s), 2, frontZ(body, M(-3, s), 2) ?? 3, 0xff8ab0, 0.4); }
+      { const zf = frontZ(body, -1, 1) ?? 4; body.set(-1, 1, zf, 0xff6a9a, 0.3).set(0, 1, zf, 0xff6a9a, 0.3); }
+      for (const [x, z] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) for (let y = -6; y <= 0; y++) body.set(x, y, z, y % 2 ? 0xfff0fa : 0xffc8ec, 0.4);
+      [[-4, 0], [3, 0], [-1, 3], [0, -4], [-3, -3], [2, 2], [2, -3], [-3, 2]].forEach(([x, z], i) => {
+        const t = m.part('tent' + i, { parent: 'body', pivot: [x + 0.5, 0, z + 0.5], anim: { type: 'dangle', phase: i * 0.9 } });
+        for (let y = -1; y >= -9 + (i % 3); y--) t.set(x + Math.round(Math.sin(y * 0.8 + i) * 0.6), y, z, tent[i % 3], 0.45);
+      });
+    },
+  },
+  {
+    id: 'rayglide', name: 'Rayglide', types: ['tide', 'gale'], rarity: 2, base: { hp: 60, atk: 58, def: 52, spd: 72 }, catchRate: 0.45, ability: 'swift_wings', fish: true,
+    moves: [['wind_slice', 1], ['spout_shot', 1], ['tailwind', 9], ['bubble_beam', 13], ['gust_wing', 17], ['riptide_slam', 22]], temperament: 'curious', habitat: 'water', size: 1.1, speed: 1.8,
+    spawn: [[BI.OCEAN, 10]], xspawn: [[BI.OCEAN, 4]], nspawn: [[BI.OCEAN, 5]], espawn: [[BI.OCEAN, 16]], time: 'any', group: [1, 1],
+    cry: { base: 700, mod: 2, len: 0.6, shape: 'song' },
+    desc: 'A manta ray with coral-pink patterns. It flies under the waves on its wide wings and sometimes leaps clean out of the sea.',
+    build(m) {
+      const top = 0x2a5a6a, topL = 0x3a7080, coral = 0xff8a7a, under = 0xf0f4f8;
+      const shape = (x, z) => Math.abs(x + 0.5) / 12.5 + Math.abs(z - 0.5) / 7.5 <= 1 && z <= 6;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      const wl = m.part('wingL', { parent: 'body', pivot: [-4, 1, 0], anim: { type: 'wing', side: -1, amp: 0.35, speed: 2.6 } });
+      const wr = m.part('wingR', { parent: 'body', pivot: [4, 1, 0], anim: { type: 'wing', side: 1, amp: 0.35, speed: 2.6 } });
+      for (let x = -13; x <= 12; x++) for (let z = -8; z <= 7; z++) {
+        if (!shape(x, z)) continue; const p = x < -4 ? wl : x > 3 ? wr : body; const th = Math.abs(x + 0.5) < 4 ? 2 : 1;
+        for (let y = 0; y <= th; y++) p.set(x, y, z, y === 0 ? under : hsh(x, 0, z, 3) < 0.14 ? coral : (x + z) % 5 === 0 ? topL : top);
+      }
+      for (const s of [-1, 1]) { const x = M(-4, s); body.box(Math.min(x, M(-3, s)), 1, 7, Math.max(x, M(-3, s)), 1, 9, coral); body.set(M(-4, s), 2, 5, 0xfafafa).set(M(-4, s), 2, 4, 0x14101c); }
+      body.box(-2, 1, 6, 1, 1, 6, 0x1a3a44);
+      const t = m.part('tail', { parent: 'body', pivot: [0, 1, -7], anim: { type: 'tail', amp: 0.4, speed: 3 } });
+      for (let z = -8; z >= -18; z--) t.set(-1, 1, z, z < -15 ? coral : top);
+    },
+  },
+  {
+    id: 'glimmangler', name: 'Glimmangler', types: ['tide', 'lumen'], rarity: 3, base: { hp: 64, atk: 70, def: 54, spd: 44 }, catchRate: 0.35, ability: 'glow_aura', fish: true,
+    moves: [['prism_ray', 1], ['spout_shot', 1], ['dazzle', 10], ['bubble_beam', 14], ['sparkle_burst', 18], ['hydro_cannon', 26]], temperament: 'shy', habitat: 'water', size: 0.95, speed: 1.1,
+    spawn: [[BI.OCEAN, 7]], xspawn: [[BI.OCEAN, 5]], nspawn: [[BI.OCEAN, 7]], espawn: [[BI.OCEAN, 7]], time: 'night', group: [1, 1],
+    cry: { base: 320, mod: 4, len: 0.5, shape: 'hum' },
+    desc: 'It lives in the deep, dark sea and comes up at night. The glowing lantern on its head lights up the water and lures curious fish close.',
+    build(m) {
+      const ind = 0x2a2a5e, indL = 0x3e3e84, belly = 0x6a6aa8, glowS = 0x9ad8ff, lamp = 0xfff2a0;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 4, 3.8, 4.6, ind);
+      body.paint((x, y, z) => (y <= -2 ? belly : y >= 2 ? indL : hsh(x, y, z, 5) < 0.08 ? [glowS, 0.7] : null));
+      for (let x = -3; x <= 2; x++) for (const y of [-2, -1]) { const fz = frontZ(body, x, y); if (fz === null) continue; body.set(x, y, fz, 0x14101c); if ((x + y + 10) % 2 === 0 && Math.abs(x + 0.5) < 2.6) body.set(x, y, fz + 1, 0xf4f4ff); }
+      for (const s of [-1, 1]) for (const [x, y, c, gl] of [[-3, 1, 0xfff6c8, 0.25], [-3, 2, 0xfff6c8, 0.25], [-2, 2, 0xfff6c8, 0.25], [-2, 1, 0x14101c, 0]]) { const X = M(x, s); const fz = frontZ(body, X, y); if (fz !== null) body.set(X, y, fz, c, gl); }
+      const lure = m.part('lure', { parent: 'body', pivot: [-0.5, 4, 0], anim: { type: 'sway' } });
+      for (const [y, z] of [[4, 0], [5, 0], [6, 1], [7, 2], [8, 3], [8, 4], [8, 5], [7, 6]]) lure.set(-1, y, z, indL);
+      lure.box(-2, 5, 6, 0, 6, 7, lamp, 1.2); lure.set(-1, 4, 7, lamp, 1.2);
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 4, -1, 0], anim: { type: 'fin', side: s } }); f.box(Math.min(M(-6, s), M(-5, s)), -2, -1, Math.max(M(-6, s), M(-5, s)), -1, 1, indL); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -4], anim: { type: 'tail', amp: 0.4, speed: 4 } });
+      t.box(-1, -1, -6, 0, 0, -5, ind); for (let k = 0; k < 3; k++) for (let y = -1 - k; y <= k; y++) t.set(-1, y, -7 - k, indL).set(0, y, -7 - k, indL);
+    },
+  },
+  {
+    id: 'lumawhale', name: 'Lumawhale', types: ['tide', 'lumen'], rarity: 5, base: { hp: 112, atk: 86, def: 94, spd: 58 }, catchRate: 0.06, ability: 'aurora_born', fish: true,
+    moves: [['hydro_cannon', 1], ['solar_lance', 1], ['mend_glow', 1], ['riptide_slam', 1]], temperament: 'bold', habitat: 'water', size: 2.3, speed: 1.0, legendary: true,
+    spawn: [], time: 'night', group: [1, 1],
+    cry: { base: 160, mod: 0.6, len: 1.4, shape: 'song' },
+    desc: 'A gentle giant that swims through the night sea under the stars. The stars on its back glow brighter when it sings, and sailors say its song brings fair winds.',
+    build(m) {
+      const blue = 0x2e5aa0, blueL = 0x4a7cc4, belly = 0xe4eefa, groove = 0xb4c8e8, star = 0xfff2a0;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 6, 5.2, 15, blue); body.ell(0, 0.5, 8, 6.2, 5.6, 7, blue);
+      body.paint((x, y, z) => (y <= -2 ? ((x + 20) % 2 === 0 && y <= -3 && z > -6 ? groove : belly) : hsh(x, y, z, 11) < 0.08 && y >= 1 ? [star, 0.9] : y >= 3 ? blueL : null));
+      for (let z = 7; z <= 14; z++) for (const s of [-1, 1]) { for (let x = -7; x <= 6; x++) { const X = s < 0 ? x : -x - 1; if (body.has(X, -1, z) && !body.has(X + (s < 0 ? -1 : 1), -1, z)) { body.set(X, -1 + (z > 12 ? 1 : 0), z, 0x1a2a4a); break; } } }
+      eyes(m, 'body', body, [[-7, 1, 10], [-7, 2, 10]], 0x14101c, 0xffffff, 0, 0.4);
+      body.set(-1, 5, 6, 0x1a2a4a).set(0, 5, 6, 0x1a2a4a);
+      for (let k = 0; k < 4; k++) body.set(k % 2 ? 0 : -1, 6 + k, 6 - (k > 1 ? 1 : 0), 0xe8f6ff, 0.6);
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 5, -3, 4], anim: { type: 'fin', side: s } }); for (let k = 0; k < 7; k++) f.box(Math.min(M(-6 - k, s), M(-5 - k, s)), -4 - Math.floor(k / 2), 4 - k, Math.max(M(-6 - k, s), M(-5 - k, s)), -4 - Math.floor(k / 2), 5 - k, k > 4 ? belly : blue); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -14], anim: { type: 'tailV', amp: 0.3, speed: 2 } });
+      t.box(-2, -1, -20, 1, 1, -14, blue); for (let x = -9; x <= 8; x++) { const d = Math.abs(x + 0.5); t.set(x, 0, -21 - Math.floor(d / 3), d > 6 ? blueL : blue); if (d < 7) t.set(x, 0, -22 - Math.floor(d / 3), blue); }
+      for (const [x, z] of [[-4, -21], [3, -21], [-7, -23], [6, -23]]) t.set(x, 1, z, star, 0.9);
+    },
+  },
 ];
 
 // ---------------------------------------------------------------- evolutions
@@ -949,6 +1072,23 @@ const EGYPT_SPAWNS = {
 };
 SPECIES.forEach((sp) => { if (EGYPT_SPAWNS[sp.id]) sp.espawn = EGYPT_SPAWNS[sp.id]; });
 const EVOLUTIONS = [
+  { from: 'finnick', id: 'finblade', name: 'Finblade', level: 20, types: ['tide', 'gale'],
+    moves: [['spout_shot', 1], ['quick_dash', 1], ['bubble_beam', 9], ['mist_veil', 13], ['riptide_slam', 17], ['wind_slice', 20], ['hydro_cannon', 26], ['hurricane', 32]],
+    desc: 'A swordfish knight with a long silver blade on its nose and a sail on its back. It races across the sea faster than a speed boat.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x3a78c8 ? 0x1e3e7a : c === 0xa8d0ee ? 0x8ab4dc : c === 0x5aa8e8 ? 0x2a6ad8 : null));
+      const B = m.byName.body; const fz = frontZ(B, -1, 0); if (fz !== null) { for (let z = fz + 1; z <= fz + 9; z++) { B.set(-1, 0, z, z > fz + 7 ? 0xffffff : 0xd8e0ec, z > fz + 7 ? 0.3 : 0); if (z < fz + 4) B.set(0, 0, z, 0xd8e0ec); } }
+      const F = m.byName.dfin; for (let z = -5; z <= 3; z++) { const h = Math.max(1, Math.round(4.6 - Math.abs(z + 1) * 0.55)); for (let y = 3; y <= 2 + h; y++) for (const x of [-1, 0]) F.set(x, y, z, y === 2 + h ? 0x5ab8ff : 0x2a6ad8); }
+      for (const z of [-3, 0, 3]) { const y = topY(B, -2, z); if (y !== null) B.set(-3, Math.max(0, y - 1), z, 0xe8f0fa, 0.2).set(2, Math.max(0, y - 1), z, 0xe8f0fa, 0.2); }
+    } },
+  { from: 'puffbub', id: 'pufflord', name: 'Pufflord', level: 22, types: ['tide', 'stone'],
+    moves: [['spout_shot', 1], ['brace', 1], ['bubble_beam', 8], ['tidal_rest', 12], ['body_slam', 18], ['shard_volley', 22], ['stone_wall', 26], ['hydro_cannon', 30]],
+    desc: 'The king of the puffer fish. Its spines have grown into a golden crown, and when it puffs up even boats sail around it.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xffd24a ? 0x3ac0b0 : c === 0xf0b030 ? 0x2a9a90 : c === 0xe0862a ? 0x7a4ad8 : c === 0xfff0c0 ? 0xf4f0ff : c === 0xffa63a ? 0x7a4ad8 : null));
+      const B = m.byName.body; spikes(B, 0, 0, 0, (x, y, z) => y > 0 && z < 2, 1, 0x2a9a90, 0x8ae8d8, 0, 9);
+      for (const [x, z] of [[-2, -1], [1, -1], [-1, 1], [0, 1], [-2, 1], [1, 1], [-1, -2], [0, -2]]) { const y = topY(B, x, z); if (y !== null) { B.set(x, y + 1, z, 0xffd24a, 0.4); if ((x + z) % 2 === 0) B.set(x, y + 2, z, 0xffd24a, 0.5); } }
+    } },
   { from: 'snappadile', id: 'crocolossus', name: 'Crocolossus', level: 24,
     moves: [['pounce', 1], ['spout_shot', 1], ['brace', 5], ['shard_volley', 9], ['bubble_beam', 14], ['rock_roll', 18], ['body_slam', 22], ['riptide_slam', 24], ['quake', 28], ['hydro_cannon', 32]],
     desc: 'It has grown huge and wears plates of sandstone on its back like armour. Boats on the Nile give it plenty of room.',
