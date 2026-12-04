@@ -43,7 +43,8 @@ export class Touch {
     const zone = this.zone;
     zone.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse') return; e.preventDefault(); this.g.audio.init();
-      if (e.clientX < innerWidth * 0.42 && this.joyId === null) { this.joyId = e.pointerId; this.origin = [e.clientX, e.clientY]; this.joy.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = 'translate(-50%, -50%)'; this.joy.classList.add('on'); this.el.classList.add('moving'); }
+      const stickSide = document.body.classList.contains('lefty') ? e.clientX > innerWidth * 0.58 : e.clientX < innerWidth * 0.42;
+      if (stickSide && this.joyId === null) { this.joyId = e.pointerId; this.origin = [e.clientX, e.clientY]; this.joy.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; this.knob.style.transform = 'translate(-50%, -50%)'; this.joy.classList.add('on'); this.el.classList.add('moving'); }
       else if (this.lookId === null) { this.lookId = e.pointerId; this.last = [e.clientX, e.clientY]; }
       else return;
       try { zone.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }

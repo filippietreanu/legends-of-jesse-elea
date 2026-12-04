@@ -93,17 +93,26 @@ export class Sky {
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
     shared.uCloudTex.value = tex; shared.uCloudScale.value = 1 / (G * CELL);
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x6a7080, transparent: true, opacity: 0.92, depthWrite: false });
-    mat.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', '#ifdef USE_FOG\nfloat fogFactor = smoothstep(350.0, 1250.0, vFogDepth);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif'); };
-    mat.customProgramCacheKey = () => 'clouds-v1';
+    // softer, more solid-looking clouds: each block is a little darker underneath and brighter on top
+    mat.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vCy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCy = position.y * 0.5;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCy;').replace('#include <fog_fragment>', 'gl_FragColor.rgb *= mix(0.74, 1.07, smoothstep(-1.0, 1.0, vCy));\n#ifdef USE_FOG\nfloat fogFactor = smoothstep(350.0, 1250.0, vFogDepth);\ngl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);\ngl_FragColor.a *= 1.0 - fogFactor;\n#endif');
+    };
+    mat.customProgramCacheKey = () => 'clouds-v2';
     this.cloudMat = mat;
     const geo = new THREE.BoxGeometry(CELL, 4, CELL);
     this.cloudGroup = new THREE.Group(); this.scene.add(this.cloudGroup);
     this.cloudOrigin = new THREE.Vector2(W / 2 - (G * CELL) / 2, D / 2 - (G * CELL) / 2);
     const m4 = new THREE.Matrix4();
+    const puffs = cells.filter(([, , v]) => v > 0.33);
     for (let copy = 0; copy < 2; copy++) {
       const im = new THREE.InstancedMesh(geo, mat, cells.length);
       cells.forEach(([i, j, v], k) => { const th = 1 + Math.min(1.6, (v - 0.2) * 5); m4.makeScale(1, th, 1); m4.setPosition(i * CELL + CELL / 2 - copy * G * CELL, 0, j * CELL + CELL / 2); im.setMatrixAt(k, m4); });
       im.frustumCulled = false; im.renderOrder = 1; this.cloudGroup.add(im);
+      // puffy tops on the thickest parts so the clouds look billowy rather than flat slabs
+      const pf = new THREE.InstancedMesh(geo, mat, puffs.length);
+      puffs.forEach(([i, j, v], k) => { const th = 1 + Math.min(1.6, (v - 0.2) * 5); const ph = 0.45 + Math.min(0.5, (v - 0.33) * 3); const sc = 0.62 + ((i * 7 + j * 13) % 5) * 0.05; m4.makeScale(sc, ph, sc); m4.setPosition(i * CELL + CELL / 2 - copy * G * CELL + (((i + j) % 3) - 1) * CELL * 0.12, 2 * th + 2 * ph - 0.4, j * CELL + CELL / 2 + (((i * 3 + j) % 3) - 1) * CELL * 0.12); pf.setMatrixAt(k, m4); });
+      pf.frustumCulled = false; pf.renderOrder = 1; this.cloudGroup.add(pf);
     }
     this.cloudGroup.position.set(this.cloudOrigin.x, CLOUD_Y, this.cloudOrigin.y);
     this.cloudShift = 0;

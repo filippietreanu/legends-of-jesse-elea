@@ -129,7 +129,7 @@ export class Capture {
     }
     if (o.resolveHook) o.resolveHook(success);
     if (success) {
-      g.audio?.sfx('captured');
+      g.audio?.sfx('captured'); g.buzz && g.buzz([30, 40, 30]);
       g.vfx.burst('success', m.position, 60, { speed: 1 });
       g.vfx.burst('sparkle', m.position, 20);
       g.post?.flash(0.35);

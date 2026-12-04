@@ -39,7 +39,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0 };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, brightness: 1, shake: true, dayLength: 'normal', minimap: true, questsHud: true, hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 const store = {
@@ -209,6 +209,15 @@ const PRESETS = {
 };
 G.renderScale = 1;
 function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.5, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
+// settings that only need a class, a CSS variable or a number changed
+function applyExtras() {
+  const s = G.settings; const B = document.body;
+  if (G.sky) G.sky.dayLength = { short: 600, normal: 900, long: 1500 }[s.dayLength] || 900;
+  B.classList.toggle('no-minimap', s.minimap === false); B.classList.toggle('no-quests', s.questsHud === false); B.classList.toggle('lefty', !!s.lefty);
+  document.documentElement.style.setProperty('--tbs', String(s.btnSize || 1));
+}
+G.resetSettings = () => { const keep = { name: G.settings.name, color: G.settings.color }; G.settings = Object.assign({}, DEFAULTS, keep); store.set(SET_KEY, JSON.stringify(G.settings)); applySettings(); applyTouchMode(); G.ui.toast('Settings are back to normal', 'good'); };
+G.buzz = (p) => { try { if (G.settings.vibrate !== false && input.touch && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
 function applySettings(first = false) {
   const s = G.settings, r = G.renderer;
   r.setPixelRatio(pixelRatioFor(s.quality));
@@ -225,9 +234,10 @@ function applySettings(first = false) {
   input.sens = s.sens; input.invertY = s.invertY;
   if (G.player) { G.player.fov = s.fov; G.player.autoJump = s.autoJump; }
   document.getElementById('fps').classList.toggle('hidden', !s.fps);
+  applyExtras();
   onResize();
 }
-G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); };
+G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
 function applyTouchMode(force) {
   const m = G.settings.touch; const on = m === 'on' || (m === 'auto' && (COARSE || force === true));
   G.touchUI.setEnabled(on); if (on) { exitLock(); document.getElementById('lockhint').classList.add('hidden'); }
@@ -944,6 +954,7 @@ function update(dt) {
       P.update(dt, true);
       P.updateCamera(cam, dt);
     }
+    if (G.shake > 0.01 && G.settings.shake === false) G.shake = 0;
     if (G.shake > 0.01) { const k = G.shake * 0.16; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.position.z += (Math.random() - 0.5) * k; G.shake = Math.max(0, G.shake - dt * 2.4); }
     const hs = G.inv.selected(); P.setHeld(hs && G.inv.count(hs) > 0 ? hs : null, hs && G.inv.count(hs) > 0 ? itemIcon(hs) : null); P.updateHeld(cam, dt);
   } else if (st === 'battle') {
@@ -981,7 +992,7 @@ function update(dt) {
   saveT += dt; if (saveT > 45 && st === 'play') { saveT = 0; save(); }
   G.net.tick(dt);
   autoQuality(dt, st);
-  G.renderer.toneMappingExposure = (G.world.xmas ? 0.84 : 1.05) + sk.night * 0.55;
+  G.renderer.toneMappingExposure = ((G.world.xmas ? 0.84 : 1.05) + sk.night * 0.55) * (G.settings.brightness || 1);
   G.post.render(dt, { underwater: P.headInWater && (st === 'play' || st === 'battle'), night: sk.night, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night), sunColor: G.sky.u.uSunColor.value });
 }
 

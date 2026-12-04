@@ -10,6 +10,7 @@ import { GYMS, GYM_ORDER } from './npcs.js';
 
 const $ = (id) => document.getElementById(id);
 import { GLYPH } from './glyphs.js';
+import { PLAYER_COLORS } from './player.js';
 const MPCOL = [0x2a9d8f, 0xe8403a, 0x3a6ad8, 0xf0b020, 0x9a4ad8, 0xff7ab0, 0x40b850, 0xff8a30];
 export const typeDot = (t) => `<span class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"><svg viewBox="0 0 24 24"><path fill="rgba(10,16,30,.85)" d="${GLYPH[TYPES[t].glyph]}"/></svg></span>`;
 export const typeTag = (t) => `<span class="tag" style="background:${TYPES[t].color}">${typeDot(t).replace('class="tdot"', 'class="tdot" style="background:rgba(255,255,255,.35)"')}${TYPES[t].name}</span>`;
@@ -68,10 +69,10 @@ export class UI {
       const tag = (t) => (opts.travel ? (t === cur ? '<div class="here">You are here</div>' : visited.includes(t) ? '<div class="here seen">Visited</div>' : '') : '');
       const btn = (t, label, cls) => `<button class="btn small ${cls}"${opts.travel && t === cur ? ' disabled' : ''}>${opts.travel ? (t === cur ? 'You are here' : 'Sail here ⛵') : label}</button>`;
       const el = $('mapsel'); el.innerHTML = `<h1>${opts.travel ? 'Travel to another island' : 'Choose your island'}</h1><p class="sub">${opts.travel ? 'Your Voxlings, bag, pets, badges and coins come with you. Each island remembers what you built.' : 'Every adventure generates a brand-new island.'}</p><div class="cards">
-        <div class="mcard glass" data-t="classic">${tag('classic')}<div class="mpic classic"><div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="blossom"></div></div><div class="nm">Wild Isles</div><div class="d">The classic island: sunlit meadows, blossom groves, amber woods, dunes and frozen peaks. 30+ Voxlings, 8 gyms and the Grand Arena.</div>${btn('classic', 'Play Wild Isles', 'primary')}</div>
-        <div class="mcard glass xmas" data-t="xmas">${tag('xmas') || '<div class="badge">HOLIDAY SPECIAL</div>'}<div class="mpic xmasbg"><div class="aur"></div><div class="hill h1 snow"></div><div class="hill h2 snow"></div><div class="xtree"></div><div class="gift g1"></div><div class="gift g2"></div><div class="flake f1">❄</div><div class="flake f2">❄</div><div class="flake f3">❄</div></div><div class="nm">Christmas Isle</div><div class="d">A snowy holiday island with Santa's workshop, elves, reindeer, a mischievous snow goblin, aurora nights and 8 holiday-only Voxlings — including reindeer and penguins!</div>${btn('xmas', 'Play Christmas Isle', 'gold')}</div>
-        <div class="mcard glass lava" data-t="lava">${tag('lava')}<div class="mpic lavabg"><div class="volc"></div><div class="lavaflow"></div><div class="hill h1 ash"></div><div class="hill h2 ash"></div><div class="castle"></div><div class="ember e1"></div><div class="ember e2"></div><div class="ember e3"></div></div><div class="nm">Lava Kingdom</div><div class="d">A volcanic island of glowing lava, obsidian peaks and ember woods. Storm Lord Magmaw's fortress, beat his Ember Knights and meet 9 fiery Voxlings — including a legendary firebird!</div>${btn('lava', 'Play Lava Kingdom', 'lavabtn')}</div>
-        <div class="mcard glass norse" data-t="norse">${tag('norse') || '<div class="badge norseb">NEW!</div>'}<div class="mpic norsebg"><div class="aur"></div><div class="rbow"></div><div class="skyis"></div><div class="mtn m1"></div><div class="mtn m2"></div><div class="wtree"></div><div class="flake f1">❄</div><div class="flake f3">❄</div></div><div class="nm">Runeheim</div><div class="d">A snowy Viking isle of deep fjords, rune stones and hot springs. Climb the giant World Tree, cross the rainbow bridge to King Frostbeard's hall in the clouds and meet 9 new Voxlings — including a legendary dragon!</div>${btn('norse', 'Play Runeheim', 'norsebtn')}</div>
+        <div class="mcard glass" data-t="classic">${tag('classic')}<div class="mpic classic"><div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="blossom"></div><img class="mshot" src="isle-classic.jpg" alt="" loading="lazy" onerror="this.remove()"></div><div class="nm">Wild Isles</div><div class="d">Sunny meadows, blossom groves and frozen peaks. Catch 30+ Voxlings, win 8 badges and become Champion!</div>${btn('classic', 'Play Wild Isles', 'primary')}</div>
+        <div class="mcard glass xmas" data-t="xmas">${tag('xmas') || '<div class="badge">HOLIDAY SPECIAL</div>'}<div class="mpic xmasbg"><div class="aur"></div><div class="hill h1 snow"></div><div class="hill h2 snow"></div><div class="xtree"></div><div class="gift g1"></div><div class="gift g2"></div><div class="flake f1">❄</div><div class="flake f2">❄</div><div class="flake f3">❄</div><img class="mshot" src="isle-xmas.jpg" alt="" loading="lazy" onerror="this.remove()"></div><div class="nm">Christmas Isle</div><div class="d">Snow, Santa's workshop, elves, reindeer and a cheeky snow goblin, plus 8 holiday-only Voxlings!</div>${btn('xmas', 'Play Christmas Isle', 'gold')}</div>
+        <div class="mcard glass lava" data-t="lava">${tag('lava')}<div class="mpic lavabg"><div class="volc"></div><div class="lavaflow"></div><div class="hill h1 ash"></div><div class="hill h2 ash"></div><div class="castle"></div><div class="ember e1"></div><div class="ember e2"></div><div class="ember e3"></div><img class="mshot" src="isle-lava.jpg" alt="" loading="lazy" onerror="this.remove()"></div><div class="nm">Lava Kingdom</div><div class="d">Glowing lava and a giant volcano. Beat Lord Magmaw's Ember Knights and meet a legendary firebird!</div>${btn('lava', 'Play Lava Kingdom', 'lavabtn')}</div>
+        <div class="mcard glass norse" data-t="norse">${tag('norse') || '<div class="badge norseb">NEW!</div>'}<div class="mpic norsebg"><div class="aur"></div><div class="rbow"></div><div class="skyis"></div><div class="mtn m1"></div><div class="mtn m2"></div><div class="wtree"></div><div class="flake f1">❄</div><div class="flake f3">❄</div><img class="mshot" src="isle-norse.jpg" alt="" loading="lazy" onerror="this.remove()"></div><div class="nm">Runeheim</div><div class="d">Viking fjords and the giant World Tree. Hatch a dragon egg, raise your dragon and fly it! The gods wait on Olympus.</div>${btn('norse', 'Play Runeheim', 'norsebtn')}</div>
       </div><div class="menu" style="margin-top:22px"><button class="btn small" id="mapsel-back">Back</button></div>`;
       const done = (t) => { this.show('mapsel', false); resolve(t); };
       el.querySelectorAll('.mcard').forEach((c) => { c.onmouseenter = () => this.g.audio.sfx('hover'); c.onclick = () => { if (opts.travel && c.dataset.t === cur) return; this.g.audio.sfx('click'); done(c.dataset.t); }; });
@@ -171,7 +172,7 @@ export class UI {
     const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b; el.classList.add('show');
     clearTimeout(this.bannerT); this.bannerT = setTimeout(() => el.classList.remove('show'), ms);
   }
-  hint(text, ms = 6000) { const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.hintT); this.hintT = setTimeout(() => (h.style.opacity = 0), ms); }
+  hint(text, ms = 6000) { if (this.g.settings && this.g.settings.hints === false) return; const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.hintT); this.hintT = setTimeout(() => (h.style.opacity = 0), ms); }
   capCard(sp, mon) {
     const el = $('capcard');
     el.innerHTML = `<div class="new">NEW JOURNAL ENTRY · #${String(sp.index).padStart(2, '0')}</div><img src="${this.portraits.get(sp.id, mon && mon.radiant)}"><div class="nm">${mon && mon.radiant ? '✦ ' : ''}${sp.name}</div><div style="margin-top:6px">${sp.types.map(typeTag).join(' ')}</div><div class="d">${sp.desc}</div>`;
@@ -223,38 +224,47 @@ export class UI {
     const n = document.querySelector('#minimap-wrap .n'); const a = g.player.yaw; n.style.left = (S / 2 + Math.sin(-a) * -78 + 0) + 'px'; n.style.top = (S / 2 - Math.cos(-a) * 78 - 8) + 'px'; n.style.transform = 'translateX(-50%)';
   }
   // ---------- pause & settings ----------
-  pause(h) {
-    const el = $('pause'); const s = this.g.settings;
+  // the pause menu: a tidy Menu tab of big buttons, Settings in four sections, and Controls. From the title it opens on Settings.
+  pause(h) { this._pauseH = h; this.pauseTab = h.tab || ((h.buttons || []).length > 1 ? 'menu' : 'settings'); this.setTab = this.setTab || 'graphics'; this.renderPause(); this.show('pause'); this.show('dim'); }
+  renderPause() {
+    const h = this._pauseH, el = $('pause'), s = this.g.settings, g = this.g; const touchy = g.touchCapable;
     const seg = (key, opts) => `<div class="seg" data-k="${key}">${opts.map(([v, l]) => `<button data-v="${v}" class="${String(s[key]) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>${h.title || 'Paused'}</h2>
-      <div style="display:flex;gap:28px;flex-wrap:wrap">
-      <div style="min-width:330px">
-        <h3>Graphics</h3>
-        <div class="row"><label>Quality</label>${seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']])}</div>
-        <div class="row"><label>View distance</label><input type="range" min="96" max="240" step="8" data-k="viewDist" value="${s.viewDist}"></div>
-        <div class="row"><label>Field of view</label><input type="range" min="60" max="100" step="1" data-k="fov" value="${s.fov}"></div>
-        <div class="row"><label>Show FPS</label>${seg('fps', [[false, 'Off'], [true, 'On']])}</div>
-        <h3>Audio</h3>
-        <div class="row"><label>Music</label><input type="range" min="0" max="1" step="0.05" data-k="music" value="${s.music}"></div>
-        <div class="row"><label>Effects</label><input type="range" min="0" max="1" step="0.05" data-k="sfx" value="${s.sfx}"></div>
-        <h3>Controls</h3>
-        <div class="row"><label>Look sensitivity</label><input type="range" min="0.2" max="2.5" step="0.05" data-k="sens" value="${s.sens}"></div>
-        <div class="row"><label>Invert Y</label>${seg('invertY', [[false, 'Off'], [true, 'On']])}</div>
-        <div class="row"><label>Auto-jump</label>${seg('autoJump', [[true, 'On'], [false, 'Off']])}</div>
-        <h3>Gameplay</h3>
-        <div class="row"><label>Night monsters</label>${seg('monsters', [[true, 'On'], [false, 'Off']])}</div>
-        <div class="row"><label>Peaceful mode<small>Monsters and wild dragons never attack you or your pets</small></label>${seg('peaceful', [[false, 'Off'], [true, 'On']])}</div>
-        ${this.g.touchCapable ? `<div class="row"><label>Touch controls</label>${seg('touch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']])}</div><div class="row"><label>Full screen</label><button class="btn small" id="fs-btn">Enter</button></div>` : ''}
-      </div>
-      <div style="min-width:300px"><h3>Controls</h3>${this.controlsHTML()}</div>
-      </div>
-      <div class="menu" style="margin-top:22px;flex-direction:row;justify-content:center">${(h.buttons || []).map((b, i) => `<button class="btn ${b[2] || ''}" data-b="${i}">${b[0]}</button>`).join('')}</div>`;
-    el.querySelectorAll('.seg').forEach((sg) => sg.querySelectorAll('button').forEach((b) => b.onclick = () => { let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; this.g.setSetting(sg.dataset.k, v); sg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); this.g.audio.sfx('click'); }));
-    el.querySelectorAll('input[type=range]').forEach((r) => r.oninput = () => this.g.setSetting(r.dataset.k, parseFloat(r.value)));
-    el.querySelectorAll('[data-b]').forEach((b) => b.onclick = () => { this.g.audio.sfx('click'); h.buttons[+b.dataset.b][1](); });
-    const fs = el.querySelector('#fs-btn'); if (fs) fs.onclick = () => { this.g.fullscreen(); };
-    el.querySelector('[data-x]').onclick = () => { this.g.audio.sfx('click'); (h.buttons && h.buttons[0] ? h.buttons[0][1] : () => this.closePanels())(); };
-    this.show('pause'); this.show('dim');
+    const range = (key, min, max, step, fmt) => `<div class="rng"><input type="range" min="${min}" max="${max}" step="${step}" data-k="${key}" value="${s[key]}"><output>${fmt ? fmt(s[key]) : ''}</output></div>`;
+    const row = (label, ctl, sub) => `<div class="row"><label>${label}${sub ? `<small>${sub}</small>` : ''}</label>${ctl}</div>`;
+    const onOff = (key, rev) => seg(key, rev ? [[true, 'On'], [false, 'Off']] : [[false, 'Off'], [true, 'On']]);
+    const pct = (v) => Math.round(v * 100) + '%';
+    const btns = h.buttons || []; const menuTab = btns.length > 1;
+    const tabs = [...(menuTab ? [['menu', '☰', 'Menu']] : []), ['settings', '⚙', 'Settings'], ['controls', '🎮', 'Controls']];
+    let body = '';
+    if (this.pauseTab === 'menu') {
+      const icon = (l) => (/resume/i.test(l) ? '▶️' : /^save game/i.test(l) ? '💾' : /together/i.test(l) ? '👥' : /sail/i.test(l) ? '⛵' : /quit/i.test(l) ? '🏠' : /island/i.test(l) ? '🏝️' : '•');
+      body = `<div class="ptiles">${btns.map((b, i) => `<button class="ptile ${i === 0 ? 'primary' : ''}" data-b="${i}"><span class="pi">${icon(b[0])}</span><span>${b[0].replace(/\s*[💾👥⛵]\s*$/u, '')}</span></button>`).join('')}<button class="ptile" data-go="settings"><span class="pi">⚙️</span><span>Settings</span></button><button class="ptile" data-go="help"><span class="pi">❓</span><span>How to play</span></button></div>`;
+    } else if (this.pauseTab === 'settings') {
+      const st = this.setTab; const secs = [['graphics', '🖼️ Graphics'], ['sound', '🔊 Sound'], ['controls', '🕹️ Controls'], ['game', '🌍 Game']];
+      let rows = '';
+      if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow')
+        + row('View distance', range('viewDist', 96, 240, 8, (v) => v + ' m')) + row('Field of view', range('fov', 60, 100, 1, (v) => v + '°')) + row('Brightness', range('brightness', 0.7, 1.5, 0.05, pct))
+        + row('Camera shake', onOff('shake', true), 'Shakes the screen for big bangs') + row('Show FPS', onOff('fps'));
+      else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');
+      else if (st === 'controls') rows = row('Look sensitivity', range('sens', 0.2, 2.5, 0.05, (v) => v.toFixed(2) + '×')) + row('Invert look up/down', onOff('invertY')) + row('Auto-jump', onOff('autoJump', true), 'Hop up one block by walking into it')
+        + (touchy ? row('Touch controls', seg('touch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']])) + row('Button size', seg('btnSize', [[0.85, 'Small'], [1, 'Normal'], [1.18, 'Large']])) + row('Left-handed', onOff('lefty'), 'Buttons on the left, move stick on the right') + row('Full screen', '<button class="btn small" id="fs-btn">Go full screen</button>') : '');
+      else rows = row('Night monsters', onOff('monsters', true)) + row('Peaceful mode', onOff('peaceful'), 'Monsters and wild dragons never attack you or your pets') + row('Day length', seg('dayLength', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]), 'How long a whole day and night lasts')
+        + row('Jacket colour', `<div class="seg swatch" data-k="color">${PLAYER_COLORS.map((c, i) => `<button data-v="${i}" class="${(s.color | 0) === i ? 'on' : ''}" aria-label="Colour ${i + 1}"><i style="background:#${c.toString(16).padStart(6, '0')}"></i></button>`).join('')}</div>`) + row('Minimap', onOff('minimap', true)) + row('Quest list', onOff('questsHud', true)) + row('Tips and hints', onOff('hints', true)) + row('Reset settings', '<button class="btn small" id="set-reset">Back to normal</button>');
+      body = `<div class="stabs">${secs.map(([k, l]) => `<button data-st="${k}" class="${st === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="srows">${rows}</div>`;
+    } else body = `<div class="ctrlwrap">${this.controlsHTML()}</div>`;
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>${this.pauseTab === 'menu' ? (h.title || 'Paused') : this.pauseTab === 'settings' ? 'Settings' : 'Controls'}</h2>
+      <div class="ptabs">${tabs.map(([k, i, l]) => `<button data-pt="${k}" class="${this.pauseTab === k ? 'on' : ''}"><span>${i}</span> ${l}</button>`).join('')}</div>
+      <div class="pbody">${body}</div>${menuTab ? '' : `<div class="menu" style="margin-top:16px;flex-direction:row;justify-content:center">${btns.map((b, i) => `<button class="btn ${b[2] || ''}" data-b="${i}">${b[0]}</button>`).join('')}</div>`}`;
+    const re = () => { this.renderPause(); };
+    el.querySelectorAll('.seg').forEach((sg) => sg.querySelectorAll('button').forEach((b) => b.onclick = () => { let v = b.dataset.v; if (v === 'true') v = true; else if (v === 'false') v = false; else if (v !== '' && !isNaN(+v) && (sg.dataset.k === 'btnSize' || sg.dataset.k === 'color')) v = +v; g.setSetting(sg.dataset.k, v); g.audio.sfx('click'); re(); }));
+    el.querySelectorAll('input[type=range]').forEach((r) => { const out = r.parentNode.querySelector('output'); r.oninput = () => { const v = parseFloat(r.value); g.setSetting(r.dataset.k, v); if (out) out.textContent = r.dataset.k === 'viewDist' ? v + ' m' : r.dataset.k === 'fov' ? v + '°' : r.dataset.k === 'sens' ? v.toFixed(2) + '×' : Math.round(v * 100) + '%'; }; });
+    el.querySelectorAll('[data-b]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); btns[+b.dataset.b][1](); });
+    el.querySelectorAll('[data-pt]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.pauseTab = b.dataset.pt; re(); });
+    el.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.setTab = b.dataset.st; re(); });
+    el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); if (b.dataset.go === 'help') this.help(() => { this.pause(h); }); else { this.pauseTab = b.dataset.go; re(); } });
+    const fs = el.querySelector('#fs-btn'); if (fs) fs.onclick = () => { g.fullscreen(); };
+    const rs = el.querySelector('#set-reset'); if (rs) rs.onclick = () => { g.audio.sfx('click'); g.resetSettings && g.resetSettings(); re(); };
+    el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); (btns[0] ? btns[0][1] : () => this.closePanels())(); };
   }
   controlsHTML() {
     if (input.touch) { const t = [['Left thumb', 'Move (push to the edge to sprint)'], ['Right thumb', 'Look around'], ['Big button', 'Throw · Use · Place · Swing · Fire (changes with your item)'], ['Mine', 'Hold to break blocks'], ['Jump · Sneak', 'Buttons above (Up / Down in the helicopter)'], ['Hotbar', 'Tap a slot to select it'], ['⚔ / ✋ / 🎒 chips', 'Battle · Talk, ride, open · Pack up a vehicle'], ['Pet cards', 'Tap to switch Follow / Attack / Stay / Home'], ['Top icons', 'Bag · Journal · Map · Camera · Partner · Pause']]; return `<div class="controls-grid">${t.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`; }

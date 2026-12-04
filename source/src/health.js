@@ -16,7 +16,7 @@ export class Health {
       return false;
     }
     if (g.armor && g.armor.worn) { n = g.armor.absorb(n); if (n <= 0) { this.invuln = 0.5; return false; } }
-    this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; this.since = 0; this.hurtFx = 1; this._key = '';
+    this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; g.buzz && g.buzz(45); this.since = 0; this.hurtFx = 1; this._key = '';
     g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);
     const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += (dx / L) * 6; P.vel.z += (dz / L) * 6; P.vel.y = Math.max(P.vel.y, 5); P.onGround = false; }
     if (this.hp <= 0) this.knockOut();

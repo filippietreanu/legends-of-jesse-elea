@@ -16,6 +16,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Capture Orbs** are sleek red orbs with a gold seam and star: they swing open to pull a Voxling inside, then wobble while you wait.
 - **Armour and the Sky Suit:** craft Copper, Iron, Ruby or Dragon Scale Armour (Bag → Crafting → Armour) and it shows on your character and takes the sting out of monster hits. The **Sky Suit** is a steel-and-teal flying suit with a visor helmet, a jetpack and rocket boots. Fly anywhere on suit power that refills on the ground.
 - **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home.
+- **Settings that fit everyone:** a tidy pause menu with big buttons, and Settings in four sections (Graphics, Sound, Controls, Game): brightness, camera shake, day length, minimap and quest list on/off, tips on/off, jacket colour, touch button size, a left-handed layout, vibration and a reset button. Menus fit phones, tablets and computers.
 - **Saved Games:** three save slots (one for each player), a Save button in the pause menu, and backup files you can download and load again. A new adventure never wipes an old one.
 - **48 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
