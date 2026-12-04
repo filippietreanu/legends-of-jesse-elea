@@ -294,6 +294,22 @@ gens.fire_flower = (t) => { t.clear(); stem(t, 8, 8); for (let a = 0; a < 6; a++
 gens.charred_log = (t) => { logSide(t, 0x2a2422, 0x16120f); for (let i = 0; i < 5; i++) { const x = t.ri(15), y = t.ri(16); t.set(x, y, 0xff7a2a); } };
 gens.charred_log_top = (t) => logTop(t, 0x4a3a32, 0x3a2e28, 0x1a1512);
 gens.ember_leaves = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { if (t.rnd() < 0.06) { t.set(x, y, 0, 0); continue; } const r = t.rnd(); t.set(x, y, r < 0.15 ? 0xffd04a : r < 0.5 ? 0xff7a2a : r < 0.8 ? 0xe0461a : 0xa82a12, r < 0.15 ? 255 : 200); } };
+function tntSticks(t, band) {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const sx = x % 4; let c = sx === 0 ? 0x8a1616 : sx === 3 ? 0xb02020 : sx === 1 ? 0xe23a30 : 0xd02c26;
+    if (band && y >= 6 && y <= 9) { c = y === 6 || y === 9 ? 0xb89a68 : 0xe8d4a0; if ((y === 7 || y === 8) && (x % 4 === 1 || x % 4 === 2) && ((x >> 2) & 1)) c = 0x2a2420; }
+    t.set(x, y, shade(c, 1 + (t.rnd() - 0.5) * 0.08));
+  }
+}
+gens.tnt_side = (t) => tntSticks(t, true);
+gens.tnt_bottom = (t) => tntSticks(t, false);
+gens.tnt_top = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const cx = (x % 4) - 1.5, cy = (y % 4) - 1.5; const r = Math.hypot(cx, cy);
+    t.set(x, y, shade(r > 1.9 ? 0x6a1010 : r > 1.2 ? 0xb02020 : 0xe8c890, 1 + (t.rnd() - 0.5) * 0.1));
+  }
+  for (const [x, y] of [[7, 7], [8, 7], [7, 8], [8, 8]]) t.set(x, y, 0x2a2420); t.set(8, 6, 0x3a3430); t.set(9, 5, 0x3a3430);
+};
 for (let s = 0; s < 8; s++) {
   gens['crack' + s] = (t) => {
     t.clear(); const r = mulberry32(99);
@@ -343,7 +359,7 @@ export function buildAtlas(renderer) {
 // ---------- normal + gloss maps ----------
 // Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
 // (plus a soft bevel on block edges), A = glossiness for the specular highlight.
-const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04 };
+const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04, tnt_side: 0.18, tnt_top: 0.12, tnt_bottom: 0.12 };
 const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
@@ -476,5 +492,114 @@ export function itemIcon(key) {
     g.beginPath(); g.moveTo(10, 48); g.lineTo(8, 20); g.lineTo(22, 32); g.lineTo(32, 12); g.lineTo(42, 32); g.lineTo(56, 20); g.lineTo(54, 48); g.closePath(); g.fill();
     for (const [x, y, c] of [[32, 38, '#4ff0d8'], [19, 41, '#ff5f6d'], [45, 41, '#a07aff']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 4, 0, 6.3); g.fill(); }
   }
+  else drawNewIcon(g, key);
   return (iconCache[key] = c.toDataURL());
+}
+// little face portraits for Hera, Maisie, Dora and Tata (HUD and menus)
+export function petIcon(id) {
+  const key = 'pet_' + id; if (iconCache[key]) return iconCache[key];
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); };
+  if (id === 'hera') {
+    g.fillStyle = '#9a6a36'; g.beginPath(); g.ellipse(13, 30, 8, 16, 0.25, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(51, 30, 8, 16, -0.25, 0, 6.3); g.fill();
+    circle(32, 32, 21, '#c8904a'); g.fillStyle = '#f2dcb4'; g.beginPath(); g.ellipse(32, 44, 13, 10, 0, 0, 6.3); g.fill();
+    circle(24, 28, 3.4, '#1a120c'); circle(40, 28, 3.4, '#1a120c'); circle(25, 27, 1.1, '#fff'); circle(41, 27, 1.1, '#fff');
+    g.fillStyle = '#1e1612'; g.beginPath(); g.ellipse(32, 38, 5, 3.6, 0, 0, 6.3); g.fill(); g.fillStyle = '#e86a7a'; g.beginPath(); g.ellipse(32, 49, 3.6, 4.5, 0, 0, Math.PI); g.fill();
+    g.fillStyle = '#e03a6a'; g.fillRect(18, 57, 28, 5); circle(32, 61, 3, '#ffd24a');
+  } else if (id === 'maisie' || id === 'dora') {
+    const C = id === 'maisie' ? ['#a8703e', '#704622', '#f0d8b4', '#6ad86a'] : ['#6a4228', '#4a2c18', '#d8b088', '#f2b42a'];
+    g.fillStyle = C[0]; g.beginPath(); g.moveTo(12, 30); g.lineTo(14, 6); g.lineTo(28, 18); g.closePath(); g.fill(); g.beginPath(); g.moveTo(52, 30); g.lineTo(50, 6); g.lineTo(36, 18); g.closePath(); g.fill();
+    g.fillStyle = '#f0a0b0'; g.beginPath(); g.moveTo(16, 24); g.lineTo(17, 12); g.lineTo(24, 19); g.closePath(); g.fill(); g.beginPath(); g.moveTo(48, 24); g.lineTo(47, 12); g.lineTo(40, 19); g.closePath(); g.fill();
+    circle(32, 36, 21, C[0]); if (id === 'maisie') { g.fillStyle = C[1]; for (const x of [26, 32, 38]) g.fillRect(x - 1.5, 16, 3, 9); }
+    g.fillStyle = C[2]; g.beginPath(); g.ellipse(32, 46, 12, 9, 0, 0, 6.3); g.fill();
+    g.fillStyle = C[3]; g.beginPath(); g.ellipse(23, 33, 4.5, 5, 0, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(41, 33, 4.5, 5, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#1a120c'; g.fillRect(22, 29, 2, 8); g.fillRect(40, 29, 2, 8); circle(32, 42, 2.6, '#e88a9a');
+    g.strokeStyle = '#fff'; g.lineWidth = 1.2; for (const s of [-1, 1]) for (const dy of [-2, 2]) { g.beginPath(); g.moveTo(32 + s * 8, 45 + dy * 0.5); g.lineTo(32 + s * 22, 44 + dy * 2); g.stroke(); }
+  } else if (id === 'tata') {
+    g.fillStyle = '#1e3a8a'; g.fillRect(8, 50, 48, 14); g.fillStyle = '#ffd24a'; g.fillRect(8, 50, 48, 3);
+    g.fillStyle = '#e2b48a'; g.fillRect(16, 12, 32, 36); g.fillStyle = '#2a1e16'; g.fillRect(14, 8, 36, 10); g.fillRect(14, 12, 4, 14); g.fillRect(46, 12, 4, 14);
+    g.fillRect(16, 34, 32, 16); g.fillRect(14, 26, 4, 14); g.fillRect(46, 26, 4, 14); g.fillStyle = '#e2b48a'; g.fillRect(24, 36, 16, 4);
+    g.fillStyle = '#2a2030'; g.fillRect(22, 24, 5, 5); g.fillRect(37, 24, 5, 5); g.fillStyle = '#fff'; g.fillRect(23, 24, 2, 2); g.fillRect(38, 24, 2, 2);
+    g.fillStyle = '#c88a70'; g.fillRect(30, 29, 4, 4); g.fillStyle = '#6a4030'; g.fillRect(27, 37, 10, 2);
+  } else if (id === 'coin') { /* drawn by itemIcon */ }
+  return (iconCache[key] = c.toDataURL());
+}
+const RUNE_GLYPH = {
+  rune_fire: 'M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.6 2.4-5.4.4 1.6 1.3 2.5 2.1 2.9C11.3 8.4 11 6 12 3z',
+  rune_frost: 'M11 2h2v5l3-3 1.4 1.4L13 9.8V11h1.2l4.4-4.4L20 8l-3 3h5v2h-5l3 3-1.4 1.4-4.4-4.4H13v1.2l4.4 4.4L16 20l-3-3v5h-2v-5l-3 3-1.4-1.4L11 14.2V13H9.8l-4.4 4.4L4 16l3-3H2v-2h5L4 8l1.4-1.4L9.8 11H11V9.8L6.6 5.4 8 4l3 3z',
+  rune_storm: 'M13 2L5 13h6l-2 9 9-12h-6l3-8z',
+  rune_heal: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',
+  rune_swift: 'M4 5l7 7-7 7V5zm8 0l7 7-7 7V5z',
+  rune_treasure: 'M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z',
+  rune_light: 'M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM11 1h2v4h-2zm0 18h2v4h-2zM1 11h4v2H1zm18 0h4v2h-4zM4.2 5.6l1.4-1.4 2.8 2.8L7 8.4zm11.4 11.4l1.4-1.4 2.8 2.8-1.4 1.4zM4.2 18.4l2.8-2.8 1.4 1.4-2.8 2.8zM15.6 7l2.8-2.8 1.4 1.4L17 8.4z',
+  rune_shield: 'M12 2l8 3v6c0 5-3.4 9.3-8 11-4.6-1.7-8-6-8-11V5z',
+  rune_calm: 'M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z',
+};
+const RUNE_HEX = { rune_fire: '#ff6a2a', rune_frost: '#7fe6ff', rune_storm: '#ffe04a', rune_heal: '#6aff8a', rune_swift: '#4ff0d8', rune_treasure: '#ffc83a', rune_light: '#fff6d0', rune_shield: '#a89aff', rune_calm: '#ff8ad8' };
+function bottle(g, c1, c2, sym, big) {
+  const s = big ? 1.12 : 1; g.save(); g.translate(32, 34); g.scale(s, s); g.translate(-32, -34);
+  g.fillStyle = '#d8eaff'; g.fillRect(26, 6, 12, 12); g.fillStyle = big ? '#ffd24a' : '#8a6038'; g.fillRect(25, 3, 14, 6);
+  g.fillStyle = 'rgba(220,240,255,0.9)'; g.beginPath(); g.moveTo(26, 18); g.lineTo(38, 18); g.lineTo(52, 44); g.quadraticCurveTo(54, 60, 32, 60); g.quadraticCurveTo(10, 60, 12, 44); g.closePath(); g.fill();
+  const gr = g.createLinearGradient(0, 28, 0, 58); gr.addColorStop(0, c1); gr.addColorStop(1, c2); g.fillStyle = gr; g.beginPath(); g.moveTo(22, 30); g.lineTo(42, 30); g.lineTo(49, 45); g.quadraticCurveTo(50, 56, 32, 56); g.quadraticCurveTo(14, 56, 15, 45); g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.7)'; g.beginPath(); g.ellipse(21, 44, 3, 7, 0.3, 0, Math.PI * 2); g.fill();
+  if (sym) sym(); g.restore();
+}
+function heart(g, x, y, r, col) { g.fillStyle = col; g.beginPath(); g.moveTo(x, y + r * 0.9); g.bezierCurveTo(x - r * 1.5, y - r * 0.1, x - r * 0.7, y - r * 1.2, x, y - r * 0.4); g.bezierCurveTo(x + r * 0.7, y - r * 1.2, x + r * 1.5, y - r * 0.1, x, y + r * 0.9); g.fill(); }
+function drawNewIcon(g, key) {
+  const P = (d, x, y, sc, fill) => { g.save(); g.translate(x, y); g.scale(sc, sc); g.fillStyle = fill; g.fill(new Path2D(d)); g.restore(); };
+  if (key === 'coin') { const gr = g.createRadialGradient(26, 24, 3, 32, 32, 26); gr.addColorStop(0, '#fff6c8'); gr.addColorStop(0.5, '#ffc83a'); gr.addColorStop(1, '#b07a12'); g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 26, 0, 6.3); g.fill(); g.strokeStyle = '#8a5a0a'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 20, 0, 6.3); g.stroke(); P(RUNE_GLYPH.rune_treasure, 20, 20, 1.0, '#a86a0a'); return; }
+  if (RUNE_GLYPH[key]) {
+    const col = RUNE_HEX[key];
+    g.fillStyle = '#3a3448'; g.beginPath(); g.moveTo(16, 6); g.lineTo(48, 6); g.quadraticCurveTo(58, 6, 58, 18); g.lineTo(56, 50); g.quadraticCurveTo(55, 60, 44, 60); g.lineTo(20, 60); g.quadraticCurveTo(9, 60, 8, 50); g.lineTo(6, 18); g.quadraticCurveTo(6, 6, 16, 6); g.fill();
+    g.fillStyle = '#5a5270'; g.beginPath(); g.moveTo(16, 9); g.lineTo(48, 9); g.quadraticCurveTo(55, 9, 55, 18); g.lineTo(53, 48); g.quadraticCurveTo(52, 56, 44, 56); g.lineTo(20, 56); g.quadraticCurveTo(12, 56, 11, 48); g.lineTo(9, 18); g.quadraticCurveTo(9, 9, 16, 9); g.fill();
+    g.shadowColor = col; g.shadowBlur = 12; P(RUNE_GLYPH[key], 14, 14, 1.5, col); P(RUNE_GLYPH[key], 14, 14, 1.5, col); g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(12, 11, 20, 3);
+    return;
+  }
+  if (key === 'health_potion' || key === 'big_health_potion') return bottle(g, '#ff8a9a', '#d8102a', () => { heart(g, 32, 44, 7, '#fff'); if (key === 'big_health_potion') { g.fillStyle = '#ffe680'; for (const [x, y] of [[44, 24], [18, 30]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 2 : 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } } }, key === 'big_health_potion');
+  if (key === 'cat_potion') return bottle(g, '#f0b8ff', '#8a3ad8', () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(24, 50); g.lineTo(24, 38); g.lineTo(28, 42); g.lineTo(36, 42); g.lineTo(40, 38); g.lineTo(40, 50); g.quadraticCurveTo(32, 56, 24, 50); g.fill(); g.fillStyle = '#8a3ad8'; g.fillRect(27, 45, 3, 2); g.fillRect(34, 45, 3, 2); });
+  if (key.startsWith('sword_')) {
+    const [a, b] = { sword_wood: ['#d8a868', '#9a6a38'], sword_stone: ['#c8c8cc', '#7a7a80'], sword_iron: ['#ffffff', '#b8c4d0'], sword_ruby: ['#ffb0c0', '#e8203a'], sword_lava: ['#ffe080', '#ff5a14'] }[key];
+    g.save(); g.translate(32, 32); g.rotate(-Math.PI / 4);
+    if (key === 'sword_lava') { g.shadowColor = '#ff7a2a'; g.shadowBlur = 10; }
+    const gr = g.createLinearGradient(-5, 0, 5, 0); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.beginPath(); g.moveTo(-5, 8); g.lineTo(-5, -20); g.lineTo(0, -28); g.lineTo(5, -20); g.lineTo(5, 8); g.closePath(); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(-1, -22, 2, 28);
+    g.fillStyle = key === 'sword_ruby' || key === 'sword_lava' ? '#ffd24a' : '#6a4a2a'; g.fillRect(-12, 8, 24, 5);
+    g.fillStyle = '#7a4a26'; g.fillRect(-3, 13, 6, 13); g.fillStyle = key === 'sword_ruby' ? '#e8203a' : key === 'sword_lava' ? '#ff7a2a' : '#ffd24a'; g.beginPath(); g.arc(0, 28, 4, 0, 6.3); g.fill();
+    g.restore(); return;
+  }
+  if (key === 'blaster' || key === 'freeze_ray') {
+    const fr = key === 'freeze_ray'; const body = fr ? '#dff4ff' : '#f2f2f6', acc = fr ? '#3ab8ff' : '#18c8b0';
+    g.fillStyle = '#3a3a44'; g.beginPath(); g.moveTo(20, 34); g.lineTo(30, 34); g.lineTo(26, 54); g.lineTo(16, 54); g.closePath(); g.fill();
+    g.fillStyle = body; g.beginPath(); g.moveTo(8, 22); g.lineTo(46, 20); g.quadraticCurveTo(52, 22, 50, 32); g.lineTo(10, 36); g.quadraticCurveTo(6, 30, 8, 22); g.fill();
+    g.fillStyle = acc; g.fillRect(12, 26, 30, 4); g.fillStyle = '#3a3a44'; g.fillRect(48, 23, 10, 7);
+    if (fr) { g.fillStyle = '#9ae8ff'; g.beginPath(); g.ellipse(58, 26, 4, 9, 0, 0, 6.3); g.fill(); } else { g.fillStyle = '#7ffff0'; g.shadowColor = '#4ff0d8'; g.shadowBlur = 8; g.beginPath(); g.arc(59, 26, 3.5, 0, 6.3); g.fill(); g.shadowBlur = 0; }
+    g.fillStyle = acc; g.beginPath(); g.arc(18, 22, 4, Math.PI, 0); g.fill(); return;
+  }
+  if (key === 'flamethrower') {
+    g.fillStyle = '#c8302a'; g.beginPath(); g.ellipse(16, 38, 9, 14, 0, 0, 6.3); g.fill(); g.fillStyle = '#ff6a4a'; g.fillRect(12, 28, 3, 18);
+    g.fillStyle = '#5a5a64'; g.fillRect(22, 30, 30, 8); g.fillStyle = '#3a3a44'; g.fillRect(50, 28, 6, 12); g.fillRect(30, 38, 6, 12);
+    g.shadowColor = '#ffa030'; g.shadowBlur = 10; g.fillStyle = '#ffb030'; g.beginPath(); g.moveTo(56, 26); g.quadraticCurveTo(66, 34, 56, 42); g.quadraticCurveTo(62, 34, 56, 26); g.fill(); g.shadowBlur = 0; return;
+  }
+  if (key === 'rocket_launcher') {
+    g.save(); g.translate(32, 32); g.rotate(-0.35); g.fillStyle = '#4a7a3a'; g.fillRect(-28, -7, 54, 14); g.fillStyle = '#3a5a2a'; g.fillRect(-28, -7, 54, 4); g.fillStyle = '#2a2a30'; g.fillRect(24, -9, 6, 18); g.fillRect(-30, -9, 5, 18);
+    g.fillStyle = '#3a3a44'; g.fillRect(-6, 7, 6, 12); g.fillRect(8, 7, 5, 9); g.fillStyle = '#e8302a'; g.beginPath(); g.moveTo(30, -5); g.lineTo(36, 0); g.lineTo(30, 5); g.fill(); g.restore(); return;
+  }
+  if (key === 'energy_cell') { g.fillStyle = '#3a3a44'; g.fillRect(26, 6, 12, 6); g.fillStyle = '#d8e0ee'; g.fillRect(18, 10, 28, 48); const gr = g.createLinearGradient(0, 14, 0, 54); gr.addColorStop(0, '#7ffff0'); gr.addColorStop(1, '#10a090'); g.fillStyle = gr; g.fillRect(22, 14, 20, 40); P('M13 2L5 13h6l-2 9 9-12h-6l3-8z', 20, 22, 1.0, '#ffffff'); return; }
+  if (key === 'fuel') { g.fillStyle = '#d8302a'; g.beginPath(); g.moveTo(14, 18); g.lineTo(44, 18); g.lineTo(50, 26); g.lineTo(50, 58); g.lineTo(14, 58); g.closePath(); g.fill(); g.fillStyle = '#a82020'; g.fillRect(14, 18, 36, 5); g.fillStyle = '#3a3a44'; g.fillRect(40, 8, 8, 12); g.fillRect(18, 10, 16, 6); P(RUNE_GLYPH.rune_fire, 20, 26, 1.0, '#ffd24a'); return; }
+  if (key === 'rocket' || key === 'firework') {
+    const fw = key === 'firework'; g.save(); g.translate(32, 32); g.rotate(Math.PI / 4);
+    g.fillStyle = fw ? '#3a6ad8' : '#e8e8ec'; g.fillRect(-6, -14, 12, 30); g.fillStyle = fw ? '#ffd24a' : '#e8302a'; g.beginPath(); g.moveTo(-6, -14); g.lineTo(0, -26); g.lineTo(6, -14); g.fill();
+    g.fillStyle = fw ? '#ff5aa8' : '#3a5ad8'; g.beginPath(); g.moveTo(-6, 6); g.lineTo(-12, 18); g.lineTo(-6, 16); g.fill(); g.beginPath(); g.moveTo(6, 6); g.lineTo(12, 18); g.lineTo(6, 16); g.fill();
+    if (fw) { g.fillStyle = '#ffffff'; g.fillRect(-6, -4, 12, 3); g.fillRect(-6, 4, 12, 3); g.strokeStyle = '#8a6038'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 16); g.lineTo(0, 28); g.stroke(); } else { g.fillStyle = '#ffa030'; g.beginPath(); g.moveTo(-4, 16); g.lineTo(0, 26); g.lineTo(4, 16); g.fill(); }
+    g.restore(); return;
+  }
+  if (key === 'kart') { g.fillStyle = '#e8403a'; g.beginPath(); g.moveTo(6, 40); g.lineTo(14, 30); g.lineTo(40, 30); g.lineTo(46, 22); g.lineTo(56, 22); g.lineTo(60, 40); g.closePath(); g.fill(); g.fillStyle = '#2a2a34'; g.fillRect(24, 22, 12, 9); g.fillStyle = '#ffd24a'; g.fillRect(6, 34, 6, 4); g.fillStyle = '#3a3a42'; for (const x of [12, 46]) g.fillRect(x, 40, 12, 6); g.fillStyle = '#6affe8'; g.shadowColor = '#6affe8'; g.shadowBlur = 8; for (const x of [12, 46]) g.fillRect(x, 46, 12, 3); g.shadowBlur = 0; g.fillStyle = '#fff'; g.fillRect(16, 33, 22, 2); return; }
+  if (key === 'heli') { g.fillStyle = '#2a2a30'; g.fillRect(4, 10, 56, 3); g.fillRect(30, 12, 4, 6); g.fillStyle = '#ffc83a'; g.beginPath(); g.ellipse(26, 32, 18, 13, 0, 0, 6.3); g.fill(); g.fillRect(36, 28, 22, 5); g.fillRect(54, 20, 5, 13); g.fillStyle = '#9ad8ff'; g.beginPath(); g.ellipse(18, 30, 9, 8, 0, Math.PI, Math.PI * 2.2); g.fill(); g.fillStyle = '#3a3a42'; g.fillRect(12, 50, 30, 3); g.fillRect(16, 44, 3, 7); g.fillRect(34, 44, 3, 7); return; }
+  if (key === 'plane') { g.fillStyle = '#f4f4f6'; g.beginPath(); g.ellipse(32, 34, 26, 6, 0, 0, 6.3); g.fill(); g.fillStyle = '#2a6ad8'; g.fillRect(10, 33, 44, 2); g.fillStyle = '#e8e8ee'; g.beginPath(); g.moveTo(26, 34); g.lineTo(36, 34); g.lineTo(28, 54); g.lineTo(20, 54); g.closePath(); g.fill(); g.beginPath(); g.moveTo(26, 32); g.lineTo(34, 32); g.lineTo(30, 16); g.lineTo(24, 16); g.closePath(); g.fill(); g.fillStyle = '#e8302a'; g.beginPath(); g.moveTo(8, 32); g.lineTo(4, 20); g.lineTo(12, 30); g.fill(); g.fillRect(56, 30, 4, 8); g.fillStyle = '#9ad8ff'; g.fillRect(40, 29, 8, 3); return; }
+  if (key === 'gloom_shard' || key === 'frost_core' || key === 'ember_core') {
+    if (key === 'gloom_shard') { g.fillStyle = '#4e3a80'; g.beginPath(); g.moveTo(32, 4); g.lineTo(46, 30); g.lineTo(34, 60); g.lineTo(20, 32); g.closePath(); g.fill(); g.fillStyle = '#b08aff'; g.beginPath(); g.moveTo(32, 4); g.lineTo(38, 30); g.lineTo(34, 60); g.lineTo(28, 30); g.closePath(); g.fill(); return; }
+    const [a, b] = key === 'ember_core' ? ['#fff2a0', '#ff5a14'] : ['#ffffff', '#3ab8ff']; const gr = g.createRadialGradient(28, 26, 2, 32, 32, 22); gr.addColorStop(0, a); gr.addColorStop(1, b);
+    g.shadowColor = b; g.shadowBlur = 12; g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 18, 0, 6.3); g.fill(); g.shadowBlur = 0; if (key === 'frost_core') P(RUNE_GLYPH.rune_frost, 20, 20, 1.0, 'rgba(255,255,255,0.85)'); else P(RUNE_GLYPH.rune_fire, 20, 20, 1.0, 'rgba(255,240,180,0.85)'); return;
+  }
 }

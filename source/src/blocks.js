@@ -16,6 +16,7 @@ export const B = {
   LAMP_CYAN: 89, LAMP_PINK: 90, LAMP_GREEN: 91, LAMP_GOLD: 92, BOOKSHELF: 93, BOUNCE_PAD: 94, POTION_FLASK: 95, ORB_SHRINE: 96,
   CLOTH_WHITE: 97, CLOTH_RED: 98, CLOTH_ORANGE: 99, CLOTH_YELLOW: 100, CLOTH_GREEN: 101, CLOTH_CYAN: 102, CLOTH_BLUE: 103, CLOTH_PURPLE: 104, CLOTH_PINK: 105, CLOTH_BLACK: 106,
   LAVA: 107, OBSIDIAN: 108, ASH: 109, MAGMA_ROCK: 110, MAGMA_BRICK: 111, FIRE_FLOWER: 112, CHARRED_LOG: 113, EMBER_LEAVES: 114,
+  TNT: 115,
 };
 
 const defs = [];
@@ -127,6 +128,8 @@ def(B.MAGMA_BRICK, { name: 'Magma Bricks', tex: { all: 'magma_brick' }, emissive
 def(B.FIRE_FLOWER, plant('Fire Lily', 'fire_flower', { drop: 'self', emissive: 0.85, sway: 0.5 }));
 def(B.CHARRED_LOG, { name: 'Charred Log', tex: { top: 'charred_log_top', side: 'charred_log', bottom: 'charred_log_top' }, hardness: 0.9, sound: 'wood' });
 def(B.EMBER_LEAVES, { name: 'Ember Leaves', opaque: false, cutout: true, tex: { all: 'ember_leaves' }, emissive: 0.5, hardness: 0.2, sound: 'leaves', sway: 0.3, drop: 'leafdrop' });
+// ---- boom! a bundle of dynamite sticks: light the fuse with E (or hit it with fire, lasers or another blast)
+def(B.TNT, { name: 'TNT', tex: { top: 'tnt_top', side: 'tnt_side', bottom: 'tnt_bottom' }, hardness: 0.25, sound: 'wood' });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -182,6 +185,45 @@ export const ITEMS = {
   evo_crystal: { name: 'Evolution Crystal', desc: 'Lets a Voxling evolve right now, if it is able to evolve.' },
   hero_medal: { name: 'Hero Medal', desc: 'Proof that you beat Lord Magmaw and his Ember Knights. Hero of the Lava Kingdom!' },
   crown: { name: 'Champion Crown', desc: 'Proof that you beat Tata, Jesse and Elea. The island\'s Champion!' },
+  // ---- magic runes for Hera's collar (Pets tab in the Bag)
+  rune_fire: { name: 'Fire Rune', desc: 'In Hera\'s collar: her bites set monsters on fire, and she can burn foes in battle.', rune: true },
+  rune_frost: { name: 'Frost Rune', desc: 'In Hera\'s collar: her bites freeze monsters for a moment, and can chill foes in battle.', rune: true },
+  rune_storm: { name: 'Storm Rune', desc: 'In Hera\'s collar: her bites zap with lightning that jumps to a second monster.', rune: true },
+  rune_heal: { name: 'Heal Rune', desc: 'In Hera\'s collar: Hera slowly heals you, herself and your Voxlings.', rune: true },
+  rune_swift: { name: 'Swift Rune', desc: 'In Hera\'s collar: Hera zooms around, and you run faster while she is close.', rune: true },
+  rune_treasure: { name: 'Treasure Rune', desc: 'In Hera\'s collar: Hera digs twice as often and finds better treasure.', rune: true },
+  rune_light: { name: 'Light Rune', desc: 'In Hera\'s collar: Hera glows like a lantern after dark.', rune: true },
+  rune_shield: { name: 'Shield Rune', desc: 'In Hera\'s collar: a magic shield blocks half of the hits that would hurt you.', rune: true },
+  rune_calm: { name: 'Calm Rune', desc: 'In Hera\'s collar: wild Voxlings near Hera stay calm, so they are easier to sneak up on and catch.', rune: true },
+  // ---- health for Jesse (and the pets)
+  health_potion: { name: 'Health Potion', desc: 'Restores 4 hearts for you and half of your pets\' health.' },
+  big_health_potion: { name: 'Mega Health Potion', desc: 'Restores all of your hearts and your pets\' health.' },
+  cat_potion: { name: 'Cat Summon Potion', desc: 'Calls Maisie and Dora, the island cats! Drink it in a battle and they help you fight strong Voxlings. Outside a battle they stay with you for a few minutes.' },
+  // ---- weapons (they never hurt Voxlings: a hit only makes a wild one dizzy, which makes it easier to catch)
+  sword_wood: { name: 'Wooden Sword', desc: 'Click to swing. Bonks night monsters.', weapon: true },
+  sword_stone: { name: 'Stone Sword', desc: 'A sturdier sword. Click to swing.', weapon: true },
+  sword_iron: { name: 'Iron Sword', desc: 'A strong, shiny sword. Click to swing.', weapon: true },
+  sword_ruby: { name: 'Ruby Sword', desc: 'The strongest sword of all. Click to swing.', weapon: true },
+  sword_lava: { name: 'Lava Blade', desc: 'A glowing hot blade that sets monsters on fire.', weapon: true },
+  blaster: { name: 'Laser Blaster', desc: 'Click (or hold) to fire laser bolts. Uses Energy Cells.', weapon: true },
+  freeze_ray: { name: 'Freeze Ray', desc: 'Freezes monsters solid and turns water into ice you can walk on. Uses Energy Cells.', weapon: true },
+  flamethrower: { name: 'Flame Thrower', desc: 'Hold to blast fire. Burns monsters, leaves and grass, and lights TNT. Uses Fire Fuel.', weapon: true },
+  rocket_launcher: { name: 'Rocket Launcher', desc: 'Fires rockets that explode. Uses Rockets.', weapon: true },
+  energy_cell: { name: 'Energy Cell', desc: 'Ammo for the Laser Blaster and the Freeze Ray.' },
+  fuel: { name: 'Fire Fuel', desc: 'Ammo for the Flame Thrower.' },
+  rocket: { name: 'Rocket', desc: 'Ammo for the Rocket Launcher.' },
+  firework: { name: 'Firework', desc: 'Right-click to launch a firework into the sky!' },
+  // ---- vehicles: place one with right-click, press E to ride it and G to pack it up again
+  kart: { name: 'Hover Kart', desc: 'A speedy kart that hovers over land, water and even lava. Place it, then press E to ride.', vehicle: true },
+  heli: { name: 'Helicopter', desc: 'Fly anywhere! Space to go up, C to go down. Place it, then press E to ride.', vehicle: true },
+  plane: { name: 'Sky Plane', desc: 'Super fast! W to speed up, steer by looking around. Place it, then press E to ride.', vehicle: true },
+  // ---- what night monsters leave behind
+  gloom_shard: { name: 'Gloom Shard', desc: 'Dropped by night monsters. Crafts into Energy Cells.' },
+  ember_core: { name: 'Ember Core', desc: 'A warm core dropped by Cinder Imps. Crafts into Fire Fuel and the Lava Blade.' },
+  frost_core: { name: 'Frost Core', desc: 'An icy core dropped by Snow Grumps. Crafts into the Freeze Ray.' },
 };
+export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];
+export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };
+export const VEHICLES = ['kart', 'heli', 'plane'];
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);
-export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack'];
+export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack', 'health_potion', 'big_health_potion', 'cat_potion'];

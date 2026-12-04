@@ -180,6 +180,7 @@ export class Sky {
     this.cloudMat.emissive.setRGB(0.25 + 0.2 * day, 0.27 + 0.2 * day, 0.32 + 0.18 * day).lerp(new THREE.Color(0.012, 0.016, 0.035), night).lerp(new THREE.Color(0.55, 0.32, 0.25), tw * 0.5);
     if (this.lava) this.cloudMat.emissive.lerp(LAVA.cloud, 0.6 * day).lerp(new THREE.Color(0.12, 0.03, 0.02), 0.6 * night);
     this.dome.position.copy(camera.position);
+    this.night = night;
     return { day, night, tw };
   }
 }

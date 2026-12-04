@@ -10,7 +10,11 @@ const SRC = new Map([
   [B.FIRE_FLOWER, { c: 0xff8a30, i: 1.2, d: 5, f: 0.5, spread: 2 }], [B.GLOWSHROOM, { c: 0x6affe8, i: 1.0, d: 5, f: 0.1, spread: 2 }],
 ]);
 export class LocalLights {
-  constructor(scene) { this.scene = scene; this.pool = []; this.n = 0; this.t = 0; this.scanT = 0; this.found = []; }
+  constructor(scene) { this.scene = scene; this.pool = []; this.n = 0; this.t = 0; this.scanT = 0; this.found = []; this.extras = new Map(); this.flashes = []; }
+  // moving lights (Hera's Light Rune, muzzle flashes, explosions) borrow the last few lights of the pool
+  setExtra(id, x, y, z, c, i, d) { let e = this.extras.get(id); if (!e) { e = {}; this.extras.set(id, e); } e.x = x; e.y = y; e.z = z; e.c = c; e.i = i; e.d = d; }
+  clearExtra(id) { this.extras.delete(id); }
+  flash(x, y, z, c, i, d, dur) { if (this.flashes.length > 3) this.flashes.shift(); this.flashes.push({ x, y, z, c, i, d, t: dur, dur }); }
   setCount(n) {
     if (n === this.n) return; this.n = n;
     for (const L of this.pool) this.scene.remove(L); this.pool = [];
@@ -35,7 +39,15 @@ export class LocalLights {
     if (!this.n) return; this.t += dt; this.scanT -= dt;
     if (this.scanT <= 0) { this.scanT = 0.45; this.scan(world, P); this.pool.forEach((L, i) => { const o = this.found[i]; if (o) { L.position.set(o.x, o.y, o.z); L.color.setHex(o.s.c); L.distance = o.s.d; L.userData.base = o.s.i; L.userData.f = o.s.f; L.userData.want = 1; } else L.userData.want = 0; }); }
     const amb = 0.35 + 0.65 * night; // they still show by day, just much softer
-    for (const L of this.pool) {
+    for (let k = this.flashes.length - 1; k >= 0; k--) { const f = this.flashes[k]; f.t -= dt; if (f.t <= 0) this.flashes.splice(k, 1); }
+    const dyn = [...this.extras.values(), ...this.flashes.map((f) => ({ x: f.x, y: f.y, z: f.z, c: f.c, i: f.i * (f.t / f.dur) / Math.max(0.35, amb), d: f.d }))].slice(0, Math.max(0, this.n - 1));
+    const first = this.n - dyn.length;
+    for (let k = 0; k < this.pool.length; k++) {
+      const L = this.pool[k]; if (k < first) continue; const e = dyn[k - first];
+      L.position.set(e.x, e.y, e.z); L.color.setHex(e.c); L.distance = e.d; L.intensity = e.i * amb; L.visible = L.intensity > 0.01; L.userData.cur = 0; L.userData.want = 1;
+    }
+    for (let k = 0; k < first; k++) {
+      const L = this.pool[k];
       const u = L.userData; u.cur += (u.want - u.cur) * Math.min(1, dt * 4);
       const fl = u.f ? 1 - u.f * 0.25 * (0.5 + 0.5 * Math.sin(this.t * 9.1 + u.ph) * Math.sin(this.t * 5.3 + u.ph * 2.1)) : 1;
       L.intensity = u.base * u.cur * amb * fl; L.visible = L.intensity > 0.01;

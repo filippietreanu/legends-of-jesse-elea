@@ -17,6 +17,7 @@ export const BATTLE_ITEMS = {
   berry: ['Glowberry', 'Heals 50%'], tonic: ['Glow Tonic', 'Fully heals'], team_tonic: ['Team Tonic', 'Heals the whole team'],
   cure: ['Cure Drop', 'Cures burns, chills and lowered stats'], power_potion: ['Power Potion', 'Attack ▲▲'], guard_potion: ['Guard Potion', 'Defense ▲▲'],
   swift_potion: ['Swift Potion', 'Speed ▲▲'], revive: ['Revive Seed', 'Revives with half HP'], golden_revive: ['Golden Revive', 'Revives with full HP'],
+  cat_potion: ['Cat Summon Potion', 'Maisie & Dora help you fight!'],
 };
 const TYPE_FX = { ember: 'ember', tide: 'water', bloom: 'leaf', volt: 'spark', stone: 'rock', frost: 'ice', gale: 'wind', shade: 'shade', lumen: 'light', neutral: 'sparkle' };
 const TYPE_COL = { ember: [3, 1.1, 0.25], tide: [0.4, 1.4, 3], bloom: [0.6, 2.4, 0.5], volt: [3, 2.6, 0.6], stone: [1.2, 1, 0.8], frost: [1.4, 2.6, 3.2], gale: [1.4, 2.8, 2.4], shade: [1.6, 0.6, 3], lumen: [3, 2, 3], neutral: [2, 2, 2] };
@@ -83,6 +84,7 @@ export class Battle {
     const lead = g.team.find((m) => m.hp > 0); if (!lead) { g.ui.toast('Your team needs rest first', 'fail'); return; }
     this.active = true; this.busy = true; this.turnN = 0; this.ended = false;
     g.state = 'battle'; g.suppressPause = true; exitLock();
+    if (g.monsters) g.monsters.clearNear(g.player.pos, 30); if (g.combat) g.combat.stopFlame();
     wild.busy = true; wild.state = 'hold'; wild.noticed = true; wild.speed = 0; wild.alertT = 1.4;
     const fp = wild.pos.clone(); const P = g.player.pos;
     let dir = new THREE.Vector3(P.x - fp.x, 0, P.z - fp.z); if (dir.lengthSq() < 0.01) dir.set(0, 0, 1); dir.normalize();
@@ -111,9 +113,57 @@ export class Battle {
     g.audio.setMode(opts.music || 'battle'); g.audio.sfx('battle'); g.audio.cry(wild.sp, 1);
     this.pickCam(); this.camPos.copy(this.camWant()); this.focus.copy(this.mid()); document.body.classList.add('in-battle');
     this.renderCards();
+    this.catsHelping = !!(g.pets && g.pets.catsWith); this.petStop = false; this.linePets();
     if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : this.ranger.kind === 'magmaw' ? 'LORD MAGMAW rises from his throne!' : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
     else await this.log(wild.sp.temperament === 'bold' ? `The legendary ${wild.sp.name} challenges you!` : `A wild ${wild.sp.name} (Lv ${wild.level}) wants to battle!`, 1100);
     this.busy = false; this.showMenu();
+  }
+  // ------------------------------------------------------------------ pets
+  spotFor(i) { const g = this.g; const s = g.pets.battleSpots(this.allyPos, this.dir)[i]; const f = g.world.floorBelow(s.x, this.allyPos.y + 3, s.z, 8); s.y = f > 0 ? f : this.allyPos.y; return s; }
+  linePets() {
+    const g = this.g; if (!g.pets) return; const fp = this.fp;
+    const put = (p, i) => { const s = this.spotFor(i); p.pos.copy(s); p.vy = 0; p.yaw = Math.atan2(fp.x - s.x, fp.z - s.z); p.root.rotation.y = p.yaw; p.sitT = 0; p.speed = 0; };
+    const h = g.pets.hera; if (h.root.visible || h.with) put(h, 2);
+    if (this.catsHelping) g.pets.cats.forEach((c, i) => put(c, i));
+  }
+  async runTo(p, to, dur) {
+    const from = p.pos.clone(); p.lunge = true; p.yaw = Math.atan2(to.x - from.x, to.z - from.z); p.root.rotation.y = p.yaw;
+    await anim(dur, (k) => { p.pos.lerpVectors(from, to, k); p.pos.y += Math.abs(Math.sin(k * Math.PI * 4)) * 0.25; p.t += 0.05; p.animate(0.016, 1); });
+    p.lunge = false; p.yaw = Math.atan2(this.fp.x - to.x, this.fp.z - to.z); p.root.rotation.y = p.yaw;
+  }
+  async callCats() {
+    const g = this.g; g.pets.summonCats(150); this.catsHelping = true; g.ui.petsKey = '';
+    await this.log('You drank a Cat Summon Potion…', 700);
+    const side = new THREE.Vector3(this.dir.z, 0, -this.dir.x);
+    await Promise.all(g.pets.cats.map((c, i) => { const to = this.spotFor(i); const st = to.clone().addScaledVector(side, i ? -9 : 9).addScaledVector(this.dir, 3); const f = g.world.floorBelow(st.x, to.y + 4, st.z, 10); st.y = f > 0 ? f : to.y; c.pos.copy(st); c.root.visible = true; return this.runTo(c, to, 0.9); }));
+    g.audio.sfx('meow', 1.1); g.vfx.burst('hearts', this.allyPos.clone().setY(this.allyPos.y + 1), 10);
+    await this.log('Maisie and Dora come running to help!', 1100);
+  }
+  async petAssist() {
+    const g = this.g, f = this.foe; if (!g.pets || this.ended || f.hp <= 0 || this.ally.hp <= 0 || this.petStop) return false;
+    const h = g.pets.hera; const dog = h.mode === 'attack' && h.canFight() && h.root.visible ? h : null; const cats = this.catsHelping ? g.pets.cats.filter((c) => c.canFight()) : [];
+    if (!dog && !cats.length) return false;
+    const strong = f.level > this.ally.level + 1 || f.sp.legendary || !!f.sp.evoFrom || (this.ranger && ['leader', 'tata', 'magmaw', 'knight', 'goblin'].includes(this.ranger.kind));
+    // in wild battles the pets never knock a Voxling out: they stop so you can catch it
+    const floor = this.ranger ? 0 : Math.ceil(f.maxHp * 0.2);
+    const hitFoe = (frac, col) => { const dmg = Math.max(1, Math.min(Math.round(f.maxHp * frac), f.hp - floor)); if (dmg <= 0) return 0; f.hp = Math.max(0, f.hp - dmg); this.sync(f); this.flashHit(f.ent, col); this.dmgNum(f.ent, dmg, '#ffb0d8'); g.audio.sfx('hit'); return dmg; };
+    if (dog && f.hp > floor) {
+      await dog.battleLunge(f.ent); const d = hitFoe(dog.has('rune_storm') ? 0.08 : 0.06, [2.4, 1.8, 2.2]);
+      if (d) {
+        await this.log(`Hera jumps in and nips ${f.name}!`, 700);
+        if (dog.has('rune_fire') && this.canStatus(f, 'burn') && Math.random() < 0.3) { g.vfx.burst('ember', f.ent.center(new THREE.Vector3()), 14); await this.inflict(f, 'burn'); }
+        else if (dog.has('rune_frost') && this.canStatus(f, 'chill') && Math.random() < 0.3) { g.vfx.burst('ice', f.ent.center(new THREE.Vector3()), 14); await this.inflict(f, 'chill'); }
+        else if (dog.has('rune_storm') && this.canStatus(f, 'stun') && Math.random() < 0.2) { g.vfx.burst('spark', f.ent.center(new THREE.Vector3()), 14); await this.inflict(f, 'stun'); }
+      }
+      if (dog.has('rune_heal') && this.ally.hp > 0 && this.ally.hp < this.ally.maxHp) { const hh = Math.max(1, Math.round(this.ally.maxHp / 12)); this.ally.hp = Math.min(this.ally.maxHp, this.ally.hp + hh); this.sync(this.ally); g.vfx.burst('heal', this.ally.ent.center(new THREE.Vector3()), 14); await this.log(`Hera's Heal Rune glows. ${this.ally.name} feels a bit better!`, 650); }
+    }
+    if (cats.length && f.hp > floor) {
+      await Promise.all(cats.map((c) => c.battleLunge(f.ent)));
+      const d = hitFoe((strong ? 0.11 : 0.07) * cats.length, [2.6, 1.8, 1.0]);
+      if (d) await this.log(cats.length > 1 ? `Maisie and Dora pounce on ${f.name} together!` : `${cats[0].name} pounces on ${f.name}!`, 800);
+    }
+    if (!this.ranger && f.hp <= floor && f.hp > 0 && !this.petStop) { this.petStop = true; await this.log(`${f.name} is worn down! The pets step back so you can throw an orb.`, 1000); }
+    return await this.checkFaints();
   }
   async sendOut(mon, existing, initial) {
     const g = this.g;
@@ -230,7 +280,7 @@ export class Battle {
     const g = this.g, a = this.ally, inv = g.inv; this.menuMode = 'items';
     const fainted = g.team.filter((m) => m.hp <= 0);
     const hurtTeam = g.team.some((m) => m.hp > 0 && m.hp < monStats(m).hp) || a.hp < a.maxHp;
-    const usable = { berry: a.hp < a.maxHp, tonic: a.hp < a.maxHp, team_tonic: hurtTeam, cure: !!a.status || Object.values(a.st).some((v) => v < 0), power_potion: a.st.atk < 4, guard_potion: a.st.def < 4, swift_potion: a.st.spd < 4, revive: fainted.length > 0, golden_revive: fainted.length > 0 };
+    const usable = { cat_potion: !this.catsHelping, berry: a.hp < a.maxHp, tonic: a.hp < a.maxHp, team_tonic: hurtTeam, cure: !!a.status || Object.values(a.st).some((v) => v < 0), power_potion: a.st.atk < 4, guard_potion: a.st.def < 4, swift_potion: a.st.spd < 4, revive: fainted.length > 0, golden_revive: fainted.length > 0 };
     let keys = Object.keys(BATTLE_ITEMS).filter((k) => inv.count(k) > 0); if (!keys.length) keys = ['berry', 'tonic', 'revive'];
     const opts = keys.map((k) => [k, BATTLE_ITEMS[k][0], (k === 'revive' || k === 'golden_revive') ? (fainted.length ? `Revives ${SPECIES_BY_ID[fainted[0].species].name}` : 'No one needs it') : BATTLE_ITEMS[k][1], usable[k]]);
     $('blog').textContent = 'Use which item?';
@@ -271,7 +321,8 @@ export class Battle {
       if (action.type === 'run' && this.ranger) { await this.log('You forfeit the battle.', 800); return this.end('fled'); }
       if (action.type === 'item') {
         const k = action.key; if (!g.inv.take(k)) { this.busy = false; return this.showMenu(); }
-        if (k === 'revive' || k === 'golden_revive') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * (k === 'golden_revive' ? 1 : 0.5)); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
+        if (k === 'cat_potion') { await this.callCats(); }
+        else if (k === 'revive' || k === 'golden_revive') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * (k === 'golden_revive' ? 1 : 0.5)); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
         else if (k === 'cure') { a.status = null; a.statusT = 0; for (const s in a.st) if (a.st[s] < 0) a.st[s] = 0; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 24); this.renderCards(); await this.log(`${a.name} feels fresh and ready!`, 900); }
         else if (k === 'power_potion' || k === 'guard_potion' || k === 'swift_potion') { const st = { power_potion: 'atk', guard_potion: 'def', swift_potion: 'spd' }[k]; await this.fxBuff(a); await this.statChange(a, { [st]: 2 }); }
         else if (k === 'team_tonic') { for (const m of g.team) if (m.hp > 0) m.hp = monStats(m).hp; a.hp = a.maxHp; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 40); this.renderCards(); await this.log('Your whole team recovered HP!', 900); }
@@ -314,6 +365,7 @@ export class Battle {
           if (heal) { const h = Math.max(1, Math.round(heal)); x.hp = Math.min(x.maxHp, x.hp + h); this.sync(x); g.vfx.burst('heal', x.ent.center(new THREE.Vector3()), 12); await this.abilityLog(x, x.ab === 'mud_bath' ? `${x.name} soothes itself with a mud bath!` : `${x.name}'s ${this.abName(x)} restored a little HP!`, 650); }
         }
       }
+      if (await this.petAssist()) return;
       this.renderCards();
       if (await this.checkFaints()) return;
     } catch (e) { console.error(e); }
@@ -491,6 +543,9 @@ export class Battle {
   // ------------------------------------------------------------------ end
   async end(result) {
     const g = this.g; if (this.ended) return; this.ended = true; this.busy = true;
+    if (result === 'won') { g.quests && g.quests.add('battle', 1); if (!this.ranger && g.addCoins) g.addCoins(4 + Math.round(this.foe.level / 2)); }
+    if (g.pets) for (const p of g.pets.list) { p.lunge = false; p.target = null; } this.catsHelping = false;
+    if (g.monsters) g.monsters.clearNear(g.player.pos, 24);
     for (const t of [...this.temp]) this.rmTemp(t);
     g.ui.show('battle-ui', false); this.hideMenu(); document.body.classList.remove('in-battle');
     const f = this.foe, a = this.ally;

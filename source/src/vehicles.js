@@ -1,0 +1,232 @@
+// Vehicles to craft and ride: a Hover Kart (floats over land, water and even lava), a Helicopter and a Sky Plane.
+// Place one with right-click, press E to hop in or out, and G to pack it back into your bag.
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { B, IS_SOLID, ITEMS, isLeaves } from './blocks.js';
+import { input, down, hit } from './input.js';
+import { angleDiff, clamp, damp, rand } from './util.js';
+import { W, D, H, SEA } from './world.js';
+
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+function kart(m) {
+  const b = m.part('body', { pivot: [0, 4, 0] });
+  b.box(-8, 3, -12, 7, 5, 11, 0xe8403a); b.box(-7, 6, -11, 6, 6, 10, 0xe8403a);
+  b.paint((x, y, z) => (y === 6 && (x === -1 || x === 0) ? 0xffffff : (y === 3 ? 0xa82a24 : null)));
+  b.box(-8, 3, 12, 7, 5, 13, 0x2a2a30); b.box(-6, 5, 12, 5, 5, 13, 0xffd24a, 0.6);
+  b.box(-5, 7, -8, 4, 8, -1, 0x2a2a34); b.box(-5, 9, -9, 4, 14, -8, 0x2a2a34); b.box(-4, 13, -9, 3, 13, -9, 0x4ff0d8, 0.5);
+  b.box(-1, 7, 4, 0, 9, 5, 0x3a3a40); b.box(-3, 10, 4, 2, 10, 5, 0x22222a); b.box(-3, 9, 4, -3, 11, 5, 0x22222a); b.box(2, 9, 4, 2, 11, 5, 0x22222a);
+  for (const [x, z] of [[-9, -10], [6, -10], [-9, 6], [6, 6]]) { b.box(x, 1, z, x + 2, 3, z + 4, 0x3a3a42); b.box(x, 0, z, x + 2, 0, z + 4, 0x6affe8, 0.95); }
+  b.box(-6, 4, -14, -3, 7, -13, 0x3a3a42); b.box(2, 4, -14, 5, 7, -13, 0x3a3a42); b.box(-5, 5, -15, -4, 6, -15, 0xff9a30, 1); b.box(3, 5, -15, 4, 6, -15, 0xff9a30, 1);
+  b.box(-8, 6, -12, -7, 9, -12, 0xe8403a); b.box(6, 6, -12, 7, 9, -12, 0xe8403a); b.box(-8, 10, -12, 7, 10, -11, 0xe8403a);
+}
+function heli(m) {
+  const b = m.part('body', { pivot: [0, 8, 0] });
+  b.ell(0, 9.5, 2, 6.5, 6.5, 9.5, 0xffc83a);
+  b.paint((x, y, z) => (z >= 4 && y >= 10 ? [0x9ad8ff, 0.12] : y <= 4 ? 0xe0a020 : null));
+  b.carve((x, y, z) => y >= 9 && y <= 14 && x >= -4 && x <= 3 && z >= -3 && z <= 4 && !(x === -4 || x === 3 || z === -3));
+  b.box(-4, 8, -3, 3, 8, 4, 0x3a3a44); b.box(-3, 9, -6, 2, 12, -4, 0x3a3a44);
+  b.box(-1, 9, -22, 0, 12, -7, 0xffc83a); b.box(-1, 13, -23, 0, 18, -20, 0xffc83a); b.box(-1, 10, -21, 0, 10, -19, 0xe03a3a);
+  b.box(-6, 0, -5, -5, 0, 9, 0x3a3a42); b.box(4, 0, -5, 5, 0, 9, 0x3a3a42); for (const z of [-2, 6]) { b.box(-5, 1, z, -5, 3, z, 0x3a3a42); b.box(4, 1, z, 4, 3, z, 0x3a3a42); }
+  b.box(-1, 16, -1, 0, 17, 0, 0x2a2a30); b.set(-7, 9, 8, 0xff3a3a, 0.9).set(6, 9, 8, 0x3aff6a, 0.9);
+  const r = m.part('rotor', { parent: 'body', pivot: [-0.5, 18, -0.5] }); r.box(-23, 18, -1, 22, 18, 0, 0x2a2a30); r.box(-1, 18, -23, 0, 18, 22, 0x2a2a30); r.box(-2, 18, -2, 1, 19, 1, 0x4a4a52);
+  const t = m.part('trotor', { parent: 'body', pivot: [1, 15.5, -21.5] }); t.box(1, 12, -22, 1, 19, -21, 0x2a2a30); t.box(1, 15, -25, 1, 16, -18, 0x2a2a30);
+}
+function plane(m) {
+  const b = m.part('body', { pivot: [0, 6, 0] });
+  b.box(-3, 3, -20, 2, 9, 16, 0xf4f4f6); b.paint((x, y, z) => (y === 6 ? 0x2a6ad8 : y === 3 ? 0xd8d8de : null));
+  b.box(-2, 4, 17, 1, 8, 18, 0xe8302a); b.box(-1, 5, 19, 0, 7, 19, 0x2a2a30);
+  b.box(-36, 6, -2, 35, 7, 6, 0xf4f4f6); b.paint((x, y, z) => (Math.abs(x + 0.5) > 31 && y >= 6 && y <= 7 && z >= -2 && z <= 6 ? 0xe8302a : null));
+  b.set(-36, 7, 2, 0xff3a3a, 0.9).set(35, 7, 2, 0x3aff6a, 0.9);
+  b.box(-12, 8, -20, 11, 8, -16, 0xf4f4f6); b.box(-1, 9, -21, 0, 16, -17, 0xe8302a);
+  b.carve((x, y, z) => y >= 8 && y <= 9 && x >= -2 && x <= 1 && z >= 1 && z <= 8);
+  b.box(-2, 7, 1, 1, 7, 8, 0x3a3a44); b.box(-3, 10, 7, 2, 12, 9, 0x9ad8ff, 0.12);
+  for (const [x, z] of [[-6, 8], [5, 8]]) { b.box(x, 0, z, x, 2, z + 1, 0x2a2a30); b.box(x, 3, z, x, 5, z, 0x8a8a90); }
+  b.box(-1, 1, -17, 0, 2, -16, 0x2a2a30);
+  const p = m.part('prop', { parent: 'body', pivot: [-0.5, 6.5, 20.5] }); p.box(-1, -1, 20, 0, 14, 20, 0x3a3a40); p.box(-8, 6, 20, 7, 7, 20, 0x3a3a40); p.box(-1, 6, 21, 0, 7, 21, 0xe8302a);
+}
+export const VDEF = {
+  kart: { build: kart, seat: [0, 0.62, -0.33], cam: 6.2, half: [0.6, 0.7], scale: 1 },
+  heli: { build: heli, seat: [0, 0.62, 0.02], cam: 9.5, half: [0.95, 1.55], scale: 1.7 },
+  plane: { build: plane, seat: [0, 0.6, 0.32], cam: 11.5, half: [0.6, 2.0], scale: 1.4 },
+};
+const HELP = { kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)' };
+const HELP_TOUCH = { kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT' };
+
+export class Vehicle {
+  constructor(g, type, x, y, z, h) {
+    this.g = g; this.type = type; this.def = VDEF[type]; this.mat = makeCreatureMaterial();
+    const inst = instantiate('veh_' + type, this.def.build, this.mat); this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh;
+    this.root.rotation.order = 'YXZ'; this.root.scale.setScalar(this.def.scale || 1); this.pos = this.root.position; this.pos.set(x, y, z); this.h = h; this.pitch = 0; this.roll = 0;
+    this.vel = new THREE.Vector3(); this.speed = 0; this.vy = 0; this.thr = 0; this.spin = 0; this.onGround = true; this.bob = rand(0, 6); this.rider = false;
+    g.scene.add(this.root); this.root.rotation.set(0, h, 0);
+  }
+  get name() { return ITEMS[this.type].name; }
+  seatWorld(out) { const s = this.def.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
+  solidAt(x, y, z) { return IS_SOLID[this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))] && !isLeaves(this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))); }
+  floorAt(x, y, z, down = 8) {
+    const w = this.g.world; const f = w.floorBelow(x, y, z, down);
+    if (w.get(Math.floor(x), SEA, Math.floor(z)) === B.WATER && f <= SEA + 1) return SEA + 0.9;
+    return f;
+  }
+  update(dt, c) {
+    const w = this.g.world; this.bob += dt;
+    if (this.type === 'kart') this.updKart(dt, c);
+    else if (this.type === 'heli') this.updHeli(dt, c);
+    else this.updPlane(dt, c);
+    this.pos.x = clamp(this.pos.x, 2, W - 2); this.pos.z = clamp(this.pos.z, 2, D - 2); if (this.pos.y > H + 50) { this.pos.y = H + 50; this.vy = Math.min(0, this.vy); }
+    if (this.pos.y < 1) this.pos.y = Math.max(1, w.groundAt(this.pos.x, this.pos.z) + 1);
+    this.root.rotation.set(-this.pitch, this.h, this.roll);
+    if (this.parts.rotor) { this.parts.rotor.rotation.y += this.spin * dt; this.parts.trotor.rotation.x += this.spin * 1.6 * dt; }
+    if (this.parts.prop) this.parts.prop.rotation.z += this.spin * dt;
+  }
+  updKart(dt, c) {
+    const fwd = c ? c.fwd : 0, turn = c ? c.turn : 0; const top = c && c.boost ? 22 : 15;
+    this.speed = damp(this.speed, fwd * top * (fwd < 0 ? 0.55 : 1), fwd ? 2.0 : 1.4, dt);
+    const grip = Math.min(1, Math.abs(this.speed) / 4); this.h -= turn * dt * (1.2 + grip * 1.3) * (this.speed < -0.5 ? -1 : 1) * (Math.abs(this.speed) > 0.3 || !c ? 1 : 0.6);
+    const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const nx = this.pos.x + fx * this.speed * dt, nz = this.pos.z + fz * this.speed * dt;
+    const hover = 0.48 + Math.sin(this.bob * 3) * 0.04;
+    const lookX = nx + fx * Math.sign(this.speed) * 0.9, lookZ = nz + fz * Math.sign(this.speed) * 0.9;
+    const f = this.floorAt(lookX, this.pos.y + 1.4, lookZ, 8);
+    if (f < 0 || f - (this.pos.y - hover) > 1.3 || this.solidAt(lookX, this.pos.y + 0.6, lookZ)) { if (Math.abs(this.speed) > 6) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.2); } this.speed *= -0.3; }
+    else { this.pos.x = nx; this.pos.z = nz; }
+    const fh = this.floorAt(this.pos.x, this.pos.y + 1.4, this.pos.z, 12); const want = (fh > 0 ? fh : this.pos.y) + hover;
+    if (c && c.jump && this.onGround) { this.vy = 7.5; this.onGround = false; this.g.audio.sfx('boing', 1.2); }
+    this.vy -= 24 * dt; this.pos.y += this.vy * dt;
+    if (this.pos.y <= want) { if (this.vy < -9) this.g.audio.sfx('land'); this.pos.y = Math.max(this.pos.y, damp(this.pos.y, want, 14, dt)); if (this.pos.y > want - 0.02) this.pos.y = want; this.vy = Math.max(0, this.vy * 0); this.onGround = true; } else this.onGround = this.pos.y - want < 0.25;
+    this.pitch = damp(this.pitch, -clamp((this.speed - (this.lastSpeed || 0)) * 0.08, -0.12, 0.12), 6, dt); this.roll = damp(this.roll, turn * clamp(this.speed / 15, -1, 1) * 0.18, 6, dt); this.lastSpeed = this.speed;
+    this.vel.set(fx * this.speed, this.vy, fz * this.speed); this.spin = this.speed;
+    if (c && Math.abs(this.speed) > 3 && Math.random() < 0.25) { const w = this.g.world; const under = w.get(Math.floor(this.pos.x), Math.floor(this.pos.y - hover - 0.5), Math.floor(this.pos.z)); this.g.vfx.burst(under === B.WATER || this.pos.y - hover < SEA + 1.2 ? 'splash' : 'dust', tv.set(this.pos.x - fx * 1.2, this.pos.y - hover + 0.1, this.pos.z - fz * 1.2), 1); }
+    if (c) this.g.combat.ram(this);
+  }
+  updHeli(dt, c) {
+    const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -Math.cos(this.h), rz = Math.sin(this.h);
+    const power = c ? 1 : 0; this.spin = damp(this.spin, power ? 26 : 0, power ? 1.5 : 0.5, dt);
+    const lift = this.spin / 26;
+    if (c) { this.h += angleDiff(this.h, c.yaw) * Math.min(1, dt * 3); }
+    const wantX = c ? (fx * c.fwd * 15 + rx * c.strafe * 10) * lift : 0, wantZ = c ? (fz * c.fwd * 15 + rz * c.strafe * 10) * lift : 0;
+    this.vel.x = damp(this.vel.x, wantX, 1.6, dt); this.vel.z = damp(this.vel.z, wantZ, 1.6, dt);
+    const vyWant = c ? ((c.up ? 7 : 0) - (c.down ? 6 : 0)) * lift : -3;
+    this.vy = damp(this.vy, lift < 0.6 && c ? -1 : vyWant, 2.5, dt);
+    const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt, ny = this.pos.y + this.vy * dt;
+    const hw = this.def.half[0], hl = this.def.half[1];
+    const blocked = (x, y, z) => this.solidAt(x, y + 0.9, z) || this.solidAt(x + fx * hl, y + 0.9, z + fz * hl) || this.solidAt(x - fx * hl, y + 0.9, z - fz * hl) || this.solidAt(x, y + 2.2, z);
+    if (!blocked(nx, this.pos.y, this.pos.z)) this.pos.x = nx; else this.vel.x *= -0.2;
+    if (!blocked(this.pos.x, this.pos.y, nz)) this.pos.z = nz; else this.vel.z *= -0.2;
+    const f = Math.max(this.floorAt(this.pos.x, this.pos.y + 0.9, this.pos.z, 30), this.floorAt(this.pos.x + rx * hw, this.pos.y + 0.9, this.pos.z + rz * hw, 30), this.floorAt(this.pos.x - rx * hw, this.pos.y + 0.9, this.pos.z - rz * hw, 30));
+    if (!this.solidAt(this.pos.x, ny + 2.6, this.pos.z)) this.pos.y = ny; else this.vy = Math.min(0, this.vy);
+    if (f > 0 && this.pos.y <= f) { this.pos.y = f; if (this.vy < 0) this.vy = 0; this.onGround = true; } else this.onGround = false;
+    const lx = this.vel.x * fx + this.vel.z * fz, ls = this.vel.x * rx + this.vel.z * rz;
+    this.pitch = damp(this.pitch, this.onGround ? 0 : -lx * 0.022, 4, dt); this.roll = damp(this.roll, this.onGround ? 0 : ls * 0.03, 4, dt);
+    this.speed = Math.hypot(this.vel.x, this.vel.z);
+    if (c && this.pos.y - f < 6 && lift > 0.5 && Math.random() < 0.6) { const a = rand(0, 6.28), r = rand(1, 3); this.g.vfx.burst(this.pos.y - f < 3 && this.g.world.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER ? 'splash' : 'dust', tv.set(this.pos.x + Math.cos(a) * r, f + 0.1, this.pos.z + Math.sin(a) * r), 1); }
+  }
+  updPlane(dt, c) {
+    if (c) { this.thr = clamp(this.thr + c.fwd * dt * 0.8, 0, 1); }
+    else this.thr = damp(this.thr, 0, 0.6, dt);
+    this.spin = damp(this.spin, 8 + this.thr * 40, 2, dt) * (c || this.speed > 1 ? 1 : 0.98);
+    const boost = c && c.boost ? 1.3 : 1;
+    this.speed = damp(this.speed, this.thr * 34 * boost, this.onGround && !c ? 1.5 : 1.1, dt);
+    let wantPitch = c ? clamp(c.pitch, -0.75, 0.75) : (this.onGround ? 0 : -0.15);
+    if (c) { const yr = clamp(angleDiff(this.h, c.yaw) * 2.2, -1.6, 1.6) * (this.onGround ? clamp(this.speed / 6, 0, 1) : 1); this.h += yr * dt; this.roll = damp(this.roll, this.onGround ? 0 : -yr * 0.5, 4, dt); }
+    else this.roll = damp(this.roll, 0, 2, dt);
+    if (this.onGround && this.speed < 13) wantPitch = Math.min(wantPitch, 0);
+    if (c && this.onGround && this.speed >= 15) wantPitch = Math.max(wantPitch, 0.2); // fast enough: lift off by itself
+    this.pitch = damp(this.pitch, wantPitch, 2.2, dt);
+    const cp = Math.cos(this.pitch); const dir = tv.set(Math.sin(this.h) * cp, Math.sin(this.pitch), Math.cos(this.h) * cp);
+    let nx = this.pos.x + dir.x * this.speed * dt, ny = this.pos.y + dir.y * this.speed * dt, nz = this.pos.z + dir.z * this.speed * dt;
+    if (!this.onGround && this.speed < 14) ny -= (14 - this.speed) * 0.45 * dt;
+    // bump into hills and trees: bounce back and pull up instead of crashing
+    if (this.solidAt(nx + dir.x * 1.6, ny + 0.6, nz + dir.z * 1.6) || this.solidAt(nx, ny + 0.6, nz)) { if (this.speed > 8) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.35); } this.speed *= 0.3; this.pitch = Math.max(this.pitch, 0.2); nx = this.pos.x; nz = this.pos.z; ny = this.pos.y + 0.2; }
+    const f = this.floorAt(nx, ny + 0.8, nz, 30);
+    if (f > 0 && ny <= f) { ny = f; this.onGround = true; if (this.pitch < 0) this.pitch = 0; } else this.onGround = f > 0 && ny - f < 0.05;
+    if (nx < 6 || nx > W - 6 || nz < 6 || nz > D - 6) { this.h += Math.PI * dt * 0.8; }
+    this.pos.set(nx, ny, nz); this.vel.copy(dir).multiplyScalar(this.speed);
+    if (c && this.onGround && this.speed > 4 && Math.random() < 0.4) this.g.vfx.burst('dust', tv2.set(this.pos.x - dir.x * 2, this.pos.y + 0.1, this.pos.z - dir.z * 2), 1);
+    if (c && !this.onGround && this.speed > 20 && Math.random() < 0.4) { for (const s of [-1, 1]) this.g.vfx.glow.add(this.pos.x + Math.cos(this.h) * 2.5 * s, this.pos.y + 0.5, this.pos.z - Math.sin(this.h) * 2.5 * s, 0, 0, 0, 0.5, 0.06, 1.2, 1.3, 1.4, 0, 0); }
+  }
+  dispose() { this.g.scene.remove(this.root); this.mat.dispose(); }
+}
+
+export class Vehicles {
+  constructor(g) { this.g = g; this.list = []; this.rideDist = 0; this.idleLook = 0; }
+  near(P, r = 3.4) { let best = null, bd = r; for (const v of this.list) { const d = Math.hypot(v.pos.x - P.x, v.pos.z - P.z) + Math.max(0, Math.abs(v.pos.y - P.y) - 1.5); if (d < bd) { bd = d; best = v; } } return best; }
+  place(type, bt) {
+    const g = this.g, w = g.world; if (!bt) { g.ui.toast('Aim at the ground to put it down', 'fail'); return false; }
+    const x = bt.x + bt.nx + 0.5, z = bt.z + bt.nz + 0.5; let y = bt.y + bt.ny; const f = w.floorBelow(x, y + 0.5, z, 6); if (f > 0) y = f;
+    const room = type === 'plane' ? 2 : 1;
+    for (let dx = -room; dx <= room; dx++) for (let dz = -room; dz <= room; dz++) for (let dy = 0; dy <= 1; dy++) if (IS_SOLID[w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz)] && !isLeaves(w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz))) { g.ui.toast(`Not enough room for the ${ITEMS[type].name} here. Find a flat open spot!`, 'fail'); return false; }
+    if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1.2) { g.ui.toast('Step back a little first', 'fail'); return false; }
+    if (!g.inv.take(type)) return false;
+    const v = new Vehicle(g, type, x, y + (type === 'kart' ? 0.5 : 0), z, g.player.yaw + Math.PI); this.list.push(v);
+    g.vfx.burst('success', tv.set(x, y + 0.8, z), 30, { speed: 0.6 }); g.audio.sfx('place'); g.audio.sfx('crate');
+    g.ui.toast(`${ITEMS[type].name} ready! Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to hop in`, 'bonus', g.itemIcon(type));
+    if (!g._vehTip) { g._vehTip = true; g.ui.hint(`Walk up to it and press ${g.touchUI && g.touchUI.on ? 'the ✋ button' : 'E'} to ride · G packs it back into your bag`, 8000); }
+    return true;
+  }
+  mount(v) {
+    const g = this.g, P = g.player; if (g.riding) return;
+    g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;
+    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0;
+    g.removeCompanion && g.removeCompanion();
+    g.audio.engine(v.type, true); g.audio.sfx('door');
+    g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type], 7000);
+    document.body.classList.add('riding'); g.touchUI && g.touchUI.ridingMode(v.type);
+  }
+  dismount(force) {
+    const g = this.g, v = g.riding, P = g.player; if (!v) return;
+    g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false;
+    // step out to the left side, onto solid ground if possible
+    const rx = -Math.cos(v.h), rz = Math.sin(v.h); let placed = false;
+    for (const [sx, sz] of [[rx, rz], [-rx, -rz], [-Math.sin(v.h), -Math.cos(v.h)], [Math.sin(v.h), Math.cos(v.h)]]) {
+      for (const dist of [1.6, 2.4, 3.2]) { const x = v.pos.x + sx * dist, z = v.pos.z + sz * dist; const f = g.world.floorBelow(x, v.pos.y + 1.5, z, v.onGround ? 4 : 60); const y = f > 0 ? f : v.pos.y; if (!P.colliding(x, y + 0.02, z) && !P.colliding(x, y + 0.6, z)) { P.pos.set(x, (v.onGround ? y : v.pos.y) + 0.02, z); placed = true; break; } }
+      if (placed) break;
+    }
+    if (!placed) P.pos.set(v.pos.x, v.pos.y + 2.2, v.pos.z);
+    P.vel.set(0, 0, 0); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h;
+    g.audio.engine(v.type, false); g.audio.sfx('door');
+    if (g.pets) for (const p of g.pets.list) if (p.with) p.place();
+    if (g.companionOut && !g.companion) g.respawnCompanion && g.respawnCompanion();
+    document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
+  }
+  packUp(v) {
+    const g = this.g; if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
+    this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.audio.sfx('pickup');
+    g.ui.toast(`${ITEMS[v.type].name} packed into your bag`, 'good', g.itemIcon(v.type)); g.inv.assign(v.type);
+  }
+  // riding: read the controls, fly/drive, and keep Jesse in the seat
+  control(dt) {
+    const g = this.g, v = g.riding, P = g.player; if (!v) return;
+    const sens = 0.0022 * input.sens; const mx = input.dx, my = input.dy;
+    P.yaw -= mx * sens; P.pitch = clamp(P.pitch - my * sens * (input.invertY ? -1 : 1), -1.3, 1.2);
+    const kf = (down('KeyW') || down('ArrowUp') ? 1 : 0) - (down('KeyS') || down('ArrowDown') ? 1 : 0); const kt = (down('KeyD') || down('ArrowRight') ? 1 : 0) - (down('KeyA') || down('ArrowLeft') ? 1 : 0);
+    const fwd = kf || input.joyY, side = kt || input.joyX;
+    const c = { fwd: clamp(fwd, -1, 1), turn: clamp(side, -1, 1), strafe: clamp(side, -1, 1), jump: hit('Space'), up: down('Space'), down: down('KeyC') || down('ControlLeft') || (v.type === 'heli' && down('ShiftLeft')), boost: (v.type !== 'heli' && down('ShiftLeft')) || input.joySprint || (v.type === 'plane' && down('Space')), yaw: P.yaw + Math.PI, pitch: P.pitch + 0.15 };
+    if (v.type === 'plane') { if (side) { P.yaw -= side * dt * 1.4; c.yaw = P.yaw + Math.PI; } }
+    if (v.type === 'kart') { if (Math.abs(mx) + Math.abs(my) > 0.5) this.idleLook = 0; else this.idleLook += dt; if (this.idleLook > 0.7 && Math.abs(v.speed) > 1) P.yaw += angleDiff(P.yaw, v.h + Math.PI + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.5); }
+    const before = tv2.copy(v.pos);
+    v.update(dt, c);
+    this.rideDist += Math.hypot(v.pos.x - before.x, v.pos.z - before.z);
+    if (this.rideDist > 10) { g.quests && g.quests.add('ride', Math.floor(this.rideDist)); this.rideDist -= Math.floor(this.rideDist); }
+    g.audio.engineUpdate(v.type === 'plane' ? v.thr * 0.7 + v.speed / 60 : v.type === 'heli' ? v.spin / 26 + v.speed / 40 : Math.abs(v.speed) / 18);
+    // seat Jesse
+    const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
+    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h;
+    const pp = P.parts; pp.legL.rotation.x = -1.45; pp.legR.rotation.x = -1.45; pp.armL.rotation.x = -1.0; pp.armR.rotation.x = -1.0; pp.torso.rotation.x = 0; pp.torso.position.y = pp.torso.userData.base.y;
+    pp.head.rotation.y = clamp(angleDiff(v.h, P.yaw + Math.PI), -1, 1); pp.head.rotation.x = clamp(-P.pitch * 0.6, -0.5, 0.5);
+    m.visible = P.camMode === 'third';
+    if (hit('KeyE')) { this.dismount(); return; }
+    if (hit('KeyG')) { this.packUp(v); }
+  }
+  update(dt) {
+    const g = this.g;
+    for (const v of this.list) if (v !== g.riding) v.update(dt, null);
+  }
+  hudInfo() {
+    const v = this.g.riding; if (!v) return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
+    return { type: v.type, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * 3.6), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115') };
+  }
+  toJSON() { return this.list.map((v) => ({ t: v.type, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), h: +v.h.toFixed(3) })); }
+  load(arr) { this.clear(); for (const o of arr || []) if (VDEF[o.t]) this.list.push(new Vehicle(this.g, o.t, o.x, o.y, o.z, o.h || 0)); }
+  clear() { if (this.g.riding) this.dismount(true); for (const v of this.list) v.dispose(); this.list = []; }
+}

@@ -139,7 +139,7 @@ export class Player {
     const feetB = w.getF(p.x, p.y + 0.3, p.z), bodyB = w.getF(p.x, p.y + 1.0, p.z);
     this.inWater = feetB === B.WATER || bodyB === B.WATER;
     this.headInWater = w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
-    let speed = this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7; if (this.inWater) speed *= 0.62;
+    let speed = (this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7) * (this.speedMul || 1); if (this.inWater) speed *= 0.62;
     if (analog < 1 && !this.sprinting) speed *= Math.max(0.35, analog);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }

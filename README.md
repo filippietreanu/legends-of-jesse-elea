@@ -13,13 +13,20 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
 - **Friends** to battle every day: Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
+- **Hera's magic collar:** she digs up runes (fire, frost, storm, heal, swift, treasure, light, shield, calm). Put up to three on her collar, and switch her between Follow, Attack and Stay. On Attack she fights night monsters and helps in battles.
+- **Maisie and Dora**, two friendly brown cats, live near camp. Drink a **Cat Summon Potion** and they come running to help you beat strong Voxlings.
+- **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
+- **Night monsters** (Gloomlets, Grumblestones, Snow Grumps and Cinder Imps) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
+- **Hearts and Health Potions**, **TNT**, **fireworks**, **daily quests** and **coins**.
+- **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs.
 
 ## Controls
 
 **Phone / tablet:** play in landscape.
 - Left thumb moves; push the stick to the edge to sprint.
 - Right thumb looks around.
-- The big button throws, uses or places the item you're holding. Mine, Jump and Sneak have their own buttons.
+- The big button throws, uses, places, swings or fires the item you're holding. Mine, Jump and Sneak have their own buttons (Up, Down and Rocket in the helicopter, Bomb in the plane).
+- Tap Hera's face in the corner to switch her between Follow, Attack and Stay.
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
 
 Tip: use **Add to Home Screen** to play full-screen.
@@ -28,7 +35,9 @@ Tip: use **Add to Home Screen** to play full-screen.
 - WASD to move, the mouse to look.
 - Space to jump, Shift to sprint, C to sneak.
 - Right-click throws or places, and holding the left button mines.
-- F battles, E talks, Tab opens the bag, J the journal and M the map.
+- F battles, E talks, rides a vehicle or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack and Stay.
+- Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb.
+- Tab opens the bag, J the journal and M the map.
 - V switches the camera and F3 shows the frame rate.
 
 ## Building from source

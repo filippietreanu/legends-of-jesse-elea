@@ -56,7 +56,7 @@ export function leaderReward(badges) { return { orb: 5, prism: badges >= 3 ? 2 :
 export const FAMILY = {
   tata: { name: 'Tata', title: 'Champion', scale: 1.1,
     outfit: { skin: 0xe2b48a, hair: 0x2a1e16, hairStyle: 'short', beard: 0x2a1e16, style: 'none', jacket: 0x3a4a5a, jacketD: 0x2a3644, pants: 0x3a3226, boot: 0x2a2018, scarf: 0xffd24a, cape: 0x1e3a8a, capeD: 0xffd24a, belt: 0x5a3a22, pin: 0xffd24a, pack: false },
-    lines: { greet: 'So you want to be Champion? Earn all eight Gym Badges, then Jesse, Elea and I will battle you together!', ready: 'All eight badges! Jesse, Elea — this is the one. Let us show them our best!', win: 'What a battle! You are the new Champion of the island. We are proud of you!', after: 'Champion! Come and battle Jesse and Elea any time — they never get tired of it.' } },
+    lines: { greet: 'Hey, champ! Come and talk to me (E) for advice, my shop and Voxling training. Win all eight Gym Badges and Jesse, Elea and I will battle you!', ready: 'All eight badges! Jesse, Elea — this is the one. Let us show them our best!', win: 'What a battle! You are the new Champion of the island. We are proud of you!', after: 'Champion! Come and battle Jesse and Elea any time — they never get tired of it.' } },
   jesse: { name: 'Jesse', title: 'Trainer', scale: 0.74,
     outfit: { skin: 0xf6d2b4, hair: 0xf2d36a, hairStyle: 'messy', style: 'none', jacket: 0x2f80ed, jacketD: 0x1f5fbf, pants: 0x3a4a5e, scarf: 0xffffff, pin: 0x4ff0d8, pack: true },
     lines: { greet: 'Hi! I am Jesse. I have the coolest Voxlings on the whole island. Battle me!', win: 'Aww, you are really good! Here, take some of my orbs!', after: 'My dad is the Champion, you know. Get all the badges and you can battle him!' } },

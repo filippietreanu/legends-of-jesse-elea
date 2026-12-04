@@ -22,7 +22,7 @@ export class Creature {
     this.height = inst.height * this.size; this.radius = Math.max(0.35, inst.radius * this.size * 0.8);
     this.pos = this.root.position; this.heading = rand(0, Math.PI * 2); this.speed = 0; this.vy = 0;
     this.state = 'idle'; this.timer = rand(1, 4); this.t = rand(0, 100); this.walkPhase = 0; this.moveAmt = 0;
-    this.awareness = 0; this.noticed = false; this.calm = 0; this.busy = false; this.blink = 0; this.blinkT = rand(1, 5);
+    this.awareness = 0; this.noticed = false; this.calm = 0; this.busy = false; this.blink = 0; this.blinkT = rand(1, 5); this.dizzyT = 0; this.knockV = null; this.freezeFx = 0;
     this.lookYaw = 0; this.lookPitch = 0; this.targetHeading = this.heading; this.hopT = 0; this.burrowT = 0; this.alertT = 0; this.happyT = 0;
     const st = statsFor(this.sp, this.level); this.maxHp = st.hp; this.hp = o.hp !== undefined ? o.hp : st.hp;
     this.alive = true; this.fadeIn = 0;
@@ -56,6 +56,12 @@ export class Creature {
     else { this.state = 'stare'; this.timer = rand(2, 4); }
   }
   startBurrow() { this.burrowT = 2.2; this.g.vfx?.burst('dirt', this.pos, 18); this.g.audio?.sfx('dig'); }
+  // hit by a sword, laser, flames or a blast: never hurt, just dizzy for a while (and much easier to catch)
+  makeDizzy(secs, from) {
+    this.dizzyT = Math.max(this.dizzyT || 0, secs); this.state = 'idle'; this.timer = secs; this.noticed = false; this.awareness = 0; this.speed = 0; this.burrowT = 0; this.calm = Math.max(this.calm, 2);
+    if (from && !this.flying && !this.swimmer) { const dx = this.pos.x - from.x, dz = this.pos.z - from.z, L = Math.hypot(dx, dz) || 1; this.knockV = [dx / L * 4, dz / L * 4]; this.vy = 4; }
+    const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2, 2, 2); u.uFlash.value = 1;
+  }
   feed() { this.calm = 40; this.happyT = 2.5; this.noticed = false; this.awareness = 0; this.state = 'stare'; this.timer = 3; this.g.vfx?.burst('hearts', tmp.set(this.pos.x, this.pos.y + this.height + 0.3, this.pos.z), 6); }
   update(dt) {
     this.t += dt; const g = this.g, w = g.world, P = g.player.pos;
@@ -65,14 +71,22 @@ export class Creature {
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, dist = Math.hypot(dx, dz);
     this.distToPlayer = dist;
     const toPlayer = Math.atan2(dx, dz);
-    if (!this.busy) {
+    if (this.dizzyT > 0 && !this.busy) {
+      // dizzy: wobble on the spot while little stars circle its head
+      this.dizzyT -= dt; this.noticed = false; this.awareness = 0;
+      if (this.knockV) { const nx = this.pos.x + this.knockV[0] * dt, nz = this.pos.z + this.knockV[1] * dt; const fl = g.world.floorBelow(nx, this.pos.y + 1.1, nz, 4); if (fl >= 0 && fl - this.pos.y < 1.05 && g.world.get(Math.floor(nx), fl - 1, Math.floor(nz)) !== B.LAVA) { this.pos.x = nx; this.pos.z = nz; } this.knockV[0] *= Math.exp(-5 * dt); this.knockV[1] *= Math.exp(-5 * dt); if (Math.abs(this.knockV[0]) + Math.abs(this.knockV[1]) < 0.2) this.knockV = null; }
+      this.targetHeading = this.heading + dt * 1.5; this.speed = 0;
+      if (Math.random() < dt * 9) { const a = this.t * 6 + Math.random() * 6.28; g.vfx?.glow.add(this.pos.x + Math.cos(a) * (this.radius * 0.8 + 0.15), this.pos.y + this.height + 0.15, this.pos.z + Math.sin(a) * (this.radius * 0.8 + 0.15), -Math.sin(a) * 1.4, 0.1, Math.cos(a) * 1.4, 0.45, 0.12, 3, 2.6, 0.5, 0, 0.5); }
+      if (this.freezeFx > 0) { this.freezeFx -= dt; if (Math.random() < dt * 10) g.vfx?.burst('ice', this.center(tmp), 1, { speed: 0.3 }); }
+      if (this.dizzyT <= 0) { this.state = this.sp.temperament === 'shy' ? 'flee' : 'idle'; this.timer = 3; }
+    } else if (!this.busy) {
       if (this.wild) this.updateAwareness(dt, dist, toPlayer);
       this.timer -= dt;
       switch (this.state) {
         case 'idle': if (this.timer < 0) { if (Math.random() < 0.65) { this.state = 'wander'; this.timer = rand(2, 6); this.targetHeading = this.heading + rand(-1.6, 1.6); } else this.timer = rand(1.5, 4); } break;
         case 'wander': targetSpeed = this.sp.speed; if (this.timer < 0) { this.state = 'idle'; this.timer = rand(1.5, 5); } break;
         case 'flee': targetSpeed = this.sp.speed * 2.6 + 1.5; this.targetHeading = toPlayer + Math.PI + Math.sin(this.t * 0.7) * 0.5; if (this.timer < 0 || dist > 34) { this.state = 'idle'; this.timer = 2; this.noticed = false; this.awareness = 0.3; } break;
-        case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && g.team.some((m) => m.hp > 0)) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
+        case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && !g.riding && !(g.health && g.health.down > 0) && g.team.some((m) => m.hp > 0)) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
         case 'stare': this.targetHeading = toPlayer; if (this.timer < 0) { this.state = 'idle'; this.timer = 2; if (this.noticed && this.sp.temperament === 'calm') this.noticed = false; } break;
         case 'follow': {
           // walk beside the player (left side, a little behind) so the partner never blocks the camera
@@ -103,7 +117,7 @@ export class Creature {
   updateAwareness(dt, dist, toPlayer) {
     const pl = this.g.player; let range = this.sp.temperament === 'shy' ? 12 : 9.5;
     if (pl.crouch) range *= 0.45; else if (pl.sprinting) range *= 1.5;
-    if (this.g.sky.isNight) range *= 0.8; if (this.calm > 0) range *= 0.3;
+    if (this.g.sky.isNight) range *= 0.8; if (this.calm > 0) range *= 0.3; if (this.g.pets && this.g.pets.calmNear(this.pos)) range *= 0.6;
     const facing = Math.cos(angleDiff(this.heading, toPlayer));
     if (dist < range && (facing > -0.15 || dist < 3.2)) this.awareness += dt * (1.15 * (1 - dist / range) + 0.3) * (pl.crouch ? 0.55 : 1);
     else this.awareness -= dt * 0.35;
@@ -161,6 +175,7 @@ export class Creature {
     if (this.burrowT > 0) { const k = this.burrowT > 1.1 ? (2.2 - this.burrowT) / 1.1 : this.burrowT / 1.1; bodyY = -k * this.height * 1.2; }
     if (this.happyT > 0) bodyY += Math.abs(Math.sin(t * 9)) * 0.2;
     if (this.alertT > 1.1) bodyY += (this.alertT - 1.1) * 1.2;
+    if (this.dizzyT > 0) { bodyRX = Math.sin(t * 7) * 0.12; this.body.rotation.z = Math.sin(t * 5) * 0.16; } else this.body.rotation.z = 0;
     this.body.position.y = bodyY / this.size; this.body.rotation.x = bodyRX;
     for (const name in this.parts) {
       const h = this.parts[name]; const a = h.userData.anim; if (!a) continue;

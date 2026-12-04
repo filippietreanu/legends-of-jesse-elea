@@ -1,6 +1,7 @@
 import { SPECIES, SPECIES_BY_ID, monStats, xpToNext, MOVES, TYPES, ABILITIES, evoOf, preEvoOf } from './creatures/species.js';
-import { BLOCKS, ITEMS, B, isCrate, STAINED, LAMPS, CLOTH } from './blocks.js';
-import { itemIcon } from './textures.js';
+import { BLOCKS, ITEMS, B, isCrate, STAINED, LAMPS, CLOTH, RUNES, RUNE_COLOR } from './blocks.js';
+import { itemIcon, petIcon } from './textures.js';
+import { MODES, MODE_NAME } from './pets.js';
 import { typeDot, typeTag } from './ui.js';
 import { BIOME_NAMES } from './world.js';
 import { GYMS, GYM_ORDER } from './npcs.js';
@@ -62,10 +63,37 @@ const RECIPES = [
   { cat: 'Fun', out: ['b:' + B.BOUNCE_PAD, 2], need: [['copper', 2], ['verdite', 1], ['b:' + B.PLANKS, 2]], label: 'Bounce Pad ×2' },
   { cat: 'Fun', out: ['b:' + B.BOUNCE_PAD, 1], need: [['copper', 3], ['berry', 2], ['b:' + B.PLANKS, 2]], label: 'Bounce Pad' },
   { cat: 'Fun', out: ['b:' + B.BOOKSHELF, 1], need: [['b:' + B.PLANKS, 4], ['fiber', 2]], label: 'Bookshelf' },
+  // ---- weapons (they only ever hurt night monsters: wild Voxlings just get dizzy)
+  { cat: 'Weapons', out: ['sword_wood', 1], need: [['b:' + B.PLANKS, 2], ['stick', 1]], label: 'Wooden Sword' },
+  { cat: 'Weapons', out: ['sword_stone', 1], need: [['b:' + B.COBBLE, 2], ['stick', 1]], label: 'Stone Sword' },
+  { cat: 'Weapons', out: ['sword_iron', 1], need: [['iron', 2], ['stick', 1]], label: 'Iron Sword' },
+  { cat: 'Weapons', out: ['sword_ruby', 1], need: [['ruby', 2], ['iron', 1], ['stick', 1]], label: 'Ruby Sword' },
+  { cat: 'Weapons', out: ['sword_lava', 1], need: [[['ember_core', 'b:' + B.MAGMA_ROCK, 'sunstone'], 2], ['iron', 2], ['stick', 1]], label: 'Lava Blade' },
+  { cat: 'Weapons', out: ['blaster', 1], need: [['iron', 3], ['cobalt', 2], ['copper', 2]], label: 'Laser Blaster' },
+  { cat: 'Weapons', out: ['freeze_ray', 1], need: [['iron', 2], ['cobalt', 2], [['frost_core', 'b:' + B.ICE, 'crystal'], 2]], label: 'Freeze Ray' },
+  { cat: 'Weapons', out: ['flamethrower', 1], need: [['iron', 3], ['copper', 2], [['ember_core', 'coal'], 3]], label: 'Flame Thrower' },
+  { cat: 'Weapons', out: ['rocket_launcher', 1], need: [['iron', 4], ['copper', 2], ['b:' + B.TNT, 1]], label: 'Rocket Launcher' },
+  { cat: 'Ammo & Boom', out: ['b:' + B.TNT, 2], need: [['coal', 2], [['b:' + B.SAND, 'b:' + B.GRAVEL, 'b:' + B.ASH, 'b:' + B.SNOW], 4], ['fiber', 1]], label: 'TNT ×2' },
+  { cat: 'Ammo & Boom', out: ['rocket', 3], need: [['b:' + B.TNT, 1], ['copper', 2]], label: 'Rocket ×3' },
+  { cat: 'Ammo & Boom', out: ['energy_cell', 12], need: [['copper', 1], ['cobalt', 1]], label: 'Energy Cell ×12' },
+  { cat: 'Ammo & Boom', out: ['energy_cell', 8], need: [['gloom_shard', 1]], label: 'Energy Cell ×8' },
+  { cat: 'Ammo & Boom', out: ['fuel', 12], need: [['coal', 2]], label: 'Fire Fuel ×12' },
+  { cat: 'Ammo & Boom', out: ['fuel', 16], need: [['ember_core', 1]], label: 'Fire Fuel ×16' },
+  { cat: 'Ammo & Boom', out: ['firework', 3], need: [['coal', 1], [FLOWERS, 1], ['stick', 1]], label: 'Firework ×3' },
+  { cat: 'Vehicles', out: ['kart', 1], need: [['iron', 4], ['copper', 4], ['b:' + B.PLANKS, 4], ['cobalt', 1]], label: 'Hover Kart' },
+  { cat: 'Vehicles', out: ['heli', 1], need: [['iron', 8], ['copper', 4], ['b:' + B.GLASS, 2], ['cobalt', 2]], label: 'Helicopter' },
+  { cat: 'Vehicles', out: ['plane', 1], need: [['iron', 6], ['b:' + B.PLANKS, 6], ['copper', 4], ['sunstone', 1]], label: 'Sky Plane' },
+  { cat: 'Health & Pets', out: ['health_potion', 1], need: [['berry', 2], [FLOWERS, 1]], label: 'Health Potion' },
+  { cat: 'Health & Pets', out: ['health_potion', 1], need: [['berry', 3]], label: 'Health Potion' },
+  { cat: 'Health & Pets', out: ['big_health_potion', 1], need: [['health_potion', 2], [['crystal', 'sunstone'], 1]], label: 'Mega Health Potion' },
+  { cat: 'Health & Pets', out: ['cat_potion', 1], need: [['berry', 2], [['amethyst', 'crystal', 'sunstone'], 1], [FLOWERS, 2]], label: 'Cat Summon Potion' },
   ...Object.entries(LAMPS).map(([c, id]) => ({ cat: 'Lights', out: ['b:' + id, 2], need: [['b:' + B.GLASS, 2], [{ cyan: 'cobalt', pink: 'berry', green: 'verdite', gold: 'sunstone' }[c], 1], ['copper', 1]], label: `${BLOCKS[id].name} ×2` })),
   ...Object.entries(STAINED).map(([c, id]) => ({ cat: 'Windows', out: ['b:' + id, 4], need: [['b:' + B.GLASS, 4], [DYE[c], 1]], label: `${BLOCKS[id].name} ×4` })),
   ...Object.entries(CLOTH).map(([c, [id]]) => ({ cat: 'Cloth', out: ['b:' + id, 2], need: c === 'white' ? [['fiber', 3]] : [['fiber', 3], [DYE[c], 1]], label: `${BLOCKS[id].name} ×2` })),
 ];
+const CAT_ORDER = ['Basics', 'Tools', 'Weapons', 'Ammo & Boom', 'Vehicles', 'Health & Pets', 'Capture', 'Care', 'Potions', 'Building', 'Stone & Metal', 'Fun', 'Lights', 'Windows', 'Cloth'];
+const ORDERED = RECIPES.map((r, i) => [r, i]).sort((a, b) => (CAT_ORDER.indexOf(a[0].cat) - CAT_ORDER.indexOf(b[0].cat)) || a[1] - b[1]);
+const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
 export class Menus {
   constructor(g) { this.g = g; this.jsel = null; this.preview = null; }
   close() { this.g.ui.show('bag', false); this.g.ui.show('journal', false); this.g.ui.show('map-panel', false); this.g.ui.show('dim', false); }
@@ -73,7 +101,8 @@ export class Menus {
   can(r) { return r.need.every(([k, n]) => this.g.inv.count(this.pick(this.g, k, n)) >= n); }
   bag(tab) {
     const g = this.g, inv = g.inv, el = $('bag'); this.tab = tab || this.tab || 'team';
-    const tabs = `<div class="bag-tabs">${[['team', `Team (${g.team.length}/6)`], ['items', 'Items'], ['craft', 'Crafting'], ['badges', `Badges (${g.badges.size}/${g.world.gyms.length})`]].map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const qd = g.quests ? (g.quests.ensure(), g.quests.list.filter((q) => q.done).length) : 0;
+    const tabs = `<div class="bag-tabs">${[['team', `Team (${g.team.length}/6)`], ['items', 'Items'], ['craft', 'Crafting'], ['pets', 'Pets'], ['quests', `Quests (${qd}/3)`], ['badges', `Badges (${g.badges.size}/${g.world.gyms.length})`]].map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     let body = '';
     if (this.tab === 'team') {
       const has = (k) => inv.count(k) > 0;
@@ -93,15 +122,25 @@ export class Menus {
         return `<div class="bslot ${got ? 'got' : 'no'}"><img src="${itemIcon('badge_' + t)}"><div class="t">${Gm.badge}</div><div class="s">${Gm.gym} · ${Gm.leader}</div><div class="s">${got ? '✓ Earned' : `${d} blocks ${dirName(A.cx - P.x, A.cz - P.z)}`}</div></div>`; }).join('');
       const A = g.world.grand; const champ = A ? `<div class="bslot ${g.champion ? 'got' : 'no'}" style="grid-column:1/-1;display:flex;align-items:center;gap:14px;text-align:left"><img src="${itemIcon('crown')}" style="width:58px;height:58px"><div><div class="t">${g.champion ? 'Champion of the island!' : 'Grand Arena — Champion Tata'}</div><div class="s">${g.champion ? 'You beat Tata, Jesse and Elea.' : `Earn all ${g.world.gyms.length} badges, then challenge Tata with Jesse and Elea at the Grand Arena (${Math.round(Math.hypot(A.cx - P.x, A.cz - P.z))} blocks ${dirName(A.cx - P.x, A.cz - P.z)}). Jesse and Elea will battle you any time!`}</div></div></div>` : '';
       body = `<div class="bslots">${slots}${champ}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Gym leaders get stronger with every badge you earn, so you can take the gyms in any order. Gyms show as hexagons on your map (M).</div>`;
+    } else if (this.tab === 'pets') {
+      body = this.petsTab();
+    } else if (this.tab === 'quests') {
+      body = this.questsTab();
     } else {
-      let cat = '';
-      body = `<div class="rgrid">${RECIPES.map((r, i) => { const head = r.cat !== cat ? `<div class="rcat">${(cat = r.cat).toUpperCase()}</div>` : ''; const ok = this.can(r);
+      let cat = ''; const cf = this.craftCat || 'All';
+      const chips = `<div class="cchips">${['All', ...CAT_ORDER.filter((c) => RECIPES.some((r) => r.cat === c))].map((c) => `<button class="cchip ${c === cf ? 'on' : ''}" data-ccat="${c}">${c}${c !== 'All' && RECIPES.some((r) => r.cat === c && this.can(r)) ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
+      body = chips + `<div class="rgrid">${ORDERED.filter(([r]) => cf === 'All' || r.cat === cf).map(([r, i]) => { const head = r.cat !== cat ? `<div class="rcat">${(cat = r.cat).toUpperCase()}</div>` : ''; const ok = this.can(r);
         return head + `<div class="recipe ${ok ? '' : 'no'}">${r.need.map(([k, n]) => `<img src="${itemIcon(this.pick(g, k, n))}"><span>×${n}</span>`).join('<span class="arrow">+</span>')}<span class="arrow">→</span><img src="${itemIcon(r.out[0])}"><span>${r.label}</span><button class="btn small ${ok ? 'primary' : ''}" data-craft="${i}" ${ok ? '' : 'disabled'}>Craft</button></div>`; }).join('')}</div>
         <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Punch trees for logs · mine stone for cobblestone · copper, coal and cobalt hide in rock faces · iron, sunstone and amethyst need a Stone Pickaxe · rubies and verdite lie deep down and need an Iron or Cobalt Pickaxe · tall grass gives plant fiber for cloth.</div>`;
     }
     el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Bag</h2>${tabs}${body}<div class="menu" style="margin-top:18px"><button class="btn primary" id="bag-close">Close (Tab)</button></div>`;
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.bag(b.dataset.tab); });
-    el.querySelectorAll('[data-craft]').forEach((b) => b.onclick = () => { const r = RECIPES[+b.dataset.craft]; if (!this.can(r)) return; r.need.forEach(([k, n]) => inv.take(this.pick(g, k, n), n)); inv.add(r.out[0], r.out[1]); if (!r.out[0].startsWith('b:') && !inv.slots.includes(r.out[0])) { const e = inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); if (e >= 0) inv.slots[e] = r.out[0]; } g.audio.sfx('crate'); g.ui.toast(`Crafted ${r.label}`, 'good', itemIcon(r.out[0])); this.bag(); });
+    el.querySelectorAll('[data-craft]').forEach((b) => b.onclick = () => { const r = RECIPES[+b.dataset.craft]; if (!this.can(r)) return; r.need.forEach(([k, n]) => inv.take(this.pick(g, k, n), n)); inv.add(r.out[0], r.out[1]); if (!r.out[0].startsWith('b:') && !inv.slots.includes(r.out[0])) { const e = inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); if (e >= 0) inv.slots[e] = r.out[0]; } g.audio.sfx('crate'); g.ui.toast(`Crafted ${r.label}`, 'good', itemIcon(r.out[0])); g.quests && g.quests.add('craft', 1); this.bag(); });
+    el.querySelectorAll('[data-ccat]').forEach((b) => b.onclick = () => { this.craftCat = b.dataset.ccat; g.audio.sfx('click'); this.bag(); });
+    el.querySelectorAll('[data-pmode]').forEach((b) => b.onclick = () => { const [id, m] = b.dataset.pmode.split(':'); const p = g.pets.list.find((x) => x.id === id); if (p) g.pets.setMode(p, m); this.bag(); });
+    el.querySelectorAll('[data-sock]').forEach((b) => b.onclick = () => { const h = g.pets.hera; const k = b.dataset.sock; if (h.runes.includes(k)) { g.ui.toast('Hera is already wearing that rune', 'fail'); return; } if (h.runes.length >= 3) { g.ui.toast('Hera\'s collar is full! Tap a rune in the collar to take it out first', 'fail'); return; } if (!inv.take(k)) return; h.setRunes([...h.runes, k]); g.audio.sfx('shrine'); g.ui.toast(`${ITEMS[k].name} added to Hera's collar!`, 'bonus', itemIcon(k)); g.vfx.burst('success', h.center(new g.THREE.Vector3()), 30, { speed: 0.5 }); h.happyT = 2; g.save(); this.bag(); });
+    el.querySelectorAll('[data-unsock]').forEach((b) => b.onclick = () => { const h = g.pets.hera; const k = b.dataset.unsock; h.setRunes(h.runes.filter((r) => r !== k)); inv.add(k, 1); g.audio.sfx('click'); g.save(); this.bag(); });
+    el.querySelectorAll('[data-callcats]').forEach((b) => b.onclick = () => { if (g.useItemPublic) { g.closeMenus(); g.useItemPublic('cat_potion'); } });
     el.querySelectorAll('[data-item]').forEach((b) => b.onclick = () => { const k = b.dataset.item; if (inv.slots.includes(k)) return; const i = inv.sel >= 3 ? inv.sel : inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); inv.slots[i >= 3 ? i : 8] = k; g.audio.sfx('click'); this.bag(); });
     el.querySelectorAll('[data-lead]').forEach((b) => b.onclick = () => { const i = +b.dataset.lead; const [m] = g.team.splice(i, 1); g.team.unshift(m); g.audio.sfx('click'); if (g.companionOut) g.respawnCompanion(); this.bag(); });
     el.querySelectorAll('[data-store]').forEach((b) => b.onclick = () => { const i = +b.dataset.store; const [m] = g.team.splice(i, 1); g.sanctuary.push(m); g.audio.sfx('click'); if (i === 0 && g.companionOut) g.respawnCompanion(); this.bag(); });
@@ -112,6 +151,31 @@ export class Menus {
     el.querySelectorAll('[data-evo]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.evo]; if (g.useOn('evo_crystal', m)) { g.closeMenus(); } });
     $('bag-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
     g.ui.show('bag'); g.ui.show('dim');
+  }
+  petsTab() {
+    const g = this.g, inv = g.inv, P = g.player.pos; if (!g.pets) return '<div>Your pets are on their way…</div>';
+    const h = g.pets.hera; const hpBar = (p) => { const f = p.hp / p.maxHp; return `<div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}" style="width:160px"><div style="width:${f * 100}%"></div></div>`; };
+    const modeBtns = (p) => `<div class="seg" style="margin-top:8px">${MODES.map((m) => `<button data-pmode="${p.id}:${m}" class="${p.mode === m ? 'on' : ''}">${MODE_NAME[m]}</button>`).join('')}</div>`;
+    const slots = [0, 1, 2].map((i) => { const r = h.runes[i]; return r ? `<button class="rslot full" data-unsock="${r}" title="${ITEMS[r].name}: tap to take it out" style="border-color:#${RUNE_COLOR[r].toString(16).padStart(6, '0')}"><img src="${itemIcon(r)}"></button>` : '<div class="rslot"><span>empty</span></div>'; }).join('');
+    const owned = RUNES.filter((r) => inv.count(r) > 0);
+    const runeList = owned.length ? `<div class="items" style="margin-top:6px">${owned.map((r) => `<div class="item" data-sock="${r}" title="${ITEMS[r].name} — ${ITEMS[r].desc}"><img src="${itemIcon(r)}"><span class="n">${inv.count(r)}</span></div>`).join('')}</div>` : '<div style="color:#9fb0cc;font-weight:700;font-size:13px;margin-top:6px">No runes in your bag yet. Hera sometimes digs them up, night monsters drop them, and quests give them as prizes.</div>';
+    const worn = h.runes.map((r) => `<div style="font-size:12.5px;font-weight:700;color:#d0dbf0;margin-top:4px"><b style="color:#${RUNE_COLOR[r].toString(16).padStart(6, '0')}">${ITEMS[r].name}:</b> ${ITEMS[r].desc.replace(/^In Hera's collar: /, '')}</div>`).join('');
+    const H = g.pets.home; const cd = H ? Math.round(Math.hypot(H.x - P.x, H.z - P.z)) : 0;
+    const cats = g.pets.cats; const catPots = inv.count('cat_potion');
+    return `<div class="petgrid">
+      <div class="petcard"><div style="display:flex;gap:14px;align-items:center"><img src="${petIcon('hera')}" style="width:84px;height:84px"><div><div style="font-size:22px;font-weight:900">Hera <span style="color:#ff8ab0">♥</span></div><div style="font-size:12.5px;color:#9fb0cc;font-weight:800">The family dog · HP ${h.hp}/${h.maxHp}${h.tired ? ' · <span style="color:#ff8a8a">resting</span>' : ''}</div>${hpBar(h)}${modeBtns(h)}</div></div>
+        <div style="font-size:12.5px;color:#c8d4ec;font-weight:700;margin-top:10px">Follow: walks with you and digs up treasure. Attack: fights night monsters and jumps into your battles to help. Stay: waits where she is. ${g.touchUI && g.touchUI.on ? 'Tip: tap her card in the corner to switch.' : 'Tip: press H to switch.'}</div>
+        <h3 style="margin:14px 0 6px">Magic collar</h3><div class="rslots">${slots}</div>${worn}
+        <h3 style="margin:14px 0 4px">Runes in your bag <span style="font-size:12px;color:#9fb0cc">(tap one to put it on Hera)</span></h3>${runeList}</div>
+      <div class="petcard"><div style="display:flex;gap:10px;align-items:center"><img src="${petIcon('maisie')}" style="width:70px;height:70px"><img src="${petIcon('dora')}" style="width:70px;height:70px"><div><div style="font-size:20px;font-weight:900">Maisie &amp; Dora</div><div style="font-size:12.5px;color:#9fb0cc;font-weight:800">Two friendly island cats</div></div></div>
+        <div style="font-size:13px;color:#d0dbf0;font-weight:700;margin-top:10px;line-height:1.5">${g.pets.catsWith ? '<b style="color:#7dffb2">They are with you right now!</b> They fight night monsters and help in battles.' : `They live in a sunny garden ${cd} blocks ${dirName(H.x - P.x, H.z - P.z)} of here (look for the paw on your map).`}<br>Drink a <b>Cat Summon Potion</b> in a battle (Items) and they come running to help you beat strong Voxlings, like evolved ones, legendaries and gym leaders. Drink one out here and they stay with you for 3 minutes.</div>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:10px"><img src="${itemIcon('cat_potion')}" style="width:34px;height:34px"><b>×${catPots}</b><button class="btn small ${catPots ? 'primary' : ''}" data-callcats="1" ${catPots && !g.pets.catsWith ? '' : 'disabled'}>Call them now</button></div>
+        <div style="font-size:12px;color:#9fb0cc;font-weight:700;margin-top:8px">Brew Cat Summon Potions in Crafting → Health &amp; Pets. ${cats.map((c) => `${c.name}: HP ${c.hp}/${c.maxHp}`).join(' · ')}</div></div></div>`;
+  }
+  questsTab() {
+    const g = this.g; if (!g.quests) return ''; g.quests.ensure();
+    const rows = g.quests.list.map((q) => { const d = g.quests.def(q.id); const f = q.have / q.need; return `<div class="qrow ${q.done ? 'done' : ''}"><div class="qt">${q.done ? '✓ ' : ''}${g.quests.text(q)}</div><div class="hp" style="width:220px"><div style="width:${f * 100}%"></div></div><div class="qn">${q.id === 'ride' ? Math.min(q.have, q.need) : q.have} / ${q.need}</div><div class="qr">${d.reward.map(([k, n]) => `<img src="${itemIcon(k === 'rune' ? 'rune_treasure' : k)}" title="${k === 'rune' ? 'A random rune' : g.inv.name(k)}"><span>×${n}</span>`).join('')}</div></div>`; }).join('');
+    return `<h3 style="margin-top:0">Today's quests · Day ${g.dayCount}</h3><div class="qlist">${rows}</div><div style="margin-top:14px;color:#9fb0cc;font-weight:700;font-size:13px">New quests every morning. Finish all three for a bonus prize: a rune, a Star Snack and Prism Orbs!${g.quests.bonus ? ' <b style="color:#7dffb2">Bonus collected today ✓</b>' : ''}</div>`;
   }
   journal() {
     const g = this.g, el = $('journal'), J = g.journal;
@@ -138,7 +202,7 @@ export class Menus {
   }
   map() {
     const g = this.g, el = $('map-panel');
-    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Island Map</h2><canvas id="bigmap" width="384" height="384"></canvas><div style="margin-top:10px;font-weight:800;color:#9fb0cc;font-size:13px"><span style="color:#fff">▲</span> You · <span style="color:#ff8a3a">●</span> Camp · <span style="color:#ffcf4a">■</span> Supply crate (nearby) · <span style="color:#ff5f6d">◆</span> Ranger · <span style="color:#7dffb2">●</span> Friend · <span style="color:#4ff0d8">⬢</span> Gym · <span style="color:#ffcf4a">⬢</span> Grand Arena${g.world.village ? ' · <span style="color:#ff5f6d">⬢</span> Santa' : ''}${g.world.goblin ? ' · <span style="color:#8fe8ff">⬢</span> Frostnip' : ''}${g.world.fortress ? ' · <span style="color:#ff5a1a">⬢</span> Magmaw\'s Fortress · <span style="color:#ff7a2a">▲</span> Volcano' : ''}</div><div class="menu" style="margin-top:14px"><button class="btn primary" id="m-close">Close (M)</button></div>`;
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Island Map</h2><canvas id="bigmap" width="384" height="384"></canvas><div style="margin-top:10px;font-weight:800;color:#9fb0cc;font-size:13px"><span style="color:#fff">▲</span> You · <span style="color:#ff8a3a">●</span> Camp · <span style="color:#ffcf4a">■</span> Supply crate (nearby) · <span style="color:#ff5f6d">◆</span> Ranger · <span style="color:#7dffb2">●</span> Friend · <span style="color:#4ff0d8">⬢</span> Gym · <span style="color:#ffcf4a">⬢</span> Grand Arena · <span style="color:#ffb0d8">🐾</span> Maisie &amp; Dora · <span style="color:#4ff0d8">■</span> Vehicle${g.world.village ? ' · <span style="color:#ff5f6d">⬢</span> Santa' : ''}${g.world.goblin ? ' · <span style="color:#8fe8ff">⬢</span> Frostnip' : ''}${g.world.fortress ? ' · <span style="color:#ff5a1a">⬢</span> Magmaw\'s Fortress · <span style="color:#ff7a2a">▲</span> Volcano' : ''}</div><div class="menu" style="margin-top:14px"><button class="btn primary" id="m-close">Close (M)</button></div>`;
     const c = $('bigmap').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
     for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
@@ -147,6 +211,8 @@ export class Menus {
     for (const A of g.world.arenas) { const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : A.theme === 'fortress' ? '#ff5a1a' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
       c.save(); c.translate(A.cx, A.cz); c.fillStyle = got ? '#8a93a6' : col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); } c.closePath(); c.fill(); c.stroke();
       if (A.theme === 'grand' || A.theme === 'fortress') { c.fillStyle = '#000'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(A.theme === 'grand' ? '★' : 'M', 0, 3.5); } c.restore(); }
+    if (g.pets && g.pets.home) { const H = g.pets.home; c.fillStyle = '#ffb0d8'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(H.x, H.z + 1, 3.2, 0, 6.3); c.fill(); c.stroke(); for (const [ox, oz] of [[-3, -3], [-1, -4.5], [1, -4.5], [3, -3]]) { c.beginPath(); c.arc(H.x + ox, H.z + oz, 1.3, 0, 6.3); c.fill(); } }
+    if (g.vehicles) for (const v of g.vehicles.list) { c.fillStyle = '#4ff0d8'; c.strokeStyle = '#000'; c.lineWidth = 1; c.fillRect(v.pos.x - 2.5, v.pos.z - 2.5, 5, 5); c.strokeRect(v.pos.x - 2.5, v.pos.z - 2.5, 5, 5); }
     if (g.world.volcano) { const V = g.world.volcano; c.fillStyle = '#ff7a2a'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(V.x, V.z - 8); c.lineTo(V.x + 7, V.z + 5); c.lineTo(V.x - 7, V.z + 5); c.closePath(); c.fill(); c.stroke(); }
     c.save(); c.translate(P.x, P.z); c.rotate(-g.player.yaw); c.fillStyle = '#fff'; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, -7); c.lineTo(5, 5); c.lineTo(0, 2); c.lineTo(-5, 5); c.closePath(); c.fill(); c.stroke(); c.restore();
     $('m-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();

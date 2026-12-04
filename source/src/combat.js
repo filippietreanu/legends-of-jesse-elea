@@ -1,0 +1,317 @@
+// Weapons, projectiles, TNT and explosions. Weapons only ever hurt night monsters: a wild Voxling that gets hit
+// just goes dizzy for a while (stars spin round its head), which makes it much easier to catch.
+import * as THREE from 'three';
+import { B, BLOCKS, IS_SOLID, IS_CROSS, ITEMS, isCrate, isLeaves, RUNES } from './blocks.js';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { clamp, rand, hash3 } from './util.js';
+import { W, D, H, SEA } from './world.js';
+import { input } from './input.js';
+
+export const WEAPONS = {
+  sword_wood: { kind: 'melee', dmg: 3, reach: 3.3, rate: 0.42 },
+  sword_stone: { kind: 'melee', dmg: 4, reach: 3.4, rate: 0.42 },
+  sword_iron: { kind: 'melee', dmg: 6, reach: 3.5, rate: 0.4 },
+  sword_ruby: { kind: 'melee', dmg: 9, reach: 3.6, rate: 0.38 },
+  sword_lava: { kind: 'melee', dmg: 8, reach: 3.6, rate: 0.38, fire: true },
+  blaster: { kind: 'gun', ammo: 'energy_cell', rate: 0.2, dmg: 4, speed: 54, proj: 'bolt' },
+  freeze_ray: { kind: 'gun', ammo: 'energy_cell', rate: 0.42, dmg: 2, speed: 42, proj: 'freeze', freeze: 4 },
+  flamethrower: { kind: 'flame', ammo: 'fuel', every: 0.45, range: 7.5 },
+  rocket_launcher: { kind: 'gun', ammo: 'rocket', rate: 0.85, dmg: 14, speed: 30, proj: 'rocket', radius: 2.8 },
+};
+export const isWeapon = (k) => !!(k && WEAPONS[k]);
+const FLAMMABLE = new Set([B.TALL_GRASS, B.FERN, B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_BLUE, B.FLOWER_WHITE, B.FLOWER_PINK, B.DEAD_BUSH, B.BUSH_EMPTY, B.POINSETTIA, B.OAK_LEAVES, B.BIRCH_LEAVES, B.AUTUMN_LEAVES, B.CHERRY_LEAVES, B.PINE_LEAVES, B.SNOWY_PINE, B.EMBER_LEAVES, B.SNOW, B.ICE, B.CACTUS]);
+const NO_BLAST = new Set([B.WATER, B.LAVA, B.ORB_SHRINE, B.POTION_FLASK, B.BEDROCK]);
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
+
+function tntBuilder(m) {
+  const p = m.part('tnt', { pivot: [0, 0, 0] });
+  for (let x = -6; x <= 5; x++) for (let z = -6; z <= 5; z++) for (let y = 0; y <= 11; y++) {
+    const edge = x === -6 || x === 5 || z === -6 || z === 5 || y === 0 || y === 11; if (!edge) continue;
+    const seam = (x + 6) % 4 === 3 || (z + 6) % 4 === 3; const band = y >= 5 && y <= 7;
+    p.set(x, y, z, band ? (y === 6 && ((x + z) & 1) ? 0x2a2420 : 0xe8d4a0) : seam ? 0x9a1a1a : 0xd8302a);
+  }
+  p.box(-1, 12, -1, 0, 13, 0, 0x2a2420); p.set(0, 14, -1, 0x2a2420); p.set(0, 15, -1, 0xffd040, 1);
+}
+function bombBuilder(m) {
+  const p = m.part('bm', { pivot: [0, 0, 0] });
+  p.ell(-0.5, -0.5, 0, 2.6, 2.6, 4.2, 0x3a3a44); p.paint((x, y, z) => (z === 1 || z === 0 ? 0xe8302a : null));
+  for (const [x, y] of [[-3, -1], [2, -1], [-1, -3], [-1, 2], [0, -3], [0, 2], [-3, 0], [2, 0]]) p.set(x, y, -5, 0x5a5a64).set(x, y, -6, 0x5a5a64);
+  p.set(-1, -1, 4, 0xffd24a, 0.8).set(0, -1, 4, 0xffd24a, 0.8);
+}
+function rocketBuilder(m) {
+  const p = m.part('rk', { pivot: [0, 0, 0] });
+  p.box(-1, -1, -5, 0, 0, 4, 0xe8e8ec); p.box(-1, -1, 5, 0, 0, 6, 0xe8302a); p.set(-1, 0, 7, 0xe8302a);
+  for (const [x, y] of [[-2, -1], [1, -1], [-1, -2], [-1, 1], [0, -2], [0, 1], [-2, 0], [1, 0]]) p.set(x, y, -5, 0x3a5ad8).set(x, y, -4, 0x3a5ad8);
+  p.box(-1, -1, -6, 0, 0, -6, 0xffa030, 1);
+}
+
+export class Combat {
+  constructor(g) {
+    this.g = g; this.proj = []; this.tnts = []; this.cool = 0; this.flameAmmoT = 0; this.flameTick = 0; this.burnCell = null; this.burnT = 0; this.flameOn = false; this.dizzyMsgT = 0; this.ammoMsgT = 0;
+    this.geo = { bolt: new THREE.BoxGeometry(0.07, 0.07, 0.75), ball: new THREE.IcosahedronGeometry(0.17, 1), pebble: new THREE.BoxGeometry(0.24, 0.24, 0.24), spark: new THREE.BoxGeometry(0.1, 0.1, 0.1) };
+    const basic = (r, gg, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, gg, b) });
+    this.mat = { tracer: basic(3.2, 2.4, 0.6), bolt: basic(0.4, 3.2, 2.6), freeze: basic(1.4, 2.8, 3.4), fireball: basic(3.2, 1.3, 0.25), firework: basic(3, 2.6, 1.6), pebble: new THREE.MeshLambertMaterial({ color: 0x8a8580 }), snowball: new THREE.MeshLambertMaterial({ color: 0xf4f8ff }) };
+    this.rocketMat = makeCreatureMaterial(); this.vCool = 0; this.vRocketCool = 0; this.gunShots = 0; this.barrel = 1;
+    this.sight = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.4, 0.4), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    this.sight.rotation.x = -Math.PI / 2; this.sight.visible = false; this.sight.renderOrder = 6; g.scene.add(this.sight); this.sightT = 0;
+  }
+  clear() { if (this.sight) this.sight.visible = false; for (const p of this.proj) this.g.scene.remove(p.mesh); this.proj = []; for (const t of this.tnts) { this.g.scene.remove(t.root); t.mat.dispose(); } this.tnts = []; this.stopFlame(); }
+  // ---------------------------------------------------------------- aiming
+  aim(range = 70) {
+    const g = this.g, cam = g.camera; const dir = cam.getWorldDirection(tv).clone(); const o = cam.position;
+    const h = g.world.raycast(o.x, o.y, o.z, dir.x, dir.y, dir.z, range, true);
+    let dist = h ? h.t : range; let target = null;
+    // a little aim help: snap to a monster close to the crosshair
+    const cone = input.touch ? 0.12 : 0.07;
+    if (g.monsters) for (const m of g.monsters.list) {
+      if (!m.alive) continue; const c = m.center(tv2); const to = tv3.copy(c).sub(o); const d = to.length(); if (d > range || d > dist + 1) continue;
+      const ang = Math.acos(clamp(to.dot(dir) / d, -1, 1)); if (ang < cone + Math.atan2(m.radius, d) && (!target || d < target.d)) target = { m, d, p: c.clone() };
+    }
+    const point = target ? target.p : o.clone().addScaledVector(dir, dist);
+    return { dir, point, block: h };
+  }
+  muzzle() { return this.g.handFrom(); }
+  // ---------------------------------------------------------------- player weapons (called every frame while a weapon is held)
+  handle(sel, dt, o) {
+    const g = this.g, wd = WEAPONS[sel]; if (!wd) { this.stopFlame(); return; }
+    this.cool -= dt;
+    if (wd.kind === 'melee') { this.stopFlame(); if (o.click && this.cool <= 0) { this.cool = wd.rate; this.swing(wd); } return; }
+    const firing = o.held || o.click;
+    if (wd.kind === 'flame') { if (firing) this.flame(dt, wd); else this.stopFlame(); return; }
+    this.stopFlame();
+    if (firing && this.cool <= 0) {
+      if (!g.inv.take(wd.ammo)) { this.cool = 0.4; this.noAmmo(wd.ammo); return; }
+      this.cool = wd.rate; const a = this.aim(); const from = this.muzzle(); const v = a.point.clone().sub(from).normalize();
+      g.player.heldSwing = 0.6; g.player.throwT = 0.2;
+      if (wd.proj === 'rocket') { this.spawn('rocket', from, v.multiplyScalar(wd.speed), { owner: 'player', dmg: wd.dmg, radius: wd.radius }); g.audio.sfx('rocket'); this.g.shake = Math.max(this.g.shake || 0, 0.25); }
+      else { this.spawn(wd.proj, from, v.multiplyScalar(wd.speed), { owner: 'player', dmg: wd.dmg, freeze: wd.freeze || 0 }); g.audio.sfx(wd.proj === 'freeze' ? 'freeze' : 'laser'); }
+      if (g.lights) g.lights.flash(from.x, from.y, from.z, wd.proj === 'freeze' ? 0x8ae8ff : wd.proj === 'rocket' ? 0xffa040 : 0x5affe0, 2.5, 6, 0.12);
+    }
+  }
+  noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k].name}s! Craft more in your Bag (Tab)`, 'fail', g.itemIcon(k)); } }
+  swing(wd) {
+    const g = this.g, P = g.player; P.heldSwing = 1; P.throwT = 0.3; g.audio.sfx('swing');
+    const eye = tv.set(P.pos.x, P.pos.y + 1.2, P.pos.z); const dir = g.camera.getWorldDirection(tv2).setY(0).normalize();
+    let best = null, bd = 1e9;
+    if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const to = tv3.copy(m.pos).sub(eye).setY(0); const d = to.length() - m.radius; if (d > wd.reach || Math.abs(m.pos.y + m.height * 0.5 - eye.y) > 2.2) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; if (d < bd) { bd = d; best = m; } }
+    if (best) { best.hurt(wd.dmg, { from: P.pos, by: 'player', fire: wd.fire }); g.vfx.burst('fail', best.center(tv3), 8); if (wd.fire) g.vfx.burst('ember', best.center(tv3), 12, { speed: 1.4 }); return; }
+    for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; const to = tv3.copy(c.pos).sub(eye).setY(0); const d = to.length() - c.radius; if (d > wd.reach || Math.abs(c.pos.y - P.pos.y) > 2.5) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; this.dizzy(c, 7, P.pos); return; }
+  }
+  // a hit on a wild Voxling never hurts it: it just gets dizzy (and easier to catch)
+  dizzy(c, secs, from) {
+    const g = this.g; if (!c.wild || c.busy || !c.alive) return;
+    const first = !(c.dizzyT > 0); c.makeDizzy(secs, from);
+    if (first && performance.now() - this.dizzyMsgT > 3000) { this.dizzyMsgT = performance.now(); g.ui.toast(`The wild ${c.sp.name} is dizzy! Quick, throw an orb!`, 'bonus'); }
+    g.audio.sfx('boing', 1.4);
+  }
+  // ---------------------------------------------------------------- vehicle weapons: the helicopter's gun and rockets, the plane's bombs
+  heliGun(v, dt, held) {
+    const g = this.g; this.vCool -= dt; if (!held || this.vCool > 0) return;
+    if (this.gunShots % 4 === 0 && !g.inv.take('energy_cell')) { this.vCool = 0.4; this.noAmmo('energy_cell'); return; }
+    this.gunShots++; this.vCool = 0.1; this.barrel = -this.barrel;
+    const from = tv.set(this.barrel * 0.55, 0.45, 1.25).applyMatrix4(v.root.matrixWorld).clone(); const a = this.aim(90);
+    const dir = a.point.clone().sub(from).normalize(); dir.x += rand(-0.015, 0.015); dir.y += rand(-0.015, 0.015); dir.z += rand(-0.015, 0.015); dir.normalize();
+    this.spawn('bolt', from, dir.multiplyScalar(60), { owner: 'player', dmg: 3, tracer: true }); g.audio.sfx('gun');
+    if (g.lights && Math.random() < 0.5) g.lights.flash(from.x, from.y, from.z, 0xffc060, 2, 6, 0.06);
+  }
+  heliRocket(v) {
+    const g = this.g; if (this.vRocketCool > performance.now()) return; if (!g.inv.take('rocket')) { this.noAmmo('rocket'); this.vRocketCool = performance.now() + 500; return; }
+    this.vRocketCool = performance.now() + 450; this.barrel = -this.barrel;
+    const from = tv.set(this.barrel * 0.95, 0.35, 0.6).applyMatrix4(v.root.matrixWorld).clone(); const a = this.aim(100);
+    this.spawn('rocket', from, a.point.clone().sub(from).normalize().multiplyScalar(34), { owner: 'player', dmg: 14, radius: 2.8 }); g.audio.sfx('rocket'); g.shake = Math.max(g.shake || 0, 0.2);
+  }
+  dropBomb(v) {
+    const g = this.g; if (this.vRocketCool > performance.now()) return; if (!g.inv.take('b:' + B.TNT)) { this.noAmmo('b:' + B.TNT); this.vRocketCool = performance.now() + 600; return; }
+    this.vRocketCool = performance.now() + 550;
+    const from = tv.set(0, -0.15, 0).applyMatrix4(v.root.matrixWorld).clone(); const vel = v.vel.clone().multiplyScalar(0.92); vel.y = Math.min(vel.y, 0) - 1;
+    this.spawn('bomb', from, vel, { owner: 'player', dmg: 18 }); g.audio.sfx('whoosh');
+    if (!this._bombTip) { this._bombTip = true; g.ui.hint('Bombs away! The red ring shows where they will land', 5000); }
+  }
+  // where a bomb dropped right now would land (the red ring under the plane)
+  bombSight(v, dt) {
+    const g = this.g, w = g.world; this.sightT -= dt; if (!v || v.type !== 'plane' || v.onGround) { this.sight.visible = false; return; }
+    if (this.sightT > 0) return; this.sightT = 0.08;
+    let x = v.pos.x, y = v.pos.y - 0.2, z = v.pos.z, vx = v.vel.x * 0.92, vy = Math.min(v.vel.y, 0) - 1, vz = v.vel.z * 0.92; let hit = false;
+    for (let i = 0; i < 160; i++) { vy -= 22 * 0.04; x += vx * 0.04; y += vy * 0.04; z += vz * 0.04; const b = w.get(Math.floor(x), Math.floor(y), Math.floor(z)); if (IS_SOLID[b] || b === B.WATER || y < 0) { hit = true; break; } }
+    this.sight.visible = hit; if (hit) { const f = w.floorBelow(x, y + 1, z, 3); this.sight.position.set(x, (f > 0 ? f : y) + 0.08, z); const k = 1 + Math.sin(performance.now() / 120) * 0.08; this.sight.scale.setScalar(k * 1.6); }
+  }
+  // ---------------------------------------------------------------- flame thrower
+  flame(dt, wd) {
+    const g = this.g; this.flameAmmoT -= dt;
+    if (this.flameAmmoT <= 0) { if (!g.inv.take(wd.ammo)) { this.stopFlame(); this.noAmmo(wd.ammo); this.cool = 0.5; return; } this.flameAmmoT = wd.every; }
+    if (!this.flameOn) { this.flameOn = true; g.audio.flame(true); }
+    const from = this.muzzle(); const a = this.aim(wd.range + 2); const dir = a.point.clone().sub(from).normalize();
+    for (let i = 0; i < 7; i++) {
+      const s = rand(9, 13); const sx = rand(-1, 1) * 1.3, sy = rand(-1, 1) * 1.3, sz = rand(-1, 1) * 1.3; const k = Math.random();
+      g.vfx.glow.add(from.x + dir.x * 0.3, from.y + dir.y * 0.3, from.z + dir.z * 0.3, dir.x * s + sx, dir.y * s + sy + 0.6, dir.z * s + sz, rand(0.42, 0.62), rand(0.18, 0.34), 3, 0.9 + k * 1.2, 0.15 + k * 0.2, -2.5, 1.6);
+    }
+    if (Math.random() < 0.3) g.vfx.burst('smoke', tv.copy(from).addScaledVector(dir, rand(3, 6)), 1);
+    g.player.heldSwing = Math.max(g.player.heldSwing, 0.15);
+    if (g.lights) g.lights.setExtra('flame', from.x + dir.x * 2, from.y + dir.y * 2, from.z + dir.z * 2, 0xff8a30, 3.2, 9);
+    this.flameTick -= dt;
+    if (this.flameTick <= 0) {
+      this.flameTick = 0.1;
+      const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < wd.range + r && to.dot(dir) / (d || 1) > 0.9 - Math.min(0.25, r * 0.08); };
+      if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) m.hurt(1, { from: g.player.pos, by: 'player', fire: true, soft: true });
+      for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, g.player.pos);
+      // burn plants and leaves, melt snow and ice, light TNT
+      const cam = g.camera.position; const h = g.world.raycast(cam.x, cam.y, cam.z, a.dir.x, a.dir.y, a.dir.z, wd.range + (g.player.camMode === 'first' ? 0 : g.player.camDistCur || 4), false);
+      if (h && h.t > 0.5) {
+        if (h.b === B.TNT) this.prime(h.x, h.y, h.z, rand(0.9, 1.6));
+        else if (FLAMMABLE.has(h.b) && this.safeCell(h.x, h.y, h.z)) {
+          const key = h.x + ',' + h.y + ',' + h.z; if (this.burnCell !== key) { this.burnCell = key; this.burnT = 0; }
+          this.burnT += 0.1;
+          if (this.burnT > (isLeaves(h.b) ? 0.3 : 0.15)) {
+            const nb = h.b === B.ICE ? B.WATER : B.AIR; g.world.setBlock(h.x, h.y, h.z, nb); g.updateMapPixel(h.x, h.z); this.burnCell = null;
+            g.vfx.burst('ember', tv.set(h.x + 0.5, h.y + 0.5, h.z + 0.5), 10, { speed: 1.2 }); g.vfx.burst('smoke', tv, 3);
+            const above = g.world.get(h.x, h.y + 1, h.z); if (IS_CROSS[above] && above !== B.TORCH) g.world.setBlock(h.x, h.y + 1, h.z, B.AIR);
+          }
+        }
+      }
+    }
+  }
+  stopFlame() { if (this.flameOn) { this.flameOn = false; this.g.audio.flame(false); } if (this.g.lights) this.g.lights.clearExtra('flame'); this.burnCell = null; }
+  // ---------------------------------------------------------------- projectiles
+  spawn(kind, from, vel, o = {}) {
+    const g = this.g; let mesh;
+    if (kind === 'rocket') { const inst = instantiate('proj_rocket', rocketBuilder, this.rocketMat); mesh = inst.root; mesh.scale.setScalar(1.15); }
+    else if (kind === 'bomb') { const inst = instantiate('proj_bomb', bombBuilder, this.rocketMat); mesh = inst.root; mesh.scale.setScalar(1.3); }
+    else if (kind === 'bolt') mesh = new THREE.Mesh(this.geo.bolt, o.tracer ? this.mat.tracer : this.mat.bolt);
+    else if (kind === 'pebble') mesh = new THREE.Mesh(this.geo.pebble, this.mat.pebble);
+    else if (kind === 'firework') mesh = new THREE.Mesh(this.geo.spark, this.mat.firework);
+    else mesh = new THREE.Mesh(this.geo.ball, this.mat[kind] || this.mat.snowball);
+    mesh.position.copy(from); g.scene.add(mesh);
+    const grav = kind === 'pebble' ? 20 : kind === 'snowball' ? 16 : kind === 'firework' ? 4 : kind === 'bomb' ? 22 : 0;
+    const p = Object.assign({ kind, pos: mesh.position, vel: vel.clone(), mesh, life: kind === 'firework' ? rand(1.0, 1.4) : kind === 'bomb' ? 12 : 3.5, grav, trailT: 0, spin: rand(-8, 8) }, o);
+    this.proj.push(p); return p;
+  }
+  firework() {
+    const g = this.g; if (!g.inv.take('firework')) return; const P = g.player.pos;
+    const from = tv.set(P.x + rand(-0.3, 0.3), P.y + 1.4, P.z + rand(-0.3, 0.3)).clone();
+    this.spawn('firework', from, new THREE.Vector3(rand(-1.5, 1.5), rand(22, 27), rand(-1.5, 1.5)), { owner: 'none', col: [[3, 0.6, 1.4], [0.6, 2.6, 3], [3, 2.6, 0.6], [1, 3, 1], [2.4, 1, 3]][Math.floor(Math.random() * 5)] });
+    g.audio.sfx('whoosh'); g.player.throwT = 0.4;
+  }
+  update(dt) {
+    const g = this.g, w = g.world;
+    for (let i = this.proj.length - 1; i >= 0; i--) {
+      const p = this.proj[i]; p.life -= dt; let done = p.life <= 0; let hitPos = null;
+      if (p.kind === 'firework' && (done || p.vel.y < 4)) { this.fireworkBurst(p.pos, p.col); this.kill(i); continue; }
+      const sp = p.vel.length(); const steps = Math.max(1, Math.ceil(sp * dt / 0.35)); const sdt = dt / steps;
+      for (let s = 0; s < steps && !done; s++) {
+        p.vel.y -= p.grav * sdt; p.pos.addScaledVector(p.vel, sdt);
+        const x = Math.floor(p.pos.x), y = Math.floor(p.pos.y), z = Math.floor(p.pos.z); const b = w.get(x, y, z);
+        if (p.kind === 'freeze' && b === B.WATER) { this.freezeWater(x, y, z); done = true; hitPos = p.pos; break; }
+        if (p.kind === 'fireball' && b === B.WATER) { g.vfx.burst('smoke', p.pos, 4); done = true; break; }
+        if (IS_SOLID[b] && p.kind !== 'firework') { done = true; hitPos = p.pos; if (b === B.TNT && p.owner === 'player') this.prime(x, y, z, rand(0.4, 1.0)); break; }
+        if (p.pos.y < 0 || p.pos.x < 0 || p.pos.z < 0 || p.pos.x > W || p.pos.z > D || p.pos.y > H + 60) { done = true; break; }
+        if (p.owner === 'player') {
+          if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; if (m.center(tv).distanceTo(p.pos) < m.radius + 0.35) { if (p.kind !== 'rocket') m.hurt(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), by: 'player', freeze: p.freeze }); done = true; hitPos = p.pos; break; } }
+          if (!done) for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(p.pos) < c.radius + 0.4) { this.dizzy(c, p.kind === 'freeze' ? 5 : 7, p.pos); if (p.kind === 'freeze') c.freezeFx = 2; done = true; hitPos = p.pos; break; } }
+        } else if (p.owner === 'monster') {
+          const P = g.player.pos; if (tv.set(P.x, P.y + 0.9, P.z).distanceTo(p.pos) < 0.65 && !g.riding) { g.health.damage(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.1), kind: p.kind }); if (p.kind === 'snowball') g.player.slowT = 1.6; done = true; hitPos = p.pos; }
+        }
+      }
+      if (!done) {
+        p.trailT -= dt;
+        if (p.kind === 'bomb') { p.mesh.lookAt(tv.copy(p.pos).add(p.vel)); if (p.trailT <= 0) { p.trailT = 0.05; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.3, 0.08, 3, 2.4, 0.6, 0, 0); } }
+        else if (p.kind === 'rocket') { p.mesh.lookAt(tv.copy(p.pos).add(p.vel)); if (p.trailT <= 0) { p.trailT = 0.025; g.vfx.burst('smoke', tv.copy(p.pos).addScaledVector(p.vel, -0.03), 1, { color: [0.75, 0.72, 0.7] }); g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5), 0.25, 0.22, 3, 1.4, 0.3, 0, 2); } }
+        else if (p.kind === 'bolt') { p.mesh.lookAt(tv.copy(p.pos).add(p.vel)); if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.18, 0.12, 0.4, 2.6, 2.2, 0, 0); } }
+        else if (p.kind === 'freeze') { if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.burst('ice', p.pos, 1, { speed: 0.3 }); } }
+        else if (p.kind === 'fireball') { if (p.trailT <= 0) { p.trailT = 0.03; g.vfx.burst('ember', p.pos, 1, { speed: 0.4 }); } }
+        else if (p.kind === 'firework') { if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.6, 0.6), rand(-2, -0.5), rand(-0.6, 0.6), rand(0.3, 0.6), 0.1, 3, 2.2, 1, 3, 1); } }
+        else { p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.y += p.spin * dt * 0.7; }
+        continue;
+      }
+      // impact
+      const at = hitPos || p.pos;
+      if (p.kind === 'rocket') this.explode(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, { dmg: p.dmg });
+      else if (p.kind === 'bomb') this.explode(at.clone().addScaledVector(p.vel, -0.03), 3.3, { dmg: 18, tnt: true });
+      else if (p.kind === 'bolt') { g.vfx.burst('spark', at, 10, { color: [0.4, 1, 0.9] }); }
+      else if (p.kind === 'freeze') g.vfx.burst('ice', at, 14);
+      else if (p.kind === 'fireball') { g.vfx.burst('ember', at, 14, { speed: 1.4 }); g.vfx.burst('smoke', at, 3); }
+      else if (p.kind === 'snowball') g.vfx.burst('splash', at, 6);
+      else if (p.kind === 'pebble') g.vfx.burst('rock', at, 5);
+      this.kill(i);
+    }
+    // lit TNT: hiss, flash and boom
+    for (let i = this.tnts.length - 1; i >= 0; i--) {
+      const t = this.tnts[i]; t.t -= dt; const u = t.mat.userData.u;
+      const rate = t.t < 1 ? 18 : 8; u.uFlashColor.value.setRGB(2, 2, 2); u.uFlash.value = Math.sin(t.t * rate) > 0.2 ? 1.1 : 0;
+      t.root.scale.setScalar(1 + Math.max(0, 0.6 - t.t) * 0.25);
+      if (Math.random() < 0.6) g.vfx.glow.add(t.pos.x + 0.04, t.pos.y + 1.15, t.pos.z - 0.04, rand(-0.8, 0.8), rand(0.5, 2), rand(-0.8, 0.8), rand(0.2, 0.4), rand(0.05, 0.09), 3, 2.2, 0.6, 3, 1);
+      // fall if the ground is gone
+      const below = w.get(Math.floor(t.pos.x), Math.floor(t.pos.y - 0.05), Math.floor(t.pos.z));
+      if (!IS_SOLID[below]) { t.vy -= 22 * dt; t.pos.y += t.vy * dt; const f = w.floorBelow(t.pos.x, t.pos.y + 0.5, t.pos.z, 4); if (f >= 0 && t.pos.y < f) { t.pos.y = f; t.vy = 0; } } else t.vy = 0;
+      if (t.t <= 0) { this.tnts.splice(i, 1); g.scene.remove(t.root); t.mat.dispose(); this.explode(tv.set(t.pos.x, t.pos.y + 0.5, t.pos.z).clone(), 3.6, { dmg: 20, tnt: true }); }
+    }
+  }
+  kill(i) { const p = this.proj[i]; this.g.scene.remove(p.mesh); this.proj.splice(i, 1); }
+  fireworkBurst(pos, col) {
+    const g = this.g; const n = 140; g.audio.sfx('pop');
+    for (let i = 0; i < n; i++) { const u = rand(-1, 1), a = rand(0, Math.PI * 2), r = Math.sqrt(1 - u * u); const s = rand(5, 8); const c = Math.random() < 0.25 ? [3, 3, 3] : col; g.vfx.glow.add(pos.x, pos.y, pos.z, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, rand(1.0, 1.7), rand(0.12, 0.2), c[0], c[1], c[2], 3.5, 1.4); }
+    if (g.lights) g.lights.flash(pos.x, pos.y, pos.z, ((Math.min(255, col[0] * 80) | 0) << 16) | ((Math.min(255, col[1] * 80) | 0) << 8) | (Math.min(255, col[2] * 80) | 0), 6, 30, 0.8);
+  }
+  freezeWater(x, y, z) {
+    const g = this.g, w = g.world; let n = 0;
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { if (dx * dx + dz * dz > 5) continue; for (let dy = 1; dy >= -1; dy--) { const yy = y + dy; if (w.get(x + dx, yy, z + dz) === B.WATER && w.get(x + dx, yy + 1, z + dz) !== B.WATER) { w.setBlock(x + dx, yy, z + dz, B.ICE); g.updateMapPixel(x + dx, z + dz); n++; break; } } }
+    if (n) { g.vfx.burst('ice', tv.set(x + 0.5, y + 1, z + 0.5), 24); g.audio.sfx('freeze', 0.7); }
+  }
+  zap(a, b) {
+    const g = this.g; const end = b || tv2.copy(a).add(tv3.set(rand(-1, 1), rand(0.5, 1.5), rand(-1, 1)));
+    const n = 10; let px = a.x, py = a.y, pz = a.z;
+    for (let i = 1; i <= n; i++) { const k = i / n; const x = a.x + (end.x - a.x) * k + (i < n ? rand(-0.25, 0.25) : 0), y = a.y + (end.y - a.y) * k + (i < n ? rand(-0.25, 0.25) : 0), z = a.z + (end.z - a.z) * k + (i < n ? rand(-0.25, 0.25) : 0); for (let s = 0; s < 3; s++) { const q = s / 3; g.vfx.glow.add(px + (x - px) * q, py + (y - py) * q, pz + (z - pz) * q, 0, 0, 0, 0.22, 0.09, 3, 2.8, 0.8, 0, 0); } px = x; py = y; pz = z; }
+    g.audio.sfx('zap');
+  }
+  // ---------------------------------------------------------------- TNT and explosions
+  prime(x, y, z, fuse = 3) {
+    const g = this.g, w = g.world; if (w.get(x, y, z) === B.TNT) { w.setBlock(x, y, z, B.AIR); g.updateMapPixel(x, z); }
+    if (this.tnts.length > 24) return;
+    const mat = makeCreatureMaterial(); const inst = instantiate('tnt_lit', tntBuilder, mat); inst.root.position.set(x + 0.5, y, z + 0.5); g.scene.add(inst.root);
+    this.tnts.push({ root: inst.root, pos: inst.root.position, mat, t: fuse, vy: 0 });
+    g.audio.sfx('fuse');
+  }
+  safeCell(x, y, z) {
+    const g = this.g, w = g.world; if (w.arenaAt(x, z, 1)) return false; const c = w.camp; if ((x - c.x) ** 2 + (z - c.z) ** 2 < 64) return false;
+    const H0 = g.pets && g.pets.home; if (H0 && (x - H0.x) ** 2 + (z - H0.z) ** 2 < 16) return false;
+    for (const r of g.rangers.list) if ((x - r.home.x) ** 2 + (z - r.home.z) ** 2 < 16) return false;
+    return true;
+  }
+  explode(pos, r, o = {}) {
+    const g = this.g, w = g.world; const R = Math.ceil(r); const cx = Math.floor(pos.x), cy = Math.floor(pos.y), cz = Math.floor(pos.z);
+    const got = {}; let broke = 0, debris = 0; const cols = new Set(); const holes = [];
+    for (let x = cx - R; x <= cx + R; x++) for (let y = Math.max(1, cy - R); y <= Math.min(H - 1, cy + R); y++) for (let z = cz - R; z <= cz + R; z++) {
+      const d = Math.hypot(x + 0.5 - pos.x, y + 0.5 - pos.y, z + 0.5 - pos.z) + (hash3(x, y, z, 7) - 0.5) * 0.9; if (d > r) continue;
+      const b = w.get(x, y, z); if (b === B.AIR || NO_BLAST.has(b) || isCrate(b)) continue; const def = BLOCKS[b]; if (!def || def.hardness < 0) continue;
+      if (b === B.TNT) { this.prime(x, y, z, rand(0.25, 0.8)); continue; }
+      if (!this.safeCell(x, y, z)) continue;
+      w.setBlock(x, y, z, B.AIR); broke++; cols.add(x * D + z); holes.push([x, y, z]);
+      if (debris < 30 && Math.random() < 0.45) { debris++; g.vfx.burst('rock', tv.set(x + 0.5, y + 0.5, z + 0.5), 2, { color: g.blockColor[b], speed: 1.6 }); }
+      if (Math.random() < 0.3) { let k = def.drop; if (k === 'self' || (k === null && def.kind !== 'cross')) k = 'b:' + b; else if (typeof k === 'number') k = 'b:' + k; else if (typeof k === 'string' && !ITEMS[k]) k = null; if (k) got[k] = (got[k] || 0) + 1; }
+    }
+    for (const [x, y, z] of holes) { const a = w.get(x, y + 1, z); if (IS_CROSS[a]) w.setBlock(x, y + 1, z, B.AIR); }
+    for (const c of cols) g.updateMapPixel(Math.floor(c / D), c % D);
+    const P = g.player.pos; const pd = Math.hypot(P.x - pos.x, P.y + 0.9 - pos.y, P.z - pos.z);
+    const keys = Object.keys(got); if (keys.length && pd < 40) { let n = 0; for (const k of keys) { g.inv.add(k, got[k]); n += got[k]; } g.ui.toast(`Boom! Collected ${n} block${n > 1 ? 's' : ''} from the blast`, 'bonus'); }
+    // hurt monsters, make Voxlings dizzy, push everyone back (your own blasts never hurt you)
+    const reach = r * 1.8;
+    if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const d = m.center(tv).distanceTo(pos); if (d < reach) m.hurt(Math.max(2, Math.round(o.dmg * (1 - d / reach * 0.7))), { from: pos, by: 'player', knock: 9, fire: !!o.tnt }); }
+    for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(pos) < reach) this.dizzy(c, 8, pos); }
+    if (pd < reach + 1 && !g.riding) { const k = (1 - pd / (reach + 1)); const dir = tv.set(P.x - pos.x, 0, P.z - pos.z); const L = dir.length() || 1; g.player.vel.x += (dir.x / L) * 9 * k; g.player.vel.z += (dir.z / L) * 9 * k; g.player.vel.y = Math.max(g.player.vel.y, 7 * k); g.player.onGround = false; }
+    if (g.pets) for (const p of g.pets.list) { const d = p.pos.distanceTo(pos); if (d < reach && p.root.visible) { p.vy = 6 * (1 - d / reach); p.happyT = 0; } }
+    // the show
+    const big = o.tnt ? 1.3 : 1;
+    for (let i = 0; i < 90 * big; i++) { const u = rand(-0.4, 1), a = rand(0, Math.PI * 2), s = rand(2, 9) * big; const k = Math.random(); g.vfx.glow.add(pos.x + rand(-0.5, 0.5), pos.y + rand(-0.3, 0.5), pos.z + rand(-0.5, 0.5), Math.cos(a) * s * Math.sqrt(1 - u * u), u * s, Math.sin(a) * s * Math.sqrt(1 - u * u), rand(0.35, 0.8), rand(0.25, 0.55) * big, 3, 1.1 + k * 1.6, 0.2 + k * 0.5, -1, 2.6); }
+    for (let i = 0; i < 30 * big; i++) { const v = rand(0.16, 0.3); g.vfx.soft.add(pos.x + rand(-1.6, 1.6), pos.y + rand(-0.5, 1.6), pos.z + rand(-1.6, 1.6), rand(-1.8, 1.8), rand(0.8, 3.2), rand(-1.8, 1.8), rand(1.2, 2.4), rand(0.28, 0.48), v, v * 0.95, v * 0.92, -0.4, 1.4, 0.6); }
+    if (g.lights) g.lights.flash(pos.x, pos.y + 1, pos.z, 0xffa040, 9 * big, 22, 0.7);
+    g.audio.sfx('boom', clamp(1.3 - pd / 60, 0.25, 1.2));
+    g.shake = Math.max(g.shake || 0, clamp(1.4 - pd / 22, 0, 1.2) * big);
+    if (pd < 10) g.post.flash(0.25 * (1 - pd / 10));
+    if (o.tnt) g.quests && g.quests.add('boom', 1);
+  }
+  // the hover kart bumping into things
+  ram(v) {
+    const g = this.g; const s = Math.abs(v.speed); if (s < 5) return;
+    if (g.monsters) for (const m of g.monsters.list) { if (!m.alive || m.hitCd > 0) continue; if (m.pos.distanceTo(v.pos) < m.radius + 1.4) { m.hurt(Math.round(3 + s * 0.4), { from: v.pos, by: 'player', knock: 10 }); m.hitCd = 0.5; g.audio.sfx('hit'); } }
+    for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible || c.dizzyT > 2) continue; if (c.pos.distanceTo(v.pos) < c.radius + 1.3) this.dizzy(c, 6, v.pos); }
+  }
+}

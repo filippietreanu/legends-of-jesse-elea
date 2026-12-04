@@ -1,0 +1,59 @@
+// Jesse's hearts: 10 hearts (20 health). Night monsters can knock some off; they come back on their own after a
+// little while, and Health Potions refill them. Lose them all and Hera helps you back to camp (you keep everything).
+import { clamp } from './util.js';
+
+const $ = (id) => document.getElementById(id);
+export class Health {
+  constructor(g) { this.g = g; this.max = 20; this.hp = 20; this.invuln = 0; this.since = 99; this.regenT = 0; this.down = 0; this.hurtFx = 0; this._key = ''; }
+  get full() { return this.hp >= this.max; }
+  damage(n, o = {}) {
+    const g = this.g; if (this.down > 0 || this.invuln > 0 || g.state !== 'play' || n <= 0) return false;
+    if (g.pets && g.pets.shield() && Math.random() < 0.5) {
+      this.invuln = 0.5; g.audio.sfx('shield'); const P = g.player.pos;
+      for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; g.vfx.glow.add(P.x + Math.cos(a) * 0.9, P.y + 1 + Math.sin(i) * 0.4, P.z + Math.sin(a) * 0.9, Math.cos(a) * 0.6, 0.4, Math.sin(a) * 0.6, 0.5, 0.14, 1.4, 1.2, 3, 0, 1); }
+      if (!this._shieldTip || performance.now() - this._shieldTip > 8000) { this._shieldTip = performance.now(); g.ui.toast('Hera\'s Shield Rune blocked the hit!', 'good'); }
+      return false;
+    }
+    this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; this.since = 0; this.hurtFx = 1; this._key = '';
+    g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);
+    const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += (dx / L) * 6; P.vel.z += (dz / L) * 6; P.vel.y = Math.max(P.vel.y, 5); P.onGround = false; }
+    if (this.hp <= 0) this.knockOut();
+    else if (this.hp <= 6 && !this._lowTip) { this._lowTip = true; g.ui.hint('Low on hearts! Drink a Health Potion, or run back to the campfire', 7000); }
+    return true;
+  }
+  heal(n) { const was = this.hp; this.hp = clamp(this.hp + n, 0, this.max); this._key = ''; if (this.hp > 6) this._lowTip = false; return this.hp - was; }
+  knockOut() {
+    const g = this.g; this.down = 2.6; this.hp = 0;
+    if (g.riding) g.vehicles.dismount(true);
+    g.ui.banner('Knocked out!', 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
+    document.body.classList.add('ko');
+  }
+  respawn() {
+    const g = this.g; const s = g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
+    this.hp = this.max; this._key = ''; this.invuln = 3; this.since = 99; document.body.classList.remove('ko');
+    if (g.monsters) g.monsters.clearNear(g.player.pos, 60);
+    if (g.pets) g.pets.placeAll();
+    g.respawnCompanion && g.respawnCompanion();
+    g.ui.toast('You feel much better! You kept all your things.', 'good');
+  }
+  update(dt) {
+    const g = this.g;
+    if (this.invuln > 0) this.invuln -= dt;
+    if (this.down > 0) { this.down -= dt; if (this.down <= 0) this.respawn(); }
+    this.since += dt;
+    // hearts come back by themselves after a short break from danger (faster with Hera's Heal Rune)
+    const heraHeal = g.pets && g.pets.hera.has('rune_heal') && g.pets.hera.root.visible && g.pets.hera.pos.distanceTo(g.player.pos) < 14;
+    if (this.hp < this.max && this.hp > 0 && this.since > (heraHeal ? 3 : 6)) { this.regenT += dt; if (this.regenT > (heraHeal ? 1.2 : 2.5)) { this.regenT = 0; this.heal(1); if (heraHeal) g.vfx.burst('heal', g.player.pos.clone().setY(g.player.pos.y + 1), 4); } }
+    if (this.hurtFx > 0) { this.hurtFx = Math.max(0, this.hurtFx - dt * 1.8); }
+    const low = this.hp > 0 && this.hp <= 4 ? 0.25 + 0.15 * Math.sin(performance.now() / 180) : 0;
+    $('hurt').style.opacity = Math.max(this.hurtFx * 0.85, low).toFixed(3);
+  }
+  hud() {
+    const key = this.hp + '/' + this.max; if (key === this._key) return; this._key = key;
+    const el = $('hearts'); let h = '';
+    for (let i = 0; i < this.max / 2; i++) { const v = this.hp - i * 2; h += `<span class="ht ${v >= 2 ? 'f' : v === 1 ? 'h' : 'e'}"></span>`; }
+    el.innerHTML = h; el.classList.toggle('low', this.hp <= 4); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+  toJSON() { return { hp: this.hp }; }
+  load(o) { this.hp = clamp(o && o.hp > 0 ? o.hp : this.max, 1, this.max); this._key = ''; this.down = 0; document.body.classList.remove('ko'); }
+}

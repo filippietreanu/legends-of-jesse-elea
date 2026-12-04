@@ -54,7 +54,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 .slot .k { position: absolute; left: 6px; top: 2px; font-size: 10px; color: rgba(255,255,255,0.45); font-weight: 800; }
 .slot.sel { border-color: var(--teal); background: rgba(79,240,216,0.16); box-shadow: 0 0 16px rgba(79,240,216,0.35); transform: translateY(-4px); }
 .slot.empty img { opacity: 0.25; }
-#item-name { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); font-weight: 800; font-size: 15px; text-shadow: 0 2px 6px #000; transition: opacity .3s; white-space: nowrap; }
+#item-name { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); font-weight: 800; font-size: 15px; text-shadow: 0 2px 6px #000; transition: opacity .3s; white-space: nowrap; }
 #prompt { position: absolute; left: 50%; top: calc(50% + 46px); transform: translateX(-50%); display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .key { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px 6px 6px; border-radius: 10px; background: rgba(8,12,24,0.62); border: 1px solid var(--line); font-weight: 800; font-size: 14px; }
 .key b { display: inline-block; min-width: 26px; padding: 3px 7px; border-radius: 6px; background: #eef4ff; color: #0b1222; font-size: 12px; text-align: center; box-shadow: 0 2px 0 #7f8aa3; }
@@ -103,7 +103,7 @@ canvas#game { position: fixed; inset: 0; width: 100%; height: 100%; display: blo
 @keyframes pop { from { transform: scale(0.2); } to { transform: scale(1); } }
 #breakbar { position: absolute; left: 50%; top: calc(50% + 24px); transform: translateX(-50%); width: 60px; height: 5px; border-radius: 3px; background: rgba(0,0,0,0.5); overflow: hidden; }
 #breakbar > div { height: 100%; background: #fff; width: 0; }
-#hint { position: absolute; left: 50%; bottom: 100px; transform: translateX(-50%); font-weight: 800; font-size: 14px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 6px #000; text-align: center; transition: opacity .6s; }
+#hint { position: absolute; left: 50%; bottom: 124px; transform: translateX(-50%); font-weight: 800; font-size: 14px; color: rgba(255,255,255,0.85); text-shadow: 0 2px 6px #000; text-align: center; transition: opacity .6s; }
 #fps { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); font: 700 12px monospace; color: rgba(255,255,255,0.6); }
 /* panels */
 .panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 30; padding: 26px 30px; max-height: 86vh; overflow: auto; }
@@ -277,8 +277,8 @@ body.touch #team { transform: scale(0.78); transform-origin: top left; left: cal
 body.touch #topright { right: calc(10px + env(safe-area-inset-right)); top: 10px; }
 body.touch #minimap-wrap { width: 124px; height: 124px; } body.touch #minimap { width: 124px; height: 124px; }
 body.touch #toasts { top: 70px; right: calc(150px + env(safe-area-inset-right)); }
-body.touch #hint { bottom: 64px; max-width: 46vw; font-size: 13px; }
-body.touch #item-name { bottom: 64px; }
+body.touch #hint { bottom: 84px; max-width: 46vw; font-size: 13px; }
+body.touch #item-name { bottom: 82px; }
 body.touch #crosshair { width: 18px; height: 18px; }
 @media (max-height: 520px) { body.touch #biome-label { display: none; } }
 .pclose { position: sticky; top: -12px; float: right; margin: -10px -12px 0 8px; width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(20,30,54,0.95); color: #fff; font: inherit; font-size: 20px; font-weight: 900; cursor: pointer; z-index: 3; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
@@ -319,23 +319,73 @@ body.touch #lockhint { display: none !important; }
 }
 @media (max-width: 520px) { body.touch .slot { width: 36px; height: 36px; } body.touch .slot img { width: 24px; height: 24px; } body.touch #t-top { right: auto; left: 50%; transform: translateX(-50%); top: auto; bottom: 64px; } }
 
+/* ---------- hearts, pets, quests, coins, vehicles ---------- */
+#hearts { position: absolute; left: 50%; bottom: 94px; transform: translateX(-50%); display: flex; gap: 2px; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+#hearts .ht { width: 19px; height: 17px; background-size: contain; background-repeat: no-repeat; }
+#hearts .ht.f { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'><path d='M9 15S1 10 1 5a4 4 0 0 1 8-1.6A4 4 0 0 1 17 5c0 5-8 10-8 10z' fill='%23ff3a52' stroke='%23330a10' stroke-width='1.3'/><path d='M4 4.6a2 2 0 0 1 2.4-1.6' stroke='%23fff' stroke-opacity='.75' fill='none' stroke-width='1.5' stroke-linecap='round'/></svg>"); } #hearts .ht.h { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'><defs><linearGradient id='h'><stop offset='.5' stop-color='%23ff3a52'/><stop offset='.5' stop-color='%23361c24'/></linearGradient></defs><path d='M9 15S1 10 1 5a4 4 0 0 1 8-1.6A4 4 0 0 1 17 5c0 5-8 10-8 10z' fill='url(%23h)' stroke='%23330a10' stroke-width='1.3'/></svg>"); } #hearts .ht.e { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 16'><path d='M9 15S1 10 1 5a4 4 0 0 1 8-1.6A4 4 0 0 1 17 5c0 5-8 10-8 10z' fill='%23361c24' fill-opacity='.75' stroke='%23000' stroke-opacity='.6' stroke-width='1.3'/></svg>"); }
+#hearts.bump { animation: hbump .35s; } #hearts.low .ht.f, #hearts.low .ht.h { animation: hlow .6s infinite; }
+@keyframes hbump { 0% { transform: translateX(-50%) scale(1.15); } 100% { transform: translateX(-50%) scale(1); } }
+@keyframes hlow { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+#hurt { position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,0,0,0) 42%, rgba(210,16,36,0.62) 100%); }
+#ko { position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0; transition: opacity .6s; background: radial-gradient(ellipse at center, rgba(10,6,20,.55), rgba(4,2,10,.92)); display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 26px; letter-spacing: .08em; color: #ffd8e0; text-shadow: 0 3px 10px #000; }
+body.ko #ko { opacity: 1; }
+#pets-hud { position: absolute; left: 16px; bottom: 18px; display: flex; flex-direction: column; gap: 6px; }
+.pcard { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 5px 10px 5px 5px; border-radius: 12px; background: rgba(10,16,30,0.62); border: 1px solid var(--line); min-width: 158px; backdrop-filter: blur(6px); touch-action: manipulation; }
+.pcard img { width: 38px; height: 38px; } .pcard .pi { flex: 1; } .pcard .pn { font-weight: 900; font-size: 13px; display: flex; align-items: center; gap: 4px; } .pcard .hp { height: 5px; margin-top: 3px; } .pcard .pm { font-size: 10.5px; font-weight: 900; letter-spacing: .06em; margin-top: 3px; }
+.pcard .rd { width: 8px; height: 8px; border-radius: 50%; display: inline-block; box-shadow: 0 0 6px currentColor; }
+#coins { padding: 5px 14px; border-radius: 999px; font-weight: 900; font-size: 14px; background: rgba(10,16,30,0.6); border: 1px solid rgba(255,207,74,.45); color: #ffe39a; display: flex; gap: 6px; align-items: center; }
+i.coin { display: inline-block; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff6c8, #ffc83a 55%, #b07a12); box-shadow: inset 0 0 0 1.5px #8a5a0a; vertical-align: -2px; }
+#quests-hud { width: 188px; padding: 7px 10px; border-radius: 12px; background: rgba(10,16,30,0.55); border: 1px solid var(--line); font-size: 11.5px; font-weight: 800; }
+#quests-hud:empty { display: none; }
+#quests-hud .qh { font-size: 10px; letter-spacing: .18em; color: var(--gold); margin-bottom: 3px; }
+#quests-hud .qi { display: flex; gap: 5px; align-items: baseline; margin-top: 2px; color: #dfe8fa; } #quests-hud .qi b { margin-left: auto; color: var(--muted); } #quests-hud .qi.done { color: #7dffb2; text-decoration: line-through; opacity: .75; }
+#veh-hud { position: absolute; left: 50%; bottom: 152px; transform: translateX(-50%); display: flex; gap: 16px; align-items: center; padding: 6px 16px; border-radius: 999px; background: rgba(10,16,30,0.6); border: 1px solid rgba(79,240,216,.45); font-weight: 900; font-size: 15px; }
+#veh-hud small { font-size: 10.5px; color: var(--muted); } #veh-hud .thr { font-size: 10px; letter-spacing: .12em; color: var(--muted); display: flex; gap: 6px; align-items: center; } #veh-hud .thr > div { width: 80px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; } #veh-hud .thr > div > div { height: 100%; background: linear-gradient(90deg, #4ff0d8, #ffd24a); }
+body.riding #hearts { bottom: 94px; } body.in-battle #pets-hud, body.in-battle #hearts, body.in-battle #veh-hud, body.in-battle #quests-hud, body.in-battle #coins { opacity: 0; }
+/* bag: pets, quests, crafting chips; Tata's panel */
+.petgrid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; } .petcard { padding: 16px; border-radius: 14px; background: rgba(255,255,255,0.04); border: 1px solid var(--line); }
+.rslots { display: flex; gap: 10px; } .rslot { appearance: none; width: 64px; height: 64px; border-radius: 14px; border: 2px dashed rgba(255,255,255,.25); background: rgba(255,255,255,.04); display: flex; align-items: center; justify-content: center; color: var(--muted); font: inherit; font-size: 11px; font-weight: 800; }
+.rslot.full { border-style: solid; cursor: pointer; box-shadow: 0 0 14px rgba(255,255,255,.12); } .rslot img { width: 48px; height: 48px; }
+.qlist { display: flex; flex-direction: column; gap: 10px; } .qrow { display: grid; grid-template-columns: 1fr 230px 70px 150px; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); font-weight: 800; }
+.qrow.done { border-color: rgba(125,255,178,.5); background: rgba(125,255,178,.06); } .qrow .qt { font-size: 15px; } .qrow .qn { color: var(--muted); font-size: 13px; } .qrow .qr { display: flex; gap: 4px; align-items: center; font-size: 12px; } .qrow .qr img { width: 26px; height: 26px; }
+.cchips { display: flex; flex-wrap: wrap; gap: 6px; margin: -6px 0 12px; } .cchip { appearance: none; border: 1px solid var(--line); background: rgba(255,255,255,0.05); color: var(--text); font: inherit; font-weight: 800; font-size: 12.5px; padding: 5px 11px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; } .cchip.on { background: #ffcf4a; color: #2a1a00; border-color: #ffcf4a; } .cchip .dot { width: 7px; height: 7px; border-radius: 50%; background: #7dffb2; }
+.shop { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 10px; } .shop .rcat { grid-column: 1 / -1; }
+.recipe .price { margin-left: auto; color: #ffe39a; display: inline-flex; gap: 5px; align-items: center; } .recipe .price + .btn { margin-left: 8px; } .recipe .have { color: var(--muted); font-size: 12px; }
+.coins-big { float: right; margin-right: 54px; font-size: 18px; color: #ffe39a; display: inline-flex; gap: 6px; align-items: center; }
+.tata-talk { display: flex; gap: 16px; align-items: flex-start; } .tface { width: 110px; height: 110px; border-radius: 18px; background: rgba(255,255,255,.06); flex: none; }
+.tbubble { padding: 10px 14px; border-radius: 14px; background: rgba(255,255,255,.07); border: 1px solid var(--line); font-weight: 700; font-size: 14.5px; line-height: 1.45; margin-bottom: 8px; } .tbubble.tip { background: rgba(255,207,74,.07); border-color: rgba(255,207,74,.3); font-size: 13.5px; }
+/* touch: pets on top, vehicle buttons */
+body.touch #pets-hud { left: calc(8px + env(safe-area-inset-left)); bottom: 6px; flex-direction: row; gap: 5px; } body.touch .pcard { min-width: 0; padding: 3px; border-radius: 50%; position: relative; } body.touch .pcard img { width: 34px; height: 34px; } body.touch .pcard .pi { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); } body.touch .pcard .pn, body.touch .pcard .hp { display: none; } body.touch .pcard .pm { font-size: 8.5px; padding: 1px 4px; border-radius: 6px; background: rgba(10,16,30,.85); white-space: nowrap; margin: 0; }
+body.touch #hearts { bottom: 62px; } body.touch #hearts .ht { width: 15px; height: 13px; } body.touch #veh-hud { bottom: 108px; font-size: 13px; }
+body.touch #quests-hud, body.touch #coins { display: none; }
+#touch.riding:not(.riding-heli) #t-mine { display: none; } #touch.riding:not(.riding-heli) #t-sneak { display: none; }
+body.riding:not(.touch) #prompt { top: auto; bottom: 190px; } body:not(.touch) #veh-hud { bottom: auto; top: 14px; }
+#veh-hud .am { display: inline-flex; gap: 4px; align-items: center; font-size: 14px; } #veh-hud .am img { width: 20px; height: 20px; image-rendering: pixelated; }
+@media (max-width: 760px) { .petgrid { grid-template-columns: 1fr; } .qrow { grid-template-columns: 1fr; } .shop { grid-template-columns: 1fr; } }
+@media (max-height: 520px) { #quests-hud { display: none; } .tface { width: 70px; height: 70px; } .tbubble { font-size: 12.5px; padding: 7px 10px; } }
+
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0"></canvas>
 <div id="underwater"></div>
+<div id="hurt"></div>
+<div id="ko">Knocked out…</div>
 <div id="hud" class="hidden">
   <div id="nameplates"></div>
   <div id="crosshair"><div class="ring"></div></div>
   <div id="breakbar" class="hidden"><div></div></div>
   <div id="prompt"></div>
   <div id="team"></div>
-  <div id="topright"><div id="minimap-wrap"><canvas id="minimap" width="176" height="176"></canvas><div class="n">N</div></div><div id="clock"></div><div id="badges-hud"></div><div id="biome-label"></div></div>
+  <div id="topright"><div id="minimap-wrap"><canvas id="minimap" width="176" height="176"></canvas><div class="n">N</div></div><div id="clock"></div><div id="badges-hud"></div><div id="coins"></div><div id="biome-label"></div><div id="quests-hud"></div></div>
   <div id="toasts"></div>
   <div id="banner"><div class="b1"></div><div class="b2"></div><div class="line"></div></div>
   <div id="item-name"></div>
   <div id="hint"></div>
   <div id="hotbar" class="glass"></div>
+  <div id="hearts"></div>
+  <div id="pets-hud"></div>
+  <div id="veh-hud" class="hidden"></div>
   <div id="fps" class="hidden"></div>
 </div>
 <div id="battle-ui" class="hidden">
@@ -364,6 +414,7 @@ body.touch #lockhint { display: none !important; }
 <div id="dim" class="dim hidden"></div>
 <div id="pause" class="panel glass hidden"></div>
 <div id="bag" class="panel glass hidden" style="width:min(980px,94vw)"></div>
+<div id="tata" class="panel glass hidden" style="width:min(940px,94vw)"></div>
 <div id="journal" class="panel glass hidden" style="width:min(1040px,95vw)"></div>
 <div id="map-panel" class="panel glass hidden" style="text-align:center"></div>
 <div id="lockhint" class="lockhint glass hidden">Click to look around</div>

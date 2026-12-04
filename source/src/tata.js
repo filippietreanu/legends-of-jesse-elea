@@ -1,0 +1,116 @@
+// Tata: Jesse's dad, the island's Champion and its wise old trainer. Talk to him at the Grand Arena for advice,
+// shop for potions and gear with coins, sell spare materials, swap items, and train your Voxlings.
+import { ITEMS, RUNES, B, BLOCKS, VEHICLES } from './blocks.js';
+import { itemIcon, petIcon } from './textures.js';
+import { SPECIES_BY_ID, TYPES, CHART, monStats, xpToNext, evoOf } from './creatures/species.js';
+import { GYMS, GYM_ORDER } from './npcs.js';
+import { mulberry32 } from './util.js';
+
+const $ = (id) => document.getElementById(id);
+const LOGS = ['b:' + B.OAK_LOG, 'b:' + B.BIRCH_LOG, 'b:' + B.CHERRY_LOG, 'b:' + B.PINE_LOG, 'b:' + B.CHARRED_LOG];
+const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
+// [item, how many, price in coins, section]
+const SHOP = [
+  ['health_potion', 1, 20, 'Potions'], ['big_health_potion', 1, 60, 'Potions'], ['cat_potion', 1, 60, 'Potions'], ['tonic', 1, 30, 'Potions'], ['revive', 1, 35, 'Potions'], ['cure', 1, 20, 'Potions'],
+  ['power_potion', 1, 30, 'Potions'], ['guard_potion', 1, 30, 'Potions'], ['swift_potion', 1, 30, 'Potions'], ['team_tonic', 1, 80, 'Potions'],
+  ['orb', 5, 25, 'Catching'], ['prism', 1, 40, 'Catching'], ['lure', 1, 25, 'Catching'],
+  ['energy_cell', 12, 20, 'Ammo'], ['fuel', 12, 20, 'Ammo'], ['rocket', 3, 40, 'Ammo'], ['b:' + B.TNT, 2, 25, 'Ammo'], ['firework', 3, 15, 'Ammo'],
+  ['iron', 3, 30, 'Materials'], ['copper', 3, 15, 'Materials'], ['cobalt', 2, 25, 'Materials'], ['coal', 4, 10, 'Materials'], ['sunstone', 1, 40, 'Materials'],
+  ['sword_iron', 1, 90, 'Gear'], ['blaster', 1, 150, 'Gear'], ['flamethrower', 1, 180, 'Gear'], ['kart', 1, 300, 'Gear'], ['heli', 1, 600, 'Gear'], ['plane', 1, 700, 'Gear'],
+  ['rune', 1, 120, 'Special'], ['star_snack', 1, 100, 'Special'], ['evo_crystal', 1, 250, 'Special'],
+];
+// what Tata pays for spare things: [batch, coins]
+const SELL = {
+  ['b:' + B.COBBLE]: [10, 4], ['b:' + B.DIRT]: [10, 2], ['b:' + B.SAND]: [10, 3], ['b:' + B.GRAVEL]: [10, 3], ['b:' + B.PLANKS]: [10, 4], ['b:' + B.GRANITE]: [10, 5], ['b:' + B.MARBLE]: [10, 5], ['b:' + B.BASALT]: [10, 5],
+  ['b:' + B.SNOW]: [10, 2], ['b:' + B.ASH]: [10, 2], ['b:' + B.SANDSTONE]: [10, 4], ['b:' + B.CLAY]: [10, 4], ['b:' + B.MAGMA_ROCK]: [5, 6], ['b:' + B.OBSIDIAN]: [3, 8],
+  ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
+  coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
+  fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],
+};
+const SWAPS = [
+  [[['gloom_shard', 4]], ['rune', 1]], [[['b:' + B.COBBLE, 16]], ['iron', 2]], [[[LOGS, 8]], ['copper', 3]], [[['berry', 5]], ['health_potion', 1]],
+  [[['coal', 6]], ['sunstone', 1]], [[['copper', 4]], ['cobalt', 1]], [[['orb', 8]], ['prism', 1]], [[['amethyst', 2], ['berry', 2]], ['cat_potion', 1]],
+];
+const SPECIALS = [
+  [[['ruby', 2]], ['evo_crystal', 1]], [[['iron', 4]], ['rocket', 6]], [[['sunstone', 2]], ['star_snack', 1]], [[['verdite', 2]], ['team_tonic', 1]],
+  [[['b:' + B.SAND, 20]], ['b:' + B.TNT, 4]], [[['fiber', 10]], ['firework', 6]], [[['crystal', 3]], ['golden_revive', 1]], [[['b:' + B.DIRT, 30]], ['orb', 10]],
+];
+const trainCost = (m) => 15 + m.level * 6;
+
+export class Tata {
+  constructor(g) { this.g = g; this.tab = 'talk'; this.tipAt = 0; }
+  has(k, n) { const inv = this.g.inv; if (Array.isArray(k)) return k.some((x) => inv.count(x) >= n); return inv.count(k) >= n; }
+  pick(k, n) { if (!Array.isArray(k)) return k; return k.find((x) => this.g.inv.count(x) >= n) || k[0]; }
+  give(k, n) { const g = this.g; const key = k === 'rune' ? RUNES[Math.floor(Math.random() * RUNES.length)] : k; g.inv.add(key, n); if (!key.startsWith('b:') && ITEMS[key] && (ITEMS[key].weapon || ITEMS[key].vehicle || key === 'health_potion')) g.inv.assign(key); g.ui.toast(`+${n} ${g.inv.name(key)}`, 'bonus', itemIcon(key)); return key; }
+  specials() { const g = this.g; const r = mulberry32(((g.world.seed | 0) ^ (g.dayCount * 104729)) >>> 0); const a = Math.floor(r() * SPECIALS.length); let b = Math.floor(r() * SPECIALS.length); if (b === a) b = (a + 3) % SPECIALS.length; return [SPECIALS[a], SPECIALS[b]]; }
+  // ---------------------------------------------------------------- advice
+  advice() {
+    const g = this.g, inv = g.inv, P = g.player.pos, tips = [];
+    const tired = g.team.filter((m) => m.hp <= 0).length, hurt = g.team.some((m) => m.hp > 0 && m.hp < monStats(m).hp * 0.5);
+    if (tired || hurt) tips.push(`${tired ? 'Some of your Voxlings are worn out' : 'Your Voxlings look tired'}. Rest by the campfire at camp and everyone gets better.`);
+    if (g.health && g.health.hp <= 10) tips.push('You look a bit bumped and bruised, champ. Drink a Health Potion, or have a rest by the campfire.');
+    const loose = RUNES.filter((r) => inv.count(r) > 0);
+    if (loose.length && g.pets && g.pets.hera.runes.length < 3) tips.push(`You've got a ${ITEMS[loose[0]].name} in your bag! Open your Bag, go to Pets, and put it on Hera's collar. She'll love it.`);
+    if (!['sword_wood', 'sword_stone', 'sword_iron', 'sword_ruby', 'sword_lava', 'blaster', 'flamethrower', 'freeze_ray', 'rocket_launcher'].some((k) => inv.count(k) > 0) && g.settings.monsters !== false) tips.push('Night monsters come out after dark. Craft a Wooden Sword (2 planks and a stick) so you can bonk them, and set Hera to Attack with H.');
+    if (inv.count('blaster') <= 0 && inv.count('iron') >= 3 && inv.count('cobalt') >= 2 && inv.count('copper') >= 2) tips.push('You have everything for a Laser Blaster! Look in Crafting under Weapons.');
+    if (!g.vehicles.list.length && !VEHICLES.some((k) => inv.count(k) > 0)) tips.push(inv.count('iron') >= 4 && inv.count('copper') >= 4 ? 'You could build a Hover Kart now! Crafting, then Vehicles. It even floats over water.' : 'Gather 4 iron, 4 copper, 4 planks and a cobalt shard and you can build a Hover Kart. Or save up 300 coins and buy one from me!');
+    if (g.pets && !g.pets.metCats) { const H = g.pets.home; tips.push(`Have you met Maisie and Dora yet? Their garden is ${Math.round(Math.hypot(H.x - P.x, H.z - P.z))} blocks ${dirName(H.x - P.x, H.z - P.z)} of here. Brew a Cat Summon Potion and they'll help you in tough battles.`); }
+    // the next gym to try, and what beats it
+    const gyms = g.world.gyms.filter((A) => !g.badges.has(A.type)).sort((a, b) => Math.hypot(a.cx - P.x, a.cz - P.z) - Math.hypot(b.cx - P.x, b.cz - P.z));
+    if (gyms.length) {
+      const A = gyms[0], Gm = GYMS[A.type]; const strong = Object.keys(CHART).filter((t) => (CHART[t][A.type] || 1) > 1).map((t) => TYPES[t].name);
+      const mine = g.team.find((m) => SPECIES_BY_ID[m.species].types.some((t) => (CHART[t] && CHART[t][A.type] || 1) > 1));
+      tips.push(`The ${Gm.gym} is ${Math.round(Math.hypot(A.cx - P.x, A.cz - P.z))} blocks ${dirName(A.cx - P.x, A.cz - P.z)} of here. ${Gm.leader} uses ${TYPES[A.type].name} Voxlings${strong.length ? `, so ${strong.join(' or ')} moves hit them extra hard` : ''}.${mine ? ` Your ${SPECIES_BY_ID[mine.species].name} would be great there!` : ''}`);
+    } else if (g.world.gyms.length && !g.champion) tips.push('All eight badges! Jesse, Elea and I are ready for you. Press F next to me when you want the Championship battle.');
+    else if (g.champion) tips.push('Our Champion! Have you explored the Christmas Isle and the Lava Kingdom too? There are Voxlings there you won\'t find anywhere else.');
+    const evo = g.team.map((m) => [m, SPECIES_BY_ID[m.species]]).find(([m, sp]) => sp.evo && m.level < sp.evo.level && sp.evo.level - m.level <= 4);
+    if (evo) tips.push(`Your ${evo[1].name} is only ${evo[1].evo.level - evo[0].level} level${evo[1].evo.level - evo[0].level > 1 ? 's' : ''} away from evolving! Win a few more battles, or let me train it.`);
+    tips.push('Catching tip: weaken a wild Voxling in battle first, or bonk it with your sword so it gets dizzy. Sneaking up on it (C) helps too!');
+    tips.push('Need coins? Sell me your spare blocks and gems. You also earn coins from battles, quests, crates and night monsters.');
+    if (g.quests) { g.quests.ensure(); const left = g.quests.list.filter((q) => !q.done); if (left.length) tips.push(`Today's quest${left.length > 1 ? 's' : ''}: ${left.map((q) => g.quests.text(q)).join(', ')}. Finish all three for a bonus prize!`); }
+    if (g.world.lava) tips.push('Careful on this island: lava is far too hot to walk on. A Hover Kart can float right over it, though!');
+    if (g.world.xmas) tips.push('Santa gives out a present every day at his workshop. Don\'t forget to visit him!');
+    return tips;
+  }
+  // ---------------------------------------------------------------- panel
+  open(tab) { this.tab = tab || 'talk'; this.render(); this.g.ui.show('tata'); this.g.ui.show('dim'); }
+  render() {
+    const g = this.g, inv = g.inv, el = $('tata'); const coins = g.coins || 0;
+    const tabs = [['talk', 'Talk'], ['shop', 'Shop'], ['sell', 'Sell'], ['swap', 'Swap'], ['train', 'Train']];
+    let body = '';
+    if (this.tab === 'talk') {
+      const tips = this.advice(); const n = tips.length; const show = [0, 1, 2].map((i) => tips[(this.tipAt + i) % n]).filter((t, i, a) => a.indexOf(t) === i);
+      const r = g.rangers.byId(300); const champ = g.champion ? 'You beat us fair and square. The island\'s Champion!' : g.badges.size >= g.world.gyms.length ? 'All eight badges! When you\'re ready, Jesse, Elea and I will battle you.' : `You have ${g.badges.size} of ${g.world.gyms.length} Gym Badges. Win them all and Jesse, Elea and I will battle you for the title of Champion!`;
+      body = `<div class="tata-talk"><img src="${petIcon('tata')}" class="tface"><div><div class="tbubble"><b>Tata:</b> Hey, champ! ${champ}</div>${show.map((t) => `<div class="tbubble tip">💡 ${t}</div>`).join('')}<button class="btn small" id="t-more">More advice</button></div></div>
+        <div style="margin-top:14px;color:#9fb0cc;font-weight:700;font-size:13px">Shop: buy potions, ammo and gear with coins · Sell: swap spare blocks and gems for coins · Swap: trade items for things you need · Train: level up your Voxlings.</div>`;
+      void r;
+    } else if (this.tab === 'shop') {
+      let sec = '';
+      body = `<div class="shop">${SHOP.map(([k, n, price, s], i) => { const head = s !== sec ? `<div class="rcat">${(sec = s).toUpperCase()}</div>` : ''; const ok = coins >= price; const icon = itemIcon(k === 'rune' ? 'rune_treasure' : k); const name = k === 'rune' ? 'Mystery Rune' : g.inv.name(k);
+        return head + `<div class="recipe ${ok ? '' : 'no'}"><img src="${icon}"><span>${name}${n > 1 ? ' ×' + n : ''}</span><span class="have">${k !== 'rune' && inv.count(k) ? 'have ' + inv.count(k) : ''}</span><span class="price">${price} <i class="coin"></i></span><button class="btn small ${ok ? 'primary' : ''}" data-buy="${i}" ${ok ? '' : 'disabled'}>Buy</button></div>`; }).join('')}</div>`;
+    } else if (this.tab === 'sell') {
+      const keys = Object.keys(SELL).filter((k) => inv.count(k) >= SELL[k][0]);
+      body = keys.length ? `<div class="shop">${keys.map((k) => { const [b, c] = SELL[k]; const all = Math.floor(inv.count(k) / b);
+        return `<div class="recipe"><img src="${itemIcon(k)}"><span>${g.inv.name(k)} <span class="have">×${inv.count(k)}</span></span><span class="price">${b > 1 ? b + ' for ' : ''}${c} <i class="coin"></i></span><button class="btn small primary" data-sell="${k}:1">Sell ${b > 1 ? b : 1}</button>${all > 1 ? `<button class="btn small" data-sell="${k}:${all}">Sell all (${all * c} <i class="coin"></i>)</button>` : ''}</div>`; }).join('')}</div>`
+        : '<div style="color:#9fb0cc;font-weight:700">Nothing to sell yet. I buy stone, dirt, sand, logs, coal, metals, gems, plant fiber and monster drops. Go mining and come back!</div>';
+      body += '<div style="margin-top:10px;color:#9fb0cc;font-weight:700;font-size:12.5px">Tata never buys your orbs, potions, tools, weapons or runes, so you can\'t sell anything important by mistake.</div>';
+    } else if (this.tab === 'swap') {
+      const all = [...SWAPS.map((s) => [s, false]), ...this.specials().map((s) => [s, true])];
+      body = `<div class="shop">${all.map(([[need, out], sp], i) => { const ok = need.every(([k, n]) => this.has(k, n)); const outIcon = itemIcon(out[0] === 'rune' ? 'rune_treasure' : out[0]);
+        return `${i === SWAPS.length ? '<div class="rcat">TODAY\'S SPECIAL SWAPS</div>' : ''}<div class="recipe ${ok ? '' : 'no'}">${need.map(([k, n]) => `<img src="${itemIcon(this.pick(k, n))}"><span>×${n}</span>`).join('<span class="arrow">+</span>')}<span class="arrow">→</span><img src="${outIcon}"><span>${out[0] === 'rune' ? 'Mystery Rune' : g.inv.name(out[0])}${out[1] > 1 ? ' ×' + out[1] : ''}${sp ? ' ⭐' : ''}</span><button class="btn small ${ok ? 'primary' : ''}" data-swap="${i}" ${ok ? '' : 'disabled'}>Swap</button></div>`; }).join('')}</div>`;
+    } else {
+      body = `<div style="color:#c8d4ec;font-weight:700;font-size:13px;margin-bottom:10px">Tata has trained Voxlings for years. For a few coins he'll give one of yours a training session: +1 level, straight away!</div><div class="shop">${g.team.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const cost = trainCost(m); const ok = coins >= cost && m.level < 60; const ev = sp.evo && m.level + 1 >= sp.evo.level ? ' <span style="color:#7dffb2">· will evolve!</span>' : '';
+        return `<div class="recipe ${ok ? '' : 'no'}"><img src="${g.ui.portraits.get(m.species, m.radiant)}" style="width:40px;height:40px"><span>${sp.name} · Lv ${m.level}${ev}</span><span class="price">${cost} <i class="coin"></i></span><button class="btn small ${ok ? 'primary' : ''}" data-train="${i}" ${ok ? '' : 'disabled'}>Train +1 Lv</button></div>`; }).join('')}</div>`;
+    }
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Tata <span style="font-size:14px;color:#9fb0cc;font-weight:800">Champion · Mentor · Trader</span><span class="coins-big"><i class="coin"></i> ${coins}</span></h2>
+      <div class="bag-tabs">${tabs.map(([k, l]) => `<button data-ttab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>${body}
+      <div class="menu" style="margin-top:18px"><button class="btn primary" id="tata-close">Bye, Tata!</button></div>`;
+    el.querySelectorAll('[data-ttab]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.tab = b.dataset.ttab; this.render(); });
+    const more = el.querySelector('#t-more'); if (more) more.onclick = () => { g.audio.sfx('click'); this.tipAt += 3; this.render(); };
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { const [k, n, price] = SHOP[+b.dataset.buy]; if ((g.coins || 0) < price) return; g.coins -= price; const got = this.give(k, n); g.audio.sfx('coin'); if (got.startsWith('rune_')) g.audio.sfx('shrine'); g.save(); this.render(); });
+    el.querySelectorAll('[data-sell]').forEach((b) => b.onclick = () => { const [k0, a, b2] = b.dataset.sell.split(':'); const k = b2 !== undefined ? k0 + ':' + a : k0; const times = +(b2 !== undefined ? b2 : a); const [batch, c] = SELL[k]; let n = 0; for (let t = 0; t < times; t++) { if (!inv.take(k, batch)) break; n++; } if (!n) return; g.addCoins(n * c, true); g.audio.sfx('coin'); g.ui.toast(`Sold ${n * batch} ${g.inv.name(k)} for ${n * c} coins`, 'bonus'); g.save(); this.render(); });
+    el.querySelectorAll('[data-swap]').forEach((b) => b.onclick = () => { const all = [...SWAPS, ...this.specials()]; const [need, out] = all[+b.dataset.swap]; if (!need.every(([k, n]) => this.has(k, n))) return; need.forEach(([k, n]) => inv.take(this.pick(k, n), n)); const got = this.give(out[0], out[1]); g.audio.sfx('crate'); if (got.startsWith('rune_')) g.audio.sfx('shrine'); g.save(); this.render(); });
+    el.querySelectorAll('[data-train]').forEach((b) => b.onclick = () => { const m = g.team[+b.dataset.train]; if (!m) return; const cost = trainCost(m); if ((g.coins || 0) < cost || m.level >= 60) return; g.coins -= cost; m.xp = 0; g.gainXP(m, xpToNext(m.level)); if (m.hp > 0) m.hp = monStats(m).hp; g.audio.sfx('levelup'); g.save(); this.render(); });
+    $('tata-close').onclick = () => g.closeMenus(); el.querySelector('[data-x]').onclick = () => g.closeMenus();
+  }
+}

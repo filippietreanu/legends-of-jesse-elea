@@ -4,7 +4,7 @@ export const input = {
   locked: false, dragLook: false, canvas: null, enabled: true, sens: 1, invertY: false,
   _down: null, _dragged: false,
   // touch: analog stick, sprint, hold-to-mine and whether the touch layout is active
-  joyX: 0, joyY: 0, joySprint: false, mineHold: false, touch: false,
+  joyX: 0, joyY: 0, joySprint: false, mineHold: false, fireHold: false, vGun: false, vRocket: false, vBomb: false, touch: false,
 };
 const PREVENT = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'F1', 'F3', 'Quote', 'Slash']);
 export function initInput(canvas) {
@@ -16,7 +16,7 @@ export function initInput(canvas) {
     input.keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => input.keys.delete(e.code));
-  window.addEventListener('blur', () => { input.keys.clear(); input.btn = [false, false, false]; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; });
+  window.addEventListener('blur', () => { input.keys.clear(); input.btn = [false, false, false]; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; });
   document.addEventListener('mousemove', (e) => {
     // clamp per-event deltas: some Windows/Chrome setups emit huge spikes under pointer lock
     const mx = Math.max(-220, Math.min(220, e.movementX || 0)), my = Math.max(-220, Math.min(220, e.movementY || 0));
