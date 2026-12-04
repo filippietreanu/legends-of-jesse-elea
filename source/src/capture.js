@@ -66,6 +66,7 @@ export class Capture {
     const hpF = 1 - 0.65 * (c.hp / c.maxHp);
     let p = sp.catchRate * (0.35 + hpF * 1.25) * (kind === 'prism' ? 1.9 : 1) * (stealth ? 1.45 : 1) * (c.calm > 0 ? 1.4 : 1) * (c.dizzyT > 0 ? 1.5 : 1) * (this.g.pets && this.g.pets.calmNear(c.pos) ? 1.12 : 1);
     p *= clamp(1 - (c.level - avg) * 0.035, 0.45, 1.15);
+    if (this.g.inv && this.g.inv.count('owl_charm') > 0) p *= 1.3;
     if (sp.legendary && c.hp / c.maxHp > 0.5) p *= 0.5;
     return clamp(p, 0.02, 0.97);
   }

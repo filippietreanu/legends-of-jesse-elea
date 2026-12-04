@@ -17,7 +17,7 @@ export const BATTLE_ITEMS = {
   berry: ['Glowberry', 'Heals 50%'], tonic: ['Glow Tonic', 'Fully heals'], team_tonic: ['Team Tonic', 'Heals the whole team'],
   cure: ['Cure Drop', 'Cures burns, chills and lowered stats'], power_potion: ['Power Potion', 'Attack ▲▲'], guard_potion: ['Guard Potion', 'Defense ▲▲'],
   swift_potion: ['Swift Potion', 'Speed ▲▲'], revive: ['Revive Seed', 'Revives with half HP'], golden_revive: ['Golden Revive', 'Revives with full HP'],
-  cat_potion: ['Cat Summon Potion', 'Maisie & Dora help you fight!'],
+  cat_potion: ['Cat Summon Potion', 'Maisie & Dora help you fight!'], restore_potion: ['Restore Potion', 'Makes a hurt Voxling all better'],
 };
 const TYPE_FX = { ember: 'ember', tide: 'water', bloom: 'leaf', volt: 'spark', stone: 'rock', frost: 'ice', gale: 'wind', shade: 'shade', lumen: 'light', neutral: 'sparkle' };
 const TYPE_COL = { ember: [3, 1.1, 0.25], tide: [0.4, 1.4, 3], bloom: [0.6, 2.4, 0.5], volt: [3, 2.6, 0.6], stone: [1.2, 1, 0.8], frost: [1.4, 2.6, 3.2], gale: [1.4, 2.8, 2.4], shade: [1.6, 0.6, 3], lumen: [3, 2, 3], neutral: [2, 2, 2] };
@@ -63,8 +63,8 @@ export class Battle {
     const first = this.foeQueue.shift();
     const c = g.spawner.spawnAt(first.species, fp.clone(), { wild: false, level: first.level, radiant: first.radiant }); c.busy = true; c.state = 'hold'; c.rangerMon = true;
     ranger.waveT = 1.5;
-    const big = ranger.kind === 'leader' || ranger.kind === 'tata' || ranger.kind === 'goblin' || ranger.kind === 'magmaw' || ranger.kind === 'knight';
-    return this.start(c, { ranger, music: big ? (ranger.kind === 'tata' || ranger.kind === 'magmaw' ? 'champion' : 'gym') : 'battle', firstBy: first.by });
+    const big = ranger.kind === 'leader' || ranger.kind === 'tata' || ranger.kind === 'goblin' || ranger.kind === 'magmaw' || ranger.kind === 'knight' || ranger.kind === 'frostbeard' || ranger.kind === 'warden' || ranger.kind === 'chief' || ranger.kind === 'god';
+    return this.start(c, { ranger, music: big ? (ranger.kind === 'tata' || ranger.kind === 'magmaw' || ranger.kind === 'frostbeard' || (ranger.kind === 'god' && ranger.d.key === 'zeus') ? 'champion' : 'gym') : 'battle', firstBy: first.by });
   }
   async nextFoe() {
     const g = this.g; const next = this.foeQueue.shift(); const old = this.foe.c;
@@ -114,7 +114,7 @@ export class Battle {
     this.pickCam(); this.camPos.copy(this.camWant()); this.focus.copy(this.mid()); document.body.classList.add('in-battle');
     this.renderCards();
     this.catsHelping = !!(g.pets && g.pets.catsWith); this.petStop = false; this.linePets();
-    if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : this.ranger.kind === 'magmaw' ? 'LORD MAGMAW rises from his throne!' : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
+    if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : this.ranger.kind === 'magmaw' ? 'LORD MAGMAW rises from his throne!' : this.ranger.kind === 'frostbeard' ? 'KING FROSTBEARD stomps down from his icy throne!' : this.ranger.kind === 'god' ? `${this.ranger.short.toUpperCase()} descends in a flash of light!` : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
     else await this.log(wild.sp.temperament === 'bold' ? `The legendary ${wild.sp.name} challenges you!` : `A wild ${wild.sp.name} (Lv ${wild.level}) wants to battle!`, 1100);
     this.busy = false; this.showMenu();
   }
@@ -123,8 +123,9 @@ export class Battle {
   linePets() {
     const g = this.g; if (!g.pets) return; const fp = this.fp;
     const put = (p, i) => { const s = this.spotFor(i); p.pos.copy(s); p.vy = 0; p.yaw = Math.atan2(fp.x - s.x, fp.z - s.z); p.root.rotation.y = p.yaw; p.sitT = 0; p.speed = 0; };
-    const h = g.pets.hera; if (h.root.visible || h.with) put(h, 2);
+    const h = g.pets.hera; if (h.with) put(h, 2);
     if (this.catsHelping) g.pets.cats.forEach((c, i) => put(c, i));
+    const dg = g.pets.dragon; if (dg && dg.with && dg.canFight() && (dg.mode === 'attack' || dg.mode === 'follow')) { dg.air = false; put(dg, 3); }
   }
   async runTo(p, to, dur) {
     const from = p.pos.clone(); p.lunge = true; p.yaw = Math.atan2(to.x - from.x, to.z - from.z); p.root.rotation.y = p.yaw;
@@ -141,9 +142,10 @@ export class Battle {
   }
   async petAssist() {
     const g = this.g, f = this.foe; if (!g.pets || this.ended || f.hp <= 0 || this.ally.hp <= 0 || this.petStop) return false;
-    const h = g.pets.hera; const dog = h.mode === 'attack' && h.canFight() && h.root.visible ? h : null; const cats = this.catsHelping ? g.pets.cats.filter((c) => c.canFight()) : [];
-    if (!dog && !cats.length) return false;
-    const strong = f.level > this.ally.level + 1 || f.sp.legendary || !!f.sp.evoFrom || (this.ranger && ['leader', 'tata', 'magmaw', 'knight', 'goblin'].includes(this.ranger.kind));
+    const h = g.pets.hera; const dog = h.with && h.mode === 'attack' && h.canFight() && h.root.visible ? h : null; const cats = this.catsHelping ? g.pets.cats.filter((c) => c.canFight()) : [];
+    const dg = g.pets.dragon; const drag = dg && dg.with && dg.canFight() && dg.root.visible && (dg.mode === 'attack' || dg.mode === 'follow') ? dg : null;
+    if (!dog && !cats.length && !drag) return false;
+    const strong = f.level > this.ally.level + 1 || f.sp.legendary || !!f.sp.evoFrom || (this.ranger && ['leader', 'tata', 'magmaw', 'knight', 'goblin', 'frostbeard', 'warden', 'god'].includes(this.ranger.kind));
     // in wild battles the pets never knock a Voxling out: they stop so you can catch it
     const floor = this.ranger ? 0 : Math.ceil(f.maxHp * 0.2);
     const hitFoe = (frac, col) => { const dmg = Math.max(1, Math.min(Math.round(f.maxHp * frac), f.hp - floor)); if (dmg <= 0) return 0; f.hp = Math.max(0, f.hp - dmg); this.sync(f); this.flashHit(f.ent, col); this.dmgNum(f.ent, dmg, '#ffb0d8'); g.audio.sfx('hit'); return dmg; };
@@ -161,6 +163,17 @@ export class Battle {
       await Promise.all(cats.map((c) => c.battleLunge(f.ent)));
       const d = hitFoe((strong ? 0.11 : 0.07) * cats.length, [2.6, 1.8, 1.0]);
       if (d) await this.log(cats.length > 1 ? `Maisie and Dora pounce on ${f.name} together!` : `${cats[0].name} pounces on ${f.name}!`, 800);
+    }
+    if (drag && f.hp > floor) {
+      await drag.battleLunge(f.ent); const d = hitFoe([0.05, 0.09, 0.14][drag.stage], [3, 1.4, 0.4]);
+      if (d) { await this.log(drag.stage === 0 ? `${drag.name} puffs a little fireball at ${f.name}!` : drag.stage === 1 ? `${drag.name} shoots a fireball at ${f.name}!` : `${drag.name} breathes a blast of fire at ${f.name}!`, 800); if (this.canStatus(f, 'burn') && Math.random() < [0.25, 0.35, 0.5][drag.stage]) await this.inflict(f, 'burn'); }
+    }
+    // sometimes the foe swipes back at one of the helpers: a pet that runs out of health is hurt until it gets a Restore Potion
+    const helpers = [dog, ...cats, drag].filter((p) => p && p.canFight());
+    if (helpers.length && f.hp > 0 && Math.random() < (strong ? 0.3 : 0.16)) {
+      const p = helpers[Math.floor(Math.random() * helpers.length)]; const dmg = Math.ceil(p.maxHp * (0.2 + Math.random() * (strong ? 0.3 : 0.18)));
+      p.hurt(dmg); g.audio.sfx('hurt'); await this.log(`${f.name} swipes back at ${p.name}!`, 700);
+      if (p.injured) await this.log(`${p.name} is hurt and steps back. A Restore Potion will make ${p.isDragon ? 'it' : 'her'} better.`, 1000);
     }
     if (!this.ranger && f.hp <= floor && f.hp > 0 && !this.petStop) { this.petStop = true; await this.log(`${f.name} is worn down! The pets step back so you can throw an orb.`, 1000); }
     return await this.checkFaints();
@@ -280,9 +293,9 @@ export class Battle {
     const g = this.g, a = this.ally, inv = g.inv; this.menuMode = 'items';
     const fainted = g.team.filter((m) => m.hp <= 0);
     const hurtTeam = g.team.some((m) => m.hp > 0 && m.hp < monStats(m).hp) || a.hp < a.maxHp;
-    const usable = { cat_potion: !this.catsHelping, berry: a.hp < a.maxHp, tonic: a.hp < a.maxHp, team_tonic: hurtTeam, cure: !!a.status || Object.values(a.st).some((v) => v < 0), power_potion: a.st.atk < 4, guard_potion: a.st.def < 4, swift_potion: a.st.spd < 4, revive: fainted.length > 0, golden_revive: fainted.length > 0 };
+    const usable = { cat_potion: !this.catsHelping, berry: a.hp < a.maxHp, tonic: a.hp < a.maxHp, team_tonic: hurtTeam, cure: !!a.status || Object.values(a.st).some((v) => v < 0), power_potion: a.st.atk < 4, guard_potion: a.st.def < 4, swift_potion: a.st.spd < 4, revive: fainted.length > 0, golden_revive: fainted.length > 0, restore_potion: fainted.length > 0 };
     let keys = Object.keys(BATTLE_ITEMS).filter((k) => inv.count(k) > 0); if (!keys.length) keys = ['berry', 'tonic', 'revive'];
-    const opts = keys.map((k) => [k, BATTLE_ITEMS[k][0], (k === 'revive' || k === 'golden_revive') ? (fainted.length ? `Revives ${SPECIES_BY_ID[fainted[0].species].name}` : 'No one needs it') : BATTLE_ITEMS[k][1], usable[k]]);
+    const opts = keys.map((k) => [k, BATTLE_ITEMS[k][0], (k === 'revive' || k === 'golden_revive' || k === 'restore_potion') ? (fainted.length ? `Revives ${SPECIES_BY_ID[fainted[0].species].name}` : 'No one needs it') : BATTLE_ITEMS[k][1], usable[k]]);
     $('blog').textContent = 'Use which item?';
     $('bmoves').innerHTML = opts.map(([k, n, d, ok]) => `<button class="mbtn" data-it="${k}" ${inv.count(k) && ok ? '' : 'disabled'}><div class="mn"><img src="${itemIcon(k)}" style="width:18px;height:18px;vertical-align:-3px"> ${n} ×${inv.count(k)}</div><div class="ms"><span>${d}</span></div></button>`).join('');
     $('bacts').innerHTML = '<button class="mbtn" data-back="1">← Back</button>';
@@ -322,7 +335,7 @@ export class Battle {
       if (action.type === 'item') {
         const k = action.key; if (!g.inv.take(k)) { this.busy = false; return this.showMenu(); }
         if (k === 'cat_potion') { await this.callCats(); }
-        else if (k === 'revive' || k === 'golden_revive') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * (k === 'golden_revive' ? 1 : 0.5)); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
+        else if (k === 'revive' || k === 'golden_revive' || k === 'restore_potion') { const m = g.team.find((x) => x.hp <= 0); if (m) { m.hp = Math.ceil(monStats(m).hp * (k === 'revive' ? 0.5 : 1)); g.audio.sfx('heal'); await this.log(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 900); } }
         else if (k === 'cure') { a.status = null; a.statusT = 0; for (const s in a.st) if (a.st[s] < 0) a.st[s] = 0; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 24); this.renderCards(); await this.log(`${a.name} feels fresh and ready!`, 900); }
         else if (k === 'power_potion' || k === 'guard_potion' || k === 'swift_potion') { const st = { power_potion: 'atk', guard_potion: 'def', swift_potion: 'spd' }[k]; await this.fxBuff(a); await this.statChange(a, { [st]: 2 }); }
         else if (k === 'team_tonic') { for (const m of g.team) if (m.hp > 0) m.hp = monStats(m).hp; a.hp = a.maxHp; g.audio.sfx('heal'); g.vfx.burst('heal', a.ent.center(new THREE.Vector3()), 40); this.renderCards(); await this.log('Your whole team recovered HP!', 900); }
@@ -378,7 +391,7 @@ export class Battle {
       g.audio.sfx('faint'); await this.log(this.ranger ? `${f.name} is worn out!` : `The wild ${f.name} is worn out and retreats!`, 300);
       const s0 = f.ent.root.scale.x; await anim(0.6, (k) => { f.ent.root.scale.setScalar(s0 * (1 - k)); f.ent.pos.y -= 0.01; });
       g.vfx.burst('sparkle', f.ent.center(new THREE.Vector3()), 24); f.ent.setVisible(false);
-      const xp = Math.round((16 + f.level * 5.5) * (f.sp.rarity || 1) * (f.radiant ? 1.5 : 1) * (this.ranger ? (['leader', 'tata', 'goblin', 'santa', 'magmaw', 'knight'].includes(this.ranger.kind) ? 1.9 : 1.4) : 1));
+      const xp = Math.round((16 + f.level * 5.5) * (f.sp.rarity || 1) * (f.radiant ? 1.5 : 1) * (this.ranger ? (['leader', 'tata', 'goblin', 'santa', 'magmaw', 'knight', 'frostbeard', 'warden', 'chief', 'god'].includes(this.ranger.kind) ? 1.9 : 1.4) : 1));
       await this.log(`${a.name} gained ${xp} XP!`, 900);
       g.gainXP(a.mon, xp); for (const m of g.team) if (m !== a.mon && m.hp > 0) g.gainXP(m, Math.round(xp * 0.3));
       this.ally.level = a.mon.level; this.renderCards();
@@ -543,7 +556,7 @@ export class Battle {
   // ------------------------------------------------------------------ end
   async end(result) {
     const g = this.g; if (this.ended) return; this.ended = true; this.busy = true;
-    if (result === 'won') { g.quests && g.quests.add('battle', 1); if (!this.ranger && g.addCoins) g.addCoins(4 + Math.round(this.foe.level / 2)); }
+    if (result === 'won') { g.quests && g.quests.add('battle', 1); if (!this.ranger && g.addCoins) g.addCoins(4 + Math.round(this.foe.level / 2)); const dg = g.pets && g.pets.dragon; if (dg && dg.with && !dg.injured) dg.gainXP(this.ranger ? 30 : 15); }
     if (g.pets) for (const p of g.pets.list) { p.lunge = false; p.target = null; } this.catsHelping = false;
     if (g.monsters) g.monsters.clearNear(g.player.pos, 24);
     for (const t of [...this.temp]) this.rmTemp(t);
@@ -555,7 +568,9 @@ export class Battle {
     if (this.hiddenCompanion) { const hc = this.hiddenCompanion; this.hiddenCompanion = null; if (hc.alive) { hc.busy = false; hc.state = 'follow'; hc.setVisible(true); } }
     if (result === 'lost') {
       g.post.flash(0.9); const s = g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z);
-      for (const m of g.team) m.hp = monStats(m).hp; g.ui.banner('Back at camp', 'Your team has recovered', 2600);
+      const first = g.team[0]; if (first) first.hp = Math.max(first.hp, Math.ceil(monStats(first).hp * 0.5)); const hurt = g.team.filter((m) => m.hp <= 0).length;
+      g.ui.banner('Back at camp', hurt ? `Tata patched up ${SPECIES_BY_ID[first.species].name}. The others need Restore Potions` : 'Tata patched up your team', 3200);
+      if (hurt && !g.inv.count('restore_potion') && g.tataPotionDay !== g.dayCount) { g.tataPotionDay = g.dayCount; g.inv.add('restore_potion', 1); setTimeout(() => g.ui.toast('Tata gave you a Restore Potion. Brew more in Crafting → Health & Pets!', 'bonus', itemIcon('restore_potion')), 2400); }
     }
     if (g.companion && (!g.companion.mon || g.companion.mon.hp <= 0 || g.companion.mon !== g.team.find((m) => m.hp > 0))) g.respawnCompanion();
     else if (!g.companion && g.companionOut) g.respawnCompanion();

@@ -2,6 +2,7 @@
 // Runs after the island is generated; uses its own RNG so existing islands keep their crates and Rangers.
 import { B, IS_SOLID, IS_CROSS, CREST_TYPES, isCrate } from './blocks.js';
 import { mulberry32, clamp } from './util.js';
+import { buildNorseVillage, buildSkyHall, buildDragonLair, buildOlympus } from './norse.js';
 
 export const GYM_ORDER = ['bloom', 'tide', 'ember', 'volt', 'stone', 'gale', 'frost', 'shade'];
 const crestOf = (t) => B.CREST_BLOOM + CREST_TYPES.indexOf(t);
@@ -20,10 +21,10 @@ const THEMES = {
 const BIO_PREF = { bloom: [2, 3, 4], tide: [1, 2], ember: [6, 8, 5], volt: [2, 4, 6], stone: [8, 7, 9], gale: [1, 2, 8], frost: [7, 9], shade: [3, 5] };
 
 // local arena frame: u runs from the back wall (-HU) to the entrance (+HU), v across
-function frame(A) { const px = -A.ez, pz = A.ex; return (u, v) => [A.cx + u * A.ex + v * px, A.cz + u * A.ez + v * pz]; }
+export function frame(A) { const px = -A.ez, pz = A.ex; return (u, v) => [A.cx + u * A.ex + v * px, A.cz + u * A.ez + v * pz]; }
 export function arenaLocal(A, x, z) { const dx = x - A.cx, dz = z - A.cz; return [dx * A.ex + dz * A.ez, dx * -A.ez + dz * A.ex]; }
 
-function findSite(w, r, HU, HV, ok, prefer, maxSpread = 6, tries = 700, maxWet = 3) {
+export function findSite(w, r, HU, HV, ok, prefer, maxSpread = 6, tries = 700, maxWet = 3) {
   const { W, D, H, SEA, BIOME } = w.K; let best = null;
   for (let k = 0; k < tries; k++) {
     const cx = 34 + Math.floor(r() * (W - 68)), cz = 34 + Math.floor(r() * (D - 68));
@@ -45,7 +46,7 @@ function findSite(w, r, HU, HV, ok, prefer, maxSpread = 6, tries = 700, maxWet =
   return best;
 }
 
-function prepGround(w, A, apron = 4) {
+export function prepGround(w, A, apron = 4) {
   const { D, H } = w.K; const P = frame(A); const { HU, HV, fy } = A; const snowy = w.xmas;
   for (let u = -HU - apron; u <= HU + apron; u++) for (let v = -HV - apron; v <= HV + apron; v++) {
     const [x, z] = P(u, v); if (!w.inBounds(x, 0, z)) continue;
@@ -119,21 +120,21 @@ function buildArena(w, A, theme) {
   }
 }
 
-function spot(P, u, v, y) { const [x, z] = P(u, v); return { x: x + 0.5, y, z: z + 0.5 }; }
+export function spot(P, u, v, y) { const [x, z] = P(u, v); return { x: x + 0.5, y, z: z + 0.5 }; }
 // a supply shrine by the gate: once a day it hands out Capture Orbs and a potion
 function placeShrine(w, A) { const P = frame(A); const [x, z] = P(A.HU - 1, -(A.HV - 2)); w.setRaw(x, A.fy + 1, z, B.ORB_SHRINE); w.setRaw(x, A.fy + 2, z, B.AIR); A.shrine = { x, y: A.fy + 1, z }; }
 
 export function placeStructures(w) {
   const { W, D, H, SEA, BIOME } = w.K; const r = mulberry32((w.seed ^ 0x2c1b3c6d) >>> 0);
   w.gyms = []; w.grand = null; w.village = null; w.goblin = null; const footprints = [];
-  const far = (x, z, list, d) => list.every((q) => Math.hypot(q.cx - x, q.cz - z) >= d);
+  const far = (x, z, list, d) => list.every((q) => Math.hypot(q.cx - x, q.cz - z) >= d) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 40);
   const okLand = (x, z) => { const b = w.biome[x * D + z]; return b !== BIOME.OCEAN && b !== BIOME.RIVER && w.ground[x * D + z] > SEA; };
-  const clearOf = (x, z) => w.ruins.every((q) => Math.hypot(q.x - x, q.z - z) > 26) && (!w.giant || Math.hypot(w.giant.x - x, w.giant.z - z) > 30);
+  const clearOf = (x, z) => w.ruins.every((q) => Math.hypot(q.x - x, q.z - z) > 26) && (!w.giant || Math.hypot(w.giant.x - x, w.giant.z - z) > 30) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 40);
   // the Grand Arena, a short walk from camp
   {
     const HU = 14, HV = 10;
     const s = findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 40 && d < 78 && okLand(x, z) && clearOf(x, z); }, null, 6, 900)
-      || findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 36 && d < 120 && okLand(x, z); }, null, 10, 900);
+      || findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 36 && d < 120 && okLand(x, z) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 42); }, null, 10, 900);
     if (s) {
       const A = Object.assign(s, { HU, HV, theme: 'grand' }); prepGround(w, A); buildArena(w, A, 'grand'); const P = frame(A);
       A.leader = spot(P, -HU + 1, 0, A.fy + 1); A.side = [spot(P, -HU + 1, -2.2, A.fy + 1), spot(P, -HU + 1, 2.2, A.fy + 1)];
@@ -143,6 +144,7 @@ export function placeStructures(w) {
     }
   }
   if (w.lava) buildFortress(w, r, footprints, okLand, far);
+  if (w.norse) { buildSkyHall(w, r, footprints); buildNorseVillage(w, r, footprints, okLand, far, clearOf); try { buildDragonLair(w, r, footprints); } catch (e) { w.dragonLair = null; console.warn('lair', e); } try { buildOlympus(w, r, footprints); } catch (e) { w.olympus = null; console.warn('olympus', e); } }
   // eight gyms spread around the island, each in a fitting biome where possible
   for (const type of GYM_ORDER) {
     const HU = 12, HV = 9;

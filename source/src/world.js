@@ -2,6 +2,7 @@ import { Simplex } from './noise.js';
 import { B, IS_SOLID, BLOCKS, isLeaves, isLog, IS_CROSS, isCrate as isCrateId } from './blocks.js';
 import { mulberry32, hash2, hash3, clamp, lerp, smoothstep, srgbToLin, hexRgb } from './util.js';
 import { placeStructures, arenaLocal } from './structures.js';
+import { NORSE_BIOME_NAMES, carveFjords, buildWorldTree, placeSprings, placeRuneStones, tidyNorse } from './norse.js';
 
 export const W = 384, D = 384, H = 96, SEA = 30;
 export const BIOME = { OCEAN: 0, BEACH: 1, MEADOW: 2, FOREST: 3, CHERRY: 4, AUTUMN: 5, DESERT: 6, TUNDRA: 7, MOUNTAIN: 8, SNOWPEAK: 9, RIVER: 10 };
@@ -18,7 +19,7 @@ const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), w
 
 export class World {
   constructor(seed, theme = 'classic') {
-    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
+    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
     this.gyms = []; this.arenas = []; this.grand = null; this.village = null; this.goblin = null;
     this.K = { W, D, H, SEA, BIOME };
     this.data = new Uint8Array(W * D * H);
@@ -42,7 +43,7 @@ export class World {
   }
   getF(x, y, z) { return this.get(Math.floor(x), Math.floor(y), Math.floor(z)); }
   isSolid(x, y, z) { return IS_SOLID[this.get(x, y, z)] === 1; }
-  biomeName(b) { return (this.xmas ? XMAS_BIOME_NAMES : this.lava ? LAVA_BIOME_NAMES : BIOME_NAMES)[b]; }
+  biomeName(b) { return (this.xmas ? XMAS_BIOME_NAMES : this.lava ? LAVA_BIOME_NAMES : this.norse ? NORSE_BIOME_NAMES : BIOME_NAMES)[b]; }
   // the arena/structure footprint containing (x, z), with a margin
   arenaAt(x, z, margin = 3) { for (const A of this.arenas) { const [u, v] = arenaLocal(A, x, z); if (Math.abs(u) <= A.HU + 1 + margin && Math.abs(v) <= A.HV + 1 + margin) return A; } return null; }
   biomeAt(x, z) { x = clamp(Math.floor(x), 0, W - 1); z = clamp(Math.floor(z), 0, D - 1); return this.biome[x * D + z]; }
@@ -118,14 +119,14 @@ export class World {
         const cont = 1 - smoothstep(0.56, 0.93, d);
         const base = nB.fbm2(x * 0.009, z * 0.009, 4);
         const hills = nC.fbm2(x * 0.022, z * 0.022, 3);
-        const mm = smoothstep(0.08, 0.5, nM.fbm2(x * 0.0045 + 31, z * 0.0045 + 17, 3));
+        const mm = this.norse ? smoothstep(0.0, 0.44, nM.fbm2(x * 0.0045 + 31, z * 0.0045 + 17, 3)) : smoothstep(0.08, 0.5, nM.fbm2(x * 0.0045 + 31, z * 0.0045 + 17, 3));
         const ridge = nM.ridged2(x * 0.0115 + 5, z * 0.0115 + 9, 4);
-        let h = SEA - 15 + cont * (17.5 + base * 5.5 + hills * 3.4) + cont * cont * mm * Math.pow(ridge, 1.35) * 48;
+        let h = SEA - 15 + cont * (17.5 + base * 5.5 + hills * 3.4) + cont * cont * mm * Math.pow(ridge, 1.35) * (this.norse ? 52 : 48);
         const rv = Math.abs(nR.fbm2(x * 0.0031 + 7, z * 0.0031 + 3, 2));
         let rf = 0;
-        if (cont > 0.4) { rf = 1 - smoothstep(0.012, 0.05, rv); const target = SEA - 3.2; if (h > target && rf > 0) h = lerp(h, target, rf * (1 - mm * 0.85)); }
+        if (cont > 0.4 && !this.norse) { rf = 1 - smoothstep(0.012, 0.05, rv); const target = SEA - 3.2; if (h > target && rf > 0) h = lerp(h, target, rf * (1 - mm * 0.85)); }
         hf[i] = h; riverA[i] = rf * (1 - mm * 0.85); contA[i] = cont; mmA[i] = mm;
-        tempA[i] = this.xmas ? -0.62 + nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.15 : nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.7 + (z / D - 0.5) * 1.05;
+        tempA[i] = this.xmas ? -0.62 + nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.15 : this.norse ? -0.4 + nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.55 : nT.fbm2(x * 0.0032, z * 0.0032, 2) * 0.7 + (z / D - 0.5) * 1.05;
         moistA[i] = nA.fbm2(x * 0.004 + 100, z * 0.004 + 100, 2);
       }
     }
@@ -148,6 +149,7 @@ export class World {
         }
       }
     }
+    if (this.norse) carveFjords(this, seed, hf, riverA, contA, mmA);
     await yieldFrame(); onProgress(0.12, 'Painting biomes');
     const hi = this.ground;
     for (let i = 0; i < N; i++) hi[i] = Math.max(2, Math.min(H - 8, Math.floor(hf[i])));
@@ -156,6 +158,18 @@ export class World {
       const t = tempA[i] - Math.max(0, h - (SEA + 16)) * 0.032, m = moistA[i];
       const cherry = nB.noise2(x * 0.0075 + 300, z * 0.0075 + 300);
       let b;
+      if (this.norse) {
+        if (h < SEA - 0.4) b = riverA[i] > 0.5 && contA[i] > 0.3 ? BIOME.RIVER : BIOME.OCEAN;
+        else if (h < SEA + 1.7 && contA[i] < 0.9) b = BIOME.BEACH;
+        else if (h > SEA + 27) b = BIOME.SNOWPEAK;
+        else if (h > SEA + 14 && mmA[i] > 0.42) b = BIOME.MOUNTAIN;
+        else if (cherry > 0.36) b = BIOME.CHERRY;
+        else if (t < -0.56) b = BIOME.TUNDRA;
+        else if (m > 0.1) b = BIOME.FOREST;
+        else if (m < -0.3) b = BIOME.DESERT;
+        else if (cherry < -0.22) b = BIOME.AUTUMN;
+        else b = BIOME.MEADOW;
+      } else
       if (this.lava) {
         if (h < SEA - 0.4) b = riverA[i] > 0.25 && contA[i] > 0.5 ? BIOME.RIVER : BIOME.OCEAN;
         else if (h < SEA + 1.7 && contA[i] < 0.9 && riverA[i] < 0.15) b = BIOME.BEACH;
@@ -191,6 +205,11 @@ export class World {
       if (b === BIOME.CHERRY) { g = [g[0] * 0.6 + 0x9a * 0.4, g[1] * 0.6 + 0xd8 * 0.4, g[2] * 0.6 + 0x6a * 0.4]; }
       if (b === BIOME.AUTUMN) { g = [g[0] * 0.5 + 0xc0 * 0.5, g[1] * 0.5 + 0xb2 * 0.5, g[2] * 0.5 + 0x52 * 0.5]; }
       if (this.lava) { g = [g[0] * 0.35 + 0x9a * 0.65, g[1] * 0.35 + 0x8e * 0.65, g[2] * 0.35 + 0x4a * 0.65]; f = [f[0] * 0.4 + 0x8a * 0.6, f[1] * 0.4 + 0x62 * 0.6, f[2] * 0.4 + 0x2a * 0.6]; }
+      if (this.norse) {
+        const mix = (c, k, a) => [c[0] * (1 - a) + k[0] * a, c[1] * (1 - a) + k[1] * a, c[2] * (1 - a) + k[2] * a];
+        const K = b === BIOME.DESERT ? [0x8e, 0x8a, 0x52] : b === BIOME.AUTUMN ? [0xa8, 0xb0, 0x4a] : b === BIOME.CHERRY ? [0x48, 0xa0, 0x4c] : [0x5c, 0xae, 0x5e];
+        g = mix(g, K, 0.6); f = mix(f, b === BIOME.AUTUMN ? [0xe0, 0xb8, 0x3a] : [0x3e, 0x8a, 0x4e], 0.5);
+      }
       const gl = linTint((Math.round(g[0]) << 16) | (Math.round(g[1]) << 8) | Math.round(g[2]));
       const fl = linTint((Math.round(f[0]) << 16) | (Math.round(f[1]) << 8) | Math.round(f[2]));
       this.grassTint.set(gl, i * 3); this.foliageTint.set(fl, i * 3);
@@ -213,6 +232,7 @@ export class World {
       }
       return stoneKind(x, y, z);
     };
+    const glacierN = (x, z) => nX.noise2(x * 0.035 + 500, z * 0.035 - 200);
     const slopeAt = (x, z) => { const h = hi[x * D + z]; let s = 0; for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = clamp(x + ax, 0, W - 1), nz = clamp(z + az, 0, D - 1); s = Math.max(s, Math.abs(hi[nx * D + nz] - h)); } return s; };
     for (let x = 0; x < W; x++) {
       for (let z = 0; z < D; z++) {
@@ -233,6 +253,20 @@ export class World {
             }
             if (blk === B.STONE) blk = oreOrStone(x, y, z, depth, slope);
             else if (blk === B.BASALT && depth > 0 && hash3(x, y, z, seed + 17) < 0.04) blk = B.MAGMA_ROCK;
+            data[base + y] = blk; continue;
+          }
+          if (this.norse && b !== BIOME.OCEAN && b !== BIOME.RIVER) {
+            switch (b) {
+              case BIOME.BEACH: blk = depth === 0 ? (hash2(x, z, seed + 7) < 0.5 ? B.GRAVEL : hash2(x, z, seed + 8) < 0.35 ? B.STONE : B.SAND) : depth < 3 ? B.GRAVEL : B.STONE; break;
+              case BIOME.SNOWPEAK: { const gl = glacierN(x, z) > 0.05; blk = depth === 0 ? (slope >= 4 ? B.STONE : gl ? B.GLACIER : B.SNOW) : depth < 3 && slope < 4 ? (gl ? B.GLACIER : B.SNOW) : B.STONE; break; }
+              case BIOME.MOUNTAIN: blk = depth === 0 ? (slope >= 3 ? (hash2(x >> 1, z >> 1, seed + 9) < 0.35 ? B.GRANITE : B.STONE) : (h > SEA + 21 ? B.SNOW : hash2(x, z, seed + 5) < 0.14 ? B.GRAVEL : B.SNOW_GRASS)) : depth < 3 && slope < 3 ? B.DIRT : B.STONE; break;
+              case BIOME.TUNDRA: blk = depth === 0 ? (slope >= 4 ? B.STONE : B.SNOW) : depth < 2 && slope < 4 ? B.SNOW : depth < 4 ? B.DIRT : B.STONE; break;
+              case BIOME.FOREST: blk = depth === 0 ? (slope >= 4 ? B.STONE : B.SNOW_GRASS) : depth < 4 ? B.DIRT : B.STONE; break;
+              default:
+                if (slope >= 4) blk = depth < 1 && slope < 5 ? B.DIRT : (hash2(x >> 1, z >> 1, seed + 31) < 0.3 ? B.GRANITE : B.STONE);
+                else blk = depth === 0 ? (h <= SEA ? B.GRAVEL : B.GRASS) : depth < 4 ? (h <= SEA ? B.GRAVEL : B.DIRT) : B.STONE;
+            }
+            if (blk === B.STONE) blk = oreOrStone(x, y, z, depth, slope);
             data[base + y] = blk; continue;
           }
           if (this.xmas && b !== BIOME.OCEAN && b !== BIOME.RIVER && b !== BIOME.SNOWPEAK) {
@@ -256,6 +290,12 @@ export class World {
           }
           if (blk === B.STONE) blk = oreOrStone(x, y, z, depth, slope);
           data[base + y] = blk;
+        }
+        if (this.norse) {
+          // open fjords, frozen lakes and ice floes along the coast
+          if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[base + y] = B.WATER;
+          if (h < SEA && b === BIOME.OCEAN && (contA[i] > 0.58 || (contA[i] > 0.22 && h > SEA - 6 && glacierN(x * 1.7 + 40, z * 1.7) > 0.12))) data[base + SEA] = B.ICE;
+          continue;
         }
         if (h < SEA) for (let y = h + 1; y <= SEA; y++) data[base + y] = (y === SEA && cold && b !== BIOME.OCEAN) ? B.ICE : B.WATER;
         if (h < SEA && cold && b === BIOME.OCEAN && contA[i] > 0.3) data[base + SEA] = B.ICE;
@@ -281,10 +321,18 @@ export class World {
         switch (b) { case BIOME.FOREST: p = 0.05; break; case BIOME.AUTUMN: p = 0.045; break; case BIOME.CHERRY: p = 0.028; break; case BIOME.MEADOW: p = 0.0045; break; case BIOME.TUNDRA: p = 0.022; break; case BIOME.MOUNTAIN: p = 0.01; break; case BIOME.DESERT: p = 0.006; break; }
         if (this.xmas) p = { [BIOME.FOREST]: 0.05, [BIOME.CHERRY]: 0.032, [BIOME.MEADOW]: 0.006, [BIOME.MOUNTAIN]: 0.012, [BIOME.BEACH]: 0.002 }[b] || 0;
         if (this.lava) p = { [BIOME.AUTUMN]: 0.04, [BIOME.CHERRY]: 0.018, [BIOME.MEADOW]: 0.004, [BIOME.MOUNTAIN]: 0.005 }[b] || 0;
+        if (this.norse) p = { [BIOME.FOREST]: 0.052, [BIOME.AUTUMN]: 0.042, [BIOME.CHERRY]: 0.016, [BIOME.MEADOW]: 0.006, [BIOME.TUNDRA]: 0.01, [BIOME.MOUNTAIN]: 0.012, [BIOME.DESERT]: 0.0025 }[b] || 0;
         if (r < p) {
           const y = h + 1;
           if (b === BIOME.DESERT) { if (top === B.SAND) { const ch = 1 + Math.floor(trng() * 3); for (let k = 0; k < ch; k++) this.setRaw(x, y + k, z, B.CACTUS); markMask(x, z, 1); } continue; }
-          if (top !== B.GRASS && top !== B.SNOW_GRASS && top !== B.DIRT && !(this.xmas && top === B.SNOW)) continue;
+          if (top !== B.GRASS && top !== B.SNOW_GRASS && top !== B.DIRT && !((this.xmas || this.norse) && top === B.SNOW)) continue;
+          if (this.norse) {
+            if (b === BIOME.AUTUMN) { if (trng() < 0.8) this.birch(x, y, z, trng, B.AUTUMN_LEAVES); else this.pine(x, y, z, trng, false, false); }
+            else if (b === BIOME.CHERRY) { if (trng() < 0.6) this.birch(x, y, z, trng); else this.oak(x, y, z, trng, B.OAK_LEAVES); }
+            else if (b === BIOME.MEADOW || b === BIOME.DESERT) { if (trng() < 0.45) this.birch(x, y, z, trng); else this.pine(x, y, z, trng, false, false); }
+            else this.pine(x, y, z, trng, false, true);
+            markMask(x, z, 2); continue;
+          }
           if (this.xmas) { this.pine(x, y, z, trng, b === BIOME.CHERRY); markMask(x, z, 2); continue; }
           if (this.lava) { this.charredTree(x, y, z, trng, b === BIOME.CHERRY); markMask(x, z, 2); continue; }
           if (b === BIOME.FOREST) { if (trng() < 0.32) this.birch(x, y, z, trng); else this.oak(x, y, z, trng, B.OAK_LEAVES); }
@@ -311,6 +359,19 @@ export class World {
             else { if (r < 0.1) plant = B.TALL_GRASS; else if (r2 < 0.016) plant = B.FIRE_FLOWER; else if (r2 > 0.995) plant = B.BERRY_BUSH; else if (r < 0.105) plant = B.DEAD_BUSH; }
           } else if (top === B.ASH) { if (r < 0.012) plant = B.DEAD_BUSH; else if (r2 < 0.005) plant = B.FIRE_FLOWER; }
           else if ((top === B.BASALT || top === B.OBSIDIAN) && b === BIOME.MOUNTAIN && r < 0.003) { this.setRaw(x, h + 1, z, B.CRYSTAL); if (r2 < 0.5) this.setRaw(x, h + 2, z, B.CRYSTAL); }
+          if (plant) data[i * H + h + 1] = plant;
+          continue;
+        }
+        if (this.norse) {
+          const fl = nX.noise2(x * 0.07, z * 0.07);
+          if (top === B.GRASS) {
+            if (b === BIOME.DESERT) { if (r < 0.34) plant = B.HEATHER; else if (r < 0.42) plant = B.TALL_GRASS; else if (r2 < 0.004) plant = B.BERRY_BUSH; else if (r2 > 0.9975 && data[i * H + h + 2] === B.AIR) { data[i * H + h + 1] = hash2(x, z, seed + 61) < 0.5 ? B.MOSSY_COBBLE : B.COBBLE; } }
+            else if (b === BIOME.CHERRY) { if (fl > 0.3 && r < 0.32) plant = B.FLOWER_BLUE; else if (r < 0.16) plant = B.FERN; else if (r < 0.3) plant = B.TALL_GRASS; else if (r2 < 0.012) plant = B.GLOWSHROOM; else if (r2 > 0.993) plant = B.BERRY_BUSH; }
+            else if (b === BIOME.AUTUMN) { if (r < 0.14) plant = B.TALL_GRASS; else if (r < 0.2) plant = B.FERN; else if (fl > 0.45 && r < 0.42) plant = B.FLOWER_YELLOW; else if (r2 < 0.006) plant = B.BERRY_BUSH; }
+            else { if (fl > 0.38 && r < 0.46) plant = [B.FLOWER_BLUE, B.FLOWER_WHITE, B.FLOWER_YELLOW][Math.floor(hash2(x >> 3, z >> 3, seed + 23) * 3)]; else if (r < 0.28) plant = B.TALL_GRASS; else if (r < 0.31) plant = B.HEATHER; else if (r2 < 0.004) plant = B.BERRY_BUSH; }
+          } else if (top === B.SNOW_GRASS) { if (r < 0.045) plant = B.FERN; else if (r2 < 0.007) plant = B.FROSTBLOOM; else if (r2 > 0.996) plant = B.BERRY_BUSH; }
+          else if (top === B.SNOW) { if (r2 < 0.0045) plant = B.FROSTBLOOM; }
+          else if ((top === B.STONE || top === B.GRANITE || top === B.SNOW || top === B.GLACIER) && (b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK) && r < 0.003) { this.setRaw(x, h + 1, z, B.CRYSTAL); if (r2 < 0.5) this.setRaw(x, h + 2, z, B.CRYSTAL); }
           if (plant) data[i * H + h + 1] = plant;
           continue;
         }
@@ -344,6 +405,7 @@ export class World {
         if (plant) data[i * H + h + 1] = plant;
       }
     }
+    if (this.norse) { onProgress(0.6, 'Growing the World Tree'); await yieldFrame(); buildWorldTree(this, mulberry32(seed + 9191), mask); placeSprings(this, mulberry32(seed + 9292)); placeRuneStones(this, mulberry32(seed + 9393)); }
     await yieldFrame(); onProgress(0.64, 'Hiding crystal caves');
     this.placeGeodes();
     this.placePotions();
@@ -356,6 +418,7 @@ export class World {
     placeStructures(this);
     this.placeFriends();
     this.potions = this.potions.filter((p) => this.get(p.x, p.y, p.z) === B.POTION_FLASK);
+    if (this.norse) tidyNorse(this);
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) this.recomputeColumn(x, z);
     onProgress(0.72, 'Island ready');
   }
@@ -402,11 +465,11 @@ export class World {
     }
     for (let x = tx - 1; x <= tx + 1; x++) this.setRaw(x, y0, tz0, B.CANVAS); this.setRaw(tx, y0 + 1, tz0, B.CANVAS);
     // lantern posts
-    for (const [dx, dz] of [[-5, -5], [-5, 5], [5, 5], [9, -2]]) { const post = this.xmas ? B.CANDY_CANE : this.lava ? B.BASALT : B.OAK_LOG; this.setRaw(cx + dx, y0, cz + dz, post); this.setRaw(cx + dx, y0 + 1, cz + dz, post); this.setRaw(cx + dx, y0 + 2, cz + dz, B.LANTERN); }
+    for (const [dx, dz] of [[-5, -5], [-5, 5], [5, 5], [9, -2]]) { const post = this.xmas ? B.CANDY_CANE : this.lava ? B.BASALT : this.norse ? B.CARVED_WOOD : B.OAK_LOG; this.setRaw(cx + dx, y0, cz + dz, post); this.setRaw(cx + dx, y0 + 1, cz + dz, post); this.setRaw(cx + dx, y0 + 2, cz + dz, B.LANTERN); }
     // log seats
     this.setRaw(cx - 3, y0, cz, B.OAK_LOG); this.setRaw(cx, y0, cz - 3, B.OAK_LOG);
     // flowers ring
-    for (let a = 0; a < 40; a++) { const ang = (a / 40) * Math.PI * 2; const x = Math.round(cx + Math.cos(ang) * 8), z = Math.round(cz + Math.sin(ang) * 8); if (this.get(x, y0, z) === B.AIR && (this.get(x, y0 - 1, z) === B.GRASS || this.get(x, y0 - 1, z) === B.SNOW_GRASS) && a % 3 !== 0) this.setRaw(x, y0, z, this.xmas ? B.POINSETTIA : this.lava ? B.FIRE_FLOWER : [B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_WHITE, B.FLOWER_PINK][a % 4]); }
+    for (let a = 0; a < 40; a++) { const ang = (a / 40) * Math.PI * 2; const x = Math.round(cx + Math.cos(ang) * 8), z = Math.round(cz + Math.sin(ang) * 8); if (this.get(x, y0, z) === B.AIR && (this.get(x, y0 - 1, z) === B.GRASS || this.get(x, y0 - 1, z) === B.SNOW_GRASS) && a % 3 !== 0) this.setRaw(x, y0, z, this.xmas ? B.POINSETTIA : this.lava ? B.FIRE_FLOWER : this.norse ? [B.FLOWER_BLUE, B.HEATHER, B.FLOWER_WHITE, B.HEATHER][a % 4] : [B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_WHITE, B.FLOWER_PINK][a % 4]); }
     const box = this.xmas ? B.GIFT : B.CRATE; this.setRaw(cx - 3, y0, cz + 3, box); this.crates.push({ x: cx - 3, y: y0, z: cz + 3 });
     this.setRaw(cx + 3, y0, cz + 4, B.BERRY_BUSH);
     this.spawn = { x: cx + 0.5, y: y0, z: cz + 4.5 };
@@ -425,13 +488,13 @@ export class World {
       }
     }
   }
-  birch(x, y, z, r) {
+  birch(x, y, z, r, leaves = B.BIRCH_LEAVES) {
     const th = 5 + Math.floor(r() * 3); this.trunk(x, y, z, th, B.BIRCH_LOG); const top = y + th;
-    for (let dy = -3; dy <= 1; dy++) { const rad = dy === 1 ? 0.9 : dy === 0 ? 1.3 : 1.8; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const d = dx * dx + dz * dz; if (d > rad * rad + 0.5 || (d > 2 && r() < 0.3)) continue; this.setLeaf(x + dx, top + dy, z + dz, B.BIRCH_LEAVES); } }
+    for (let dy = -3; dy <= 1; dy++) { const rad = dy === 1 ? 0.9 : dy === 0 ? 1.3 : 1.8; for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) { const d = dx * dx + dz * dz; if (d > rad * rad + 0.5 || (d > 2 && r() < 0.3)) continue; this.setLeaf(x + dx, top + dy, z + dz, leaves); } }
   }
-  pine(x, y, z, r, decorate = false) {
+  pine(x, y, z, r, decorate = false, snowy = this.xmas) {
     const th = 7 + Math.floor(r() * 4); this.trunk(x, y, z, th, B.PINE_LOG); const top = y + th;
-    const L = this.xmas ? B.SNOWY_PINE : B.PINE_LEAVES;
+    const L = snowy ? B.SNOWY_PINE : B.PINE_LEAVES;
     this.setLeaf(x, top, z, L); this.setLeaf(x, top + 1, z, L);
     if (decorate && r() < 0.7) this.setLeaf(x, top + 2, z, B.STAR);
     let rad = 1;
@@ -455,7 +518,7 @@ export class World {
     x = clamp(x, 12, W - 12); z = clamp(z, 12, D - 12);
     let y = this.ground[x * D + z] + 1; if (y < SEA + 1) return;
     if (this.xmas) return this.giantXmasTree(x, y, z, r, mask);
-    const LOG = this.lava ? B.CHARRED_LOG : B.CHERRY_LOG, LEAF = this.lava ? B.EMBER_LEAVES : B.CHERRY_LEAVES;
+    const LOG = this.lava ? B.CHARRED_LOG : this.norse ? B.BIRCH_LOG : B.CHERRY_LOG, LEAF = this.lava ? B.EMBER_LEAVES : this.norse ? B.AUTUMN_LEAVES : B.CHERRY_LEAVES;
     for (let dx = 0; dx <= 1; dx++) for (let dz = 0; dz <= 1; dz++) { const g = this.ground[(x + dx) * D + z + dz]; for (let yy = g + 1; yy < y; yy++) this.setRaw(x + dx, yy, z + dz, LOG); this.trunk(x + dx, y, z + dz, 11, LOG); }
     const top = y + 11;
     for (const [bx, bz] of [[3, 0], [-2, 2], [0, -3], [2, 3]]) for (let k = 1; k <= 3; k++) this.setRaw(x + Math.round(bx * k / 3), top - 3 + k, z + Math.round(bz * k / 3), LOG);

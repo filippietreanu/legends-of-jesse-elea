@@ -17,6 +17,9 @@ export const B = {
   CLOTH_WHITE: 97, CLOTH_RED: 98, CLOTH_ORANGE: 99, CLOTH_YELLOW: 100, CLOTH_GREEN: 101, CLOTH_CYAN: 102, CLOTH_BLUE: 103, CLOTH_PURPLE: 104, CLOTH_PINK: 105, CLOTH_BLACK: 106,
   LAVA: 107, OBSIDIAN: 108, ASH: 109, MAGMA_ROCK: 110, MAGMA_BRICK: 111, FIRE_FLOWER: 112, CHARRED_LOG: 113, EMBER_LEAVES: 114,
   TNT: 115,
+  RUNESTONE: 116, GLACIER: 117, RB_RED: 118, RB_ORANGE: 119, RB_YELLOW: 120, RB_GREEN: 121, RB_BLUE: 122, RB_VIOLET: 123,
+  THATCH: 124, DARK_PLANKS: 125, CARVED_WOOD: 126, HEATHER: 127, FROSTBLOOM: 128, ELDER_LOG: 129, ELDER_LEAVES: 130, GOLDEN_APPLE: 131, ICE_BRICK: 132, CLOUD: 133,
+  FARMLAND: 134, WHEAT_1: 135, WHEAT_2: 136, WHEAT_3: 137, CARROT_1: 138, CARROT_2: 139, CARROT_3: 140, PUMPKIN_1: 141, PUMPKIN_2: 142, PUMPKIN_3: 143, SAPLING: 144, MARBLE_COLUMN: 145, GOLD_TRIM: 146,
 };
 
 const defs = [];
@@ -130,6 +133,28 @@ def(B.CHARRED_LOG, { name: 'Charred Log', tex: { top: 'charred_log_top', side: '
 def(B.EMBER_LEAVES, { name: 'Ember Leaves', opaque: false, cutout: true, tex: { all: 'ember_leaves' }, emissive: 0.5, hardness: 0.2, sound: 'leaves', sway: 0.3, drop: 'leafdrop' });
 // ---- boom! a bundle of dynamite sticks: light the fuse with E (or hit it with fire, lasers or another blast)
 def(B.TNT, { name: 'TNT', tex: { top: 'tnt_top', side: 'tnt_side', bottom: 'tnt_bottom' }, hardness: 0.25, sound: 'wood' });
+// ---- Runeheim, the Viking isle: rune stones, glaciers, longhouses, the World Tree and a rainbow bridge to the clouds
+def(B.RUNESTONE, { name: 'Rune Stone', tex: { top: 'runestone_top', side: 'runestone', bottom: 'runestone_top' }, emissive: 0.9, hardness: -1, placeable: false });
+def(B.GLACIER, { name: 'Glacier Ice', tex: { all: 'glacier' }, hardness: 0.9, sound: 'glass' });
+export const RAINBOW = [B.RB_RED, B.RB_ORANGE, B.RB_YELLOW, B.RB_GREEN, B.RB_BLUE, B.RB_VIOLET];
+['red', 'orange', 'yellow', 'green', 'blue', 'violet'].forEach((c, k) => def(RAINBOW[k], { name: 'Rainbow Bridge', tex: { all: 'rainbow_' + c }, emissive: 0.5, hardness: -1, placeable: false, sound: 'glass' }));
+def(B.THATCH, { name: 'Thatch', tex: { all: 'thatch' }, hardness: 0.4, sound: 'grass' });
+def(B.DARK_PLANKS, { name: 'Dark Planks', tex: { all: 'dark_planks' }, hardness: 0.8, sound: 'wood' });
+def(B.CARVED_WOOD, { name: 'Carved Wood', tex: { top: 'dark_planks', side: 'carved_wood', bottom: 'dark_planks' }, hardness: 0.9, sound: 'wood' });
+def(B.HEATHER, plant('Heather', 'heather', { drop: 'self', sway: 0.6 }));
+def(B.FROSTBLOOM, plant('Frostbloom', 'frostbloom', { drop: 'self', emissive: 0.75, sway: 0.4 }));
+def(B.ELDER_LOG, { name: 'World Tree Bark', tex: { top: 'elder_log_top', side: 'elder_log', bottom: 'elder_log_top' }, emissive: 0.35, hardness: -1, placeable: false, sound: 'wood' });
+def(B.ELDER_LEAVES, { name: 'World Tree Leaves', opaque: false, cutout: true, tex: { all: 'elder_leaves' }, hardness: -1, placeable: false, sound: 'leaves', sway: 0.22 });
+def(B.GOLDEN_APPLE, plant('Golden Apple', 'golden_apple', { sway: 0.15, emissive: 0.85, drop: 'golden_apple', hardness: 0.05, placeable: false, sound: 'leaves' }));
+def(B.ICE_BRICK, { name: 'Ice Bricks', tex: { all: 'ice_brick' }, hardness: 1.2, sound: 'glass' });
+def(B.CLOUD, { name: 'Cloud', tex: { all: 'cloud' }, hardness: 0.3, sound: 'snow' });
+// farming: tilled soil and crops that grow in three stages, and saplings that grow into trees
+def(B.FARMLAND, { name: 'Farmland', tex: { top: 'farmland', side: 'dirt', bottom: 'dirt' }, hardness: 0.5, drop: B.DIRT, sound: 'grass', placeable: false });
+for (const [k, n] of [['WHEAT', 'Wheat'], ['CARROT', 'Carrots'], ['PUMPKIN', 'Pumpkin']]) for (let i = 1; i <= 3; i++) def(B[`${k}_${i}`], plant(i === 3 ? `Ripe ${n}` : `Growing ${n}`, `${k.toLowerCase()}_${i}`, { drop: 'crop', placeable: false, sway: 0.45, hardness: 0.02 }));
+def(B.SAPLING, plant('Sapling', 'sapling', { drop: 'sapling', placeable: false, sway: 0.4 }));
+// Olympus: white marble columns with golden trim
+def(B.MARBLE_COLUMN, { name: 'Temple Column', tex: { top: 'polished_marble', side: 'marble_column', bottom: 'polished_marble' }, hardness: -1, placeable: false, sound: 'stone' });
+def(B.GOLD_TRIM, { name: 'Golden Trim', tex: { all: 'gold_trim' }, emissive: 0.35, hardness: -1, placeable: false, sound: 'stone' });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -147,9 +172,10 @@ for (const d of defs) {
   IS_AO[d.id] = d.kind === 'cube' && d.ao ? 1 : 0;
   IS_CROSS[d.id] = d.kind === 'cross' ? 1 : 0;
 }
-export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES;
+export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES;
 export const isCrate = (b) => b === B.CRATE || b === B.GIFT;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG;
+export const isRainbow = (b) => b >= B.RB_RED && b <= B.RB_VIOLET;
 // Items that are not blocks
 export const ITEMS = {
   orb: { name: 'Capture Orb', desc: 'Throw at a wild Voxling to capture it.' },
@@ -185,6 +211,41 @@ export const ITEMS = {
   evo_crystal: { name: 'Evolution Crystal', desc: 'Lets a Voxling evolve right now, if it is able to evolve.' },
   hero_medal: { name: 'Hero Medal', desc: 'Proof that you beat Lord Magmaw and his Ember Knights. Hero of the Lava Kingdom!' },
   crown: { name: 'Champion Crown', desc: 'Proof that you beat Tata, Jesse and Elea. The island\'s Champion!' },
+  rune_medal: { name: 'Rune Medal', desc: 'Proof that you beat King Frostbeard and his Rune Wardens. Hero of Runeheim!' },
+  golden_apple: { name: 'Golden Apple', desc: 'A magic apple from the World Tree. Heals all of your hearts and your whole team.' },
+  honey_cake: { name: 'Honey Cake', desc: 'A sticky Runeheim treat from Chief Sigrun\'s feast. Restores 3 hearts.' },
+  // ---- dragons
+  dragon_egg: { name: 'Dragon Egg', desc: 'A warm, speckled egg from the top of the World Tree. Put it down (right-click the ground) and tap it to help it hatch!', place: true },
+  dragonfang: { name: 'Dragonfang', desc: 'The wild dragons\' legendary sword. Hits really hard, burns monsters and sends out a wave of fire. Repair it with Dragon Scales.', weapon: true },
+  dragon_scale: { name: 'Dragon Scale', desc: 'A shiny scale from a wild dragon. Repairs Dragonfang.' },
+  restore_potion: { name: 'Restore Potion', desc: 'Makes a hurt Voxling, Hera, the cats or your dragon all better again.' },
+  // ---- gifts from the gods of Olympus (they never break)
+  thunderbolt: { name: 'Thunderbolt', desc: 'Zeus\'s gift. Click to call down lightning wherever you point. Never breaks.', weapon: true },
+  trident: { name: 'Trident', desc: 'Poseidon\'s gift. A mighty three-pronged spear that hits with a splash of sea magic. Never breaks.', weapon: true },
+  owl_charm: { name: 'Owl Charm', desc: 'Athena\'s gift. While it is in your bag, Capture Orbs catch Voxlings more easily.' },
+  winged_sandals: { name: 'Winged Sandals', desc: 'Hermes\'s gift. While they are in your bag you run faster and jump higher.' },
+  laurel: { name: 'Laurel Crown', desc: 'Proof that you beat the gods of Olympus. Hero of Olympus!' },
+  // ---- farming
+  wheat_seeds: { name: 'Wheat Seeds', desc: 'Plant them on grass or dirt (right-click). Found in tall grass.', seed: 'wheat' },
+  carrot: { name: 'Carrot', desc: 'Crunchy! Plant it on grass or dirt to grow more, eat it for a heart, or feed pigs and rabbits.', seed: 'carrot' },
+  pumpkin_seeds: { name: 'Pumpkin Seeds', desc: 'Plant them on grass or dirt to grow pumpkins.', seed: 'pumpkin' },
+  sapling: { name: 'Sapling', desc: 'A baby tree. Plant it on grass or dirt and it grows into a real tree!', seed: 'tree' },
+  wheat: { name: 'Wheat', desc: 'Bake it into bread, or feed it to cows and sheep.' },
+  pumpkin: { name: 'Pumpkin', desc: 'A big orange pumpkin. Bake it into Pumpkin Pie!' },
+  bread: { name: 'Bread', desc: 'Freshly baked. Restores 3 hearts.' },
+  pumpkin_pie: { name: 'Pumpkin Pie', desc: 'Restores 5 hearts and your pets love it too.' },
+  // ---- farm animals
+  egg: { name: 'Egg', desc: 'A fresh egg from a chicken. Used in cakes and pies.' },
+  milk: { name: 'Milk', desc: 'Fresh milk from a cow. Used in cakes and Restore Potions.' },
+  berry_cake: { name: 'Berry Cake', desc: 'A yummy cake made with eggs, milk and Glowberries. Restores 6 hearts and feeds your pets.' },
+  // ---- house kits: craft one, then point at the ground and it builds itself
+  kit_cabin: { name: 'Cozy Cabin Kit', desc: 'A wooden cabin with windows, a bed and a lantern. Your first house becomes your base!', place: true, kit: true },
+  kit_cottage: { name: 'Stone Cottage Kit', desc: 'A strong stone cottage with a fireplace. Your first house becomes your base!', place: true, kit: true },
+  kit_longhouse: { name: 'Viking Longhouse Kit', desc: 'A big Runeheim-style hall with a thatched roof. Your first house becomes your base!', place: true, kit: true },
+  kit_kennel: { name: 'Dog Kennel Kit', desc: 'A cosy kennel for Hera. Build it near your base and she\'ll sleep there when you send her home.', place: true, kit: true },
+  kit_cathouse: { name: 'Cat House Kit', desc: 'A two-floor cat house with cushions for Maisie and Dora. They move in when it\'s near your base.', place: true, kit: true },
+  kit_roost: { name: 'Dragon Roost Kit', desc: 'A big open roost with a straw nest for your dragon. Build it near your base.', place: true, kit: true },
+  kit_garden: { name: 'Pet Garden Kit', desc: 'A fenced garden with flowers and a water bowl. Pets and farm animals at your base play inside.', place: true, kit: true },
   // ---- magic runes for Hera's collar (Pets tab in the Bag)
   rune_fire: { name: 'Fire Rune', desc: 'In Hera\'s collar: her bites set monsters on fire, and she can burn foes in battle.', rune: true },
   rune_frost: { name: 'Frost Rune', desc: 'In Hera\'s collar: her bites freeze monsters for a moment, and can chill foes in battle.', rune: true },
@@ -225,5 +286,11 @@ export const ITEMS = {
 export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];
 export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };
 export const VEHICLES = ['kart', 'heli', 'plane'];
+// Minecraft-style durability: how many uses a weapon or tool has before it breaks (gifts from the gods never break)
+export const DURABILITY = { dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
+// what it takes to fix one up again (Bag → Crafting → Repair)
+export const REPAIR = { dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
+  sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
+  blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);
-export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack', 'health_potion', 'big_health_potion', 'cat_potion'];
+export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack', 'health_potion', 'big_health_potion', 'cat_potion', 'golden_apple', 'honey_cake'];

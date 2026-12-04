@@ -4,11 +4,15 @@
 
 An original voxel creature-catching adventure that runs in the browser on phones, tablets and computers.
 
-- Explore a new island every adventure. Choose **Wild Isles**, the holiday **Christmas Isle** or the volcanic **Lava Kingdom**.
+- Explore a new island every adventure. Choose **Wild Isles**, the holiday **Christmas Isle**, the volcanic **Lava Kingdom** or the Viking island **Runeheim**, and sail between them from the pause menu.
 - Catch Voxlings, train your team, mine and craft tools and orbs.
 - Win all **8 Gym Badges**, then battle **Champion Tata** with **Jesse** and **Elea** at the Grand Arena near camp.
 - On Christmas Isle you'll find Santa's workshop, elves, a reindeer herd, penguins and Frostnip the snow goblin.
 - In the **Lava Kingdom**, storm Lord Magmaw's fortress at the foot of the volcano: beat his three Ember Knights, then Magmaw himself, to become Hero of the Lava Kingdom and meet a legendary firebird.
+- **Runeheim**, the Viking island: a giant World Tree, longhouses, frosty fjords and four new Voxlings.
+  - **Your own dragon:** climb the World Tree, take the egg from the nest and tap it until it hatches. Name your baby dragon and pick its colour, then feed it and take it on adventures. It grows into a young dragon, then a grown dragon you can fly on. It breathes fire and shoots fireballs that burn away whatever they hit.
+  - **Wild dragons** circle the highest peak and guard **Dragonfang**, a powerful sword in a stone. They leave you alone unless you attack them or pull out the sword.
+  - **Mount Olympus:** climb the cloud staircase to the temple, battle Hermes, Athena and Poseidon, then Zeus, and win their gifts (Winged Sandals, an Owl Charm, a trident and more).
 - **48 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
@@ -18,7 +22,12 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
 - **Night monsters** (Gloomlets, Grumblestones, Snow Grumps and Cinder Imps) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
 - **Hearts and Health Potions**, **TNT**, **fireworks**, **daily quests** and **coins**.
-- **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs.
+- **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs. They burn fuel, take damage and can be wrecked, so keep fuel in your bag and repair them.
+- **Wear and tear, like Minecraft:** weapons wear out and break and blasters run out of ammo. Repair them with materials or craft new ones.
+- **Injuries:** Voxlings, Hera, the cats and your dragon stay hurt after a lost fight until you give them a **Restore Potion**.
+- **Pets at home:** send Hera, the cats or your dragon home to play solo and call them back any time. Turn on **Peaceful mode** in Settings and monsters won't attack.
+- **Build your own house:** craft a house kit (cabin, cottage or Viking longhouse) from the blocks you've mined. Your first house becomes your base and respawn point. Build your pets a Dog Kennel, Cat House, Dragon Roost or Pet Garden next to it.
+- **Farm animals and farming:** chickens, cows, pigs, sheep and rabbits wander the meadows. Collect eggs, milk cows, shear sheep and ride pigs, and lead animals home with their favourite food. Plant wheat, carrots, pumpkins and saplings, watch them grow and harvest them.
 - **Play together:** open the pause menu and choose **Play together** to get a link (or a 5-letter code) for up to three friends. They open it and appear next to you on your island: you see each other, build and blow things up together, fight night monsters together and send quick messages. Everyone keeps their own Voxlings, bag, pets and coins. It connects the devices directly (PeerJS's free service only introduces them), so both games need to be open at the same time.
 
 ## Controls
@@ -27,7 +36,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - Left thumb moves; push the stick to the edge to sprint.
 - Right thumb looks around.
 - The big button throws, uses, places, swings or fires the item you're holding. Mine, Jump and Sneak have their own buttons (Up, Down and Rocket in the helicopter, Bomb in the plane).
-- Tap Hera's face in the corner to switch her between Follow, Attack and Stay.
+- Tap a pet's card in the corner to switch it between Follow, Attack, Stay and Home.
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
 
 Tip: use **Add to Home Screen** to play full-screen.
@@ -36,8 +45,8 @@ Tip: use **Add to Home Screen** to play full-screen.
 - WASD to move, the mouse to look.
 - Space to jump, Shift to sprint, C to sneak.
 - Right-click throws or places, and holding the left button mines.
-- F battles, E talks, rides a vehicle or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack and Stay.
-- Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb.
+- F battles, E talks, rides a vehicle, the dragon or a pig, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
+- Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
 - Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.
 - V switches the camera and F3 shows the frame rate.
 

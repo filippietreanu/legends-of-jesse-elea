@@ -1,6 +1,6 @@
 // Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
 // Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
-export const USABLE = new Set(['tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion']);
+export const USABLE = new Set(['tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie']);
 import { ITEMS } from './blocks.js';
 import { input } from './input.js';
 import { itemIcon } from './textures.js';
@@ -71,7 +71,7 @@ export class Touch {
     };
     const $ = (s) => el.querySelector(s);
     hold($('#t-jump'), () => { input.keys.add('Space'); input.pressed.add('Space'); }, () => input.keys.delete('Space'));
-    hold($('#t-mine'), () => { if (this.riding === 'heli') input.vRocket = true; else input.mineHold = true; }, () => { input.mineHold = false; }, true);
+    hold($('#t-mine'), () => { if (this.riding === 'heli' || this.riding === 'dragon') input.vRocket = true; else input.mineHold = true; }, () => { input.mineHold = false; }, true);
     hold($('#t-act'), () => { if (this.actMode === 'vgun') input.vGun = true; else if (this.actMode === 'vbomb') input.vBomb = true; else if (this.actMode === 'mine') input.mineHold = true; else if (this.actMode === 'fire') { input.fireHold = true; input.clicked[2] = true; } else if (this.actMode === 'swing') input.clicked[0] = true; else input.clicked[2] = true; }, () => { input.mineHold = false; input.fireHold = false; input.vGun = false; }, true);
     hold($('#t-sneak'), () => { if (this.riding) { input.keys.add('KeyC'); return; } if (input.keys.has('KeyC')) input.keys.delete('KeyC'); else input.keys.add('KeyC'); $('#t-sneak').classList.toggle('lit', input.keys.has('KeyC')); }, () => { if (this.riding) input.keys.delete('KeyC'); });
     el.querySelectorAll('[data-k]').forEach((b) => hold(b, () => { input.pressed.add(b.dataset.k); this.g.audio.sfx('click'); }));
@@ -81,10 +81,10 @@ export class Touch {
   show(v) { this.visible = v; this.el.classList.toggle('hidden', !(v && this.on)); if (!v) this.reset(); }
   // in a vehicle the jump and sneak buttons become Up / Down (helicopter), Hop (kart) or Boost (plane)
   ridingMode(type) {
-    this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', type === 'heli');
-    el.querySelector('#t-jump .lb').textContent = type === 'heli' ? 'Up' : type === 'kart' ? 'Hop' : type === 'plane' ? 'Boost' : 'Jump';
-    el.querySelector('#t-sneak .lb').textContent = type === 'heli' ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
-    el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : 'Mine'; input.vGun = false;
+    const flyer = type === 'heli' || type === 'dragon'; this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer);
+    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' ? 'Hop' : type === 'plane' ? 'Boost' : type === 'pig' ? 'Hop' : 'Jump';
+    el.querySelector('#t-sneak .lb').textContent = flyer ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
+    el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : 'Mine'; input.vGun = false;
     this.heldKey = undefined;
   }
   reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
@@ -95,15 +95,16 @@ export class Touch {
     if (key === this.heldKey) return; this.heldKey = key;
     let mode = 'mine', label = 'Mine';
     const it = n > 0 && ITEMS[k];
-    if (this.riding === 'heli' || this.riding === 'plane') { mode = this.riding === 'heli' ? 'vgun' : 'vbomb'; label = this.riding === 'heli' ? 'Fire' : 'Bomb'; }
-    else if (it && it.weapon) { const melee = k.startsWith('sword_'); mode = melee ? 'swing' : 'fire'; label = melee ? 'Swing' : 'Fire'; }
-    else if (it && it.vehicle) { mode = 'place'; label = 'Place'; }
+    if (this.riding === 'heli' || this.riding === 'plane' || this.riding === 'dragon') { mode = this.riding === 'plane' ? 'vbomb' : 'vgun'; label = this.riding === 'heli' ? 'Fire' : this.riding === 'dragon' ? 'Flame' : 'Bomb'; }
+    else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident'; mode = melee ? 'swing' : 'fire'; label = melee ? 'Swing' : 'Fire'; }
+    else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit ? 'Build' : 'Place'; }
+    else if (it && it.seed && n > 0) { mode = 'place'; label = 'Plant'; }
     else if (n > 0 && k === 'firework') { mode = 'place'; label = 'Launch'; }
     else if (n > 0 && (k === 'orb' || k === 'prism' || k === 'berry')) { mode = 'throw'; label = k === 'berry' ? 'Toss' : 'Throw'; }
     else if (n > 0 && USABLE.has(k)) { mode = 'use'; label = 'Use'; }
     else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
     this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');
-    const ik = mode === 'vgun' ? 'energy_cell' : mode === 'vbomb' ? 'b:115' : k;
+    const ik = mode === 'vgun' ? (this.riding === 'dragon' ? 'ember_core' : 'energy_cell') : mode === 'vbomb' ? 'b:115' : k;
     if (ik && (n > 0 || mode === 'vgun' || mode === 'vbomb')) { img.src = itemIcon(ik); img.style.display = ''; } else img.style.display = 'none';
     b.dataset.mode = mode;
   }

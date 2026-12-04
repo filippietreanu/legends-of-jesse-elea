@@ -1,0 +1,668 @@
+// Jesse's dragon. A speckled egg sits in a nest at the very top of the World Tree in Runeheim. Put it down anywhere and
+// tap it until it cracks open: out pops a baby dragon that follows you like Hera, puffs little fireballs at night
+// monsters and helps in battles. Feed it and take it on adventures and it grows into a young dragon, then a big grown
+// dragon you can climb on and fly. Grown dragons breathe fire that burns and melts whatever it hits, and shoot fireballs.
+// Like the other pets it can be sent home, and if it gets hurt it needs a Restore Potion before it can fly again.
+//
+// Also here: Dragonfang, the wild dragons' sword, which sits in a stone at their lair (see monsters.js for the dragons).
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { B, IS_SOLID, ITEMS, isLeaves } from './blocks.js';
+import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
+import { W, D, H, SEA } from './world.js';
+
+export const DRAGON_COLORS = {
+  ember: { name: 'Ember Red', body: 0xd8402e, dark: 0x8a2018, belly: 0xffd070, belly2: 0xf0b050, wing: 0xff8a4a, wing2: 0xd85a2a, spike: 0xffe0a0, horn: 0xfff2d8, eye: 0xffe040, css: '#e04a32' },
+  frost: { name: 'Frost Blue', body: 0x3a90e0, dark: 0x1e4a90, belly: 0xd8f4ff, belly2: 0xb0e0f8, wing: 0x8ad8ff, wing2: 0x4aa8e8, spike: 0xffffff, horn: 0xffffff, eye: 0x9affff, css: '#3a90e0' },
+  forest: { name: 'Forest Green', body: 0x40a850, dark: 0x1e6a2a, belly: 0xf0e890, belly2: 0xd8d070, wing: 0x9ae870, wing2: 0x58b848, spike: 0xfff0a0, horn: 0xfff4d0, eye: 0xffe040, css: '#40a850' },
+  gold: { name: 'Sunny Gold', body: 0xf0c030, dark: 0xb07a18, belly: 0xfff4c0, belly2: 0xffe090, wing: 0xffe080, wing2: 0xf0a830, spike: 0xffffff, horn: 0xffffff, eye: 0xff6a20, css: '#f0c030' },
+  star: { name: 'Starry Purple', body: 0x7040b8, dark: 0x3a1e70, belly: 0xe0c0ff, belly2: 0xc8a0f0, wing: 0xb080ff, wing2: 0x8050d8, spike: 0xfff0ff, horn: 0xfff0ff, eye: 0x7fffd0, css: '#7040b8' },
+};
+// the wild dragons that guard Dragonfang: stormy grey-green with fiery eyes
+export const WILD_COLORS = { body: 0x4e6c76, dark: 0x24363e, belly: 0xa8c0b4, belly2: 0x90aa9e, wing: 0x6e8e8c, wing2: 0x4a6a6e, spike: 0xd0e4e0, horn: 0xe8eee4, eye: 0xff7a3a };
+export const NAME_IDEAS = ['Sparky', 'Blaze', 'Ember', 'Frosty', 'Comet', 'Pebble', 'Ziggy', 'Toast'];
+// sizes are in voxels (14 to a block); each stage is drawn from its own hand-tuned numbers so the baby looks like a baby
+// body: ellipsoids [x,y,z, rx,ry,rz]; neck: bezier start/bend/end + radii; head: skull ellipsoid; sn: snout box; jaw: lower jaw box
+// legs: pivot height, front/back z, inner x, width; tail: start/end z, height, rise, radius; wing: spread wing; fold: folded wing
+export const STAGES = [
+  { name: 'Baby Dragon', hp: 30, scale: 0.8,
+    body: [[0, 5.6, -0.4, 3.5, 3.3, 4.4]], belly: [5.4, 0.45], back: 8.4,
+    neck: [[0, 7.4, 2.2], [0, 8.8, 2.8], [0, 9.4, 3.3], 2.4, 2.2], n1: [0, 9.4, 3.3],
+    head: [0, 11.5, 4.2, 3.9, 3.5, 3.5], sn: { x: 2, y0: 9, y1: 10, z0: 5, z1: 8 }, jaw: { y0: 8, y1: 8, z0: 4, z1: 7 }, eyes: 'baby', eyeY: 12,
+    legs: { top: 4, fz: 2.4, bz: -2.6, fx: 1, bx: 1, w: 3, thigh: [1.6, 1.9, 1.8] }, toes: 'paw',
+    tail: { z0: -4, z1: -11, y0: 4.6, dy: [-1.2, 3.6], r: 1.9, spade: 1.6 },
+    wing: { x: 2, y: 8, z: 1, span: 6, chord: 5 }, fold: { zf: 1.2, zw: -0.6, zb: -3, yw: 9.4, yb: 7.8, low: 6.2 },
+    horn: 2, spike: 1, frill: true },
+  { name: 'Young Dragon', hp: 50, scale: 0.85,
+    body: [[0, 8.4, -0.8, 4.2, 4.0, 7.0], [0, 8.9, 2.3, 4.6, 4.4, 4.6]], belly: [7.6, 0.3], back: 13.2,
+    neck: [[0, 11, 4.6], [0, 15.6, 6.2], [0, 17.2, 9.6], 2.6, 2.0], n1: [0, 17.2, 9.6],
+    head: [0, 18.6, 12.4, 3.3, 3.0, 3.6], sn: { x: 2, y0: 16, y1: 18, z0: 13, z1: 18 }, jaw: { y0: 14, y1: 15, z0: 11, z1: 17 }, eyes: 'young', eyeY: 19,
+    legs: { top: 7, fz: 3.4, bz: -4.6, fx: 2, bx: 2, w: 3, thigh: [2.1, 2.8, 2.5], shoulder: [1.7, 2.2, 1.9] },
+    tail: { z0: -7, z1: -24, y0: 8.4, dy: [-3, 1.6], r: 2.7, spade: 2 },
+    wing: { x: 3, y: 12, z: 3.5, span: 13, chord: 8 }, fold: { zf: 3.5, zw: -0.5, zb: -7, yw: 16.2, yb: 10.4, low: 7.2 },
+    horn: 4, spike: 1, frill: true },
+  { name: 'Grown Dragon', hp: 80, scale: 1.0,
+    body: [[0, 12, -1, 5.6, 5.3, 9.6], [0, 12.6, 3.4, 6.1, 5.9, 6.1]], belly: [10.6, 0.3], back: 18.4,
+    neck: [[0, 15, 7], [0, 22, 9.4], [0, 24.6, 14.4], 3.4, 2.4], n1: [0, 24.6, 14.4],
+    head: [0, 26.4, 17.8, 4.4, 3.8, 4.8], sn: { x: 3, y0: 23, y1: 26, z0: 19, z1: 27 }, jaw: { y0: 21, y1: 22, z0: 16, z1: 26 }, eyes: 'grown', eyeY: 27,
+    legs: { top: 10, fz: 4.6, bz: -6.8, fx: 3, bx: 3, w: 4, thigh: [2.8, 3.8, 3.4], shoulder: [2.5, 3.1, 2.8] },
+    tail: { z0: -9.5, z1: -35, y0: 11.4, dy: [-5.4, 2.4], r: 3.7, spade: 3 },
+    wing: { x: 4, y: 16.5, z: 5, span: 24, chord: 14 }, fold: { zf: 5, zw: -1.5, zb: -10, yw: 22.5, yb: 14.5, low: 10 },
+    horn: 8, spike: 2 },
+];
+for (const T of STAGES) T.mouth = [0, T.sn.y0 - 0.4, T.sn.z1 + 1.3];
+export const GROW = [120, 360];
+export const FOODS = { berry: 12, honey_cake: 25, ember_core: 30, golden_apple: 80, star_snack: 60 };
+const FOOD_ORDER = ['berry', 'honey_cake', 'ember_core', 'golden_apple', 'star_snack'];
+const S = 1 / 14;
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
+const EYE_DARK = 0x1a1420;
+
+// where the fire comes out (in model voxels), shared by the model builder and the fire breath
+export function snout(T) { return { mouth: T.mouth }; }
+const bez = (a, c, b, u, i) => (1 - u) * (1 - u) * a[i] + 2 * (1 - u) * u * c[i] + u * u * b[i];
+// o.fold: also build the tidy folded wings shown on the ground (the wild dragons only ever fly)
+export function dragonBuilder(C, st, o = {}) {
+  const T = STAGES[st];
+  return (m) => {
+    const X = (s, x) => (s < 0 ? -x - 1 : x);
+    // ---- body: plated belly, darker scales along the back and a ridge of spikes
+    const body = m.part('body', { pivot: [0, T.body[0][1], 0] });
+    for (const e of T.body) body.ell(...e, C.body);
+    const [by0, bk] = T.belly;
+    body.paint((x, y, z) => {
+      const ax = Math.abs(x + 0.5);
+      if (y < by0 + Math.max(0, z) * bk && ax < T.body[0][3] * 0.62) return (y + 64) % 2 ? C.belly : C.belly2;
+      if (y > T.back - 3 && ((x + 64 + (z + 64) * 3) % 5) === 0) return C.dark;
+      return null;
+    });
+    const rows = new Map(); // the body's outer edge on each row, so the folded wings can hug it
+    for (const v of body.vox.values()) { const k = v[1] * 1000 + v[2]; const r = rows.get(k); if (!r) rows.set(k, [v[0], v[0]]); else { r[0] = Math.min(r[0], v[0]); r[1] = Math.max(r[1], v[0]); } }
+    const topAt = (P, x, z) => { let y = 60; while (y > -2 && !P.has(x, y, z)) y--; return y; };
+    let zmin = 99, zmax = -99; for (const v of body.vox.values()) { zmin = Math.min(zmin, v[2]); zmax = Math.max(zmax, v[2]); }
+    const spikeRow = (P, z0, z1, hmax, col) => {
+      for (let z = z1; z >= z0; z -= 2) {
+        const k = (z1 - z) / Math.max(1, z1 - z0); const h = Math.max(1, Math.round(hmax * (0.55 + 0.6 * Math.sin(k * Math.PI))));
+        for (const x of [-1, 0]) { const y = topAt(P, x, z); if (y < 0) continue; for (let i = 1; i <= h; i++) P.set(x, y + i, z, col); if (h > 1) for (let i = 1; i < h; i++) if (!P.has(x, y + i, z - 1)) P.set(x, y + i, z - 1, col); }
+      }
+    };
+    if (st > 0) spikeRow(body, zmin + 2, zmax - 3, T.spike, C.spike);
+    // ---- neck: a curved column of scales with a pale throat and spikes down the back
+    const [na, nc, nb, nr0, nr1] = T.neck;
+    const neck = m.part('neck', { parent: 'body', pivot: na });
+    const NS = 14;
+    for (let i = 0; i <= NS; i++) { const u = i / NS; const r = nr0 + (nr1 - nr0) * u; neck.ell(0, bez(na, nc, nb, u, 1), bez(na, nc, nb, u, 2), r, r, r, C.body); }
+    neck.paint((x, y, z) => ((!neck.has(x, y - 1, z) || !neck.has(x, y, z + 1)) && Math.abs(x + 0.5) < nr1 * 0.75 ? C.belly : null));
+    for (let i = 1; i < NS && st > 0; i += 2) {
+      const u = i / NS; const r = nr0 + (nr1 - nr0) * u; const ty = 2 * (1 - u) * (nc[1] - na[1]) + 2 * u * (nb[1] - nc[1]), tz = 2 * (1 - u) * (nc[2] - na[2]) + 2 * u * (nb[2] - nc[2]);
+      const L = Math.hypot(ty, tz) || 1; const ny = tz / L, nz = -ty / L; const cy = bez(na, nc, nb, u, 1), cz = bez(na, nc, nb, u, 2);
+      for (let k = 0; k < T.spike; k++) for (const x of [-1, 0]) neck.set(x, Math.round(cy + ny * (r + 0.6 + k)), Math.round(cz + nz * (r + 0.6 + k)), C.spike);
+    }
+    // ---- head: skull, snout with nostrils, eyes, horns and frills
+    const [hx, hy, hz, hw, hh, hl] = T.head; const sn = T.sn;
+    const head = m.part('head', { parent: 'neck', pivot: T.n1 });
+    head.ell(hx, hy, hz, hw, hh, hl, C.body);
+    head.box(-sn.x, sn.y0, sn.z0, sn.x - 1, sn.y1, sn.z1, st === 0 ? C.belly : C.body);
+    if (st > 0) for (let z = sn.z1 - 1; z <= sn.z1; z++) { head.del(-sn.x, sn.y1, z).del(sn.x - 1, sn.y1, z); }
+    else head.del(-sn.x, sn.y1, sn.z1).del(sn.x - 1, sn.y1, sn.z1).del(-sn.x, sn.y0, sn.z1).del(sn.x - 1, sn.y0, sn.z1);
+    for (const s of [-1, 1]) head.set(X(s, sn.x - 1), st === 0 ? sn.y1 : sn.y1 - 1, sn.z1, st === 0 ? C.body : C.dark);
+    if (st > 0) { head.paint((x, y, z) => (y === sn.y0 && z >= sn.z0 ? C.belly2 : y === sn.y1 && z >= sn.z0 && z < sn.z1 - 1 && (x === -1 || x === 0) ? C.dark : null)); }
+    const front = (x, y) => { let z = Math.ceil(hz + hl) + 2; while (z > hz - hl && !head.has(x, y, z)) z--; return z; };
+    const side = (y, z, s) => { let x = s > 0 ? Math.ceil(hw) + 1 : -Math.ceil(hw) - 2; while (Math.abs(x) > 0 && !head.has(x, y, z)) x -= s; return x; };
+    const ey = T.eyeY;
+    for (const s of [-1, 1]) {
+      if (T.eyes === 'baby') {
+        // big round baby eyes on the front of the face: dark with a sparkle, coloured at the bottom
+        for (const [i, dy, col, gl] of [[1, 1, 0xffffff, 0.6], [2, 1, EYE_DARK, 0], [1, 0, EYE_DARK, 0], [2, 0, EYE_DARK, 0], [1, -1, C.eye, 0.35], [2, -1, C.eye, 0.35]]) {
+          const x = X(s, i); const y = ey + dy; head.set(x, y, front(x, y), col, gl);
+        }
+      } else {
+        const ez = Math.round(hz + hl * (st === 1 ? 0.5 : 0.42));
+        for (const z of [ez, ez - 1]) { const x = side(ey, z, s); head.set(x, ey, z, z === ez || st === 1 ? C.eye : EYE_DARK, z === ez || st === 1 ? 0.95 : 0); if (st === 1) head.set(x, ey + 1, z, z === ez ? 0xffffff : C.eye, z === ez ? 0.5 : 0.95); }
+        if (st === 1) { const x = side(ey, ez - 1, s); head.set(x, ey, ez - 1, EYE_DARK); }
+        // a brow ridge over each eye
+        for (const z of [ez + 1, ez, ez - 1]) { const x = side(ey + (st === 1 ? 2 : 1), z, s); head.set(x + s, ey + (st === 1 ? 2 : 1), z, C.dark); }
+      }
+      // horns sweep back from the top of the head
+      const hb = st === 0 ? 1 : st === 1 ? 1 : 2; const hz0 = Math.round(hz - hl * 0.25); let y0 = topAt(head, X(s, hb), hz0);
+      for (let k = 0; k < T.horn; k++) {
+        const x = X(s, hb + Math.round(k * (st === 0 ? 0 : 0.28))); const y = st === 0 ? y0 + 1 + k : y0 + Math.round(k * 0.55 - k * k * 0.015) + 1; const z = st === 0 ? hz0 - (k > 0 ? 1 : 0) : hz0 - k;
+        const col = k === T.horn - 1 ? C.spike : C.horn; head.set(x, y, z, col);
+        if (st > 0 && k < T.horn * 0.5) { head.set(x, y - 1, z, C.horn); if (st === 2) head.set(x - s, y, z, C.horn).set(x - s, y - 1, z, C.horn); }
+        else if (st === 2 && k < T.horn - 1) head.set(x, y - 1, z, C.horn);
+      }
+      // little fin frills where ears would be (baby and young), cheek spikes when grown
+      if (T.frill) { const fz = Math.round(hz - hl * 0.35); const fx = side(ey, fz, s); head.set(fx + s, ey, fz, C.wing).set(fx + s, ey + 1, fz - 1, C.wing).set(fx + s * 2, ey + 1, fz - 1, C.wing2).set(fx + s, ey - 1, fz, C.wing2); }
+      else { const fz = Math.round(hz - hl * 0.55); const fy = Math.round(hy - hh * 0.35); const fx = side(fy, fz, s); for (let k = 0; k < 3; k++) head.set(fx + s * (k > 1 ? 2 : 1), fy + (k > 0 ? 1 : 0), fz - k, k === 2 ? C.spike : C.wing2); }
+    }
+    if (st > 0) spikeRow(head, Math.round(hz - hl), Math.round(hz - hl * 0.1), 1, C.spike);
+    // ---- lower jaw (opens to breathe fire); grown-ups show two fangs
+    const J = T.jaw;
+    const jaw = m.part('jaw', { parent: 'head', pivot: [0, J.y1 + 0.5, J.z0] });
+    jaw.box(-sn.x, J.y0, J.z0, sn.x - 1, J.y1, J.z1, C.belly2);
+    if (st > 0) { jaw.box(-sn.x, J.y0, J.z0, sn.x - 1, J.y0, J.z1, C.body); jaw.del(-sn.x, J.y0, J.z1).del(sn.x - 1, J.y0, J.z1); }
+    if (st > 0) for (const s of [-1, 1]) head.set(X(s, sn.x - 1), sn.y0 - 1, sn.z1, 0xffffff);
+    // ---- wings spread for flying: bony front edge with a thumb claw, finger bones and a scalloped membrane
+    const Wg = T.wing;
+    for (const s of [-1, 1]) {
+      const x0 = Wg.x; const zf = Wg.z, zb = zf - Wg.chord; const tipZ = zf - Math.round(Wg.chord * 0.4);
+      const wp = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s < 0 ? -x0 : x0, Wg.y, zf] });
+      const wy = (k) => Wg.y + Math.round(Math.sin(k * Math.PI * 0.8) * Wg.span * 0.12);
+      for (let i = 0; i <= Wg.span; i++) {
+        const k = i / Wg.span; const x = X(s, x0 + i); const y = wy(k);
+        const fr = zf - Math.round(k * k * Wg.chord * 0.4);
+        let back = Math.round(zb + (tipZ - zb) * Math.pow(k, 1.3) + Math.abs(Math.sin(k * Math.PI * 3)) * Wg.chord * 0.14);
+        if (i === Wg.span) back = fr; if (back > fr) back = fr;
+        for (let z = back; z <= fr; z++) wp.set(x, y, z, z === fr ? C.dark : z - back < 2 ? C.wing2 : C.wing);
+        if (st > 0 && (i === Math.round(Wg.span * 0.42) || i === Math.round(Wg.span * 0.72))) for (let z = back; z < fr; z++) wp.set(x, y, z, C.dark);
+        if (st === 2 && i < Wg.span * 0.42) wp.set(x, y + 1, fr, C.dark);
+      }
+      const wi = Math.round(Wg.span * 0.42); wp.set(X(s, x0 + wi), wy(wi / Wg.span), zf - Math.round((wi / Wg.span) ** 2 * Wg.chord * 0.4) + 1, C.horn);
+      wp.set(X(s, x0 + Wg.span), wy(1) + 1, tipZ, C.horn);
+    }
+    // ---- folded wings: the bony arm rises to a clawed wrist above the back and the membrane drapes down the side
+    if (o.fold !== false) {
+      const F = T.fold;
+      for (const s of [-1, 1]) {
+        const sh = rows.get(Math.round(F.yw - 3) * 1000 + Math.round(F.zf)); const px = sh ? (s > 0 ? sh[1] : sh[0]) : X(s, 2);
+        const fp = m.part(s < 0 ? 'foldL' : 'foldR', { parent: 'body', pivot: [px + (s > 0 ? 1 : 0), F.yw - 3, F.zf] });
+        const armY = (z) => (z >= F.zw ? F.yw - (F.yw - (F.yw - 3)) * (z - F.zw) / Math.max(1, F.zf - F.zw) : F.yb + (F.yw - F.yb) * (z - F.zb) / (F.zw - F.zb));
+        for (let z = Math.round(F.zb); z <= Math.round(F.zf); z++) {
+          const top = Math.round(armY(z)); const u = (z - F.zb) / (F.zf - F.zb);
+          const low = Math.min(top - 1, Math.round(F.low + Math.abs(Math.sin(u * Math.PI * 2.5)) * (st + 1) * 0.9 + (1 - u) * 1.5 + (u > 0.8 ? (u - 0.8) * 12 : 0)));
+          let lastX = null;
+          for (let y = low; y <= top; y++) {
+            const r = rows.get(y * 1000 + z); let x = r ? (s > 0 ? r[1] + 1 : r[0] - 1) : lastX; if (x === null) continue;
+            if (lastX !== null && x !== lastX) { const d = x > lastX ? 1 : -1; for (let xx = lastX + d; xx !== x; xx += d) fp.set(xx, y, z, C.wing); }
+            const finger = st > 0 && (z - F.zb) % 4 === 0 && y < top;
+            fp.set(x, y, z, y === top ? (st ? C.dark : C.wing2) : y === low || finger ? C.wing2 : C.wing); lastX = x;
+          }
+          if (st > 0 && lastX !== null && Math.abs(z - F.zw) < 0.6) { fp.set(lastX, top + 1, z, C.horn); fp.set(lastX, top + 1, z + 1, C.horn); }
+        }
+      }
+    }
+    // ---- four legs: chunky thighs, sturdy shins and clawed feet
+    const Lg = T.legs;
+    for (const [n, s, f] of [['legFL', -1, 1], ['legFR', 1, 1], ['legBL', -1, 0], ['legBR', 1, 0]]) {
+      const xi = f ? Lg.fx : Lg.bx; const xa = X(s, xi), xb = X(s, xi + Lg.w - 1); const x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
+      const zc = f ? Lg.fz : Lg.bz; const z0 = Math.round(zc) - Math.floor((Lg.w - 1) / 2), z1 = z0 + Lg.w - 1;
+      const L = m.part(n, { parent: 'body', pivot: [(x0 + x1 + 1) / 2, Lg.top, (z0 + z1 + 1) / 2] });
+      const tr = f ? Lg.shoulder : Lg.thigh;
+      if (tr) L.ell((x0 + x1 + 1) / 2, Lg.top - tr[1] * 0.35, (z0 + z1 + 1) / 2 - (f ? 0 : 0.4), tr[0], tr[1], tr[2], C.body);
+      L.box(x0, 1, z0, x1, Lg.top, z1, C.body);
+      L.box(x0, 0, z0, x1, 0, z1 + 1, st === 0 ? C.body : C.dark);
+      const claws = new Set([x0, x0 + Math.round((Lg.w - 1) / 2), x1]); for (let x = x0; x <= x1; x++) if (st === 0 || claws.has(x)) L.set(x, 0, z1 + 2, st === 0 ? C.belly : C.horn);
+      if (st === 0) L.box(x0, 0, z1 + 1, x1, 0, z1 + 1, C.belly);
+    }
+    // ---- tail in two bendy pieces with spikes along the top, ending in a spade
+    const Tl = T.tail; const tm = Math.round((Tl.z0 + Tl.z1) / 2);
+    const ty = (z) => { const u = (Tl.z0 - z) / (Tl.z0 - Tl.z1); return Tl.y0 + Tl.dy[0] * u + Tl.dy[1] * u * u; };
+    const trad = (z) => Math.max(0.75, Tl.r * (1 - ((Tl.z0 - z) / (Tl.z0 - Tl.z1)) * 0.78));
+    const t1 = m.part('tail1', { parent: 'body', pivot: [0, ty(Tl.z0), Tl.z0 + 1] });
+    for (let z = Math.round(Tl.z0); z >= tm; z--) t1.ell(0, ty(z), z + 0.5, trad(z), trad(z), 0.9, C.body);
+    const t2 = m.part('tail2', { parent: 'tail1', pivot: [0, ty(tm), tm] });
+    for (let z = tm - 1; z >= Math.round(Tl.z1); z--) t2.ell(0, ty(z), z + 0.5, trad(z), trad(z), 0.9, C.body);
+    const sy = Math.round(ty(Tl.z1)); const sc = Math.round(Tl.z1) - Math.ceil(Tl.spade);
+    for (let x = -5; x <= 4; x++) for (let z = sc - 5; z <= sc + 5; z++) { const d = Math.abs(x + 0.5) + Math.abs(z - sc) * (z > sc ? 1.4 : 1); if (d <= Tl.spade + 0.5) { t2.set(x, sy, z, C.dark); if (d <= Tl.spade - 0.8) t2.set(x, sy + 1, z, C.dark); } }
+    for (const P of [t1, t2]) { P.paint((x, y, z) => (!P.has(x, y - 1, z) && Math.abs(x + 0.5) < 1.2 && z > sc + 1 ? C.belly : null)); }
+    if (st > 0) { spikeRow(t1, tm, Math.round(Tl.z0) - 1, T.spike, C.spike); spikeRow(t2, sc + 3, tm - 1, Math.max(1, T.spike - 1), C.spike); }
+  };
+}
+// the dragon egg: cream with colourful speckles; cracks spread with every tap
+function eggBuilder(crack) {
+  return (m) => {
+    const e = m.part('egg', { pivot: [0, 0, 0] });
+    e.ell(0, 6.5, 0, 4.6, 6.5, 4.6, 0xf2e6cc);
+    e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.1 ? 0xe0603a : h < 0.17 ? 0x3a90e0 : h < 0.23 ? 0x50b050 : h < 0.27 ? 0xb070e0 : null; });
+    if (crack > 0) {
+      const reach = [0, 0.9, 2.1, 3.3][crack];
+      e.paint((x, y, z) => {
+        if (!e.surface(x, y, z)) return null; const a = Math.atan2(z + 0.5, x + 0.5); const da = Math.abs(angleDiff(a, Math.PI / 2));
+        const yy = 6 + Math.round(Math.sin(a * 7) * 1.3); if (da > reach) return null;
+        if (y === yy || (crack >= 2 && y === yy + 1 && (x + z) % 3 === 0)) return crack >= 3 ? [0xffd070, 0.9] : 0x4a3424;
+        return null;
+      });
+      if (crack >= 3) e.del(-1, 12, 0).del(0, 12, -1);
+    }
+  };
+}
+// Dragonfang: a blue-silver blade with a glowing rune line, a wing-shaped golden guard and a red jewel
+function fangBuilder(m) {
+  const p = m.part('sword', { pivot: [0, 0, 0] });
+  p.box(-2, -3, 0, 0, 17, 0, 0xd8e4f0); p.box(-2, -3, 0, -2, 17, 0, 0xa8bcd4); p.set(-1, -4, 0, 0xd8e4f0);
+  for (let y = -1; y <= 16; y += 2) p.set(-1, y, 0, 0x6ad8ff, 0.9);
+  for (let x = -7; x <= 5; x++) { p.set(x, 18, 0, 0xffc83a); if (Math.abs(x + 1) >= 3) p.set(x, 19, 0, 0xffc83a); }
+  p.set(-8, 19, 0, 0xffc83a).set(-8, 20, 0, 0xfff0a0).set(6, 19, 0, 0xffc83a).set(6, 20, 0, 0xfff0a0); p.set(-1, 18, 0, 0xff3a3a, 0.9);
+  p.box(-2, 19, 0, 0, 19, 0, 0xffc83a); p.box(-1, 20, 0, -1, 25, 0, 0x7a2020); for (const y of [21, 23, 25]) p.set(-1, y, 0, 0xffc83a);
+  p.box(-2, 26, 0, 0, 27, 0, 0xff3a3a, 0.9); p.set(-1, 28, 0, 0xffc83a);
+  // give it some thickness from the side
+  for (const v of [...p.vox.values()]) if (v[1] >= 18) p.set(v[0], v[1], 1, v[3], v[4]);
+}
+
+export function dragonfangModel() { const inst = instantiate('dragonfang_stone', fangBuilder, makeCreatureMaterial()); inst.root.scale.setScalar(0.75); return inst.root; }
+const MOUNT = { seat: [0, 1.4, 0.3], cam: 10, half: [1.3, 2.2] };
+const HOME_OFF = [[-2.6, 2.4], [-3.6, 3.2], [-6, 4.5]];
+export const stageOf = (xp) => (xp >= GROW[1] ? 2 : xp >= GROW[0] ? 1 : 0);
+
+export class Dragon {
+  constructor(g, o = {}) {
+    this.g = g; this.id = 'dragon'; this.kind = 'dragon'; this.type = 'dragon'; this.isDog = false; this.isDragon = true; this.ownMode = true; this.key = 'R';
+    this.name = String(o.name || 'Sparky').slice(0, 14); this.color = DRAGON_COLORS[o.color] ? o.color : 'ember';
+    this.xp = o.xp || 0; this.stage = clamp(o.stage ?? stageOf(this.xp), 0, 2);
+    this.mode = ['follow', 'attack', 'stay'].includes(o.mode) ? o.mode : 'follow'; this.with = !o.home; this.injured = !!o.injured;
+    this.runes = []; this.summonT = 0; this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(); this.yaw = 0; this.h = 0; this.pitch = 0; this.roll = 0; this.t = rand(0, 10);
+    this.speed = 0; this.vy = 0; this.vel = new THREE.Vector3(); this.onGround = true; this.air = false; this.flapT = 0; this.flapAmp = 0; this.climbT = 0;
+    this.happyT = 0; this.sitT = 0; this.napT = 0; this.regenT = 0; this.xpT = 0; this.atkT = 1.5; this.breathT = 0; this.breathing = false; this.target = null; this.retargetT = 0;
+    this.wanderT = 0; this.wanderTo = null; this.leaveT = 0; this.stuckT = 0; this.lunge = false; this.fire = 1; this.fireCool = 0; this.growT = 0; this.pendingGrow = false; this.rider = false;
+    this.thr = 0; this.spin = 0; this.jaw = 0; this.idleT = 0; this.lastP = new THREE.Vector3(); this.flapSnd = 0; this.ownFire = 0;
+    this.buildModel();
+    this.maxHp = STAGES[this.stage].hp; this.hp = this.injured ? 0 : clamp(o.hp ?? this.maxHp, 1, this.maxHp);
+  }
+  get C() { return DRAGON_COLORS[this.color]; }
+  get def() { return MOUNT; }
+  get tired() { return this.injured; }
+  get stageName() { return STAGES[this.stage].name; }
+  get canRide() { return this.stage >= 2 && !this.injured && this.growT <= 0; }
+  get nextXp() { return this.stage < 2 ? GROW[this.stage] : null; }
+  canFight() { return !this.injured && this.hp > 0 && this.growT <= 0; }
+  buildModel() {
+    const g = this.g; const keep = this.root ? this.pos.clone() : null; const vis = this.root ? this.root.visible : true;
+    if (this.root) g.scene.remove(this.root);
+    const inst = instantiate(`dragon_${this.color}_${this.stage}`, dragonBuilder(this.C, this.stage), this.mat);
+    const sc = STAGES[this.stage].scale; this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.root.scale.setScalar(sc); this.root.rotation.order = 'YXZ';
+    this.height = inst.height * sc; this.radius = [0.55, 0.95, 1.8][this.stage];
+    if (keep) this.root.position.copy(keep); this.pos = this.root.position; this.root.rotation.y = this.yaw; this.root.visible = vis;
+    this.mouthLocal = STAGES[this.stage].mouth;
+    g.scene.add(this.root);
+  }
+  setColor(c) { if (!DRAGON_COLORS[c] || c === this.color) return; this.color = c; this.buildModel(); this.g.ui.petsKey = ''; }
+  center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
+  hitTest(p) { return this.root.visible && this.center(tv3).distanceTo(p) < this.radius + 0.3; }
+  mouth(out) {
+    this.root.updateMatrixWorld(); const M = this.mouthLocal, hp = STAGES[this.stage].n1;
+    return this.parts.head.localToWorld(out.set((M[0] - hp[0]) * S, (M[1] - hp[1]) * S, (M[2] - hp[2]) * S));
+  }
+  // where the dragon sleeps: just beside the pets' garden
+  homeSpot() { const own = this.g.homes && this.g.homes.spotFor('dragon'); if (own) return own; const Hm = (this.owner || this.g.pets).home; const o = HOME_OFF[this.stage]; return { x: Hm.x + o[0], y: Hm.y, z: Hm.z + o[1] }; }
+  goHomeNow() {
+    const g = this.g; g.vfx.burst('sparkle', this.center(tv), 14); const s = this.homeSpot(); const f = g.world.floorBelow(s.x, s.y + 4, s.z, 10);
+    this.pos.set(s.x, f > 0 ? f : s.y, s.z); this.vy = 0; this.air = false; this.target = null; this.wanderTo = null; this.wanderT = rand(3, 8); this.leaveT = 0; this.stopBreath();
+  }
+  place(P = this.g.player.pos, dist = [2.4, 3.2, 4.6][this.stage]) {
+    const g = this.g; const a = g.player.yaw - Math.PI * 1.25; const x = clamp(P.x + Math.sin(a) * dist, 2, W - 2), z = clamp(P.z + Math.cos(a) * dist, 2, D - 2);
+    const f = g.world.floorBelow(x, P.y + 3, z, 14); this.pos.set(x, f > 0 ? f : P.y, z); this.vy = 0; this.air = false; this.yaw = g.player.yaw + Math.PI;
+  }
+  comeBack() {
+    const g = this.g, P = g.player.pos; const a = g.player.yaw + rand(-0.5, 0.5); const x = clamp(P.x + Math.sin(a) * 14, 2, W - 2), z = clamp(P.z + Math.cos(a) * 14, 2, D - 2);
+    const f = g.world.floorBelow(x, P.y + 8, z, 24); if (this.stage > 0 && !this.injured) { this.pos.set(x, Math.max(f, P.y) + 6, z); this.air = true; } else if (f > 0 && Math.abs(f - P.y) < 6) this.pos.set(x, f, z); else this.place();
+    this.vy = 0; this.happyT = 2; this.napT = 0; this.sitT = 0; g.vfx.burst('sparkle', this.center(tv), 14);
+  }
+  sendHome() { this.stopBreath(); }
+  voice(what) { const g = this.g; if (this.stage === 0) g.audio.sfx('chirp', what === 'attack' ? 1.2 : 1); else g.audio.sfx('roar', this.stage === 1 ? 1.5 : what === 'attack' ? 1 : 1.2); }
+  pet() {
+    const g = this.g; this.happyT = 3; this.sitT = 0; this.napT = 0;
+    if (this.stage === 0) { g.audio.sfx('chirp', 1.1); g.audio.sfx('purr'); } else g.audio.sfx('roar', this.stage === 1 ? 1.6 : 1.3);
+    g.vfx.burst('hearts', this.center(tv).setY(this.pos.y + this.height + 0.3), 10);
+    const n = this.name; const lines = this.stage === 0 ? [`${n} squeaks and nuzzles your hand!`, `${n} puffs a tiny smoke ring at you. Aww!`, `${n} wiggles its little wings happily.`, `${n} curls its tail round your arm.`]
+      : this.stage === 1 ? [`${n} flaps its wings and does a happy hop!`, `${n} rumbles like a big purring cat.`, `${n} nudges you with its snout. Again, again!`]
+        : [`${n} lowers its big head for a scratch.`, `${n} rumbles happily. The ground shakes a little!`, `${n} gives you a warm, smoky snort.`, `${n} wraps its tail around you like a hug.`];
+    g.ui.toast(lines[Math.floor(Math.random() * lines.length)], 'good'); g.quests && g.quests.add('pet', 1);
+  }
+  // ---- health
+  hurt(n) {
+    const g = this.g; if (this.injured || this.growT > 0) return; this.hp = Math.max(0, this.hp - n);
+    const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2, 0.4, 0.4); u.uFlash.value = 1.2;
+    if (this.hp <= 0) {
+      this.injured = true; this.target = null; this.stopBreath(); g.audio.sfx('whimper'); g.ui.petsKey = '';
+      g.ui.toast(g.riding === this ? `${this.name} is hurt and glides down to the ground! It needs a Restore Potion before it can fly again.` : `${this.name} is hurt! Give ${this.name} a Restore Potion to make it better.`, 'fail', g.itemIcon('restore_potion'));
+    }
+  }
+  heal(frac) { if (this.injured) return false; this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * frac)); this.g.vfx.burst('heal', this.center(tv), 16); return true; }
+  restore() { this.injured = false; this.hp = this.maxHp; this.happyT = 2.5; this.g.vfx.burst('heal', this.center(tv), 30); this.g.vfx.burst('hearts', this.center(tv).setY(this.pos.y + this.height + 0.3), 10); this.g.ui.petsKey = ''; }
+  // ---- growing up
+  gainXP(n) { if (n <= 0) return; this.xp += n; if (this.stage < 2 && this.xp >= GROW[this.stage]) this.pendingGrow = true; this.g.ui.petsKey = ''; }
+  feed(k) {
+    const g = this.g; if (!FOODS[k]) return false; if (!g.inv.take(k)) { g.ui.toast(`You don't have any ${ITEMS[k].name}`, 'fail'); return false; }
+    this.happyT = 3; g.audio.sfx(this.stage ? 'roar' : 'chirp', this.stage ? 1.5 : 1.2); g.vfx.burst('hearts', this.center(tv).setY(this.pos.y + this.height + 0.3), 8);
+    if (k === 'ember_core') g.vfx.burst('ember', this.center(tv), 16, { speed: 1 }); if (this.injured && k === 'golden_apple') this.restore(); else if (!this.injured) this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * 0.3));
+    const before = this.stage; this.gainXP(FOODS[k]);
+    g.ui.toast(this.stage >= 2 ? `${this.name} gobbles up the ${ITEMS[k].name}. Yum!` : `${this.name} gobbles up the ${ITEMS[k].name}! (+${FOODS[k]} growth)`, 'bonus', g.itemIcon(k));
+    if (before < 2 && this.pendingGrow) g.ui.hint(`${this.name} is ready to grow! Close your bag to watch.`, 4000);
+    return true;
+  }
+  evolveNow() { if (this.stage >= 2) return false; this.xp = Math.max(this.xp, GROW[this.stage]); this.pendingGrow = true; return true; }
+  startGrow() { const g = this.g; this.pendingGrow = false; this.growT = 3; this.grew = false; this.stopBreath(); this.air = false; g.audio.sfx('evolve'); g.ui.banner(`${this.name} is growing!`, 'Look at it glow…', 2600); }
+  growing(dt) {
+    const g = this.g; this.growT -= dt; const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2.2, 2.1, 1.6); u.uFlash.value = 0.6 + Math.abs(Math.sin(this.growT * 7)) * (this.growT < 1.2 ? 1.6 : 0.8);
+    this.yaw += dt * (4 - this.growT) * 1.4; this.root.rotation.set(0, this.yaw, 0);
+    if (Math.random() < dt * 30) g.vfx.burst('sparkle', this.center(tv), 1, { speed: 0.6 });
+    if (!this.grew && this.growT < 1) {
+      this.grew = true; this.stage = Math.min(2, stageOf(this.xp)); const f = this.hp / this.maxHp; this.buildModel(); this.maxHp = STAGES[this.stage].hp; this.hp = Math.max(1, Math.round(this.maxHp * Math.max(f, 0.6)));
+      g.vfx.burst('success', this.center(tv), 60, { speed: 1 }); g.vfx.burst('ember', this.center(tv), 30, { speed: 1.4 }); g.audio.sfx('roar', this.stage === 2 ? 0.9 : 1.4); g.audio.sfx('fanfare'); g.shake = Math.max(g.shake || 0, 0.4);
+      g.ui.banner(`${this.name} grew into a ${this.stageName}!`, this.stage === 2 ? `Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} next to ${this.name} to climb on and fly!` : 'It can fly a little now, and its fireballs are bigger!', 4200);
+      g.save && g.save(); g.ui.petsKey = '';
+    }
+    if (this.growT <= 0) { this.growT = 0; u.uFlash.value = 0; this.happyT = 3; if (this.stage === 2 && !g._rideTip) { g._rideTip = true; g.ui.hint(`Walk up to ${this.name} and press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to fly! Hold click to breathe fire, right-click for fireballs.`, 9000); } }
+    this.animate(dt);
+  }
+  // ---- fire
+  stopBreath() { if (this.breathing) { this.breathing = false; this.g.audio.flame(false); } this.g.combat && this.g.combat.stopBreath(); }
+  breathe(dt, on, aim) {
+    const g = this.g; this.ownFire = Math.max(0, this.ownFire - dt);
+    if (!on || !this.canFight() || this.fire <= 0.02 || this.stage === 0) { if (this.breathing) this.stopBreath(); if (!on) this.fire = Math.min(1, this.fire + dt * 0.2); else if (this.fire <= 0.02 && g.riding === this) this.outOfFire(); return false; }
+    if (!this.breathing) { this.breathing = true; g.audio.flame(true); g.audio.sfx('roar', this.stage === 2 ? 1 : 1.4); }
+    this.fire = Math.max(0, this.fire - dt * 0.2); this.jaw = 1; this.ownFire = 0.2;
+    const from = this.mouth(tv).clone(); const dir = aim ? tv2.copy(aim).sub(from).normalize() : tv2.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch) - 0.2, Math.cos(this.yaw) * Math.cos(this.pitch)).normalize();
+    g.combat.breath(from, dir, dt, this.stage === 2 ? 11 : 6.5, this.stage === 2 ? 2 : 1, 'dragon');
+    return true;
+  }
+  outOfFire() { const g = this.g; if (performance.now() - (this._oofT || 0) > 3000) { this._oofT = performance.now(); g.ui.toast(`${this.name} is out of puff! Its fire comes back in a moment.`, 'fail'); } }
+  shoot(at, riding = false) {
+    const g = this.g; if (this.fireCool > 0 || !this.canFight()) return false; const cost = 0.12;
+    if (this.fire < cost) { if (riding) this.outOfFire(); return false; }
+    const st = this.stage; this.fire -= cost; this.fireCool = riding ? 0.5 : [1.5, 1.2, 0.9][st];
+    const from = this.mouth(tv).clone(); const dir = tv2.copy(at).sub(from).normalize();
+    g.combat.spawn('fireball', from, dir.multiplyScalar([16, 22, 32][st]), { owner: 'player', by: 'dragon', dmg: [2, 4, 8][st], blast: st ? [0, 1.1, 2.0][st] : undefined });
+    g.audio.sfx('fx_ember', 0.9); if (st && Math.random() < 0.5) g.audio.sfx('roar', st === 2 ? 1.1 : 1.5); this.jaw = 1;
+    return true;
+  }
+  // ---- which monster to go after: night monsters near you, or a wild dragon that is cross with you
+  pickTarget() {
+    const g = this.g, P = g.player.pos; if (!g.monsters) return null; let best = null, bd = 1e9;
+    for (const m of g.monsters.list) {
+      if (!m.alive || m.leaving) continue; const wild = m.type === 'wilddragon'; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
+      if (wild ? !(m.angry > 0) || d > 40 : d > 18 || Math.abs(m.pos.y - P.y) > 8) continue;
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+  // ---------------------------------------------------------------- pet brain
+  update(dt, c) {
+    const g = this.g; if (g.riding === this) { if (c) this.fly(dt, c); return; }
+    this.t += dt; if (this.happyT > 0) this.happyT -= dt; if (this.fireCool > 0) this.fireCool -= dt; if (this.atkT > 0) this.atkT -= dt; this.jaw = Math.max(0, this.jaw - dt * 2);
+    if (this.growT > 0) return this.growing(dt);
+    if (this.lunge) { this.animate(dt); return; }
+    const riding = !!g.riding && this.with; this.root.visible = !riding; if (riding) { this.stopBreath(); return; }
+    const w = g.world, P = g.player.pos; const busy = g.state === 'battle';
+    if (this.pendingGrow && g.state === 'play' && !busy) this.startGrow();
+    this.regenT += dt; if (this.regenT > 3) { this.regenT = 0; if (!this.injured && this.hp < this.maxHp) this.hp++; }
+    if (this.with && !this.injured && g.state === 'play') { this.xpT += dt; if (this.xpT > 15) { this.xpT = 0; this.gainXP(1); } }
+    if (!this.breathing) this.fire = Math.min(1, this.fire + dt * 0.15);
+    const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
+    const moved = this.lastP.distanceTo(P); this.lastP.copy(P); this.idleT = moved < dt * 0.6 ? this.idleT + dt : 0;
+    if (this.with && this.mode !== 'stay' && (d > 44 || Math.abs(P.y - this.pos.y) > 22) && !busy && this.leaveT <= 0) { this.place(); return; }
+    const canFly = this.stage > 0 && !this.injured; let goal = null, want = 0, fly = false, ty = null, face = null; let breath = false;
+    const floorAt = (x, z, y) => { const f = w.floorBelow(x, y + 2, z, 40); const wat = w.get(Math.floor(x), SEA, Math.floor(z)) === B.WATER && f <= SEA + 0.1; return wat ? SEA + 0.35 : f; };
+    if (this.leaveT > 0) {
+      this.leaveT -= dt; const hs = this.homeSpot(); goal = hs; want = canFly ? 10 : 5; fly = canFly; ty = floorAt(this.pos.x, this.pos.z, this.pos.y) + 9;
+      if (this.leaveT <= 0 || d > 22 || Math.hypot(hs.x - this.pos.x, hs.z - this.pos.z) < 3) { this.goHomeNow(); return; }
+    } else if (!this.with) {
+      // at home: snooze by the garden, wander a little, look up when you visit
+      const hs = this.homeSpot(); if (Math.hypot(hs.x - this.pos.x, hs.z - this.pos.z) > 30) { this.goHomeNow(); return; }
+      this.wanderT -= dt;
+      if (d < 6 && !busy) { face = Math.atan2(dx, dz); this.sitT += dt; this.napT = 0; }
+      else if (this.wanderTo) { goal = this.wanderTo; want = 1.4; if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.9) { this.wanderTo = null; this.wanderT = rand(6, 16); } }
+      else if (this.wanderT < 0) { const a = rand(0, Math.PI * 2), r = rand(0, 4); this.wanderTo = { x: hs.x + Math.cos(a) * r, z: hs.z + Math.sin(a) * r }; }
+      else { this.sitT += dt; if (this.sitT > 10) this.napT += dt; }
+    } else if (busy) { this.sitT = 0; face = this.yaw; }
+    else {
+      if (this.mode === 'attack' && this.canFight()) { this.retargetT -= dt; if (this.retargetT <= 0 || (this.target && !this.target.alive)) { this.retargetT = 0.5; this.target = this.pickTarget(); } }
+      else this.target = null;
+      const T = this.target;
+      if (T) {
+        const tc = T.center(tv3).clone(); const R = [3, 6, 9][this.stage] + (T.radius || 0.5); const tdx = tc.x - this.pos.x, tdz = tc.z - this.pos.z, td = Math.hypot(tdx, tdz);
+        face = Math.atan2(tdx, tdz); this.sitT = 0; this.napT = 0;
+        if (td > R) { goal = { x: tc.x - tdx / td * (R - 1), z: tc.z - tdz / td * (R - 1) }; want = [5, 8, 11][this.stage]; }
+        fly = canFly && (this.stage === 2 || td > 10 || tc.y - this.pos.y > 2.5); ty = fly ? Math.max(tc.y + [0, 1.5, 3][this.stage], floorAt(this.pos.x, this.pos.z, this.pos.y) + 2) : null;
+        if (this.stage === 2 && td < R + 3.5 && this.fire > 0.1) { breath = this.breathT > 0 || this.atkT <= 0; if (this.atkT <= 0 && this.breathT <= 0) { this.breathT = 1.3; this.atkT = 2.6; } }
+        else if (td < R + 9 && this.atkT <= 0) { if (this.shoot(tc)) this.atkT = [1.6, 1.3, 1.1][this.stage]; }
+        if (this.breathT > 0) { this.breathT -= dt; breath = true; }
+        if (breath) this.breathe(dt, true, tc); else if (this.breathing) this.stopBreath();
+      } else {
+        if (this.breathing) this.stopBreath(); this.breathT = 0;
+        if (this.mode === 'stay') { this.sitT += dt; face = Math.atan2(dx, dz); }
+        else {
+          // follow: walk at your side, or (once it can fly) swoop along above you
+          const dist = [2.6, 3.6, 5.4][this.stage]; const a = g.player.yaw + Math.PI * 1.22; const gx = P.x + Math.sin(a) * dist, gz = P.z + Math.cos(a) * dist; const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z);
+          const pf = floorAt(P.x, P.z, P.y); const playerUp = P.y - pf > 2.5; const overWater = w.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER;
+          fly = canFly && (this.stage === 2 ? (gd > 9 || playerUp || overWater || (this.air && this.idleT < 2.5)) : (gd > 13 || overWater || (this.air && gd > 4)));
+          if (gd > 1.2) { goal = { x: gx, z: gz }; want = clamp(gd * 1.7, 0, d > 12 ? (fly ? 15 : 9) : (fly ? 8 : 5.5)); this.sitT = 0; this.napT = 0; } else { face = Math.atan2(dx, dz); this.sitT += dt; }
+          if (fly) ty = Math.max(P.y + (this.stage === 2 ? 3 : 1.5), floorAt(this.pos.x, this.pos.z, this.pos.y) + (this.stage === 2 ? 3.5 : 2));
+        }
+      }
+      if (this.injured) want = Math.min(want, 2.4);
+    }
+    // ---- steering
+    if (goal) { const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z; if (Math.hypot(gx, gz) > 0.3) this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * (fly ? 3 : 6)); }
+    else if (face !== null) this.yaw += angleDiff(this.yaw, face) * Math.min(1, dt * 3);
+    this.speed += (want - this.speed) * Math.min(1, dt * (fly ? 2.5 : 6));
+    this.move(dt, fly, ty, floorAt);
+    if (this.breathing && !breath) this.stopBreath();
+    this.root.rotation.set(-this.pitch, this.yaw, this.roll);
+    if ((this.injured || this.napT > 1.5) && Math.random() < dt * 0.8) g.vfx.burst('sparkle', tv.set(this.pos.x, this.pos.y + this.height + 0.3, this.pos.z), 1);
+    if (this.stage === 0 && this.happyT > 0 && Math.random() < dt * 3) g.vfx.burst('smoke', this.mouth(tv), 1);
+    this.animate(dt);
+  }
+  move(dt, fly, ty, floorAt) {
+    const g = this.g, w = g.world; const solid = (x, y, z) => { const b = w.get(Math.floor(x), Math.floor(y), Math.floor(z)); return IS_SOLID[b] && !isLeaves(b); };
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    if (fly) {
+      // flying: hold a height above the ground, climb over anything in the way
+      if (!this.air) { this.air = true; this.vy = 5; this.g.audio.sfx('flap', this.stage === 2 ? 0.8 : 1.2, this.pos); }
+      const nx = clamp(this.pos.x + fx * this.speed * dt, 2, W - 2), nz = clamp(this.pos.z + fz * this.speed * dt, 2, D - 2);
+      const bump = solid(nx + fx * this.radius, this.pos.y + 0.6, nz + fz * this.radius) || solid(nx, this.pos.y + this.height * 0.7, nz);
+      if (!bump) { this.pos.x = nx; this.pos.z = nz; } else this.climbT = 1.2;
+      if (this.climbT > 0) { this.climbT -= dt; ty = (ty ?? this.pos.y) + 4; }
+      const f = floorAt(this.pos.x, this.pos.z, this.pos.y); const want = Math.min(H + 20, Math.max(ty ?? f + 3, f + 1.2));
+      this.vy = damp(this.vy, clamp((want - this.pos.y) * 2.2, -7, 8), 4, dt); this.pos.y += this.vy * dt; if (this.pos.y < f) this.pos.y = f;
+      this.pitch = damp(this.pitch, clamp(this.vy * 0.04, -0.3, 0.35), 4, dt); this.roll = damp(this.roll, 0, 3, dt); this.onGround = false;
+      return;
+    }
+    // walking (or a flutter down to land)
+    if (this.air) { const f = floorAt(this.pos.x, this.pos.z, this.pos.y); this.vy = damp(this.vy, -6, 3, dt); this.pos.y += this.vy * dt; this.pos.x += fx * this.speed * dt * 0.6; this.pos.z += fz * this.speed * dt * 0.6; if (this.pos.y <= f + 0.05) { this.pos.y = f; this.air = false; this.vy = 0; g.audio.sfx('land', 1, this.pos); } this.pitch = damp(this.pitch, 0, 4, dt); return; }
+    this.pitch = damp(this.pitch, 0, 6, dt); this.roll = damp(this.roll, 0, 6, dt);
+    if (this.speed > 0.05) {
+      const nx = this.pos.x + fx * this.speed * dt, nz = this.pos.z + fz * this.speed * dt; const step = [1.25, 1.3, 1.35][this.stage];
+      const f = floorAt(nx, nz, this.pos.y + step); const hot = f > 0 && w.get(Math.floor(nx), Math.floor(f - 0.5), Math.floor(nz)) === B.LAVA;
+      if (!hot && f > 0 && f - this.pos.y <= step && !solid(nx, f + 0.5, nz)) { this.pos.x = nx; this.pos.z = nz; if (f > this.pos.y + 0.2) this.vy = Math.max(this.vy, f - this.pos.y > 1.1 ? 8 : 5.5); this.stuckT = 0; }
+      else { this.stuckT += dt; if (this.stuckT > 1.4) { this.stuckT = 0; if (this.stage > 0 && !this.injured) { this.air = true; this.vy = 6; } else if (this.with && this.leaveT <= 0) this.place(); else this.wanderTo = null; } }
+    }
+    const fl = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.6); this.vy -= 22 * dt; this.pos.y += this.vy * dt; if (fl > 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; }
+    this.onGround = true; if (this.pos.y < -5) this.place();
+  }
+  // ---------------------------------------------------------------- riding a grown dragon
+  fly(dt, c) {
+    const g = this.g, w = g.world; this.t += dt; if (this.fireCool > 0) this.fireCool -= dt; this.jaw = Math.max(0, this.jaw - dt * 2);
+    this.root.visible = true; const hurt = this.injured;
+    if (!this.breathing) this.fire = Math.min(1, this.fire + dt * 0.12);
+    const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -Math.cos(this.h), rz = Math.sin(this.h);
+    const turn = angleDiff(this.h, c.yaw); this.h += turn * Math.min(1, dt * 2.6);
+    const ground = this.onGround && !c.up; const top = hurt ? 5 : ground ? 7 : c.boost ? 27 : 17;
+    const wantX = (fx * c.fwd * top + rx * c.strafe * (ground ? 3 : 9)), wantZ = (fz * c.fwd * top + rz * c.strafe * (ground ? 3 : 9));
+    this.vel.x = damp(this.vel.x, wantX, ground ? 4 : 1.5, dt); this.vel.z = damp(this.vel.z, wantZ, ground ? 4 : 1.5, dt);
+    let vyWant = hurt ? -2.6 : (c.up ? 8.5 : 0) - (c.down ? 8 : 0); if (!hurt && !c.up && !c.down && !this.onGround) vyWant = Math.sin(this.t * 1.6) * 0.5;
+    this.vy = damp(this.vy, vyWant, 3, dt);
+    const hw = this.def.half[0], hl = this.def.half[1];
+    const solid = (x, y, z) => { const b = w.get(Math.floor(x), Math.floor(y), Math.floor(z)); return IS_SOLID[b] && !isLeaves(b); };
+    const blocked = (x, y, z) => solid(x, y + 0.9, z) || solid(x + fx * hl, y + 0.9, z + fz * hl) || solid(x - fx * hl, y + 0.9, z - fz * hl) || solid(x, y + 2.3, z) || solid(x + fx * hl, y + 1.8, z + fz * hl);
+    const nx = clamp(this.pos.x + this.vel.x * dt, 3, W - 3), nz = clamp(this.pos.z + this.vel.z * dt, 3, D - 3);
+    if (!blocked(nx, this.pos.y, this.pos.z)) this.pos.x = nx; else { this.vel.x *= -0.2; if (Math.abs(this.vel.x) > 6) g.audio.sfx('bump'); }
+    if (!blocked(this.pos.x, this.pos.y, nz)) this.pos.z = nz; else { this.vel.z *= -0.2; if (Math.abs(this.vel.z) > 6) g.audio.sfx('bump'); }
+    const floorF = (x, z) => { const f = w.floorBelow(x, this.pos.y + 0.9, z, 40); return w.get(Math.floor(x), SEA, Math.floor(z)) === B.WATER && f <= SEA + 1 ? SEA + 0.6 : f; };
+    const f = Math.max(floorF(this.pos.x, this.pos.z), floorF(this.pos.x + rx * hw, this.pos.z + rz * hw), floorF(this.pos.x - rx * hw, this.pos.z - rz * hw));
+    const ny = this.pos.y + this.vy * dt;
+    if (!solid(this.pos.x, ny + 2.6, this.pos.z)) this.pos.y = Math.min(ny, H + 40); else this.vy = Math.min(0, this.vy);
+    if (f > 0 && this.pos.y <= f) { if (this.vy < -6) g.audio.sfx('land'); this.pos.y = f; if (this.vy < 0) this.vy = 0; this.onGround = true; } else this.onGround = false;
+    if (this.onGround && c.up && !hurt) { this.vy = 7; this.onGround = false; g.audio.sfx('flap', 0.8); }
+    const lx = this.vel.x * fx + this.vel.z * fz, ls = this.vel.x * rx + this.vel.z * rz;
+    this.pitch = damp(this.pitch, this.onGround ? 0 : clamp(this.vy * 0.045 - lx * 0.006, -0.4, 0.4), 3, dt); this.roll = damp(this.roll, this.onGround ? 0 : clamp(-turn * 0.7 + ls * 0.02, -0.5, 0.5), 3, dt);
+    this.speed = Math.hypot(this.vel.x, this.vel.z); this.air = !this.onGround; this.yaw = this.h; this.vel.y = this.vy;
+    this.root.rotation.set(-this.pitch, this.h, this.roll);
+    if (this.air) { this.flapSnd -= dt * (c.up ? 1.6 : 1); if (this.flapSnd <= 0) { this.flapSnd = 0.62; g.audio.sfx('flap', 0.75); } }
+    if (this.onGround && this.speed > 1 && Math.random() < 0.3) g.vfx.burst('dust', tv.set(this.pos.x - fx * 1.5, this.pos.y + 0.1, this.pos.z - fz * 1.5), 1);
+    if (!this.onGround && this.pos.y - f < 3 && Math.random() < 0.5) { const a = rand(0, 6.28), r = rand(1.5, 3.5); g.vfx.burst(w.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER && f <= SEA + 1 ? 'splash' : 'dust', tv.set(this.pos.x + Math.cos(a) * r, f + 0.1, this.pos.z + Math.sin(a) * r), 1); }
+    if (hurt && this.onGround) { g.vehicles.dismount(); g.ui.toast(`${this.name} needs a Restore Potion before it can fly again.`, 'fail', g.itemIcon('restore_potion')); }
+    this.animate(dt, c);
+  }
+  seatWorld(out) { const s = this.def.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
+  // ---------------------------------------------------------------- battles: a puff of fire at the foe
+  async battleLunge(ent) {
+    const g = this.g; const to = ent.center ? ent.center(new THREE.Vector3()) : ent.pos.clone(); this.lunge = true; this.happyT = 1;
+    this.yaw = Math.atan2(to.x - this.pos.x, to.z - this.pos.z); this.root.rotation.set(0, this.yaw, 0);
+    g.audio.sfx('roar', this.stage === 2 ? 1 : this.stage ? 1.4 : 2); const t0 = performance.now(); const T = 0.75;
+    await new Promise((res) => {
+      const step = () => {
+        const k = (performance.now() - t0) / 1000; this.jaw = 1; this.animate(0.016);
+        if (this.stage === 0) { if (Math.random() < 0.6) g.vfx.burst('ember', this.mouth(tv), 2, { speed: 1.2 }); g.vfx.burst('smoke', this.mouth(tv), 1); }
+        else g.combat.breathFx(this.mouth(tv).clone(), tv2.copy(to).sub(tv).normalize(), this.stage === 2 ? 1.6 : 1);
+        if (k < T) requestAnimationFrame(step); else res();
+      };
+      requestAnimationFrame(step);
+    });
+    g.vfx.burst('ember', to, 14, { speed: 1.2 }); this.lunge = false; this.jaw = 0;
+  }
+  // ---------------------------------------------------------------- animation
+  animate(dt, c) {
+    const p = this.parts; const t = this.t; const air = this.air || (this.g.riding === this && !this.onGround);
+    const run = clamp(this.speed / 5, 0, 1); const ph = t * (5 + this.speed * 1.3);
+    const climb = air && (c ? c.up : this.vy > 1.5); const rate = air ? (climb ? 11 : 7) : 2;
+    this.flapT += dt * rate; this.flapAmp = damp(this.flapAmp, air ? 0.95 : this.happyT > 0 ? 0.35 : 0.06, 6, dt);
+    const fold = damp(this._fold ?? (air ? 0 : 1), air ? 0 : 1, 5, dt); this._fold = fold;
+    const flap = Math.sin(this.flapT) * this.flapAmp + (air ? 0.12 : 0);
+    if (!this.g.riding || this.g.riding !== this) { if (air && Math.sin(this.flapT) > 0.97 && Math.random() < 0.2) this.g.audio.sfx('flap', this.stage === 2 ? 0.8 : 1.2, this.pos); }
+    p.wingR.rotation.set(0, 0.9 * fold, flap - 0.42 * fold); p.wingL.rotation.set(0, -0.9 * fold, -flap + 0.42 * fold);
+    // on the ground the wings tuck away neatly along the sides (a separate folded shape); they flutter when happy
+    const folded = fold > 0.88 && !!p.foldL; const sc = (b, on) => b.scale.setScalar(on ? 1 : 0.001);
+    sc(p.wingL, !folded); sc(p.wingR, !folded); if (p.foldL) { sc(p.foldL, folded); sc(p.foldR, folded); const fl = this.happyT > 0 ? Math.abs(Math.sin(t * 14)) * 0.2 : Math.sin(t * 1.3) * 0.02; p.foldR.rotation.z = fl; p.foldL.rotation.z = -fl; }
+    const nap = this.napT > 1.5 ? Math.min(1, (this.napT - 1.5) * 1.5) : 0; const sit = !air && this.speed < 0.3 && (this.sitT > 2 || this.mode === 'stay' || this.injured) && !this.lunge ? 1 : 0;
+    const legRun = air ? 0 : run;
+    p.legFL.rotation.x = Math.sin(ph) * 0.6 * legRun + (air ? 0.9 : 0) - nap * 1.2; p.legFR.rotation.x = Math.sin(ph + Math.PI) * 0.6 * legRun + (air ? 0.9 : 0) - nap * 1.2;
+    p.legBL.rotation.x = Math.sin(ph + Math.PI) * 0.6 * legRun + (air ? 1.0 : 0) - sit * 1.0 + nap * 1.2; p.legBR.rotation.x = Math.sin(ph) * 0.6 * legRun + (air ? 1.0 : 0) - sit * 1.0 + nap * 1.2;
+    p.body.rotation.x = -sit * 0.22; p.body.position.y = p.body.userData.base.y + Math.sin(t * 2) * 0.012 + Math.abs(Math.sin(ph)) * 0.03 * legRun - nap * 0.12 - sit * 0.05;
+    const sway = air ? 0.12 : 0.25; p.tail1.rotation.y = Math.sin(t * 1.7) * sway + (this.happyT > 0 ? Math.sin(t * 9) * 0.2 : 0); p.tail2.rotation.y = Math.sin(t * 1.7 - 1) * sway * 1.5; p.tail1.rotation.x = air ? 0.12 : -nap * 0.2;
+    const fire = this.breathing || this.jaw > 0.05; const look = this.target && this.target.alive ? clamp(angleDiff(this.yaw, Math.atan2(this.target.pos.x - this.pos.x, this.target.pos.z - this.pos.z)), -0.7, 0.7) : Math.sin(t * 0.4) * 0.25 * (1 - nap);
+    p.neck.rotation.x = (fire ? 0.25 : Math.sin(t * 1.1) * 0.05) + nap * 0.5 + (this.injured ? 0.3 : 0) - (air ? 0.15 : 0); p.neck.rotation.y = look * 0.5;
+    p.head.rotation.x = (fire ? -0.1 : 0) + nap * 0.3 + (this.happyT > 0 && !air ? Math.sin(t * 6) * 0.08 : 0); p.head.rotation.y = look * 0.5; p.head.rotation.z = this.happyT > 0 ? Math.sin(t * 5) * 0.1 : 0;
+    p.jaw.rotation.x = Math.max(this.jaw, fire ? 1 : 0) * 0.5 + (this.happyT > 0 && this.stage === 0 ? Math.max(0, Math.sin(t * 8)) * 0.2 : 0);
+    const fu = this.mat.userData.u; if (fu.uFlash.value > 0 && this.growT <= 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
+  }
+  toJSON() { return { name: this.name, color: this.color, xp: Math.round(this.xp), stage: this.stage, mode: this.mode, home: !this.with, hp: this.hp, injured: this.injured }; }
+  dispose() { this.stopBreath(); this.g.scene.remove(this.root); this.mat.dispose(); }
+}
+
+// ---------------------------------------------------------------- the egg, the nest, Dragonfang in its stone, and hatching
+export class DragonKeeper {
+  constructor(g) { this.g = g; this.nestEgg = null; this.sword = null; this.egg = null; this.t = 0; this.build(); }
+  build() {
+    const g = this.g, w = g.world; this.clear();
+    const N = w.worldTree && w.worldTree.nest;
+    if (N && !g.eggTaken && !(g.pets && g.pets.dragon) && !g.eggPlaced) this.nestEgg = this.makeEgg(N.x, N.y, N.z, 0);
+    const L = w.dragonLair; if (L && !g.swordTaken) {
+      const mat = makeCreatureMaterial(); const inst = instantiate('dragonfang_stone', fangBuilder, mat); inst.root.position.set(L.sword.x, L.sword.y - 0.05, L.sword.z); inst.root.rotation.y = 0.6;
+      inst.root.scale.setScalar(0.75); g.scene.add(inst.root); this.sword = { root: inst.root, mat, pos: inst.root.position };
+    }
+    if (g.eggPlaced) { const e = g.eggPlaced; this.egg = this.makeEgg(e.x, e.y, e.z, e.cracks || 0); }
+  }
+  makeEgg(x, y, z, cracks) {
+    const g = this.g; const mat = makeCreatureMaterial(); const inst = instantiate('dragon_egg_' + cracks, eggBuilder(cracks), mat); inst.root.position.set(x, y, z); inst.root.scale.setScalar(0.9);
+    g.scene.add(inst.root); return { root: inst.root, mat, pos: inst.root.position, cracks, wob: 0 };
+  }
+  dropEgg(e) { if (!e) return; this.g.scene.remove(e.root); e.mat.dispose(); }
+  clear() { this.dropEgg(this.nestEgg); this.dropEgg(this.egg); this.nestEgg = null; this.egg = null; if (this.sword) { this.g.scene.remove(this.sword.root); this.sword.mat.dispose(); this.sword = null; } }
+  near(o, P, r) { return o && Math.hypot(o.pos.x - P.x, o.pos.z - P.z) < r && Math.abs(o.pos.y - P.y) < 3; }
+  prompt(P) {
+    const g = this.g, items = []; const tap = g.touchUI && g.touchUI.on ? 'Tap ✋' : 'Press E';
+    if (this.near(this.nestEgg, P, 3)) items.push(['E', 'Take the dragon egg']);
+    if (this.near(this.sword, P, 3.6)) items.push(['E', 'Pull out Dragonfang']);
+    if (this.near(this.egg, P, 3)) items.push(['E', this.egg.cracks >= 2 ? 'Tap the egg: it\'s hatching!' : 'Tap the egg']);
+    const d = g.pets && g.pets.dragon; if (d && this.rideable(P)) items.push(['E', `Ride ${d.name}`]);
+    void tap; return items;
+  }
+  rideable(P) { const d = this.g.pets && this.g.pets.dragon; return !!(d && d.with && d.canRide && d.root.visible && !this.g.riding && Math.hypot(d.pos.x - P.x, d.pos.z - P.z) < 4.2 && Math.abs(d.pos.y - P.y) < 4); }
+  // E pressed: returns true when the dragon stuff handled it
+  interact(P) {
+    const g = this.g;
+    if (this.near(this.nestEgg, P, 3)) return this.takeEgg();
+    if (this.near(this.sword, P, 3.6)) return this.pullSword();
+    if (this.near(this.egg, P, 3)) return this.tapEgg();
+    if (this.rideable(P)) { const d = g.pets.dragon; d.stopBreath(); d.target = null; d.h = d.yaw; d.vel.set(0, 0, 0); g.vehicles.mount(d); return true; }
+    return false;
+  }
+  takeEgg() {
+    const g = this.g; const e = this.nestEgg; g.vfx.burst('sparkle', tv.set(e.pos.x, e.pos.y + 0.6, e.pos.z), 30); this.dropEgg(e); this.nestEgg = null; g.eggTaken = true;
+    g.inv.add('dragon_egg', 1); g.inv.assign && g.inv.assign('dragon_egg'); g.audio.sfx('shrine'); g.audio.sfx('pickup');
+    g.ui.banner('You found a dragon egg!', 'It feels warm… something is moving inside!', 3600);
+    g.ui.hint(`Put it down somewhere safe (select it and ${g.touchUI && g.touchUI.on ? 'tap Place' : 'right-click the ground'}), then tap it to help it hatch!`, 10000); g.save && g.save(); return true;
+  }
+  placeEgg(bt) {
+    const g = this.g; if (this.egg) { g.ui.toast('Your egg is already waiting to hatch!', 'fail'); return false; } if (g.pets && g.pets.dragon) { g.ui.toast('You already have a dragon!', 'fail'); return false; }
+    if (!bt || bt.ny !== 1) { g.ui.toast('Aim at the top of a block to put the egg down', 'fail'); return false; }
+    const x = bt.x + 0.5, y = bt.y + 1, z = bt.z + 0.5; const w = g.world;
+    if (IS_SOLID[w.get(bt.x, bt.y + 1, bt.z)] || IS_SOLID[w.get(bt.x, bt.y + 2, bt.z)]) { g.ui.toast('Not enough room there', 'fail'); return false; }
+    if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1) { g.ui.toast('Step back a little first', 'fail'); return false; }
+    if (!g.inv.take('dragon_egg')) return false;
+    this.egg = this.makeEgg(x, y, z, 0); g.eggPlaced = { x, y, z, cracks: 0 }; g.audio.sfx('place'); g.vfx.burst('sparkle', tv.set(x, y + 0.6, z), 16);
+    g.ui.toast(`Now tap the egg (${g.touchUI && g.touchUI.on ? '✋' : 'E'}) to help your dragon hatch!`, 'bonus'); g.save && g.save(); return true;
+  }
+  tapEgg() {
+    const g = this.g; const e = this.egg; const n = e.cracks + 1; const at = tv.set(e.pos.x, e.pos.y + 0.6, e.pos.z).clone();
+    g.audio.sfx('crack'); g.vfx.burst('block', tv2.set(e.pos.x - 0.5, e.pos.y + 0.2, e.pos.z - 0.5), 6, { color: [0.95, 0.9, 0.8] });
+    if (n < 3 || (n === 3 && false)) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, n); this.egg.wob = 1; g.eggPlaced.cracks = n; g.ui.toast(['', 'Crack! The egg wobbles…', 'Crack, crack! A tiny claw pokes out!'][n], 'bonus'); return true; }
+    if (n === 3 && e.cracks < 3) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, 3); this.egg.wob = 1.5; this.egg.hatchT = 1.4; g.eggPlaced.cracks = 3; g.ui.toast('It\'s hatching!!', 'bonus'); g.audio.sfx('roar', 2.2); return true; }
+    void at; return true;
+  }
+  hatch() {
+    const g = this.g; const e = this.egg; const p = e.pos.clone(); this.dropEgg(e); this.egg = null; g.eggPlaced = null;
+    g.audio.sfx('hatch'); g.audio.sfx('pop'); g.vfx.burst('success', tv.set(p.x, p.y + 0.6, p.z), 60, { speed: 1 }); g.vfx.burst('block', tv.set(p.x - 0.5, p.y, p.z - 0.5), 18, { color: [0.95, 0.9, 0.8] }); g.vfx.burst('hearts', tv.set(p.x, p.y + 1.2, p.z), 12);
+    const d = new Dragon(g, { name: 'Sparky', color: 'ember' }); d.pos.set(p.x, p.y, p.z); d.yaw = Math.atan2(g.player.pos.x - p.x, g.player.pos.z - p.z); d.happyT = 4;
+    g.pets.addDragon(d); g.quests && g.quests.add('pet', 1); g.save && g.save();
+    setTimeout(() => this.namePanel(d), 900);
+  }
+  pullSword() {
+    const g = this.g; const s = this.sword; const at = tv.set(s.pos.x, s.pos.y + 1, s.pos.z).clone();
+    g.scene.remove(s.root); s.mat.dispose(); this.sword = null; g.swordTaken = true;
+    g.inv.add('dragonfang', 1); g.inv.assign && g.inv.assign('dragonfang');
+    g.vfx.burst('success', at, 50, { speed: 1 }); g.vfx.burst('spark', at, 20, { color: [0.4, 0.9, 1] }); g.audio.sfx('fanfare'); g.post && g.post.flash && g.post.flash(0.3); if (g.lights) g.lights.flash(at.x, at.y, at.z, 0x7fd8ff, 8, 20, 0.6);
+    g.ui.banner('You pulled out Dragonfang!', 'The legendary dragon sword is yours', 3600);
+    const angry = g.monsters && g.monsters.provokeGuards ? g.monsters.provokeGuards() : 0;
+    if (angry) setTimeout(() => { g.ui.banner('The wild dragons ROAR!', 'They want their sword back. Fight them off or run!', 3200); g.audio.sfx('roar', 0.8); }, 1600);
+    else if (g.settings.peaceful) setTimeout(() => g.ui.toast('The wild dragons grumble, but in Peaceful mode they leave you alone.', 'good'), 1600);
+    g.save && g.save(); return true;
+  }
+  namePanel(d) {
+    const g = this.g; if (g.state !== 'play') { setTimeout(() => this.namePanel(d), 1000); return; }
+    const el = document.getElementById('dragon-panel'); if (!el) return; g.state = 'menu'; g.menuKind = 'dragon'; g.suppressPause = true; document.exitPointerLock && document.pointerLockElement && document.exitPointerLock();
+    const render = () => {
+      el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2 style="margin-top:0">Your dragon hatched! 🥚</h2>
+        <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><img id="dh-img" src="${g.petIcon('dragon', d.color)}" style="width:96px;height:96px">
+        <div style="flex:1;min-width:220px"><div style="font-weight:800;color:#c8d4ec;margin-bottom:6px">What will you call your dragon?</div>
+        <input id="dh-name" maxlength="14" value="${d.name}" autocomplete="off" style="width:100%;font-size:20px;font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${NAME_IDEAS.map((n) => `<button class="btn small" data-nm="${n}">${n}</button>`).join('')}</div></div></div>
+        <div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">Pick a colour</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>
+        <div style="margin-top:16px;color:#9fb0cc;font-weight:700;font-size:13px;line-height:1.5">Baby dragons follow you like Hera and puff little fireballs at night monsters. Feed yours (Bag → Pets) and take it on adventures, and it grows into a young dragon and then a big grown dragon you can fly on!</div>
+        <div style="text-align:center;margin-top:16px"><button class="btn primary" id="dh-ok">Hello, ${d.name}!</button></div>`;
+      const inp = el.querySelector('#dh-name'); inp.oninput = () => { el.querySelector('#dh-ok').textContent = `Hello, ${inp.value.trim() || 'Sparky'}!`; };
+      el.querySelectorAll('[data-nm]').forEach((b) => b.onclick = () => { inp.value = b.dataset.nm; inp.oninput(); g.audio.sfx('click'); });
+      el.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { d.name = (inp.value.trim() || 'Sparky').slice(0, 14); d.setColor(b.dataset.col); g.audio.sfx('chirp'); render(); });
+      const done = () => { d.name = (inp.value.trim() || 'Sparky').slice(0, 14); g.ui.show('dragon-panel', false); g.closeMenus(); g.ui.petsKey = ''; g.ui.banner(`Welcome, ${d.name}!`, `Your ${DRAGON_COLORS[d.color].name} baby dragon`, 3000); g.audio.sfx('chirp', 1.1); g.save && g.save();
+        if (!g._dragonTip) { g._dragonTip = true; g.ui.hint(`${d.name} follows you around. ${g.touchUI && g.touchUI.on ? 'Tap its picture in the corner' : 'Press R'} to switch Follow / Attack / Stay / Home. Feed it in Bag → Pets to help it grow!`, 10000); } };
+      el.querySelector('#dh-ok').onclick = () => { g.audio.sfx('click'); done(); }; el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); done(); };
+      inp.onkeydown = (ev) => { if (ev.key === 'Enter') done(); };
+    };
+    render(); g.ui.show('dragon-panel'); g.ui.show('dim');
+  }
+  update(dt) {
+    const g = this.g; this.t += dt;
+    for (const e of [this.nestEgg, this.egg]) {
+      if (!e) continue; e.wob = Math.max(0, e.wob - dt * 1.5); const k = e.cracks >= 3 ? 1 : e.wob;
+      e.root.rotation.z = Math.sin(this.t * (e.cracks >= 3 ? 24 : 14)) * 0.18 * k + (e === this.nestEgg ? Math.sin(this.t * 0.9) * 0.03 : 0);
+      if (Math.random() < dt * (e.cracks >= 2 ? 6 : 1.2)) g.vfx.burst('sparkle', tv.set(e.pos.x + rand(-0.4, 0.4), e.pos.y + rand(0.3, 1.1), e.pos.z + rand(-0.4, 0.4)), 1);
+      if (e.hatchT > 0) { e.hatchT -= dt; if (e.hatchT <= 0) { this.hatch(); break; } }
+    }
+    if (this.sword) {
+      const s = this.sword; if (Math.random() < dt * 4) g.vfx.glow.add(s.pos.x + rand(-0.3, 0.3), s.pos.y + rand(0.2, 1.8), s.pos.z + rand(-0.3, 0.3), 0, rand(0.2, 0.6), 0, rand(0.6, 1), rand(0.06, 0.1), 0.6, 2.2, 3, -0.2, 1);
+      if (g.lights && Math.hypot(s.pos.x - g.player.pos.x, s.pos.z - g.player.pos.z) < 60) g.lights.setExtra('dragonfang', s.pos.x, s.pos.y + 1.2, s.pos.z, 0x7fd8ff, 2.2, 9); else if (g.lights) g.lights.clearExtra('dragonfang');
+    } else if (g.lights) g.lights.clearExtra('dragonfang');
+  }
+}

@@ -41,6 +41,8 @@ const CU = [0, 1, 1, 0], CV = [0, 0, 1, 1];
 const AO_LUT = [100, 150, 205, 255];
 const AUTUMN = [[226, 112, 28], [201, 62, 30], [236, 170, 40], [214, 120, 36], [190, 80, 40]].map((c) => c.map((v) => Math.round(Math.pow(v / 255, 2.2) * 255)));
 const PINE = [44, 84, 54];
+// Runeheim's birches turn gold rather than red
+const GOLDEN = [[238, 196, 52], [226, 172, 34], [246, 214, 84], [214, 160, 40], [204, 184, 60]].map((c) => c.map((v) => Math.round(Math.pow(v / 255, 2.2) * 255)));
 
 export function meshChunk(world, cx, cz, geos) {
   const [go, gc, gw] = geos; go.n = go.ni = gc.n = gc.ni = gw.n = gw.ni = 0;
@@ -64,7 +66,7 @@ export function meshChunk(world, cx, cz, geos) {
         else if (d.tint === 'foliage') { tint[0] = world.foliageTint[col * 3]; tint[1] = world.foliageTint[col * 3 + 1]; tint[2] = world.foliageTint[col * 3 + 2]; }
         else if (d.tint === 'birch') { tint[0] = Math.min(255, world.foliageTint[col * 3] * 1.25 + 12); tint[1] = Math.min(255, world.foliageTint[col * 3 + 1] * 1.2); tint[2] = world.foliageTint[col * 3 + 2]; }
         else if (d.tint === 'pine') { tint[0] = (PINE[0] * 0.7 + world.foliageTint[col * 3] * 0.3); tint[1] = (PINE[1] * 0.7 + world.foliageTint[col * 3 + 1] * 0.3); tint[2] = (PINE[2] * 0.7 + world.foliageTint[col * 3 + 2] * 0.3); }
-        else if (d.tint === 'autumn') { const a = AUTUMN[Math.floor(hash3(x >> 2, y >> 1, z >> 2, seed + 9) * AUTUMN.length)]; tint[0] = a[0]; tint[1] = a[1]; tint[2] = a[2]; }
+        else if (d.tint === 'autumn') { const P = world.norse ? GOLDEN : AUTUMN; const a = P[Math.floor(hash3(x >> 2, y >> 1, z >> 2, seed + 9) * P.length)]; tint[0] = a[0]; tint[1] = a[1]; tint[2] = a[2]; }
         else { tint[0] = tint[1] = tint[2] = 255; }
         const tr = Math.min(255, tint[0] * vr) | 0, tg = Math.min(255, tint[1] * vr) | 0, tb = Math.min(255, tint[2] * vr) | 0;
         const emit = Math.round(d.emissive * 255);

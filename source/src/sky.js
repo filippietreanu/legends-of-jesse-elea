@@ -14,6 +14,8 @@ const PAL = {
 };
 // Lava Kingdom: a smoky orange sky that glows red on the horizon at night
 const LAVA = { top: C(0x5a3022), hor: C(0xffa868), bot: C(0x5a2a1a), nightTop: C(0x12060a), nightHor: C(0x4a140a), cloud: new THREE.Color(0.3, 0.24, 0.22) };
+// Runeheim: crisp cold blue days and deep blue nights full of aurora
+const NORSE = { top: C(0x2a64cc), hor: C(0xd2ecff), bot: C(0x86aac8), nightTop: C(0x020818), nightHor: C(0x0a2234) };
 const G = 160, CELL = 10, CLOUD_Y = 150;
 
 export class Sky {
@@ -57,9 +59,11 @@ export class Sky {
           if (uAurora > 0.0 && uNight > 0.02 && h > 0.0) {
             float wav = sin(d.x * 3.0 + uTime * 0.07) * 0.08 + sin(d.z * 5.0 - uTime * 0.05) * 0.05;
             float aband = exp(-pow((h - 0.36 - wav) * 6.5, 2.0));
+            float aband2 = exp(-pow((h - 0.56 + wav * 0.7) * 9.0, 2.0)) * 0.55 * smoothstep(1.0, 1.4, uAurora);
             float curtain = 0.5 + 0.5 * sin(d.x * 38.0 + d.z * 21.0 + uTime * 0.55) * sin(d.x * 11.0 - d.z * 7.0 - uTime * 0.27);
+            float rays = 0.65 + 0.35 * sin(d.x * 93.0 + d.z * 61.0 + uTime * 0.8) * sin(d.x * 41.0 - d.z * 77.0 - uTime * 0.6);
             vec3 ac = mix(vec3(0.12, 1.0, 0.5), vec3(0.65, 0.3, 1.0), smoothstep(0.3, 0.62, h + wav * 1.5));
-            col += ac * aband * (0.35 + curtain * 0.85) * uAurora * uNight * 0.75;
+            col += ac * (aband + aband2) * (0.35 + curtain * 0.85) * rays * uAurora * uNight * 0.75;
           }
           gl_FragColor = vec4(col, 1.0);
         }`,
@@ -121,7 +125,7 @@ export class Sky {
     floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, SEA - 16, D / 2); this.scene.add(floor);
   }
   attachOcean(waterMat) { const m = new THREE.Mesh(this.oceanGeo, waterMat); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); }
-  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : 0; this.xmas = t === 'xmas'; this.lava = t === 'lava'; if (this.cloudMat && this.cloudMat.color) this.cloudMat.color.setHex(this.lava ? 0x8a7a76 : 0xffffff); }
+  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : t === 'norse' ? 1.6 : 0; this.xmas = t === 'xmas'; this.lava = t === 'lava'; this.norse = t === 'norse'; if (this.cloudMat && this.cloudMat.color) this.cloudMat.color.setHex(this.lava ? 0x8a7a76 : 0xffffff); }
   get isNight() { return this.sunDir.y < -0.06; }
   get hour() { return (this.time * 24) % 24; }
   update(dt, focus, camera) {
@@ -140,6 +144,11 @@ export class Sky {
       u.uTop.value.lerp(LAVA.top, 0.82 * day).lerp(LAVA.nightTop, 0.6 * night);
       u.uHorizon.value.lerp(LAVA.hor, 0.78 * day).lerp(LAVA.nightHor, 0.75 * night);
       u.uBottom.value.lerp(LAVA.bot, 0.5);
+    }
+    if (this.norse) {
+      u.uTop.value.lerp(NORSE.top, 0.45 * day).lerp(NORSE.nightTop, 0.55 * night);
+      u.uHorizon.value.lerp(NORSE.hor, 0.4 * day).lerp(NORSE.nightHor, 0.6 * night);
+      u.uBottom.value.lerp(NORSE.bot, 0.4 * day);
     }
     u.uTwilight.value = tw * 0.95; u.uNight.value = night; u.uSunVis.value = smoothstep(-0.06, 0.02, e);
     const sunCol = u.uSunColor.value; sunCol.setRGB(1, 0.62 + 0.33 * smoothstep(0, 0.45, e), 0.38 + 0.52 * smoothstep(0.02, 0.5, e));

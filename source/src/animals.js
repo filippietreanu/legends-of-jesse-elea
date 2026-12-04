@@ -1,0 +1,258 @@
+// Farm animals: chickens, cows, pigs, sheep and rabbits wander the meadows. Pat them, collect eggs from the chickens,
+// milk the cows, shear the sheep (their wool grows back) and ride the pigs! Feed one a Glowberry and it follows you for
+// a while: lead it to your base (best of all into a Pet Garden) and it lives there like a little farm.
+// Nothing ever hurts the animals: a bonk from a sword or a blast just makes them dizzy and they run off.
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { B, IS_SOLID, isLeaves } from './blocks.js';
+import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
+import { BIOME, W, D, SEA } from './world.js';
+
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+function legs(m, pairs, x, h, w, col, foot) { for (const [n, lx, lz] of pairs) { const L = m.part(n, { parent: 'body', pivot: [lx + w / 2, h, lz + w / 2] }); L.box(lx, 0, lz, lx + w - 1, h, lz + w - 1, col); if (foot) L.box(lx, 0, lz, lx + w - 1, Math.min(1, h - 1), lz + w - 1, foot); } void x; }
+// a box with its corners and (optionally) its vertical edges trimmed, so animals look soft rather than boxy
+function rbox(P, x0, y0, z0, x1, y1, z1, col, edges = true) {
+  P.box(x0, y0, z0, x1, y1, z1, col);
+  P.carve((x, y, z) => { const bx = x === x0 || x === x1, by = y === y0 || y === y1, bz = z === z0 || z === z1; return (bx && by && bz) || (edges && bx && bz) || (edges && by && bx && (z === z0 + 1 || z === z1 - 1) && false); });
+  return P;
+}
+const fluff = (P, col, col2, seed) => { // little wool bumps all over
+  for (const v of [...P.vox.values()]) { if (!P.surface(v[0], v[1], v[2])) continue; const h = hash3(v[0], v[1], v[2], seed); if (h < 0.22) { const d = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]][Math.floor(h * 22.7) % 5]; const x = v[0] + d[0], y = v[1] + d[1], z = v[2] + d[2]; if (!P.has(x, y, z)) P.set(x, y, z, h < 0.11 ? col2 : col); } }
+  P.paint((x, y, z) => (hash3(x, y, z, seed + 3) < 0.18 ? col2 : null));
+};
+function chicken(m) {
+  const W = 0xfafaf6, W2 = 0xe8e8e0;
+  const b = m.part('body', { pivot: [0, 4, 0] }); b.ell(0, 5.4, -0.6, 2.8, 2.6, 3.4, W);
+  b.paint((x, y, z) => (y < 4 ? 0xf2efe6 : null));
+  for (const s of [-1, 1]) { const x = s < 0 ? -3 : 2; b.box(x, 4, -2, x, 6, 1, W2); b.box(x, 5, -3, x, 6, -3, W2); b.set(x, 3, -1, W2); }
+  b.box(-1, 6, -5, 0, 9, -5, W); b.box(-1, 7, -6, 0, 9, -6, W2); b.set(-1, 10, -5, W2).set(0, 10, -5, W2); // perky tail feathers
+  const h = m.part('head', { parent: 'body', pivot: [0, 7.5, 2] }); h.ell(0, 9.6, 2.2, 1.9, 2.1, 1.9, W);
+  h.box(-1, 9, 4, 0, 9, 5, 0xffb020); h.box(-1, 8, 4, 0, 8, 4, 0xffa018); // beak
+  h.box(-1, 6, 3, 0, 7, 3, 0xe02a2a); // wattle
+  h.box(-1, 11, 1, 0, 11, 3, 0xe02a2a); h.set(-1, 12, 1, 0xe83030).set(0, 12, 1, 0xe83030).set(-1, 12, 3, 0xe83030).set(0, 12, 3, 0xe83030); // comb
+  for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; h.set(x, 10, 3, 0x1a1420); h.set(x, 10, 2, 0xffffff, 0.2); }
+  for (const [n, lx] of [['legL', -2], ['legR', 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 3, 0.5] }); L.box(lx, 1, 0, lx, 2, 0, 0xffa020); L.box(lx - 1, 0, 1, lx + 1, 0, 1, 0xffa020); L.set(lx, 0, 0, 0xffa020).set(lx, 0, -1, 0xffa020); }
+}
+function cow(m) {
+  const Wh = 0xf6f2ec, Bk = 0x2a2422;
+  const b = m.part('body', { pivot: [0, 10, 0] }); rbox(b, -5, 7, -8, 4, 14, 7, Wh);
+  // rounded black patches
+  const spots = [[-5, 11, 2, 2.6], [4, 10, -4, 3], [-2, 14, -3, 2.6], [4, 12, 4, 2.2], [-5, 9, -6, 2.3], [1, 14, 4, 1.9], [0, 11, -8, 2.2], [-4, 14, 5, 1.5]];
+  b.paint((x, y, z) => { const n = (hash3(x, y, z, 21) - 0.5) * 1.6; for (const [sx, sy, sz, r] of spots) if (Math.hypot(x - sx, (y - sy) * 1.15, z - sz) < r + n) return Bk; return null; });
+  b.box(-2, 6, -5, 1, 6, -3, 0xf2b0b8); b.set(-2, 5, -5, 0xe898a4).set(1, 5, -5, 0xe898a4).set(-2, 5, -3, 0xe898a4).set(1, 5, -3, 0xe898a4); // udder
+  const h = m.part('head', { parent: 'body', pivot: [0, 13, 7] }); rbox(h, -3, 10, 8, 2, 15, 11, Wh, false);
+  h.paint((x, y, z) => (x <= -1 && y >= 13 && z <= 10 ? Bk : null)); // a patch over one eye
+  rbox(h, -3, 9, 12, 2, 11, 13, 0xe8b4a8, false); h.set(-2, 11, 13, 0x6a3a34).set(1, 11, 13, 0x6a3a34); // pink muzzle with nostrils
+  for (const s of [-1, 1]) {
+    const x = s < 0 ? -3 : 2; h.set(x, 13, 11, 0x1a1420); h.set(x, 14, 11, s < 0 ? 0xffffff : 0xffffff, 0.15);
+    const hx = s < 0 ? -4 : 3, hx2 = s < 0 ? -5 : 4; h.set(hx, 15, 9, 0xeee6d0).set(hx2, 15, 9, 0xeee6d0).set(hx2, 16, 9, 0xeee6d0).set(hx2, 17, 9, 0xd8ccb0); // horns
+    h.box(hx, 13, 8, hx, 13, 9, s < 0 ? Bk : Wh).set(hx2, 13, 9, s < 0 ? Bk : Wh); // ears
+  }
+  legs(m, [['legFL', -5, 4], ['legFR', 2, 4], ['legBL', -5, -8], ['legBR', 2, -8]], 0, 7, 3, Wh, 0x3a3030);
+  const t = m.part('tail', { parent: 'body', pivot: [0, 13, -8] }); t.box(-1, 8, -9, 0, 13, -9, Wh); t.box(-1, 6, -9, 0, 7, -9, Bk);
+}
+function sheep(shorn) {
+  return (m) => {
+    const F = 0x3a3230;
+    const b = m.part('body', { pivot: [0, 8, 0] }); const wool = shorn ? 0xf2e6d8 : 0xfafaf4;
+    if (shorn) { b.ell(0, 8.5, 0, 3.6, 3.2, 5.6, wool); b.paint((x, y, z) => (y < 7 ? 0xeadccc : null)); }
+    else { b.ell(0, 9, 0, 4.8, 4.2, 6.3, wool); fluff(b, wool, 0xecebe2, 5); }
+    const h = m.part('head', { parent: 'body', pivot: [0, 11, 5] }); rbox(h, -2, 9, 6, 1, 13, 9, F, false);
+    for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; h.set(x, 12, 9, 0xf4f4f0).set(s < 0 ? -1 : 0, 12, 9, 0x1a1420); h.set(s < 0 ? -3 : 2, 12, 7, F).set(s < 0 ? -4 : 3, 11, 7, F).set(s < 0 ? -3 : 2, 12, 8, F); }
+    h.set(-1, 9, 9, 0x5a4a48).set(0, 9, 9, 0x5a4a48); h.del(-2, 9, 9).del(1, 9, 9);
+    if (!shorn) { h.ell(-0.0, 13.8, 7, 2.6, 1.3, 2.3, wool); fluff(h, wool, 0xecebe2, 9); h.carve((x, y, z) => z > 9 || (y < 13 && z > 6)); rbox(h, -2, 9, 6, 1, 12, 9, F, false); for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; h.set(x, 12, 9, 0xf4f4f0).set(s < 0 ? -1 : 0, 12, 9, 0x1a1420); } h.set(-1, 9, 9, 0x5a4a48).set(0, 9, 9, 0x5a4a48); h.del(-2, 9, 9).del(1, 9, 9); }
+    legs(m, [['legFL', -3, 3], ['legFR', 1, 3], ['legBL', -3, -4], ['legBR', 1, -4]], 0, 5, 2, F, 0x241c1a);
+  };
+}
+function pig(m) {
+  const P = 0xf6aab6, P2 = 0xf8c2ca, D = 0xe88898;
+  const b = m.part('body', { pivot: [0, 7, 0] }); rbox(b, -4, 4, -6, 3, 10, 6, P); b.paint((x, y, z) => (y <= 4 ? P2 : null));
+  const h = m.part('head', { parent: 'body', pivot: [0, 8, 6] }); rbox(h, -3, 5, 6, 2, 10, 10, P, false);
+  rbox(h, -2, 6, 11, 1, 8, 11, 0xff9aac, false); h.set(-1, 7, 11, 0xb05a6a).set(0, 7, 11, 0xb05a6a);
+  for (const s of [-1, 1]) { h.set(s < 0 ? -3 : 2, 9, 10, 0xffffff).set(s < 0 ? -2 : 1, 9, 10, 0x1a1420); h.box(s < 0 ? -3 : 1, 11, 8, s < 0 ? -2 : 2, 11, 9, D); h.box(s < 0 ? -3 : 1, 10, 10, s < 0 ? -2 : 2, 10, 10, D); }
+  h.set(-3, 9, 10, 0xffffff).set(2, 9, 10, 0xffffff);
+  legs(m, [['legFL', -4, 3], ['legFR', 1, 3], ['legBL', -4, -6], ['legBR', 1, -6]], 0, 4, 3, P, 0xc07080);
+  const t = m.part('tail', { parent: 'body', pivot: [0, 9, -6] }); t.set(-1, 9, -7, D).set(-1, 10, -8, D).set(0, 10, -8, D).set(0, 9, -8, D).set(0, 10, -7, D);
+}
+function rabbit(col) {
+  return (m) => {
+    const light = col === 0xf4f0ea ? 0xfffcf6 : 0xf2e6d4; const pink = 0xf6b8c4;
+    const b = m.part('body', { pivot: [0, 3, 0] }); b.ell(0, 3.6, -0.8, 2.3, 2.3, 3, col);
+    for (const s of [-1, 1]) b.ell(s * 1.7, 2.8, -2, 1.2, 1.8, 2, col); // haunches
+    b.paint((x, y, z) => (y <= 2 && z > -2 ? light : null));
+    b.box(-1, 4, -4, 0, 5, -4, 0xffffff); b.box(-1, 4, -5, 0, 4, -5, 0xffffff); // cotton tail
+    const h = m.part('head', { parent: 'body', pivot: [0, 5, 2] }); h.ell(0, 6.2, 2.6, 2.1, 2, 2, col);
+    h.set(-1, 5, 4, light).set(0, 5, 4, light); h.set(-1, 6, 5, pink).set(0, 6, 5, pink);
+    for (const s of [-1, 1]) {
+      const x = s < 0 ? -2 : 1; h.set(x, 7, 4, 0x1a1420); h.set(x, 7, 3, 0x1a1420);
+      const ex = s < 0 ? -2 : 1; h.box(ex, 8, 2, ex, 12, 2, col); h.box(ex, 9, 3, ex, 11, 3, pink); h.set(ex, 12, 3, col); h.set(ex - s, 9, 2, col).set(ex - s, 10, 2, col);
+    }
+    for (const [n, lx, lz, long] of [['legFL', -2, 1, 0], ['legFR', 1, 1, 0], ['legBL', -2, -2, 1], ['legBR', 1, -2, 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 1.5, lz + 0.5] }); L.box(lx, 0, lz, lx, 1, lz, col); if (long) L.box(lx, 0, lz + 1, lx, 0, lz + 1, light); else L.set(lx, 0, lz + 1, light); }
+  };
+}
+export const ANIMALS = {
+  chicken: { name: 'Chicken', build: chicken, size: 0.95, speed: 1.6, cry: 'cluck', pitch: 1, flee: 4.5, w: 3 },
+  cow: { name: 'Cow', build: cow, size: 1.0, speed: 1.3, cry: 'moo', pitch: 1, flee: 4, w: 2 },
+  sheep: { name: 'Sheep', build: sheep(false), size: 0.95, speed: 1.3, cry: 'baa', pitch: 1, flee: 4, w: 2 },
+  pig: { name: 'Pig', build: pig, size: 1.0, speed: 1.5, cry: 'oink', pitch: 1, flee: 4.5, w: 2, cam: 5.5 },
+  rabbit: { name: 'Rabbit', build: rabbit(0xb08860), size: 0.95, speed: 3, cry: 'squeak', pitch: 1.3, flee: 6.5, w: 2, hop: true, shy: true },
+};
+const TYPES = Object.keys(ANIMALS);
+const GRASSY = new Set([B.GRASS, B.SNOW_GRASS]);
+const PIG_SEAT = { seat: [0, 0.8, -0.05], cam: 5.5, half: [0.45, 0.6] };
+// each animal's favourite food (Glowberries work for everyone)
+const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot' };
+
+export class Animal {
+  constructor(g, type, pos, o = {}) {
+    this.g = g; this.type = type; this.def = ANIMALS[type]; this.isAnimal = true; this.mat = makeCreatureMaterial();
+    this.shorn = !!o.shorn; this.woolT = o.woolT || 0; this.tame = !!o.tame; this.eggT = o.eggT ?? rand(40, 100); this.milkT = o.milkT || 0; this.followT = 0; this.color = o.color || 0;
+    this.pos = new THREE.Vector3(); this.build(); this.pos.copy(pos); this.yaw = o.yaw ?? rand(0, Math.PI * 2); this.h = this.yaw; this.pitch = 0; this.roll = 0;
+    this.t = rand(0, 10); this.speed = 0; this.vy = 0; this.vel = new THREE.Vector3(); this.onGround = true; this.wanderT = rand(1, 5); this.goal = null; this.graze = 0;
+    this.dizzyT = 0; this.fleeT = 0; this.from = null; this.happyT = 0; this.cryT = rand(6, 20); this.rider = false; this.hopT = 0; this.stuckT = 0;
+  }
+  get name() { return this.def.name; }
+  build() {
+    const g = this.g; const keep = this.root ? this.pos.clone() : null; if (this.root) g.scene.remove(this.root);
+    const key = 'animal_' + this.type + (this.type === 'sheep' && this.shorn ? '_shorn' : '') + (this.type === 'rabbit' ? '_' + this.color : '');
+    const fn = this.type === 'sheep' ? sheep(this.shorn) : this.type === 'rabbit' ? rabbit([0xb08860, 0xf4f0ea, 0x7a6a5a][this.color] || 0xb08860) : this.def.build;
+    const inst = instantiate(key, fn, this.mat); this.root = inst.root; this.parts = inst.parts; this.root.scale.setScalar(this.def.size); this.root.rotation.order = 'YXZ';
+    this.height = inst.height * this.def.size; this.radius = Math.max(0.3, inst.radius * this.def.size * 0.8); if (keep) this.root.position.copy(keep); this.pos = this.root.position; g.scene.add(this.root);
+  }
+  center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
+  // ---- what pressing E does
+  action() {
+    const g = this.g, sel = g.inv.selected(); const feed = (sel === 'berry' || sel === FAV[this.type]) && g.inv.count(sel) > 0;
+    if (feed) return ['feed', `Feed the ${this.name.toLowerCase()} ${sel === 'berry' ? 'a Glowberry' : 'some ' + (sel === 'wheat_seeds' ? 'seeds' : sel)}`];
+    if (this.type === 'chicken' && this.eggT <= 0) return ['egg', 'Collect the egg'];
+    if (this.type === 'cow' && this.milkT <= 0) return ['milk', 'Milk the cow'];
+    if (this.type === 'sheep' && !this.shorn) return ['shear', 'Shear the sheep'];
+    if (this.type === 'pig' && !g.riding) return ['ride', 'Ride the pig!'];
+    return ['pat', `Pat the ${this.name.toLowerCase()}`];
+  }
+  interact() {
+    const g = this.g; const [a] = this.action(); const at = this.center(tv).clone(); this.happyT = 2; this.fleeT = 0; this.cry();
+    if (a === 'feed') {
+      g.inv.take(g.inv.selected()); g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 8); this.followT = 40;
+      g.ui.toast(this.tame ? `The ${this.name.toLowerCase()} munches happily.` : g.homes && g.homes.base ? `The ${this.name.toLowerCase()} follows you! Lead it to your base and it will live there.` : `The ${this.name.toLowerCase()} follows you around for a while!`, 'good');
+      if (this.type === 'chicken') this.eggT = Math.min(this.eggT, 8); if (this.type === 'cow') this.milkT = Math.min(this.milkT, 10); return;
+    }
+    if (a === 'egg') { this.eggT = rand(60, 110); g.inv.add('egg', 1); g.ui.toast('+1 Egg', 'bonus', g.itemIcon('egg')); g.audio.sfx('pickup'); g.quests && g.quests.add('pet', 1); return; }
+    if (a === 'milk') { this.milkT = 90; g.inv.add('milk', 1); g.ui.toast('+1 Milk', 'bonus', g.itemIcon('milk')); g.audio.sfx('drink'); return; }
+    if (a === 'shear') { this.shorn = true; this.woolT = 180; this.build(); g.inv.add('b:' + B.CLOTH_WHITE, 2); g.ui.toast('+2 White Wool. It grows back in a few minutes!', 'bonus', g.itemIcon('b:' + B.CLOTH_WHITE)); g.vfx.burst('block', tv.set(this.pos.x - 0.5, this.pos.y + 0.3, this.pos.z - 0.5), 14, { color: [0.98, 0.98, 0.95] }); g.audio.sfx('swing'); return; }
+    if (a === 'ride') { this.h = this.yaw; this.followT = 0; g.vehicles.mount(this); return; }
+    g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 5); g.quests && g.quests.add('pet', 1);
+  }
+  cry(p = 1) { this.g.audio.sfx(this.def.cry, this.def.pitch * p * rand(0.92, 1.08), this.pos); }
+  // ---- bonks and scares: dizzy for a moment, then off they run
+  bonk(from) { if (this.g.riding === this) return; this.dizzyT = 2.2; this.fleeT = 4; this.from = from.clone(); this.cry(1.2); this.vy = 4; this.followT = 0; }
+  scare(from) { if (this.g.riding === this || this.fleeT > 1) return; this.fleeT = 3; this.from = from.clone(); if (Math.random() < 0.3) this.cry(1.15); }
+  // ---------------------------------------------------------------- moving about
+  update(dt, c) {
+    const g = this.g; if (g.riding === this) { if (c) this.ride(dt, c); return; }
+    this.t += dt; if (this.happyT > 0) this.happyT -= dt; if (this.cryT > 0) this.cryT -= dt; else { this.cryT = rand(10, 30); if (this.pos.distanceTo(g.player.pos) < 18) this.cry(); }
+    if (this.type === 'chicken' && this.eggT > 0) this.eggT -= dt; if (this.milkT > 0) this.milkT -= dt;
+    if (this.shorn) { this.woolT -= dt; if (this.woolT <= 0) { this.shorn = false; this.build(); } }
+    if (this.followT > 0) this.followT -= dt;
+    const P = g.player.pos, w = g.world; const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
+    let want = 0, face = null; const D0 = this.def;
+    if (this.dizzyT > 0) { this.dizzyT -= dt; if (Math.random() < dt * 6) g.vfx.burst('sparkle', tv.set(this.pos.x, this.pos.y + this.height + 0.2, this.pos.z), 1); }
+    else if (this.fleeT > 0) { this.fleeT -= dt; const f = this.from || P; face = Math.atan2(this.pos.x - f.x, this.pos.z - f.z); want = D0.flee; }
+    else if (this.followT > 0 && !g.riding) {
+      face = Math.atan2(dx, dz); want = d > 3 ? clamp(d, 0, 4.5) : 0;
+      // led home: it moves in at your base for good
+      const Hs = this.homeSpot(); if (!this.tame && Hs && g.homes && g.homes.base && Math.hypot(Hs.x - this.pos.x, Hs.z - this.pos.z) < 7) this.settle();
+    } else if (D0.shy && d < 6 && !g.player.crouch && g.state === 'play') { face = Math.atan2(-dx, -dz); want = D0.flee * 0.8; }
+    else {
+      // wander about (tame ones stay near home), now and then stop for a nibble of grass
+      this.wanderT -= dt; const Hs = this.tame ? this.homeSpot() : null;
+      if (Hs && Math.hypot(Hs.x - this.pos.x, Hs.z - this.pos.z) > 40) { this.pos.set(Hs.x + rand(-1, 1), Hs.y, Hs.z + rand(-1, 1)); const fl = w.floorBelow(this.pos.x, Hs.y + 3, this.pos.z, 8); if (fl > 0) this.pos.y = fl; }
+      if (this.goal) { const gx = this.goal.x - this.pos.x, gz = this.goal.z - this.pos.z; if (Math.hypot(gx, gz) < 0.6 || this.wanderT < -6) { this.goal = null; this.wanderT = rand(2, 7); this.graze = rand(1.5, 4); } else { face = Math.atan2(gx, gz); want = D0.speed; } }
+      else if (this.wanderT < 0) { const r = Hs ? (Hs.r || 4) : 7; const cx = Hs ? Hs.x : this.pos.x, cz = Hs ? Hs.z : this.pos.z; const a = rand(0, Math.PI * 2), rr = rand(1, r); this.goal = { x: cx + Math.cos(a) * rr, z: cz + Math.sin(a) * rr }; }
+      if (this.graze > 0) this.graze -= dt;
+      if (g.sky && g.sky.isNight && !this.goal) want = 0;
+    }
+    if (face !== null) this.yaw += angleDiff(this.yaw, face) * Math.min(1, dt * 6);
+    this.speed = damp(this.speed, want, 5, dt);
+    this.walk(dt);
+    this.root.rotation.set(0, this.yaw, 0); this.animate(dt);
+  }
+  homeSpot() { const H = this.g.homes; if (!H || !H.base) return null; const s = H.spotFor('garden'); return s || H.yard(); }
+  settle() { const g = this.g; if (g.animals.tameCount() >= 14) return; this.tame = true; this.followT = 0; g.vfx.burst('hearts', this.center(tv).setY(this.pos.y + this.height + 0.3), 12); g.audio.sfx('levelup'); g.ui.toast(`The ${this.name.toLowerCase()} lives at your base now!`, 'bonus'); g.save && g.save(); }
+  walk(dt) {
+    const w = this.g.world; const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const floor = (x, z, y) => { const f = w.floorBelow(x, y + 1.6, z, 6); return f; };
+    if (this.speed > 0.05 && (!this.def.hop || !this.onGround || this.hopT <= 0)) {
+      const nx = clamp(this.pos.x + fx * this.speed * dt, 2, W - 2), nz = clamp(this.pos.z + fz * this.speed * dt, 2, D - 2); const f = floor(nx, nz, this.pos.y);
+      const wet = w.get(Math.floor(nx), Math.floor(f - 0.5), Math.floor(nz)); const under = w.get(Math.floor(nx), SEA, Math.floor(nz));
+      const ok = f > 0 && f - this.pos.y <= 1.05 && wet !== B.WATER && wet !== B.LAVA && !(under === B.WATER && f <= SEA + 1) && !IS_SOLID[w.get(Math.floor(nx), Math.floor(f + 0.5), Math.floor(nz))];
+      if (ok) { this.pos.x = nx; this.pos.z = nz; if (f > this.pos.y + 0.1 && this.onGround) this.vy = 6; this.stuckT = 0; }
+      else { this.stuckT += dt; if (this.stuckT > 0.6) { this.stuckT = 0; this.yaw += rand(1.5, 3); this.goal = null; } }
+    }
+    if (this.def.hop && this.onGround && this.speed > 0.4) { this.hopT -= this.g.state ? 0.016 : 0; if (this.hopT <= 0) { this.vy = 5; this.hopT = 0.25; this.onGround = false; } }
+    const fl = floor(this.pos.x, this.pos.z, this.pos.y - 0.4); this.vy -= 22 * dt; this.pos.y += this.vy * dt; this.onGround = false;
+    if (fl > 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; this.onGround = true; } if (this.pos.y < 0) this.pos.y = Math.max(1, w.groundAt(this.pos.x, this.pos.z) + 1);
+  }
+  // ---------------------------------------------------------------- riding a pig
+  seatWorld(out) { const s = PIG_SEAT.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
+  ride(dt, c) {
+    const g = this.g, w = g.world; this.t += dt; const turn = angleDiff(this.h, c.yaw); this.h += turn * Math.min(1, dt * 3);
+    const top = c.boost ? 8.5 : 5.5; const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    this.speed = damp(this.speed, Math.max(0, c.fwd) * top + Math.min(0, c.fwd) * 2.5, 4, dt);
+    const nx = clamp(this.pos.x + fx * this.speed * dt, 2, W - 2), nz = clamp(this.pos.z + fz * this.speed * dt, 2, D - 2); const f = w.floorBelow(nx, this.pos.y + 1.6, nz, 6);
+    const wet = w.get(Math.floor(nx), Math.floor(f - 0.5), Math.floor(nz));
+    if (f > 0 && f - this.pos.y <= 1.05 && wet !== B.WATER && wet !== B.LAVA && !IS_SOLID[w.get(Math.floor(nx), Math.floor(f + 0.5), Math.floor(nz))] && !IS_SOLID[w.get(Math.floor(nx), Math.floor(f + 1.5), Math.floor(nz))]) { this.pos.x = nx; this.pos.z = nz; if (f > this.pos.y + 0.1 && this.onGround) this.vy = 6.5; }
+    else this.speed *= 0.5;
+    if (c.jump && this.onGround) { this.vy = 6.5; this.onGround = false; this.cry(1.2); }
+    const fl = w.floorBelow(this.pos.x, this.pos.y + 0.6, this.pos.z, 8); this.vy -= 22 * dt; this.pos.y += this.vy * dt; this.onGround = false; if (fl > 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
+    this.yaw = this.h; this.vel.set(fx * this.speed, this.vy, fz * this.speed); this.pitch = 0; this.roll = damp(this.roll, -turn * 0.15, 4, dt);
+    this.root.rotation.set(0, this.h, this.roll); if (Math.random() < dt * 0.25) this.cry(); this.animate(dt);
+  }
+  hurt() { /* animals never get hurt */ }
+  animate(dt) {
+    const p = this.parts, t = this.t; const run = clamp(this.speed / 3, 0, 1); const ph = t * (6 + this.speed * 2.5);
+    for (const [n, o] of [['legFL', 0], ['legBR', 0], ['legFR', Math.PI], ['legBL', Math.PI], ['legL', 0], ['legR', Math.PI]]) if (p[n]) p[n].rotation.x = Math.sin(ph + o) * 0.7 * run;
+    const nib = this.graze > 0 && this.speed < 0.2 ? 1 : 0;
+    if (p.head) { p.head.rotation.x = nib * (0.7 + Math.sin(t * 9) * 0.12) + (this.type === 'chicken' && this.speed > 0.2 ? Math.sin(ph * 2) * 0.2 : 0); p.head.rotation.z = this.dizzyT > 0 ? Math.sin(t * 9) * 0.3 : 0; }
+    if (p.tail) p.tail.rotation.y = Math.sin(t * (this.happyT > 0 ? 12 : 3)) * 0.4;
+    if (this.happyT > 1.5 && this.onGround) this.pos.y += Math.max(0, Math.sin(t * 12)) * 0.02;
+  }
+  dispose() { this.g.scene.remove(this.root); this.mat.dispose(); }
+  toJSON() { return { t: this.type, x: +this.pos.x.toFixed(2), y: +this.pos.y.toFixed(2), z: +this.pos.z.toFixed(2), shorn: this.shorn, woolT: Math.round(this.woolT), color: this.color }; }
+}
+
+export class Animals {
+  constructor(g) { this.g = g; this.list = []; this.spawnT = 2; }
+  tameCount() { return this.list.filter((a) => a.tame).length; }
+  load(arr) { this.clear(); for (const o of arr || []) if (ANIMALS[o.t]) this.list.push(new Animal(this.g, o.t, new THREE.Vector3(o.x, o.y, o.z), Object.assign({ tame: true }, o))); }
+  toJSON() { return this.list.filter((a) => a.tame).map((a) => a.toJSON()); }
+  clear() { if (this.g.riding && this.g.riding.isAnimal) this.g.vehicles.dismount(true); for (const a of this.list) a.dispose(); this.list = []; }
+  near(P, r = 2.6) { let best = null, bd = r; for (const a of this.list) { if (this.g.riding === a) continue; const d = Math.hypot(a.pos.x - P.x, a.pos.z - P.z) + Math.max(0, Math.abs(a.pos.y - P.y) - 1); if (d < bd) { bd = d; best = a; } } return best; }
+  hitAt(p, r) { for (const a of this.list) if (this.g.riding !== a && a.center(tv2).distanceTo(p) < a.radius + r) return a; return null; }
+  inFront(eye, dir, reach) { for (const a of this.list) { if (this.g.riding === a) continue; const to = tv2.copy(a.pos).sub(eye).setY(0); const d = to.length() - a.radius; if (d > reach || Math.abs(a.pos.y - eye.y + 1.2) > 2.2) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; return a; } return null; }
+  bonk(a, from) { a.bonk(from); if (performance.now() - (this._msgT || 0) > 6000) { this._msgT = performance.now(); this.g.ui.toast(`Bonk! The ${a.name.toLowerCase()} is a bit dizzy, but it's fine. Animals never get hurt.`, ''); } }
+  scare(from, dir, range) { for (const a of this.list) { const to = tv2.copy(a.center(tv)).sub(from); const d = to.length(); if (d < range + 1 && to.dot(dir) / (d || 1) > 0.8) a.scare(from); } }
+  blast(pos, reach) { for (const a of this.list) if (a.pos.distanceTo(pos) < reach + 1) a.bonk(pos); }
+  // wild animals wander into the grassy places near you (never inside gyms or towns)
+  trySpawn() {
+    const g = this.g, w = g.world, P = g.player.pos; if (w.lava) return;
+    const a = rand(0, Math.PI * 2), d = rand(26, 54); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
+    if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 4)) return; const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 14) return;
+    const gy = w.groundAt(x, z); if (gy <= SEA + 1) return; const top = w.get(x, gy, z); if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
+    const b = w.biomeAt(x, z); if (b === BIOME.DESERT || b === BIOME.SNOWPEAK || b === BIOME.MOUNTAIN) return;
+    const r = Math.random(); const type = b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
+    const n = type === 'chicken' || type === 'rabbit' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f <= 0) continue; this.list.push(new Animal(g, type, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * 3) })); }
+  }
+  update(dt) {
+    const g = this.g, P = g.player.pos; this.spawnT -= dt;
+    if (this.spawnT <= 0) { this.spawnT = 3; if (this.list.filter((a) => !a.tame).length < (g.touchCapable ? 7 : 10)) this.trySpawn(); }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const a = this.list[i]; const far = Math.hypot(a.pos.x - P.x, a.pos.z - P.z);
+      if (!a.tame && a.followT <= 0 && far > 90 && g.riding !== a) { a.dispose(); this.list.splice(i, 1); continue; }
+      if (far < 120 || g.riding === a) a.update(dt); a.root.visible = far < 150;
+    }
+  }
+}
+void isLeaves; void tv2;
+export { chicken, cow, sheep, pig, rabbit };

@@ -2,7 +2,7 @@
 // Place one with right-click, press E to hop in or out, and G to pack it back into your bag.
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
-import { B, IS_SOLID, ITEMS, isLeaves } from './blocks.js';
+import { B, IS_SOLID, ITEMS, isLeaves, DURABILITY } from './blocks.js';
 import { input, down, hit } from './input.js';
 import { angleDiff, clamp, damp, rand } from './util.js';
 import { W, D, H, SEA } from './world.js';
@@ -49,8 +49,10 @@ export const VDEF = {
   heli: { build: heli, seat: [0, 0.62, 0.02], cam: 9.5, half: [0.95, 1.55], scale: 1.7 },
   plane: { build: plane, seat: [0, 0.6, 0.32], cam: 11.5, half: [0.6, 2.0], scale: 1.4 },
 };
-const HELP = { kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)' };
-const HELP_TOUCH = { kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT' };
+const HELP = { kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off' };
+const HELP_TOUCH = { kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot' };
+// fuel: a full tank is 100; every Fire Fuel in your bag tops it up by 10 (they are used up automatically)
+export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1 };
 
 export class Vehicle {
   constructor(g, type, x, y, z, h) {
@@ -58,7 +60,22 @@ export class Vehicle {
     const inst = instantiate('veh_' + type, this.def.build, this.mat); this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh;
     this.root.rotation.order = 'YXZ'; this.root.scale.setScalar(this.def.scale || 1); this.pos = this.root.position; this.pos.set(x, y, z); this.h = h; this.pitch = 0; this.roll = 0;
     this.vel = new THREE.Vector3(); this.speed = 0; this.vy = 0; this.thr = 0; this.spin = 0; this.onGround = true; this.bob = rand(0, 6); this.rider = false;
+    this.maxHp = DURABILITY[type] || 50; this.hp = this.maxHp; this.fuel = 100; this.smokeT = 0; this.warned = 0;
     g.scene.add(this.root); this.root.rotation.set(0, h, 0);
+  }
+  get empty() { return this.fuel <= 0.01; }
+  // crashes, monster fireballs and explosions wear a vehicle down; at zero it is wrecked
+  damage(n) {
+    if (this.hp <= 0 || n <= 0) return; const g = this.g; this.hp = Math.max(0, this.hp - n); const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2, 0.6, 0.4); u.uFlash.value = 1;
+    if (this.hp <= 0) { g.vehicles.wreck(this); return; }
+    const f = this.hp / this.maxHp; if (this.rider && f < 0.3 && this.warned < 2) { this.warned = 2; g.ui.toast(`Your ${this.name} is badly damaged! Pack it up (G) and fix it in Bag → Crafting → Repair`, 'fail', g.itemIcon(this.type)); } else if (this.rider && f < 0.6 && this.warned < 1) { this.warned = 1; g.ui.toast(`Your ${this.name} is getting damaged`, 'fail'); }
+  }
+  hurt(n) { this.damage(n); }
+  burn(dt, k) {
+    // use fuel, topping the tank up from the Fire Fuel in your bag
+    const g = this.g; if (k > 0) this.fuel = Math.max(0, this.fuel - FUEL_USE[this.type] * k * dt);
+    if (this.fuel < 60 && g.inv.count('fuel') > 0) { g.inv.take('fuel'); this.fuel = Math.min(100, this.fuel + 10); if (!g._fuelTip) { g._fuelTip = true; g.ui.toast(`Your ${this.name} runs on Fire Fuel from your bag. Craft more from coal!`, 'bonus', g.itemIcon('fuel')); } }
+    if (this.empty && this.rider && performance.now() - (this._emptyT || 0) > 6000) { this._emptyT = performance.now(); g.ui.toast(`Your ${this.name} is out of fuel! Craft Fire Fuel from coal (Bag → Crafting → Ammo & Boom).`, 'fail', g.itemIcon('fuel')); }
   }
   get name() { return ITEMS[this.type].name; }
   seatWorld(out) { const s = this.def.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
@@ -78,9 +95,13 @@ export class Vehicle {
     this.root.rotation.set(-this.pitch, this.h, this.roll);
     if (this.parts.rotor) { this.parts.rotor.rotation.y += this.spin * dt; this.parts.trotor.rotation.x += this.spin * 1.6 * dt; }
     if (this.parts.prop) this.parts.prop.rotation.z += this.spin * dt;
+    // smoke when damaged, sparks when nearly wrecked
+    const f = this.hp / this.maxHp; if (f < 0.45) { this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.05 + f * 0.4; this.g.vfx.burst('smoke', tv.set(this.pos.x + rand(-0.3, 0.3), this.pos.y + 1.1, this.pos.z + rand(-0.3, 0.3)), 1, { color: f < 0.2 ? [0.2, 0.2, 0.22] : [0.5, 0.5, 0.52] }); if (f < 0.2 && Math.random() < 0.5) this.g.vfx.burst('ember', tv, 1, { speed: 0.6 }); } }
+    const fu = this.mat.userData.u; if (fu.uFlash.value > 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
   }
   updKart(dt, c) {
-    const fwd = c ? c.fwd : 0, turn = c ? c.turn : 0; const top = c && c.boost ? 22 : 15;
+    if (c) this.burn(dt, Math.min(1, Math.abs(this.speed) / 15) * 0.8 + 0.2); const out = this.empty;
+    const fwd = c && !out ? c.fwd : 0, turn = c ? c.turn : 0; const top = c && c.boost ? 22 : 15;
     this.speed = damp(this.speed, fwd * top * (fwd < 0 ? 0.55 : 1), fwd ? 2.0 : 1.4, dt);
     const grip = Math.min(1, Math.abs(this.speed) / 4); this.h -= turn * dt * (1.2 + grip * 1.3) * (this.speed < -0.5 ? -1 : 1) * (Math.abs(this.speed) > 0.3 || !c ? 1 : 0.6);
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
@@ -88,7 +109,7 @@ export class Vehicle {
     const hover = 0.48 + Math.sin(this.bob * 3) * 0.04;
     const lookX = nx + fx * Math.sign(this.speed) * 0.9, lookZ = nz + fz * Math.sign(this.speed) * 0.9;
     const f = this.floorAt(lookX, this.pos.y + 1.4, lookZ, 8);
-    if (f < 0 || f - (this.pos.y - hover) > 1.3 || this.solidAt(lookX, this.pos.y + 0.6, lookZ)) { if (Math.abs(this.speed) > 6) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.2); } this.speed *= -0.3; }
+    if (f < 0 || f - (this.pos.y - hover) > 1.3 || this.solidAt(lookX, this.pos.y + 0.6, lookZ)) { if (Math.abs(this.speed) > 6) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.2); this.damage((Math.abs(this.speed) - 6) * 0.7); } this.speed *= -0.3; }
     else { this.pos.x = nx; this.pos.z = nz; }
     const fh = this.floorAt(this.pos.x, this.pos.y + 1.4, this.pos.z, 12); const want = (fh > 0 ? fh : this.pos.y) + hover;
     if (c && c.jump && this.onGround) { this.vy = 7.5; this.onGround = false; this.g.audio.sfx('boing', 1.2); }
@@ -101,7 +122,7 @@ export class Vehicle {
   }
   updHeli(dt, c) {
     const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -Math.cos(this.h), rz = Math.sin(this.h);
-    const power = c ? 1 : 0; this.spin = damp(this.spin, power ? 26 : 0, power ? 1.5 : 0.5, dt);
+    if (c) this.burn(dt, 0.5 + Math.min(1, this.speed / 15) * 0.5); const power = c && !this.empty ? 1 : 0; this.spin = damp(this.spin, power ? 26 : 0, power ? 1.5 : 0.5, dt);
     const lift = this.spin / 26;
     if (c) { this.h += angleDiff(this.h, c.yaw) * Math.min(1, dt * 3); }
     const wantX = c ? (fx * c.fwd * 15 + rx * c.strafe * 10) * lift : 0, wantZ = c ? (fz * c.fwd * 15 + rz * c.strafe * 10) * lift : 0;
@@ -111,18 +132,19 @@ export class Vehicle {
     const nx = this.pos.x + this.vel.x * dt, nz = this.pos.z + this.vel.z * dt, ny = this.pos.y + this.vy * dt;
     const hw = this.def.half[0], hl = this.def.half[1];
     const blocked = (x, y, z) => this.solidAt(x, y + 0.9, z) || this.solidAt(x + fx * hl, y + 0.9, z + fz * hl) || this.solidAt(x - fx * hl, y + 0.9, z - fz * hl) || this.solidAt(x, y + 2.2, z);
-    if (!blocked(nx, this.pos.y, this.pos.z)) this.pos.x = nx; else this.vel.x *= -0.2;
-    if (!blocked(this.pos.x, this.pos.y, nz)) this.pos.z = nz; else this.vel.z *= -0.2;
+    if (!blocked(nx, this.pos.y, this.pos.z)) this.pos.x = nx; else { if (Math.abs(this.vel.x) > 7) { this.damage(Math.abs(this.vel.x) * 0.4); this.g.audio.sfx('bump'); } this.vel.x *= -0.2; }
+    if (!blocked(this.pos.x, this.pos.y, nz)) this.pos.z = nz; else { if (Math.abs(this.vel.z) > 7) { this.damage(Math.abs(this.vel.z) * 0.4); this.g.audio.sfx('bump'); } this.vel.z *= -0.2; }
     const f = Math.max(this.floorAt(this.pos.x, this.pos.y + 0.9, this.pos.z, 30), this.floorAt(this.pos.x + rx * hw, this.pos.y + 0.9, this.pos.z + rz * hw, 30), this.floorAt(this.pos.x - rx * hw, this.pos.y + 0.9, this.pos.z - rz * hw, 30));
     if (!this.solidAt(this.pos.x, ny + 2.6, this.pos.z)) this.pos.y = ny; else this.vy = Math.min(0, this.vy);
-    if (f > 0 && this.pos.y <= f) { this.pos.y = f; if (this.vy < 0) this.vy = 0; this.onGround = true; } else this.onGround = false;
+    if (f > 0 && this.pos.y <= f) { if (this.vy < -5) this.damage((-this.vy - 5) * 2); this.pos.y = f; if (this.vy < 0) this.vy = 0; this.onGround = true; } else this.onGround = false;
     const lx = this.vel.x * fx + this.vel.z * fz, ls = this.vel.x * rx + this.vel.z * rz;
     this.pitch = damp(this.pitch, this.onGround ? 0 : -lx * 0.022, 4, dt); this.roll = damp(this.roll, this.onGround ? 0 : ls * 0.03, 4, dt);
     this.speed = Math.hypot(this.vel.x, this.vel.z);
     if (c && this.pos.y - f < 6 && lift > 0.5 && Math.random() < 0.6) { const a = rand(0, 6.28), r = rand(1, 3); this.g.vfx.burst(this.pos.y - f < 3 && this.g.world.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER ? 'splash' : 'dust', tv.set(this.pos.x + Math.cos(a) * r, f + 0.1, this.pos.z + Math.sin(a) * r), 1); }
   }
   updPlane(dt, c) {
-    if (c) { this.thr = clamp(this.thr + c.fwd * dt * 0.8, 0, 1); }
+    if (c) this.burn(dt, 0.25 + this.thr * 0.75); if (this.empty) this.thr = damp(this.thr, 0, 0.8, dt);
+    else if (c) { this.thr = clamp(this.thr + c.fwd * dt * 0.8, 0, 1); }
     else this.thr = damp(this.thr, 0, 0.6, dt);
     this.spin = damp(this.spin, 8 + this.thr * 40, 2, dt) * (c || this.speed > 1 ? 1 : 0.98);
     const boost = c && c.boost ? 1.3 : 1;
@@ -137,7 +159,7 @@ export class Vehicle {
     let nx = this.pos.x + dir.x * this.speed * dt, ny = this.pos.y + dir.y * this.speed * dt, nz = this.pos.z + dir.z * this.speed * dt;
     if (!this.onGround && this.speed < 14) ny -= (14 - this.speed) * 0.45 * dt;
     // bump into hills and trees: bounce back and pull up instead of crashing
-    if (this.solidAt(nx + dir.x * 1.6, ny + 0.6, nz + dir.z * 1.6) || this.solidAt(nx, ny + 0.6, nz)) { if (this.speed > 8) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.35); } this.speed *= 0.3; this.pitch = Math.max(this.pitch, 0.2); nx = this.pos.x; nz = this.pos.z; ny = this.pos.y + 0.2; }
+    if (this.solidAt(nx + dir.x * 1.6, ny + 0.6, nz + dir.z * 1.6) || this.solidAt(nx, ny + 0.6, nz)) { if (this.speed > 8) { this.g.audio.sfx('bump'); this.g.shake = Math.max(this.g.shake || 0, 0.35); this.damage((this.speed - 8) * 0.6); } this.speed *= 0.3; this.pitch = Math.max(this.pitch, 0.2); nx = this.pos.x; nz = this.pos.z; ny = this.pos.y + 0.2; }
     const f = this.floorAt(nx, ny + 0.8, nz, 30);
     if (f > 0 && ny <= f) { ny = f; this.onGround = true; if (this.pitch < 0) this.pitch = 0; } else this.onGround = f > 0 && ny - f < 0.05;
     if (nx < 6 || nx > W - 6 || nz < 6 || nz > D - 6) { this.h += Math.PI * dt * 0.8; }
@@ -160,6 +182,7 @@ export class Vehicles {
     if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1.2) { g.ui.toast('Step back a little first', 'fail'); return false; }
     if (!g.inv.take(type)) return false;
     const v = new Vehicle(g, type, x, y + (type === 'kart' ? 0.5 : 0), z, g.player.yaw + Math.PI); this.list.push(v);
+    v.hp = Math.max(1, v.maxHp - (g.inv.wear[type] || 0)); g.inv.wear[type] = 0; if (g.inv.tank && g.inv.tank[type] != null) { v.fuel = g.inv.tank[type]; delete g.inv.tank[type]; }
     g.vfx.burst('success', tv.set(x, y + 0.8, z), 30, { speed: 0.6 }); g.audio.sfx('place'); g.audio.sfx('crate');
     g.ui.toast(`${ITEMS[type].name} ready! Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to hop in`, 'bonus', g.itemIcon(type));
     if (!g._vehTip) { g._vehTip = true; g.ui.hint(`Walk up to it and press ${g.touchUI && g.touchUI.on ? 'the ✋ button' : 'E'} to ride · G packs it back into your bag`, 8000); }
@@ -167,11 +190,13 @@ export class Vehicles {
   }
   mount(v) {
     const g = this.g, P = g.player; if (g.riding) return;
+    if (v.type === 'dragon' && !v.canRide) { g.ui.toast(`${v.name} can't carry you right now`, 'fail'); return; }
     g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;
     P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0;
     g.removeCompanion && g.removeCompanion();
-    g.audio.engine(v.type, true); g.audio.sfx('door');
-    g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type], 7000);
+    if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { g.audio.engine(v.type, true); g.audio.sfx('door'); }
+    if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Bag → Crafting → Repair`, 'fail');
+    g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type] || (g.touchUI && g.touchUI.on ? 'Stick to trot · Hop to jump · ✋ to hop off' : 'W/A/S/D to trot · Space to hop · Shift to run · E to hop off'), 7000);
     document.body.classList.add('riding'); g.touchUI && g.touchUI.ridingMode(v.type);
   }
   dismount(force) {
@@ -185,14 +210,14 @@ export class Vehicles {
     }
     if (!placed) P.pos.set(v.pos.x, v.pos.y + 2.2, v.pos.z);
     P.vel.set(0, 0, 0); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h;
-    g.audio.engine(v.type, false); g.audio.sfx('door');
-    if (g.pets) for (const p of g.pets.list) if (p.with) p.place();
+    if (v.type === 'dragon') { v.stopBreath(); v.air = !v.onGround; v.speed = 0; } else if (v.isAnimal) { v.speed = 0; v.happyT = 2; } else { g.audio.engine(v.type, false); g.audio.sfx('door'); }
+    if (g.pets) for (const p of g.pets.list) if (p.with && p !== v) p.place();
     if (g.companionOut && !g.companion) g.respawnCompanion && g.respawnCompanion();
     document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
   }
   packUp(v) {
     const g = this.g; if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
-    this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.audio.sfx('pickup');
+    this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.inv.wear[v.type] = Math.round(v.maxHp - v.hp); g.inv.tank = g.inv.tank || {}; g.inv.tank[v.type] = Math.round(v.fuel); g.audio.sfx('pickup');
     g.ui.toast(`${ITEMS[v.type].name} packed into your bag`, 'good', g.itemIcon(v.type)); g.inv.assign(v.type);
   }
   // riding: read the controls, fly/drive, and keep Jesse in the seat
@@ -209,7 +234,8 @@ export class Vehicles {
     v.update(dt, c);
     this.rideDist += Math.hypot(v.pos.x - before.x, v.pos.z - before.z);
     if (this.rideDist > 10) { g.quests && g.quests.add('ride', Math.floor(this.rideDist)); this.rideDist -= Math.floor(this.rideDist); }
-    g.audio.engineUpdate(v.type === 'plane' ? v.thr * 0.7 + v.speed / 60 : v.type === 'heli' ? v.spin / 26 + v.speed / 40 : Math.abs(v.speed) / 18);
+    if (v.type !== 'dragon' && !v.isAnimal) g.audio.engineUpdate(v.empty ? 0.05 : v.type === 'plane' ? v.thr * 0.7 + v.speed / 60 : v.type === 'heli' ? v.spin / 26 + v.speed / 40 : Math.abs(v.speed) / 18);
+    if (g.riding !== v) return;
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
     const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h;
@@ -217,17 +243,24 @@ export class Vehicles {
     pp.head.rotation.y = clamp(angleDiff(v.h, P.yaw + Math.PI), -1, 1); pp.head.rotation.x = clamp(-P.pitch * 0.6, -0.5, 0.5);
     m.visible = P.camMode === 'third';
     if (hit('KeyE')) { this.dismount(); return; }
-    if (hit('KeyG')) { this.packUp(v); }
+    if (hit('KeyG') && v.type !== 'dragon' && !v.isAnimal) { this.packUp(v); }
   }
   update(dt) {
     const g = this.g;
     for (const v of this.list) if (v !== g.riding) v.update(dt, null);
   }
   hudInfo() {
-    const v = this.g.riding; if (!v) return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
-    return { type: v.type, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * 3.6), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115') };
+    const v = this.g.riding; if (!v || v.isAnimal) return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
+    return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * 3.6), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color };
   }
-  toJSON() { return this.list.map((v) => ({ t: v.type, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), h: +v.h.toFixed(3) })); }
-  load(arr) { this.clear(); for (const o of arr || []) if (VDEF[o.t]) this.list.push(new Vehicle(this.g, o.t, o.x, o.y, o.z, o.h || 0)); }
+  // wrecked: it bursts apart and you tumble out (you keep a bit of scrap)
+  wreck(v) {
+    const g = this.g; const at = v.pos.clone(); at.y += 0.8; if (g.riding === v) this.dismount(true); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1);
+    g.combat.explodeFx(at, 0.9); g.vfx.burst('rock', at, 16, { color: [0.4, 0.4, 0.45], speed: 1.6 }); v.dispose();
+    const scrap = v.type === 'kart' ? [['iron', 1], ['copper', 1]] : [['iron', 2], ['copper', 1]]; for (const [k, n] of scrap) g.inv.add(k, n);
+    g.ui.banner(`Your ${v.name} was wrecked!`, 'You saved some scrap: iron and copper. Craft a new one in Bag → Vehicles.', 3600); g.save && g.save();
+  }
+  toJSON() { return this.list.map((v) => ({ t: v.type, x: +v.pos.x.toFixed(2), y: +v.pos.y.toFixed(2), z: +v.pos.z.toFixed(2), h: +v.h.toFixed(3), hp: Math.round(v.hp), f: Math.round(v.fuel) })); }
+  load(arr) { this.clear(); for (const o of arr || []) if (VDEF[o.t]) { const v = new Vehicle(this.g, o.t, o.x, o.y, o.z, o.h || 0); if (o.hp != null) v.hp = clamp(o.hp, 1, v.maxHp); if (o.f != null) v.fuel = clamp(o.f, 0, 100); this.list.push(v); } }
   clear() { if (this.g.riding) this.dismount(true); for (const v of this.list) v.dispose(); this.list = []; }
 }

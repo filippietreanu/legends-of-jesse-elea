@@ -73,7 +73,7 @@ export class VFX {
   setScale(h) { this.glow.mat.uniforms.uScale.value = h * 0.55; this.soft.mat.uniforms.uScale.value = h * 0.55; }
   cube(x, y, z, vx, vy, vz, life, size, color, grav = 22, flat = false) {
     if (this.cubes.length >= this.maxCubes) this.cubes.shift();
-    this.cubes.push({ x, y, z, vx, vy, vz, life, max: life, size, color: typeof color === 'number' ? new THREE.Color(color) : color, grav, rx: rand(0, 6), ry: rand(0, 6), sx: rand(-6, 6), sy: rand(-6, 6), flat });
+    this.cubes.push({ x, y, z, vx, vy, vz, life, max: life, size, color: typeof color === 'number' ? new THREE.Color(color) : Array.isArray(color) ? new THREE.Color(color[0], color[1], color[2]) : color && color.isColor ? color : new THREE.Color(0x888888), grav, rx: rand(0, 6), ry: rand(0, 6), sx: rand(-6, 6), sy: rand(-6, 6), flat });
   }
   burst(kind, pos, n = 12, o = {}) {
     const x = pos.x, y = pos.y, z = pos.z; const pal = COL[kind] || COL.sparkle; const G = this.glow, S = this.soft;

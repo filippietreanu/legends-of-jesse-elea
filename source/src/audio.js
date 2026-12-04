@@ -109,6 +109,12 @@ export class Audio {
       case 'fx_shade': this.tone(110, t, 0.8, { vol: 0.12, to: 70, type: 'sawtooth', lp: 600, verb: 0.5 }); this.tone(116, t, 0.8, { vol: 0.1, to: 74, type: 'sawtooth', lp: 600 }); break;
       case 'fx_lumen': [84, 88, 91, 96].forEach((n, i) => this.tone(NOTE(n), t + i * 0.04, 0.6, { vol: 0.05, verb: 0.6 })); this.tone(400, t, 0.5, { vol: 0.08, to: 1600, type: 'triangle' }); break;
       case 'fx_neutral': this.noise(t, 0.15, { f: 1000, vol: 0.15 }); break;
+      // dragons: a roar (p > 1 is a squeaky baby roar), wing flaps, egg cracks and a hatching tune
+      case 'roar': this.tone(150 * p, t, 0.9, { vol: 0.15, type: 'sawtooth', to: 88 * p, lp: 900 * p, vib: 9, vibAmt: 12 * p, verb: 0.4 }); this.tone(157 * p, t + 0.02, 0.85, { vol: 0.09, type: 'square', to: 93 * p, lp: 700 * p }); this.noise(t, 0.9, { f: 520 * p, fTo: 240 * p, ft: 'bandpass', q: 0.9, vol: 0.2, a: 0.08, verb: 0.3 }); break;
+      case 'chirp': this.tone(900 * p, t, 0.12, { vol: 0.07, type: 'triangle', to: 1500 * p }); this.tone(1300 * p, t + 0.1, 0.16, { vol: 0.05, type: 'triangle', to: 800 * p }); break;
+      case 'flap': this.noise(t, 0.22, { f: 300 * p, fTo: 110 * p, ft: 'lowpass', vol: 0.16, a: 0.04 }); break;
+      case 'crack': this.noise(t, 0.07, { f: 3800, ft: 'highpass', vol: 0.18 }); this.tone(950, t, 0.06, { vol: 0.05, type: 'square', to: 480, lp: 3000 }); this.noise(t + 0.07, 0.06, { f: 2600, vol: 0.12 }); break;
+      case 'hatch': [72, 76, 79, 84, 88, 91].forEach((n, i) => this.tone(NOTE(n), t + i * 0.09, 0.6, { vol: 0.08, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 3000, ft: 'bandpass', q: 0.7, vol: 0.14 }); break;
     }
   }
   breakSound(mat) { if (!this.ctx) return; const t = this.now; const f = { stone: 1400, wood: 700, grass: 500, sand: 1800, snow: 2200, glass: 5000, leaves: 2600 }[mat] || 1000; this.noise(t, 0.16, { f, vol: 0.2, fTo: f * 0.4 }); if (mat === 'glass') this.tone(2400, t, 0.3, { vol: 0.05, to: 1800 }); if (mat === 'wood') this.tone(160, t, 0.1, { vol: 0.12 }); }
@@ -183,6 +189,9 @@ export class Audio {
       xmas: { bpm: 112, chords: [[55, 59, 62, 67], [52, 55, 59, 64], [48, 52, 55, 60], [50, 54, 57, 60]], bass: [43, 40, 36, 38], scale: [67, 69, 71, 74, 76, 79, 81, 83], arp: 0.85, mel: 0.38, drums: 0, bell: true, sleigh: true },
       lava: { bpm: 104, chords: [[45, 48, 52, 57], [41, 45, 48, 53], [43, 47, 50, 55], [40, 44, 47, 52]], bass: [33, 29, 31, 28], scale: [57, 59, 60, 62, 64, 65, 68, 69], arp: 0.6, mel: 0.3, drums: 1 },
       lavanight: { bpm: 78, chords: [[45, 48, 52, 57], [41, 45, 48, 53], [40, 44, 47, 52], [45, 48, 52, 57]], bass: [33, 29, 28, 33], scale: [57, 60, 62, 64, 65, 68, 69], arp: 0.45, mel: 0.18, drums: 0 },
+      // Runeheim: a Nordic-flavoured dorian tune by day, a slow aurora drone by night
+      norse: { bpm: 92, chords: [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [48, 55, 60, 64]], bass: [38, 36, 34, 36], scale: [62, 64, 65, 67, 69, 71, 72, 74, 76], arp: 0.55, mel: 0.3, drums: 0, bell: true },
+      norsenight: { bpm: 64, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [43, 50, 55, 59], [45, 52, 57, 60]], bass: [38, 34, 31, 33], scale: [62, 65, 67, 69, 72, 74, 77], arp: 0.38, mel: 0.16, drums: 0, bell: true },
       xmasnight: { bpm: 72, chords: [[55, 59, 62, 67], [47, 50, 54, 59], [48, 52, 55, 60], [50, 54, 57, 62]], bass: [43, 35, 36, 38], scale: [71, 74, 76, 79, 81, 83, 86], arp: 0.5, mel: 0.2, drums: 0, bell: true },
       battle: { bpm: 136, chords: [[50, 53, 57, 62], [46, 50, 53, 58], [48, 52, 55, 60], [45, 49, 52, 57]], bass: [38, 34, 36, 33], scale: [62, 64, 65, 67, 69, 70, 72, 74], arp: 0.9, mel: 0.3, drums: 1 },
       gym: { bpm: 148, chords: [[52, 55, 59, 64], [48, 52, 55, 60], [50, 53, 57, 62], [47, 50, 55, 59]], bass: [40, 36, 38, 35], scale: [64, 66, 67, 69, 71, 72, 74, 76], arp: 0.95, mel: 0.38, drums: 1 },

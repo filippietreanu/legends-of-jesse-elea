@@ -25,11 +25,11 @@ export class Health {
   knockOut() {
     const g = this.g; this.down = 2.6; this.hp = 0;
     if (g.riding) g.vehicles.dismount(true);
-    g.ui.banner('Knocked out!', 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
+    g.ui.banner('Knocked out!', g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
     document.body.classList.add('ko');
   }
   respawn() {
-    const g = this.g; const s = g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
+    const g = this.g; const s = (g.homes && g.homes.respawnSpot()) || g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
     this.hp = this.max; this._key = ''; this.invuln = 3; this.since = 99; document.body.classList.remove('ko');
     if (g.monsters) g.monsters.clearNear(g.player.pos, 60);
     if (g.pets) g.pets.placeAll();

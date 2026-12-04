@@ -310,6 +310,93 @@ gens.tnt_top = (t) => {
   }
   for (const [x, y] of [[7, 7], [8, 7], [7, 8], [8, 8]]) t.set(x, y, 0x2a2420); t.set(8, 6, 0x3a3430); t.set(9, 5, 0x3a3430);
 };
+// ---- Runeheim
+// rune stone: grey granite with two glowing carved runes (alpha marks the glowing pixels)
+const RUNE_GLYPHS = [
+  [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [1, 1], [0, 0], [3, 1], [4, 0]],
+  [[2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 5], [1, 1], [0, 2], [3, 1], [4, 2]],
+  [[2, 0], [1, 1], [3, 1], [0, 2], [4, 2], [1, 3], [3, 3], [2, 4], [0, 5], [4, 5], [1, 4], [3, 4]],
+  [[0, 0], [1, 1], [2, 2], [3, 3], [4, 4], [4, 0], [3, 1], [1, 3], [0, 4]],
+];
+gens.runestone = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade((x * 3 + y * 7) % 11 < 2 ? 0x6e7076 : 0x84868c, 1 + (t.rnd() - 0.5) * 0.16), 0);
+  for (let i = 0; i < 10; i++) t.set(t.ri(16), t.ri(16), [0x5a5c62, 0x9a9ca2, 0x6a7a62][t.ri(3)], 0);
+  for (let i = 0; i < 16; i++) { t.set(i, 0, 0x5e6066, 0); t.set(0, i, 0x6a6c72, 0); }
+  const draw = (g, ox, oy) => { for (const [x, y] of RUNE_GLYPHS[g]) { t.set(ox + x + 1, oy + y + 1, 0x3a3c42, 0); } for (const [x, y] of RUNE_GLYPHS[g]) t.set(ox + x, oy + y, y % 2 ? 0x7ff6ff : 0xb8fbff, 255); };
+  draw(0, 3, 1); draw(3, 9, 9);
+};
+gens.runestone_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0x8a8c92, 1 + (t.rnd() - 0.5) * 0.14 - (x === 0 || y === 0 ? 0.12 : 0)), 0); for (const [x, y] of [[7, 7], [8, 8], [7, 8], [8, 7]]) t.set(x, y, 0x9ff8ff, 255); };
+gens.glacier = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const band = Math.sin((x * 0.5 + y * 1.3) * 0.9) * 0.08; t.set(x, y, shade(0x72bcec, 1 + band + (t.rnd() - 0.5) * 0.06)); }
+  for (let k = 0; k < 4; k++) { let x = t.ri(16), y = t.ri(16); for (let i = 0; i < 6; i++) { t.set(x, y, 0xc8eeff); x = (x + 1) % 16; if (t.rnd() < 0.5) y = (y + 1) % 16; } }
+  for (let k = 0; k < 3; k++) { const x = t.ri(16), y = t.ri(16); t.set(x, y, 0x4a90c8); t.set((x + 1) % 16, y, 0x5aa0d8); }
+};
+const RB = { red: 0xff4a5e, orange: 0xff9636, yellow: 0xffdc3e, green: 0x52d86a, blue: 0x46a6ff, violet: 0xa46aff };
+for (const [name, c] of Object.entries(RB)) gens['rainbow_' + name] = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const e = x === 0 || x === 15 || y === 0 || y === 15; t.set(x, y, shade(c, (e ? 0.86 : 1.02) + Math.sin((x + y) * 0.7) * 0.04 + (t.rnd() - 0.5) * 0.05)); }
+  for (let i = 0; i < 4; i++) { const x = 2 + t.ri(12), y = 2 + t.ri(12); t.set(x, y, 0xffffff); }
+  for (let x = 2; x < 6; x++) t.set(x, 3 - (x >> 2), shade(c, 1.35));
+};
+gens.thatch = (t) => {
+  const pal = [0xd8b45a, 0xc8a04a, 0xe6c66a, 0xb8923e, 0xd0aa52];
+  for (let x = 0; x < S; x++) { let c = pal[t.ri(pal.length)]; for (let y = 0; y < S; y++) { if (t.rnd() < 0.18) c = pal[t.ri(pal.length)]; t.set(x, y, shade(c, y % 5 === 4 ? 0.72 : 1 - (y % 5) * 0.03)); } }
+  for (let i = 0; i < 6; i++) t.set(t.ri(16), t.ri(16), 0xf2d88a);
+};
+gens.dark_planks = (t) => {
+  for (let p = 0; p < 4; p++) { const f = 0.9 + t.rnd() * 0.18; const joint = t.ri(16);
+    for (let y = p * 4; y < p * 4 + 4; y++) for (let x = 0; x < 16; x++) { let c = shade(0x5e4030, f + (t.rnd() - 0.5) * 0.08); if (y === p * 4 + 3) c = 0x2e1e16; if (x === joint && y !== p * 4 + 3) c = 0x3a281c; if ((x * 3 + y * 5) % 13 === 0) c = shade(c, 1.12); t.set(x, y, c); } }
+};
+gens.carved_wood = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0x5a3c2a, 1 + (t.rnd() - 0.5) * 0.1));
+  // a carved band of linked diamonds between two raised borders
+  for (let y = 0; y < S; y++) { t.set(3, y, 0x7a5638); t.set(12, y, 0x7a5638); t.set(4, y, 0x3e2818); t.set(11, y, 0x3e2818);
+    const k = Math.abs(((y + 4) % 8) - 4); for (const x of [7.5 - k, 7.5 + k]) { t.set(Math.round(x - 0.5), y, 0xc8985a); } if (y % 8 === 4) t.set(7, y, 0xd8aa66), t.set(8, y, 0xd8aa66); }
+  for (let i = 0; i < 16; i++) { t.set(0, i, 0x3a2618); t.set(15, i, 0x3a2618); }
+};
+gens.heather = (t) => {
+  t.clear(); const pur = [0xb05ad0, 0xd078e0, 0x8a3ab0, 0xe0a0f0];
+  for (let k = 0; k < 7; k++) { const x0 = 1 + t.ri(14), h = 6 + t.ri(7); for (let i = 0; i < h; i++) { const x = Math.round(x0 + Math.sin(i * 0.7 + k) * 0.6); t.set(x, 15 - i, i < h - 4 ? 0x5a6a3a : pur[t.ri(4)]); if (i >= h - 5 && t.rnd() < 0.6) t.set(x + (t.rnd() < 0.5 ? -1 : 1), 15 - i, pur[t.ri(4)]); } }
+};
+gens.frostbloom = (t) => {
+  t.clear(); stem(t, 8, 8);
+  for (let a = 0; a < 6; a++) { const ang = (a / 6) * Math.PI * 2; for (let r = 1; r <= 3; r++) t.set(Math.round(8 + Math.cos(ang) * r), Math.round(5 + Math.sin(ang) * r * 0.8), r === 3 ? 0xe0fbff : 0x8fe8ff); }
+  t.set(8, 5, 0xffffff); t.set(7, 5, 0xd8f8ff);
+};
+gens.elder_log = (t) => {
+  for (let x = 0; x < S; x++) { const f = 0.84 + t.rnd() * 0.26; const groove = t.rnd() < 0.25; for (let y = 0; y < S; y++) t.set(x, y, shade(groove ? 0x3a2c22 : 0x6a5442, f + (t.rnd() - 0.5) * 0.14), 0); }
+  for (let i = 0; i < 9; i++) { const x = t.ri(16), y = t.ri(16); t.set(x, y, [0x5a7a3a, 0x6a8a44, 0x4a6a30][t.ri(3)], 0); t.set(x, (y + 1) % 16, 0x5a7a3a, 0); }
+  // a thin golden vein that glows softly
+  let x = 3 + t.ri(10); for (let y = 4; y < 13; y++) { t.set(x, y, y % 3 ? 0xd8b050 : 0xffe08a, y % 2 ? 255 : 0); if (t.rnd() < 0.35) x = Math.max(1, Math.min(14, x + (t.rnd() < 0.5 ? -1 : 1))); }
+};
+gens.elder_log_top = (t) => { logTop(t, 0x9a7a52, 0x86683f, 0x4a3a2c); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.setA(x, y, 0); };
+gens.elder_leaves = (t) => {
+  const pal = [0x347a2a, 0x3e8a30, 0x4a9a36, 0x2a6a24, 0x55a63e];
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { if (t.rnd() < 0.05) { t.set(x, y, 0, 0); continue; } t.set(x, y, pal[t.ri(pal.length)]); }
+  for (let i = 0; i < 6; i++) { const x = t.ri(15), y = t.ri(15); t.set(x, y, 0x9ad85a); t.set(x + 1, y + 1, 0x7ac84a); }
+};
+gens.golden_apple = (t) => {
+  t.clear(); for (let y = 0; y < 5; y++) t.set(8, y, 0x6a4a2a); t.set(9, 3, 0x5aa83a); t.set(10, 3, 0x5aa83a); t.set(10, 2, 0x6ac84a);
+  for (let y = 5; y < 13; y++) for (let x = 4; x < 13; x++) { const d = ((x - 8) / 4.3) ** 2 + ((y - 8.8) / 3.9) ** 2; if (d < 1) t.set(x, y, d < 0.25 && x < 8 ? 0xfff6c0 : d < 0.6 ? 0xffd23a : 0xe8a820); }
+  t.set(6, 7, 0xffffff);
+};
+gens.ice_brick = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = Math.floor(y / 4), off = row % 2 ? 4 : 0; const m = y % 4 === 3 || (x + off) % 8 === 7; t.set(x, y, m ? 0xeaf8ff : shade(row % 2 ? 0x9ad4f4 : 0xa8dcf8, 1 + (t.rnd() - 0.5) * 0.06 + (y % 4 === 0 ? 0.06 : 0))); } };
+gens.cloud = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const n = Math.sin(x * 0.7) * Math.cos(y * 0.6) * 0.03; t.set(x, y, shade(0xf4f8ff, 1 + n + (t.rnd() - 0.5) * 0.025 - (y > 12 ? 0.03 : 0))); } };
+// ---- farming
+gens.farmland = (t) => { dirtBase(t); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const furrow = y % 4 === 1 || y % 4 === 2; const c = t.get(x, y); t.set(x, y, shade(c, furrow ? 0.62 : 0.88)); if (furrow && t.rnd() < 0.08) t.set(x, y, 0x4a2e18); } };
+function sprout(t, x, h, col, lean = 0) { let fx = x; for (let i = 0; i < h; i++) { t.set(Math.round(fx), 15 - i, col[Math.min(col.length - 1, Math.floor(i / h * col.length))]); fx += lean; } }
+gens.wheat_1 = (t) => { t.clear(); for (let i = 0; i < 6; i++) sprout(t, 1 + i * 2.6, 3 + t.ri(3), [0x4f8a2f, 0x6ab838], (t.rnd() - 0.5) * 0.3); };
+gens.wheat_2 = (t) => { t.clear(); for (let i = 0; i < 7; i++) sprout(t, 1 + i * 2.2, 7 + t.ri(4), [0x4f8a2f, 0x6ab838, 0x8ad048], (t.rnd() - 0.5) * 0.25); };
+gens.wheat_3 = (t) => { t.clear(); for (let i = 0; i < 7; i++) { const x = 1 + i * 2.2, h = 10 + t.ri(5); sprout(t, x, h, [0x9a8a3a, 0xc8b048, 0xe0c860], (t.rnd() - 0.5) * 0.2); for (let k = 0; k < 4; k++) { const y = 15 - h + k; t.set(Math.round(x), y, k % 2 ? 0xf0d878 : 0xd8b850); t.set(Math.round(x) + (k % 2 ? 1 : -1), y + 1, 0xe8c860); } } };
+gens.carrot_1 = (t) => { t.clear(); for (const x of [3, 8, 12]) { sprout(t, x, 3, [0x4f9a30, 0x6ac040]); t.set(x - 1, 13, 0x6ac040); t.set(x + 1, 13, 0x6ac040); } };
+gens.carrot_2 = (t) => { t.clear(); for (const x of [2, 6, 10, 13]) { for (let i = 0; i < 6; i++) { t.set(x + (i % 2), 15 - i, i > 3 ? 0x7ad048 : 0x4f9a30); t.set(x - 1 + (i % 3 === 0 ? 0 : 2), 14 - i, 0x6ac040); } } };
+gens.carrot_3 = (t) => { t.clear(); for (const x of [2, 6, 10, 13]) { for (let i = 2; i < 9; i++) { t.set(x + (i % 2), 15 - i, i > 6 ? 0x8ae050 : 0x4f9a30); t.set(x - 1 + (i % 3 === 0 ? 0 : 2), 14 - i, 0x6ac040); } t.set(x, 15, 0xff8a1a); t.set(x + 1, 15, 0xff9a2a); t.set(x, 14, 0xff8a1a); t.set(x + 1, 14, 0xe06a10); } };
+gens.pumpkin_1 = (t) => { t.clear(); sprout(t, 8, 4, [0x4f8a2f, 0x6ab838]); for (const [x, y] of [[6, 11], [7, 11], [9, 11], [10, 11], [5, 12], [11, 12]]) t.set(x, y, 0x6ac040); };
+gens.pumpkin_2 = (t) => { t.clear(); for (let x = 1; x < 15; x++) t.set(x, 15 - Math.round(Math.sin(x * 0.7) * 0.8), 0x3f7a28); for (const cx of [4, 11]) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 1; dy++) if (dx * dx + dy * dy < 5) t.set(cx + dx, 11 + dy, dy < 0 ? 0x6ac040 : 0x4f9a30); t.set(8, 10, 0xffe040); t.set(7, 10, 0xffd020); t.set(9, 10, 0xffd020); t.set(8, 9, 0xffd020); };
+gens.pumpkin_3 = (t) => { t.clear(); for (let x = 0; x < 16; x++) t.set(x, 15, 0x3f7a28); for (const cx of [2, 13]) for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 1; dy++) if (dx * dx + dy * dy < 5) t.set(cx + dx, 12 + dy, 0x4f9a30); for (let y = 8; y < 16; y++) for (let x = 4; x < 12; x++) { const dx = (x - 7.5) / 4, dy = (y - 12) / 3.8; if (dx * dx + dy * dy <= 1) t.set(x, y, (x === 6 || x === 9) ? 0xd86a10 : y < 10 ? 0xffa030 : 0xff8a1a); } t.set(7, 7, 0x5a8a2a); t.set(8, 6, 0x5a8a2a); };
+gens.sapling = (t) => { t.clear(); for (let i = 0; i < 9; i++) t.set(8, 15 - i, 0x6a4a2a); for (const [cx, cy, r] of [[8, 5, 3], [5, 8, 2], [11, 7, 2]]) for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) if (dx * dx + dy * dy <= r * r + 1 && t.rnd() < 0.85) t.set(cx + dx, cy + dy, t.rnd() < 0.3 ? 0x7ad048 : 0x4f9a30); };
+// ---- Olympus
+gens.marble_column = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const flute = x % 4 === 0; t.set(x, y, shade(flute ? 0xd8d6de : 0xf4f2ee, 1 + (t.rnd() - 0.5) * 0.04)); } for (let x = 0; x < S; x++) { t.set(x, 0, 0xe8e6e0); t.set(x, 15, 0xe8e6e0); } };
+gens.gold_trim = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0xe8b830, 1 + (t.rnd() - 0.5) * 0.06), 255); const key = [[2, 4], [2, 11], [5, 11], [5, 7], [9, 7], [9, 11], [13, 11], [13, 4]]; for (let i = 0; i < key.length - 1; i++) { const [x0, y0] = key[i], [x1, y1] = key[i + 1]; for (let k = 0; k <= 8; k++) { const x = Math.round(x0 + (x1 - x0) * k / 8), y = Math.round(y0 + (y1 - y0) * k / 8); t.set(x, y, 0xfff0a0, 255); } } for (let x = 0; x < S; x++) { t.set(x, 1, 0xa87818); t.set(x, 14, 0xa87818); } };
 for (let s = 0; s < 8; s++) {
   gens['crack' + s] = (t) => {
     t.clear(); const r = mulberry32(99);
@@ -359,8 +446,8 @@ export function buildAtlas(renderer) {
 // ---------- normal + gloss maps ----------
 // Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
 // (plus a soft bevel on block edges), A = glossiness for the specular highlight.
-const GLOSS = { ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04, tnt_side: 0.18, tnt_top: 0.12, tnt_bottom: 0.12 };
-const NATURAL = new Set(['sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava']);
+const GLOSS = { glacier: 0.72, ice_brick: 0.6, rainbow_red: 0.5, rainbow_orange: 0.5, rainbow_yellow: 0.5, rainbow_green: 0.5, rainbow_blue: 0.5, rainbow_violet: 0.5, runestone: 0.12, runestone_top: 0.12, cloud: 0.04, thatch: 0.03, dark_planks: 0.06, carved_wood: 0.1, ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04, tnt_side: 0.18, tnt_top: 0.12, tnt_bottom: 0.12 };
+const NATURAL = new Set(['cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
   const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
@@ -496,8 +583,9 @@ export function itemIcon(key) {
   return (iconCache[key] = c.toDataURL());
 }
 // little face portraits for Hera, Maisie, Dora and Tata (HUD and menus)
-export function petIcon(id) {
-  const key = 'pet_' + id; if (iconCache[key]) return iconCache[key];
+const DRAGON_ICON = { ember: ['#d8402e', '#8a2018', '#ffd070', '#ff8a4a'], frost: ['#3a90e0', '#1e4a90', '#d8f4ff', '#8ad8ff'], forest: ['#40a850', '#1e6a2a', '#f0e890', '#9ae870'], gold: ['#f0c030', '#b07a18', '#fff4c0', '#ffe080'], star: ['#7040b8', '#3a1e70', '#e0c0ff', '#b080ff'], wild: ['#4e6c76', '#24363e', '#a8c0b4', '#6e8e8c'] };
+export function petIcon(id, variant = '') {
+  const key = 'pet_' + id + (variant ? '_' + variant : ''); if (iconCache[key]) return iconCache[key];
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   const circle = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); };
   if (id === 'hera') {
@@ -521,6 +609,13 @@ export function petIcon(id) {
     g.fillRect(16, 34, 32, 16); g.fillRect(14, 26, 4, 14); g.fillRect(46, 26, 4, 14); g.fillStyle = '#e2b48a'; g.fillRect(24, 36, 16, 4);
     g.fillStyle = '#2a2030'; g.fillRect(22, 24, 5, 5); g.fillRect(37, 24, 5, 5); g.fillStyle = '#fff'; g.fillRect(23, 24, 2, 2); g.fillRect(38, 24, 2, 2);
     g.fillStyle = '#c88a70'; g.fillRect(30, 29, 4, 4); g.fillStyle = '#6a4030'; g.fillRect(27, 37, 10, 2);
+  } else if (id === 'dragon') {
+    const [b, d, l, wg] = DRAGON_ICON[variant] || DRAGON_ICON.ember;
+    g.fillStyle = wg; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * 10, 30); g.lineTo(32 + s * 31, 10); g.lineTo(32 + s * 27, 26); g.lineTo(32 + s * 30, 34); g.closePath(); g.fill(); }
+    g.fillStyle = '#fff2d8'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * 9, 16); g.lineTo(32 + s * 16, 3); g.lineTo(32 + s * 15, 17); g.closePath(); g.fill(); }
+    circle(32, 30, 18, b); g.fillStyle = b; g.beginPath(); g.ellipse(32, 44, 13, 11, 0, 0, 6.3); g.fill(); g.fillStyle = l; g.beginPath(); g.ellipse(32, 49, 10, 7, 0, 0, 6.3); g.fill();
+    circle(24, 27, 5, '#fff'); circle(40, 27, 5, '#fff'); circle(25, 28, 3, '#1a1420'); circle(41, 28, 3, '#1a1420'); circle(26, 26.5, 1.2, '#fff'); circle(42, 26.5, 1.2, '#fff');
+    circle(28, 44, 1.8, d); circle(36, 44, 1.8, d); g.fillStyle = d; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(26 + i * 6, 12); g.lineTo(29 + i * 6, 6); g.lineTo(32 + i * 6, 12); g.fill(); }
   } else if (id === 'coin') { /* drawn by itemIcon */ }
   return (iconCache[key] = c.toDataURL());
 }
@@ -558,6 +653,46 @@ function drawNewIcon(g, key) {
   }
   if (key === 'health_potion' || key === 'big_health_potion') return bottle(g, '#ff8a9a', '#d8102a', () => { heart(g, 32, 44, 7, '#fff'); if (key === 'big_health_potion') { g.fillStyle = '#ffe680'; for (const [x, y] of [[44, 24], [18, 30]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 2 : 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } } }, key === 'big_health_potion');
   if (key === 'cat_potion') return bottle(g, '#f0b8ff', '#8a3ad8', () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(24, 50); g.lineTo(24, 38); g.lineTo(28, 42); g.lineTo(36, 42); g.lineTo(40, 38); g.lineTo(40, 50); g.quadraticCurveTo(32, 56, 24, 50); g.fill(); g.fillStyle = '#8a3ad8'; g.fillRect(27, 45, 3, 2); g.fillRect(34, 45, 3, 2); });
+  if (key === 'dragonfang') {
+    g.save(); g.translate(32, 32); g.rotate(-Math.PI / 4); g.shadowColor = '#6ad8ff'; g.shadowBlur = 10;
+    const gr = g.createLinearGradient(-6, 0, 6, 0); gr.addColorStop(0, '#f4f8ff'); gr.addColorStop(1, '#8aa8cc'); g.fillStyle = gr; g.beginPath(); g.moveTo(-6, 6); g.lineTo(-6, -20); g.lineTo(0, -30); g.lineTo(6, -20); g.lineTo(6, 6); g.closePath(); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = '#6ad8ff'; for (let y = -22; y < 4; y += 5) g.fillRect(-1.5, y, 3, 3);
+    g.fillStyle = '#ffc83a'; g.beginPath(); g.moveTo(-16, 4); g.quadraticCurveTo(-8, 12, 0, 8); g.quadraticCurveTo(8, 12, 16, 4); g.lineTo(14, 12); g.quadraticCurveTo(0, 16, -14, 12); g.closePath(); g.fill();
+    g.fillStyle = '#7a2020'; g.fillRect(-3, 13, 6, 12); g.fillStyle = '#ffc83a'; g.fillRect(-3, 17, 6, 2); g.fillStyle = '#ff3a3a'; g.shadowColor = '#ff3a3a'; g.shadowBlur = 8; g.beginPath(); g.arc(0, 28, 4.5, 0, 6.3); g.fill(); g.shadowBlur = 0; g.restore(); return;
+  }
+  if (key === 'dragon_egg' || key === 'egg') {
+    const big = key === 'dragon_egg'; const gr = g.createRadialGradient(26, 24, 3, 32, 34, 26); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, big ? '#e8d4a8' : '#f0e2c8');
+    if (big) { g.shadowColor = '#ffd070'; g.shadowBlur = 10; } g.fillStyle = gr; g.beginPath(); g.ellipse(32, 34, big ? 19 : 15, big ? 25 : 20, 0, 0, 6.3); g.fill(); g.shadowBlur = 0;
+    if (big) { for (const [x, y, c] of [[24, 24, '#e0603a'], [38, 30, '#3a90e0'], [28, 44, '#50b050'], [40, 46, '#b070e0'], [33, 17, '#e0603a'], [22, 36, '#3a90e0']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 3, 0, 6.3); g.fill(); } }
+    g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(25, 24, 4, 7, 0.4, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'dragon_scale') {
+    const gr = g.createLinearGradient(10, 10, 54, 54); gr.addColorStop(0, '#d8f0e8'); gr.addColorStop(0.5, '#6e9e98'); gr.addColorStop(1, '#2a4a50'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(32, 6); g.quadraticCurveTo(58, 20, 50, 40); g.quadraticCurveTo(42, 56, 32, 60); g.quadraticCurveTo(22, 56, 14, 40); g.quadraticCurveTo(6, 20, 32, 6); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 12); g.lineTo(32, 52); g.moveTo(20, 26); g.quadraticCurveTo(32, 34, 44, 26); g.moveTo(22, 40); g.quadraticCurveTo(32, 46, 42, 40); g.stroke(); return;
+  }
+  if (key === 'restore_potion') return bottle(g, '#b8ffd8', '#18b878', () => { g.fillStyle = '#fff'; g.fillRect(29, 38, 6, 16); g.fillRect(24, 43, 16, 6); g.fillStyle = '#ffd24a'; for (const [x, y] of [[44, 24], [18, 28]]) { g.beginPath(); for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, r = i % 2 ? 2 : 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); } });
+  if (key === 'milk') { g.fillStyle = '#e8f0ff'; g.beginPath(); g.moveTo(18, 14); g.lineTo(46, 14); g.lineTo(50, 58); g.lineTo(14, 58); g.closePath(); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(18, 22, 28, 30); g.fillStyle = '#3a90e0'; g.fillRect(14, 8, 36, 7); g.fillStyle = '#3a90e0'; g.beginPath(); g.arc(32, 38, 7, 0, 6.3); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 9px sans-serif'; g.textAlign = 'center'; g.fillText('MILK', 32, 41); return; }
+  if (key === 'berry_cake') {
+    g.fillStyle = '#f4e0c0'; g.beginPath(); g.ellipse(32, 46, 24, 9, 0, 0, 6.3); g.fill(); g.fillRect(8, 28, 48, 18); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(32, 28, 24, 9, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#ff6aa8'; g.fillRect(8, 36, 48, 4); for (const [x, y] of [[20, 26], [32, 23], [44, 27], [27, 31], [39, 31]]) { g.fillStyle = '#4ff0d8'; g.shadowColor = '#4ff0d8'; g.shadowBlur = 6; g.beginPath(); g.arc(x, y, 3.4, 0, 6.3); g.fill(); g.shadowBlur = 0; } return;
+  }
+  if (key === 'thunderbolt') { g.shadowColor = '#bfe0ff'; g.shadowBlur = 12; g.fillStyle = '#fff6a0'; g.beginPath(); g.moveTo(38, 4); g.lineTo(16, 34); g.lineTo(30, 34); g.lineTo(22, 60); g.lineTo(48, 26); g.lineTo(34, 26); g.lineTo(44, 4); g.closePath(); g.fill(); g.shadowBlur = 0; g.strokeStyle = '#ffc83a'; g.lineWidth = 2; g.stroke(); return; }
+  if (key === 'trident') { g.save(); g.translate(32, 32); g.rotate(Math.PI / 4); g.fillStyle = '#ffd24a'; g.fillRect(-2, -12, 4, 42); g.fillStyle = '#3ad8e8'; g.shadowColor = '#3ad8e8'; g.shadowBlur = 8; g.beginPath(); g.moveTo(-12, -12); g.lineTo(-12, -24); g.lineTo(-9, -30); g.lineTo(-7, -18); g.lineTo(-2, -18); g.lineTo(-2, -26); g.lineTo(0, -33); g.lineTo(2, -26); g.lineTo(2, -18); g.lineTo(7, -18); g.lineTo(9, -30); g.lineTo(12, -24); g.lineTo(12, -12); g.closePath(); g.fill(); g.shadowBlur = 0; g.restore(); return; }
+  if (key === 'owl_charm') { g.fillStyle = '#c8a060'; g.beginPath(); g.arc(32, 34, 22, 0, 6.3); g.fill(); g.fillStyle = '#e8d0a0'; g.beginPath(); g.ellipse(32, 40, 13, 14, 0, 0, 6.3); g.fill(); g.fillStyle = '#c8a060'; g.beginPath(); g.moveTo(14, 18); g.lineTo(20, 8); g.lineTo(26, 16); g.fill(); g.beginPath(); g.moveTo(50, 18); g.lineTo(44, 8); g.lineTo(38, 16); g.fill(); for (const x of [24, 40]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 28, 7, 0, 6.3); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x, 28, 4, 0, 6.3); g.fill(); g.fillStyle = '#1a1420'; g.beginPath(); g.arc(x, 28, 2, 0, 6.3); g.fill(); } g.fillStyle = '#ff9a2a'; g.beginPath(); g.moveTo(29, 34); g.lineTo(35, 34); g.lineTo(32, 40); g.fill(); return; }
+  if (key === 'winged_sandals') { g.fillStyle = '#c88a40'; g.beginPath(); g.ellipse(30, 48, 22, 8, -0.1, 0, 6.3); g.fill(); g.strokeStyle = '#8a5a20'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 46); g.lineTo(26, 30); g.moveTo(32, 46); g.lineTo(30, 30); g.stroke(); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(46 + i * 2, 36 - i * 6, 10, 3.5, -0.6 - i * 0.15, 0, 6.3); g.fill(); } return; }
+  if (key === 'laurel') { g.strokeStyle = '#3aa850'; g.lineWidth = 3; g.beginPath(); g.arc(32, 34, 20, Math.PI * 0.75, Math.PI * 2.25); g.stroke(); g.fillStyle = '#5ad86a'; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.8 + i * Math.PI * 0.18; g.beginPath(); g.ellipse(32 + Math.cos(a) * 20, 34 + Math.sin(a) * 20, 6, 3, a + 1.2, 0, 6.3); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 14, 4, 0, 6.3); g.fill(); return; }
+  if (key.startsWith('kit_')) {
+    const K = { kit_cabin: ['#c8904a', '#8a5a2a', '#9ad8ff'], kit_cottage: ['#a8a8b0', '#6a4a3a', '#9ad8ff'], kit_longhouse: ['#7a5030', '#d8b060', '#ffd24a'], kit_kennel: ['#d8a868', '#e8403a', '#3a2a20'], kit_cathouse: ['#f0b8d8', '#a05ad8', '#3a2a20'], kit_roost: ['#7a5030', '#d8b060', '#ff7a3a'], kit_garden: ['#c8904a', '#5ab83a', '#ff6aa8'] }[key] || ['#c8904a', '#8a5a2a', '#9ad8ff'];
+    g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(32, 32, 30, 0, 6.3); g.fill();
+    if (key === 'kit_garden') { g.fillStyle = K[1]; g.fillRect(6, 44, 52, 12); g.fillStyle = K[0]; for (let x = 8; x <= 54; x += 9) g.fillRect(x, 26, 5, 22); g.fillRect(6, 30, 52, 4); g.fillRect(6, 40, 52, 4); g.fillStyle = K[2]; for (const x of [18, 32, 46]) { g.beginPath(); g.arc(x, 46, 4, 0, 6.3); g.fill(); } return; }
+    if (key === 'kit_roost') { g.fillStyle = K[0]; g.fillRect(10, 26, 6, 30); g.fillRect(48, 26, 6, 30); g.fillStyle = K[1]; g.beginPath(); g.moveTo(4, 28); g.lineTo(32, 8); g.lineTo(60, 28); g.closePath(); g.fill(); g.fillStyle = '#c8a050'; g.beginPath(); g.ellipse(32, 52, 18, 6, 0, 0, 6.3); g.fill(); g.fillStyle = K[2]; g.beginPath(); g.ellipse(32, 46, 6, 8, 0, 0, 6.3); g.fill(); return; }
+    const small = key === 'kit_kennel' || key === 'kit_cathouse'; const x0 = small ? 14 : 10, x1 = small ? 50 : 54, y0 = small ? 32 : 28;
+    g.fillStyle = K[0]; g.fillRect(x0, y0, x1 - x0, 58 - y0); g.fillStyle = K[1]; g.beginPath(); g.moveTo(x0 - 6, y0 + 2); g.lineTo(32, small ? 12 : 6); g.lineTo(x1 + 6, y0 + 2); g.closePath(); g.fill();
+    if (small) { g.fillStyle = K[2]; g.beginPath(); g.arc(32, 50, 8, Math.PI, 0); g.fill(); g.fillRect(24, 50, 16, 8); } else { g.fillStyle = '#5a3a20'; g.fillRect(27, 42, 10, 16); g.fillStyle = K[2]; g.fillRect(x0 + 5, y0 + 7, 9, 8); g.fillRect(x1 - 14, y0 + 7, 9, 8); }
+    if (key === 'kit_longhouse') { g.strokeStyle = '#ffd24a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(26, 9); g.lineTo(20, 2); g.moveTo(38, 9); g.lineTo(44, 2); g.stroke(); }
+    return;
+  }
   if (key.startsWith('sword_')) {
     const [a, b] = { sword_wood: ['#d8a868', '#9a6a38'], sword_stone: ['#c8c8cc', '#7a7a80'], sword_iron: ['#ffffff', '#b8c4d0'], sword_ruby: ['#ffb0c0', '#e8203a'], sword_lava: ['#ffe080', '#ff5a14'] }[key];
     g.save(); g.translate(32, 32); g.rotate(-Math.PI / 4);
@@ -597,6 +732,22 @@ function drawNewIcon(g, key) {
   if (key === 'kart') { g.fillStyle = '#e8403a'; g.beginPath(); g.moveTo(6, 40); g.lineTo(14, 30); g.lineTo(40, 30); g.lineTo(46, 22); g.lineTo(56, 22); g.lineTo(60, 40); g.closePath(); g.fill(); g.fillStyle = '#2a2a34'; g.fillRect(24, 22, 12, 9); g.fillStyle = '#ffd24a'; g.fillRect(6, 34, 6, 4); g.fillStyle = '#3a3a42'; for (const x of [12, 46]) g.fillRect(x, 40, 12, 6); g.fillStyle = '#6affe8'; g.shadowColor = '#6affe8'; g.shadowBlur = 8; for (const x of [12, 46]) g.fillRect(x, 46, 12, 3); g.shadowBlur = 0; g.fillStyle = '#fff'; g.fillRect(16, 33, 22, 2); return; }
   if (key === 'heli') { g.fillStyle = '#2a2a30'; g.fillRect(4, 10, 56, 3); g.fillRect(30, 12, 4, 6); g.fillStyle = '#ffc83a'; g.beginPath(); g.ellipse(26, 32, 18, 13, 0, 0, 6.3); g.fill(); g.fillRect(36, 28, 22, 5); g.fillRect(54, 20, 5, 13); g.fillStyle = '#9ad8ff'; g.beginPath(); g.ellipse(18, 30, 9, 8, 0, Math.PI, Math.PI * 2.2); g.fill(); g.fillStyle = '#3a3a42'; g.fillRect(12, 50, 30, 3); g.fillRect(16, 44, 3, 7); g.fillRect(34, 44, 3, 7); return; }
   if (key === 'plane') { g.fillStyle = '#f4f4f6'; g.beginPath(); g.ellipse(32, 34, 26, 6, 0, 0, 6.3); g.fill(); g.fillStyle = '#2a6ad8'; g.fillRect(10, 33, 44, 2); g.fillStyle = '#e8e8ee'; g.beginPath(); g.moveTo(26, 34); g.lineTo(36, 34); g.lineTo(28, 54); g.lineTo(20, 54); g.closePath(); g.fill(); g.beginPath(); g.moveTo(26, 32); g.lineTo(34, 32); g.lineTo(30, 16); g.lineTo(24, 16); g.closePath(); g.fill(); g.fillStyle = '#e8302a'; g.beginPath(); g.moveTo(8, 32); g.lineTo(4, 20); g.lineTo(12, 30); g.fill(); g.fillRect(56, 30, 4, 8); g.fillStyle = '#9ad8ff'; g.fillRect(40, 29, 8, 3); return; }
+  if (key === 'golden_apple') {
+    g.strokeStyle = '#6a4a2a'; g.lineWidth = 4; g.beginPath(); g.moveTo(32, 18); g.lineTo(34, 6); g.stroke(); g.fillStyle = '#5ab83a'; g.beginPath(); g.ellipse(43, 10, 9, 4.5, -0.4, 0, 6.3); g.fill();
+    const gr = g.createRadialGradient(24, 28, 3, 32, 38, 24); gr.addColorStop(0, '#fffbe0'); gr.addColorStop(0.35, '#ffd84a'); gr.addColorStop(1, '#c88a10');
+    g.shadowColor = '#ffd84a'; g.shadowBlur = 10; g.fillStyle = gr; g.beginPath(); g.moveTo(32, 20); g.bezierCurveTo(10, 8, 6, 46, 22, 56); g.quadraticCurveTo(32, 62, 42, 56); g.bezierCurveTo(58, 46, 54, 8, 32, 20); g.fill(); g.shadowBlur = 0;
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.ellipse(22, 32, 4, 7, 0.4, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'honey_cake') {
+    g.fillStyle = '#c88a3a'; g.beginPath(); g.ellipse(32, 46, 24, 10, 0, 0, 6.3); g.fill(); g.fillRect(8, 30, 48, 16); g.fillStyle = '#e8b058'; g.beginPath(); g.ellipse(32, 30, 24, 10, 0, 0, 6.3); g.fill();
+    g.fillStyle = '#ffc83a'; g.beginPath(); g.ellipse(32, 28, 18, 6.5, 0, 0, 6.3); g.fill(); for (const x of [16, 26, 40, 48]) { g.beginPath(); g.ellipse(x, 34 + (x % 3), 3, 6, 0, 0, 6.3); g.fill(); }
+    g.fillStyle = '#fff6d0'; g.beginPath(); g.ellipse(28, 26, 6, 2, 0, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'rune_medal') {
+    g.fillStyle = '#2a6ad8'; g.beginPath(); g.moveTo(20, 4); g.lineTo(44, 4); g.lineTo(38, 26); g.lineTo(26, 26); g.closePath(); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(30, 4, 4, 22);
+    const gr = g.createRadialGradient(28, 36, 2, 32, 42, 20); gr.addColorStop(0, '#f0fdff'); gr.addColorStop(0.5, '#8fd8f8'); gr.addColorStop(1, '#2a78b8'); g.shadowColor = '#7ff6ff'; g.shadowBlur = 10; g.fillStyle = gr; g.beginPath(); g.arc(32, 42, 18, 0, 6.3); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(29, 31); g.lineTo(29, 53); g.moveTo(29, 34); g.lineTo(38, 40); g.moveTo(29, 42); g.lineTo(38, 48); g.stroke(); return;
+  }
   if (key === 'gloom_shard' || key === 'frost_core' || key === 'ember_core') {
     if (key === 'gloom_shard') { g.fillStyle = '#4e3a80'; g.beginPath(); g.moveTo(32, 4); g.lineTo(46, 30); g.lineTo(34, 60); g.lineTo(20, 32); g.closePath(); g.fill(); g.fillStyle = '#b08aff'; g.beginPath(); g.moveTo(32, 4); g.lineTo(38, 30); g.lineTo(34, 60); g.lineTo(28, 30); g.closePath(); g.fill(); return; }
     const [a, b] = key === 'ember_core' ? ['#fff2a0', '#ff5a14'] : ['#ffffff', '#3ab8ff']; const gr = g.createRadialGradient(28, 26, 2, 32, 32, 22); gr.addColorStop(0, a); gr.addColorStop(1, b);

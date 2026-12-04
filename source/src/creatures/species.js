@@ -584,6 +584,91 @@ export const SPECIES = [
       }
     },
   },
+  // ---------------------------------------------------------------- Runeheim Voxlings
+  {
+    id: 'pufflet', name: 'Pufflet', types: ['gale', 'frost'], rarity: 1, base: { hp: 50, atk: 52, def: 46, spd: 66 }, catchRate: 0.68, ability: 'swift_wings', norseOnly: true,
+    moves: [['pounce', 1], ['gust_wing', 1], ['rime_breath', 6], ['quick_dash', 10], ['ice_fang', 15]], temperament: 'curious', habitat: 'land', size: 0.85, speed: 1.5, hop: true,
+    spawn: [], nspawn: [[BI.BEACH, 40], [BI.RIVER, 22], [BI.MEADOW, 10], [BI.TUNDRA, 12]], time: 'any', group: [1, 3],
+    cry: { base: 900, mod: 6.0, len: 0.16, shape: 'chirp' },
+    desc: 'A round little seabird that waddles along the fjords. It can carry six tiny fish in its stripy beak at once.',
+    build(m) {
+      const blk = 0x23262e, wht = 0xf4f2ec, beakR = 0xff5a2a, beakY = 0xffc23a, beakG = 0x9aa0aa, feet = 0xff8a2a, dark = 0x14161a;
+      const body = m.part('body', { pivot: [0, 4, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5, 0, 3.8, 4.2, 3.6, blk);
+      body.paint((x, y, z) => (z >= 1 && y <= 7 && Math.abs(x + 0.5) < 3.1 ? wht : null));
+      body.box(-1, 3, -5, 0, 4, -4, blk);
+      const head = m.part('head', { parent: 'body', pivot: [0, 8, 1], anim: { type: 'head' } });
+      head.ell(0, 10.5, 1.2, 3.3, 3, 3.1, blk);
+      head.paint((x, y, z) => (z >= 2 && y <= 11 && Math.abs(x + 0.5) >= 1 ? wht : null));
+      head.box(-1, 9, 4, 0, 11, 5, beakR); head.box(-1, 9, 6, 0, 10, 6, beakR); head.set(-1, 11, 4, beakY).set(0, 11, 4, beakY); head.set(-1, 9, 4, beakG).set(0, 9, 4, beakG); head.set(-1, 10, 6, beakY).set(0, 10, 6, beakY);
+      eyesFront(m, 'head', head, -2, [11, 12], dark, 0xffffff);
+      for (const s of [-1, 1]) {
+        const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 3.5, 7.5, 0], anim: { type: 'wing', side: s, amp: 0.45, speed: 7 } });
+        for (let y = 3; y <= 7; y++) for (let z = -2; z <= 1; z++) if (!(y === 3 && z === 1)) w.set(M(-4, s), y, z, blk);
+        const l = m.part(s < 0 ? 'legL' : 'legR', { parent: 'body', pivot: [s < 0 ? -1.5 : 1.5, 1.5, 0.5], anim: { type: 'leg', phase: s < 0 ? 0 : Math.PI, amp: 0.5 } });
+        l.box(M(-2, s), 0, 0, M(-2, s), 1, 0, feet); l.box(Math.min(M(-3, s), M(-1, s)), 0, 1, Math.max(M(-3, s), M(-1, s)), 0, 2, feet);
+      }
+    },
+  },
+  {
+    id: 'frostpup', name: 'Frostpup', types: ['frost'], rarity: 1, base: { hp: 54, atk: 60, def: 48, spd: 62 }, catchRate: 0.64, ability: 'frost_touch', norseOnly: true,
+    moves: [['pounce', 1], ['rime_breath', 1], ['quick_dash', 7], ['ice_fang', 12], ['roar', 16]], temperament: 'shy', habitat: 'land', size: 0.9, speed: 1.6,
+    spawn: [], nspawn: [[BI.TUNDRA, 36], [BI.FOREST, 22], [BI.SNOWPEAK, 18], [BI.MOUNTAIN, 10]], time: 'any', group: [1, 2],
+    cry: { base: 620, mod: 4.0, len: 0.22, shape: 'call' },
+    desc: 'A fluffy wolf pup with frosty ears. Its howl makes snowflakes dance, and its tail glows faintly blue on cold nights.',
+    build(m) {
+      const fur = 0xeef2f6, furD = 0xc8d4e0, ice = 0x8fd8ff, nose = 0x2a3240, dark = 0x1a2030;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'breathe' } });
+      body.ell(0, 6.5, -0.5, 3.2, 3.1, 5.2, fur); body.paint((x, y, z) => (y > 8 && ((x + z * 2 + 40) % 5 === 0) ? furD : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 9, 4], anim: { type: 'head' } });
+      head.ell(0, 10, 5.6, 3, 2.8, 2.8, fur); head.box(-1, 8, 8, 0, 9, 10, furD); head.set(-1, 9, 10, nose).set(0, 9, 10, nose);
+      eyesFront(m, 'head', head, -2, [11], dark, 0, 0, 0); head.paint((x, y, z) => (y === 11 && (x === -2 || x === 1) && z >= 6 ? [ice, 0.8] : null));
+      for (const s of [-1, 1]) {
+        const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 1.6, 12.5, 5], anim: { type: 'ear', amp: 0.6 } });
+        for (const [x, y, z, c] of [[-3, 12, 5, fur], [-2, 12, 5, fur], [-3, 13, 5, fur], [-2, 13, 5, ice], [-3, 14, 5, fur], [-3, 12, 4, fur], [-2, 12, 4, fur]]) e.set(M(x, s), y, z, c, c === ice ? 0.4 : 0);
+      }
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 1, 2, Math.PI], ['legBL', -3, -4, Math.PI], ['legBR', 1, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 4.5, z + 1], anim: { type: 'leg', phase: ph, amp: 0.7 } }); l.box(x, 0, z, x + 1, 4, z + 1, fur); l.box(x, 0, z, x + 1, 0, z + 1, furD); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 8, -5], anim: { type: 'tail', speed: 4, amp: 0.5 } });
+      for (const [y, z] of [[8, -6], [9, -7], [10, -7], [11, -8], [12, -8]]) { t.set(-1, y, z, y > 10 ? ice : fur, y > 10 ? 0.6 : 0); t.set(0, y, z, y > 10 ? ice : fur, y > 10 ? 0.6 : 0); }
+    },
+  },
+  {
+    id: 'trundle', name: 'Trundle', types: ['stone', 'bloom'], rarity: 1, base: { hp: 66, atk: 54, def: 70, spd: 34 }, catchRate: 0.62, ability: 'thick_moss', norseOnly: true,
+    moves: [['headbonk', 1], ['rock_roll', 1], ['brace', 6], ['seed_bomb', 12], ['boulder_drop', 17]], temperament: 'calm', habitat: 'land', size: 1.0, speed: 1.0,
+    spawn: [], nspawn: [[BI.MOUNTAIN, 34], [BI.DESERT, 26], [BI.MEADOW, 14], [BI.FOREST, 8]], time: 'any', group: [1, 2],
+    cry: { base: 160, mod: 1.2, len: 0.4, shape: 'hum' },
+    desc: 'It looks like a mossy boulder until it opens its sleepy eyes. Vikings say a Trundle that sits by your door brings good luck.',
+    build(m) {
+      const rock = [0x8a8a8e, 0x7a7a80, 0x9a9a9e, 0x6e6e74], moss = [0x5f9e3c, 0x6fae45, 0x4f8a32], dark = 0x1e1a18, tusk = 0xf2ead8;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'wobble' } });
+      body.ell(0, 6.5, 0, 5.2, 5, 5, rock[0]);
+      body.paint((x, y, z) => { const h = hsh(x, y, z, 4); if (y >= 9 && (y >= 10 || h < 0.6)) return moss[Math.floor(h * 3)]; return rock[Math.floor(h * 4)]; });
+      for (const [x, z] of [[-2, -1], [1, 1], [-1, 2]]) { const y = topY(body, x, z); if (y !== null) body.set(x, y + 1, z, x === 1 ? 0xffd24a : 0xff8ad0, 0.2); }
+      for (const [x, y] of [[-3, 7], [-2, 7], [1, 7], [2, 7]]) { const z = frontZ(body, x, y); if (z !== null) body.set(x, y, z, x === -2 || x === 1 ? 0xffffff : dark, 0); }
+      for (const x of [-2, -1, 0, 1]) { const z = frontZ(body, x, 4); if (z !== null) body.set(x, 4, z, dark); }
+      for (const x of [-3, 2]) { const z = frontZ(body, x, 4); if (z !== null) { body.set(x, 4, z + 1, tusk); body.set(x, 5, z + 1, tusk); } }
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 2, z + 1], anim: { type: 'leg', phase: ph, amp: 0.5 } }); l.box(x, 0, z, x + 2, 2, z + 2, rock[3]); }
+    },
+  },
+  {
+    id: 'runebug', name: 'Runebug', types: ['lumen', 'stone'], rarity: 2, base: { hp: 48, atk: 50, def: 62, spd: 52 }, catchRate: 0.56, ability: 'glow_aura', norseOnly: true,
+    moves: [['pounce', 1], ['prism_ray', 1], ['shard_volley', 8], ['mend_glow', 10], ['sparkle_burst', 14]], temperament: 'curious', habitat: 'land', size: 0.8, speed: 1.3,
+    spawn: [], nspawn: [[BI.CHERRY, 40], [BI.AUTUMN, 26], [BI.FOREST, 14], [BI.MEADOW, 6]], time: 'any', group: [1, 3],
+    cry: { base: 1500, mod: 12, len: 0.12, shape: 'chime' },
+    desc: 'The glowing marks on its shell match the carvings on the old rune stones. Nobody knows which came first.',
+    build(m) {
+      const shell = 0x1e4a5a, shellD = 0x163a48, glow = 0x6af6ff, legC = 0x1a2228, eye = 0xfff0a0;
+      const body = m.part('body', { pivot: [0, 3, 0], anim: { type: 'breathe' } });
+      body.ell(0, 4, -0.5, 3.6, 2.6, 4.6, shell);
+      body.paint((x, y, z) => { if (y < 3) return shellD; if (x === -1 || x === 0) return y >= 5 ? shellD : null; return null; });
+      // glowing rune marks on the shell: a diamond and two little lines on each side
+      for (const s of [-1, 1]) for (const [x, z] of [[-3, 1], [-2, 2], [-3, -1], [-2, -2], [-2, 0], [-3, -3], [-2, -4]]) { const X = M(x, s); const y = topY(body, X, z); if (y !== null) body.set(X, y, z, glow, 0.95); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 3.5, 4], anim: { type: 'head' } });
+      head.ell(0, 3.6, 5.2, 2, 1.6, 1.6, legC); eyesFront(m, 'head', head, -2, [4], eye, 0, 0.9);
+      for (const s of [-1, 1]) { const a = m.part(s < 0 ? 'antL' : 'antR', { parent: 'head', pivot: [s, 5, 6], anim: { type: 'ear', amp: 0.8 } }); for (const [x, y, z] of [[-1, 5, 6], [-2, 6, 7], [-2, 7, 8]]) a.set(M(x, s), y, z, legC); a.set(M(-3, s), 8, 8, glow, 0.9); }
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 3, 2, Math.PI], ['legML', -4, -1, Math.PI], ['legMR', 3, -1, 0], ['legBL', -4, -4, 0], ['legBR', 3, -4, Math.PI]]) { const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 2, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.6 } }); l.set(x, 1, z, legC).set(x + (x < 0 ? -1 : 1), 0, z, legC); }
+    },
+  },
   // ---------------------------------------------------------------- Lava Kingdom Voxlings
   {
     id: 'cinderbat', name: 'Cinderbat', types: ['ember', 'shade'], rarity: 1, base: { hp: 48, atk: 60, def: 42, spd: 74 }, catchRate: 0.6, ability: 'night_veil', lavaOnly: true,
@@ -829,6 +914,37 @@ const EVOLUTIONS = [
       const halo = m.part('halo', { parent: 'body', pivot: [0, 0, 0], anim: { type: 'spin', speed: 1.1 } });
       for (let k = 0; k < 30; k++) { const a = (k / 30) * Math.PI * 2; halo.set(Math.round(Math.cos(a) * 7.5 - 0.5), 0, Math.round(Math.sin(a) * 7.5 - 0.5), pal[k % 5], 1); }
     } },
+  { from: 'pufflet', id: 'puffjarl', name: 'Puffjarl', level: 16,
+    moves: [['gust_wing', 1], ['rime_breath', 1], ['tailwind', 14], ['feather_dance', 18], ['hurricane', 22], ['blizzard_burst', 26]],
+    desc: 'The chief of the sea cliffs. The feathery horns on its head make it look just like a little Viking.',
+    deco(m) {
+      const H = m.byName.head; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) H.set(M(-3 - (k > 1 ? 1 : 0), s), 12 + k, 1 - Math.floor(k / 2), 0xf2ead8);
+      H.paint((x, y, z) => (y === 12 && z <= 2 && z >= -1 && Math.abs(x + 0.5) <= 3 && !H.has(x, y + 1, z) ? [0xffd24a, 0.2] : null));
+      recolor(m, (c) => (c === 0xff5a2a ? 0xff3a2a : null));
+    } },
+  { from: 'frostpup', id: 'frostfang', name: 'Frostfang', level: 18, types: ['frost', 'shade'],
+    moves: [['ice_fang', 1], ['shadow_bite', 1], ['hailshard', 16], ['roar', 20], ['nightmare_wave', 24], ['blizzard_burst', 28]],
+    desc: 'A great frost wolf with a mane of ice crystals. It runs with the northern lights on the darkest nights.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xeef2f6 ? 0xd8e4f0 : c === 0xc8d4e0 ? 0x8a9ab8 : null));
+      const B = m.byName.body; spikes(B, -0.5, 7, 1, (x, y, z) => y >= 8 && z >= -1, 2, 0xbfeeff, 0x8fe8ff, 0.7, 5);
+    } },
+  { from: 'trundle', id: 'boulderoll', name: 'Boulderoll', level: 17,
+    moves: [['rock_roll', 1], ['seed_bomb', 1], ['stone_wall', 15], ['boulder_drop', 18], ['quake', 22], ['solar_lance', 28]],
+    desc: 'A little tree has taken root on its mossy back. It rolls down mountainsides for fun, and the tree never falls off.',
+    deco(m) {
+      const B = m.byName.body; const y0 = topY(B, -1, 0); if (y0 === null) return;
+      for (let y = y0 + 1; y <= y0 + 4; y++) B.set(-1, y, 0, 0x6a4a2a);
+      for (let x = -4; x <= 3; x++) for (let y = y0 + 4; y <= y0 + 7; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x + 0.5, (y - y0 - 5.5) * 1.3, z); if (d <= 3.2 && hsh(x, y, z, 9) < 0.92) B.set(x, y, z, hsh(x, y, z, 2) < 0.2 ? 0xffd24a : 0x4f9a30, hsh(x, y, z, 2) < 0.2 ? 0.3 : 0); }
+    } },
+  { from: 'runebug', id: 'runescarab', name: 'Runescarab', level: 20,
+    moves: [['prism_ray', 1], ['shard_volley', 1], ['dazzle', 16], ['mend_glow', 18], ['solar_lance', 24], ['aurora_gale', 28]],
+    desc: 'Its golden-edged shell shines with three bright runes. Travellers follow its light through the darkest pine woods.',
+    deco(m) {
+      const B = m.byName.body; B.paint((x, y, z) => (B.surface(x, y, z) && y === 3 ? 0xffc83a : null));
+      const H = m.byName.head; for (let k = 0; k < 3; k++) H.set(-1, 5 + k, 6 + k, k === 2 ? 0x6af6ff : 0x1a2228, k === 2 ? 1 : 0);
+      recolor(m, (c, gl) => (c === 0x6af6ff && gl > 0.5 ? [0xb8fbff, 1] : null));
+    } },
   { from: 'narwhisk', id: 'glaciwhisk', name: 'Glaciwhisk', level: 16, types: ['tide', 'frost'],
     moves: [['spout_shot', 1], ['headbonk', 1], ['riptide_slam', 14], ['ice_fang', 18], ['bubble_beam', 21], ['tidal_rest', 9], ['blizzard_burst', 28]],
     desc: 'Its horn has turned to living ice. Pods of Glaciwhisk sing beneath the frozen sea.',
@@ -927,7 +1043,7 @@ function makeEvolution(b, e) {
     id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
     base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
     catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
-    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
     cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
     desc: e.desc, build(m) { b.build(m); e.deco(m); },
   });

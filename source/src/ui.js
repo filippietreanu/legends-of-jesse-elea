@@ -60,15 +60,20 @@ export class UI {
     add('Settings', '', h.settings); add('How to Play', '', h.help);
     this.show('title');
   }
-  mapSelect() {
+  // the island picker: for a new adventure, or to travel with your team (opts.travel)
+  mapSelect(opts = {}) {
     return new Promise((resolve) => {
-      const el = $('mapsel'); el.innerHTML = `<h1>Choose your island</h1><p class="sub">Every adventure generates a brand-new island.</p><div class="cards">
-        <div class="mcard glass" data-t="classic"><div class="mpic classic"><div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="blossom"></div></div><div class="nm">Wild Isles</div><div class="d">The classic island: sunlit meadows, blossom groves, amber woods, dunes and frozen peaks. 30+ Voxlings, 8 gyms and the Grand Arena.</div><button class="btn primary small">Play Wild Isles</button></div>
-        <div class="mcard glass xmas" data-t="xmas"><div class="badge">HOLIDAY SPECIAL</div><div class="mpic xmasbg"><div class="aur"></div><div class="hill h1 snow"></div><div class="hill h2 snow"></div><div class="xtree"></div><div class="gift g1"></div><div class="gift g2"></div><div class="flake f1">❄</div><div class="flake f2">❄</div><div class="flake f3">❄</div></div><div class="nm">Christmas Isle</div><div class="d">A snowy holiday island with Santa's workshop, elves, reindeer, a mischievous snow goblin, aurora nights and 8 holiday-only Voxlings — including reindeer and penguins!</div><button class="btn gold small">Play Christmas Isle</button></div>
-        <div class="mcard glass lava" data-t="lava"><div class="badge lavab">NEW!</div><div class="mpic lavabg"><div class="volc"></div><div class="lavaflow"></div><div class="hill h1 ash"></div><div class="hill h2 ash"></div><div class="castle"></div><div class="ember e1"></div><div class="ember e2"></div><div class="ember e3"></div></div><div class="nm">Lava Kingdom</div><div class="d">A volcanic island of glowing lava, obsidian peaks and ember woods. Storm Lord Magmaw's fortress, beat his Ember Knights and meet 9 fiery Voxlings — including a legendary firebird!</div><button class="btn small lavabtn">Play Lava Kingdom</button></div>
+      const cur = opts.current, visited = opts.visited || [];
+      const tag = (t) => (opts.travel ? (t === cur ? '<div class="here">You are here</div>' : visited.includes(t) ? '<div class="here seen">Visited</div>' : '') : '');
+      const btn = (t, label, cls) => `<button class="btn small ${cls}"${opts.travel && t === cur ? ' disabled' : ''}>${opts.travel ? (t === cur ? 'You are here' : 'Sail here ⛵') : label}</button>`;
+      const el = $('mapsel'); el.innerHTML = `<h1>${opts.travel ? 'Travel to another island' : 'Choose your island'}</h1><p class="sub">${opts.travel ? 'Your Voxlings, bag, pets, badges and coins come with you. Each island remembers what you built.' : 'Every adventure generates a brand-new island.'}</p><div class="cards">
+        <div class="mcard glass" data-t="classic">${tag('classic')}<div class="mpic classic"><div class="sun"></div><div class="hill h1"></div><div class="hill h2"></div><div class="tree t1"></div><div class="tree t2"></div><div class="blossom"></div></div><div class="nm">Wild Isles</div><div class="d">The classic island: sunlit meadows, blossom groves, amber woods, dunes and frozen peaks. 30+ Voxlings, 8 gyms and the Grand Arena.</div>${btn('classic', 'Play Wild Isles', 'primary')}</div>
+        <div class="mcard glass xmas" data-t="xmas">${tag('xmas') || '<div class="badge">HOLIDAY SPECIAL</div>'}<div class="mpic xmasbg"><div class="aur"></div><div class="hill h1 snow"></div><div class="hill h2 snow"></div><div class="xtree"></div><div class="gift g1"></div><div class="gift g2"></div><div class="flake f1">❄</div><div class="flake f2">❄</div><div class="flake f3">❄</div></div><div class="nm">Christmas Isle</div><div class="d">A snowy holiday island with Santa's workshop, elves, reindeer, a mischievous snow goblin, aurora nights and 8 holiday-only Voxlings — including reindeer and penguins!</div>${btn('xmas', 'Play Christmas Isle', 'gold')}</div>
+        <div class="mcard glass lava" data-t="lava">${tag('lava')}<div class="mpic lavabg"><div class="volc"></div><div class="lavaflow"></div><div class="hill h1 ash"></div><div class="hill h2 ash"></div><div class="castle"></div><div class="ember e1"></div><div class="ember e2"></div><div class="ember e3"></div></div><div class="nm">Lava Kingdom</div><div class="d">A volcanic island of glowing lava, obsidian peaks and ember woods. Storm Lord Magmaw's fortress, beat his Ember Knights and meet 9 fiery Voxlings — including a legendary firebird!</div>${btn('lava', 'Play Lava Kingdom', 'lavabtn')}</div>
+        <div class="mcard glass norse" data-t="norse">${tag('norse') || '<div class="badge norseb">NEW!</div>'}<div class="mpic norsebg"><div class="aur"></div><div class="rbow"></div><div class="skyis"></div><div class="mtn m1"></div><div class="mtn m2"></div><div class="wtree"></div><div class="flake f1">❄</div><div class="flake f3">❄</div></div><div class="nm">Runeheim</div><div class="d">A snowy Viking isle of deep fjords, rune stones and hot springs. Climb the giant World Tree, cross the rainbow bridge to King Frostbeard's hall in the clouds and meet 9 new Voxlings — including a legendary dragon!</div>${btn('norse', 'Play Runeheim', 'norsebtn')}</div>
       </div><div class="menu" style="margin-top:22px"><button class="btn small" id="mapsel-back">Back</button></div>`;
       const done = (t) => { this.show('mapsel', false); resolve(t); };
-      el.querySelectorAll('.mcard').forEach((c) => { c.onmouseenter = () => this.g.audio.sfx('hover'); c.onclick = () => { this.g.audio.sfx('click'); done(c.dataset.t); }; });
+      el.querySelectorAll('.mcard').forEach((c) => { c.onmouseenter = () => this.g.audio.sfx('hover'); c.onclick = () => { if (opts.travel && c.dataset.t === cur) return; this.g.audio.sfx('click'); done(c.dataset.t); }; });
       $('mapsel-back').onclick = () => { this.g.audio.sfx('click'); done(null); };
       this.show('mapsel');
     });
@@ -87,12 +92,13 @@ export class UI {
   }
   // ---------- HUD ----------
   hotbar() {
-    const inv = this.g.inv; const key = inv.slots.map((s) => s + ':' + (s ? inv.count(s) : 0)).join('|') + '#' + inv.sel;
+    const inv = this.g.inv; const key = inv.slots.map((s) => s + ':' + (s ? inv.count(s) : 0) + ':' + (s ? Math.round(inv.dura(s) * 20) : 0)).join('|') + '#' + inv.sel;
     if (key === this.hotKey) return; this.hotKey = key;
     const el = $('hotbar'); el.innerHTML = '';
     inv.slots.forEach((s, i) => {
       const d = document.createElement('div'); d.className = 'slot' + (i === inv.sel ? ' sel' : '') + (!s || inv.count(s) <= 0 ? ' empty' : '');
-      d.innerHTML = `<span class="k">${i + 1}</span>${s ? `<img src="${itemIcon(s)}">` : ''}${s && inv.count(s) > 0 ? `<span class="n">${inv.count(s)}</span>` : ''}`;
+      const du = s && inv.count(s) > 0 ? inv.dura(s) : 1;
+      d.innerHTML = `<span class="k">${i + 1}</span>${s ? `<img src="${itemIcon(s)}">` : ''}${s && inv.count(s) > 1 || (s && inv.count(s) > 0 && du >= 1) ? `<span class="n">${inv.count(s)}</span>` : ''}${du < 1 ? `<span class="dura"><i style="width:${Math.max(4, du * 100)}%;background:${du > 0.5 ? '#5ae06a' : du > 0.2 ? '#ffd24a' : '#ff4a4a'}"></i></span>` : ''}`;
       d.onpointerdown = (e) => { if (!input.touch) return; e.preventDefault(); inv.sel = i; this.showItemName(); this.g.audio.sfx('click'); };
       el.appendChild(d);
     });
@@ -111,17 +117,20 @@ export class UI {
   }
   prompt(items) {
     const k = items.map((i) => i.join(':')).join('|') + (input.touch ? 't' : ''); if (k === this._pk) return; this._pk = k;
-    const code = { F: 'KeyF', E: 'KeyE', 1: 'Digit1', G: 'KeyG', H: 'KeyH' };
+    const code = { F: 'KeyF', E: 'KeyE', 1: 'Digit1', G: 'KeyG', H: 'KeyH', R: 'KeyR' };
     const icon = { F: '⚔', E: '✋', 1: '◉', G: '🎒', H: '🐕' };
     $('prompt').innerHTML = items.map(([key, label]) => `<span class="key${key === 'RMB' ? ' rmb' : ''}" data-k="${key}"><b>${input.touch ? (icon[key] || key) : key}</b>${label}</span>`).join('');
     $('prompt').querySelectorAll('[data-k]').forEach((b) => b.onpointerdown = (e) => { if (!input.touch) return; e.preventDefault(); e.stopPropagation(); const c = code[b.dataset.k]; if (c) input.pressed.add(c); this.g.audio.sfx('click'); });
   }
   petsHud() {
-    const g = this.g; if (!g.pets) return; const ps = g.pets.list.filter((p) => p.with);
-    const key = ps.map((p) => `${p.id}:${p.mode}:${Math.round(p.hp)}:${p.tired ? 1 : 0}:${p.runes.join(',')}:${p.isDog ? '' : Math.ceil(p.summonT / 10)}`).join('|') + (input.touch ? 't' : ''); if (key === this.petsKey) return; this.petsKey = key;
-    const el = $('pets-hud'); const mc = { follow: '#4ff0d8', attack: '#ff7a5a', stay: '#9fb0cc' };
-    el.innerHTML = ps.map((p) => `<div class="pcard" data-pet="${p.id}" title="${p.isDog ? 'Tap (or press H) to change what Hera does' : ''}"><img src="${petIcon(p.id)}"><div class="pi"><div class="pn">${p.name}${p.runes.map((r) => `<span class="rd" style="background:#${RUNE_COLOR[r].toString(16).padStart(6, '0')}"></span>`).join('')}</div><div class="${p.hp < p.maxHp * 0.3 ? 'hp low' : 'hp'}"><div style="width:${p.hp / p.maxHp * 100}%"></div></div><div class="pm" style="color:${p.tired ? '#ff8a8a' : mc[p.mode]}">${p.tired ? 'RESTING' : p.isDog ? p.mode.toUpperCase() + (input.touch ? '' : ' · H') : input.touch ? Math.max(0, Math.ceil(p.summonT)) + 's' : 'HELPING · ' + Math.max(0, Math.ceil(p.summonT)) + 's'}</div></div></div>`).join('');
-    el.querySelectorAll('[data-pet]').forEach((d) => d.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const p = g.pets.list.find((x) => x.id === d.dataset.pet); if (p && p.isDog) { g.pets.cycleMode(p); g.audio.sfx('click'); } });
+    const g = this.g; if (!g.pets) return; const ps = g.pets.list.filter((p) => p.with); const away = g.pets.list.filter((p) => !p.with && p.ownMode);
+    const key = ps.map((p) => `${p.id}:${p.mode}:${Math.round(p.hp)}:${p.injured ? 1 : 0}:${p.runes.join(',')}:${p.ownMode ? '' : Math.ceil(p.summonT / 10)}:${p.isDragon ? p.color + p.stage + p.name : ''}`).join('|') + '/' + away.map((p) => p.id + (p.isDragon ? p.color : '')).join(',') + (input.touch ? 't' : ''); if (key === this.petsKey) return; this.petsKey = key;
+    const el = $('pets-hud'); const mc = { follow: '#4ff0d8', attack: '#ff7a5a', stay: '#9fb0cc' }; const icon = (p) => (p.isDragon ? petIcon('dragon', p.color) : petIcon(p.id));
+    const label = (p) => (p.injured ? 'INJURED' : p.ownMode ? p.mode.toUpperCase() + (input.touch ? '' : ' · ' + (p.key || 'H')) : (input.touch ? '' : 'HELPING · ') + Math.max(0, Math.ceil(p.summonT)) + 's');
+    el.innerHTML = ps.map((p) => `<div class="pcard${p.injured ? ' hurt' : ''}" data-pet="${p.id}" title="${p.ownMode ? `Tap (or press ${p.key || 'H'}) to change what ${p.name} does` : ''}"><img src="${icon(p)}"><div class="pi"><div class="pn">${p.name}${p.runes.map((r) => `<span class="rd" style="background:#${RUNE_COLOR[r].toString(16).padStart(6, '0')}"></span>`).join('')}</div><div class="${p.hp < p.maxHp * 0.3 ? 'hp low' : 'hp'}"><div style="width:${p.hp / p.maxHp * 100}%"></div></div><div class="pm" style="color:${p.injured ? '#ff8a8a' : mc[p.mode] || '#ffd24a'}">${label(p)}</div></div></div>`).join('')
+      + (away.length ? `<div class="phome">${away.map((p) => `<div class="pchip" data-call="${p.id}" title="${p.name} is at home. Tap to call ${p.name} back"><img src="${icon(p)}"><span>🏠</span></div>`).join('')}</div>` : '');
+    el.querySelectorAll('[data-pet]').forEach((d) => d.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const p = g.pets.list.find((x) => x.id === d.dataset.pet); if (p && p.ownMode) { g.pets.cycleMode(p); g.audio.sfx('click'); } });
+    el.querySelectorAll('[data-call]').forEach((d) => d.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const p = g.pets.list.find((x) => x.id === d.dataset.call); if (p) { g.pets.setMode(p, 'follow'); g.audio.sfx('click'); } });
   }
   questsHud() {
     const g = this.g; if (!g.quests || !g.started) return; g.quests.ensure();
@@ -132,8 +141,11 @@ export class UI {
   vehHud() {
     const info = this.g.vehicles && this.g.vehicles.hudInfo(); const el = $('veh-hud');
     if (!info) { if (this._vk) { this._vk = ''; el.classList.add('hidden'); } return; }
-    const key = `${info.type}:${info.speed}:${info.alt}:${Math.round(info.thr * 20)}:${info.cells}:${info.rockets}:${info.tnt}`; if (key === this._vk) return; this._vk = key; el.classList.remove('hidden');
-    el.innerHTML = `<span>⚡ ${info.speed} <small>km/h</small></span>${info.type !== 'kart' ? `<span>⬆ ${info.alt} <small>m</small></span>` : ''}${info.type === 'plane' ? `<span class="thr">THROTTLE<div><div style="width:${Math.round(info.thr * 100)}%"></div></div></span><span class="am"><img src="${itemIcon('b:115')}">${info.tnt}</span>` : ''}${info.type === 'heli' ? `<span class="am"><img src="${itemIcon('energy_cell')}">${info.cells}</span><span class="am"><img src="${itemIcon('rocket')}">${info.rockets}</span>` : ''}`;
+    const key = `${info.type}:${info.speed}:${info.alt}:${Math.round(info.thr * 20)}:${info.cells}:${info.rockets}:${info.tnt}:${Math.round(info.hp * 40)}:${Math.round(info.fuel * 40)}:${info.fuelItems}`; if (key === this._vk) return; this._vk = key; el.classList.remove('hidden');
+    const bar = (lab, f, col) => `<span class="thr">${lab}<div><div style="width:${Math.max(3, Math.round(f * 100))}%;background:${col}"></div></div></span>`;
+    const hpCol = info.hp > 0.5 ? '#5ae06a' : info.hp > 0.25 ? '#ffd24a' : '#ff4a4a';
+    if (info.type === 'dragon') { el.innerHTML = `<span><img src="${petIcon('dragon', info.color)}" style="width:26px;height:26px;vertical-align:-8px"> ${info.name}</span><span>⚡ ${info.speed} <small>km/h</small></span><span>⬆ ${info.alt} <small>m</small></span>${bar('HEALTH', info.hp, hpCol)}${bar('FIRE', info.fuel, 'linear-gradient(90deg,#ff5a1a,#ffd24a)')}`; return; }
+    el.innerHTML = `${bar('CONDITION', info.hp, hpCol)}${bar(`FUEL <small>(+${info.fuelItems})</small>`, info.fuel, info.fuel > 0.25 ? '#4ff0d8' : '#ff8a4a')}<span>⚡ ${info.speed} <small>km/h</small></span>${info.type !== 'kart' ? `<span>⬆ ${info.alt} <small>m</small></span>` : ''}${info.type === 'plane' ? `<span class="thr">THROTTLE<div><div style="width:${Math.round(info.thr * 100)}%"></div></div></span><span class="am"><img src="${itemIcon('b:115')}">${info.tnt}</span>` : ''}${info.type === 'heli' ? `<span class="am"><img src="${itemIcon('energy_cell')}">${info.cells}</span><span class="am"><img src="${itemIcon('rocket')}">${info.rockets}</span>` : ''}`;
   }
   badgesHud() {
     const g = this.g; const total = g.world.gyms.length; const key = [...g.badges].join(',') + '/' + total + (g.champion ? 'c' : '');
@@ -195,7 +207,8 @@ export class UI {
     c.drawImage(g.mapCanvas, -P.x, -P.z);
     for (const cr of g.world.crates) { if (Math.hypot(cr.x - P.x, cr.z - P.z) < 70 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - P.x - 1.5, cr.z - P.z - 1.5, 3, 3); } }
     for (const r of g.rangers.list) { if (r.defeated || Math.hypot(r.pos.x - P.x, r.pos.z - P.z) > 75) continue; c.save(); c.translate(r.pos.x - P.x, r.pos.z - P.z); c.rotate(Math.PI / 4); c.fillStyle = '#ff5f6d'; c.strokeStyle = '#000'; c.lineWidth = 0.6; c.fillRect(-2.2, -2.2, 4.4, 4.4); c.strokeRect(-2.2, -2.2, 4.4, 4.4); c.restore(); }
-    for (const A of g.world.arenas) { const dx = A.cx - P.x, dz = A.cz - P.z; if (dx * dx + dz * dz > 110 * 110) continue; const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
+    if (g.homes && g.homes.base) { const b = g.homes.base; const dx = b.x - P.x, dz = b.z - P.z; if (dx * dx + dz * dz < 110 * 110) { c.save(); c.translate(dx, dz); c.fillStyle = '#ffd24a'; c.strokeStyle = '#000'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(-4, 0); c.lineTo(0, -4); c.lineTo(4, 0); c.lineTo(3, 0); c.lineTo(3, 3.5); c.lineTo(-3, 3.5); c.lineTo(-3, 0); c.closePath(); c.fill(); c.stroke(); c.restore(); } }
+    for (const A of g.world.arenas) { const dx = A.cx - P.x, dz = A.cz - P.z; if (dx * dx + dz * dz > 110 * 110) continue; const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : A.theme === 'lair' ? '#ff7a3a' : A.theme === 'olympus' ? '#ffe28a' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
       c.save(); c.translate(dx, dz); c.fillStyle = got ? '#8a93a6' : col; c.strokeStyle = '#000'; c.lineWidth = 0.8; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(Math.cos(a) * 4, Math.sin(a) * 4); } c.closePath(); c.fill(); c.stroke(); c.restore(); }
     c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x - P.x, g.world.camp.z - P.z, 2.6, 0, 6.3); c.fill();
     if (g.pets && g.pets.home) { const H = g.pets.home; c.fillStyle = '#ffb0d8'; c.beginPath(); c.arc(H.x - P.x, H.z - P.z, 2.4, 0, 6.3); c.fill(); }
@@ -228,6 +241,7 @@ export class UI {
         <div class="row"><label>Auto-jump</label>${seg('autoJump', [[true, 'On'], [false, 'Off']])}</div>
         <h3>Gameplay</h3>
         <div class="row"><label>Night monsters</label>${seg('monsters', [[true, 'On'], [false, 'Off']])}</div>
+        <div class="row"><label>Peaceful mode<small>Monsters and wild dragons never attack you or your pets</small></label>${seg('peaceful', [[false, 'Off'], [true, 'On']])}</div>
         ${this.g.touchCapable ? `<div class="row"><label>Touch controls</label>${seg('touch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']])}</div><div class="row"><label>Full screen</label><button class="btn small" id="fs-btn">Enter</button></div>` : ''}
       </div>
       <div style="min-width:300px"><h3>Controls</h3>${this.controlsHTML()}</div>
@@ -241,8 +255,8 @@ export class UI {
     this.show('pause'); this.show('dim');
   }
   controlsHTML() {
-    if (input.touch) { const t = [['Left thumb', 'Move (push to the edge to sprint)'], ['Right thumb', 'Look around'], ['Big button', 'Throw · Use · Place · Swing · Fire (changes with your item)'], ['Mine', 'Hold to break blocks'], ['Jump · Sneak', 'Buttons above (Up / Down in the helicopter)'], ['Hotbar', 'Tap a slot to select it'], ['⚔ / ✋ / 🎒 chips', 'Battle · Talk, ride, open · Pack up a vehicle'], ['Hera\'s card', 'Tap to switch Follow / Attack / Stay'], ['Top icons', 'Bag · Journal · Map · Camera · Partner · Pause']]; return `<div class="controls-grid">${t.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`; }
-    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['H', 'Hera: follow / attack / stay'], ['T', 'Quick chat (playing together)'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
+    if (input.touch) { const t = [['Left thumb', 'Move (push to the edge to sprint)'], ['Right thumb', 'Look around'], ['Big button', 'Throw · Use · Place · Swing · Fire (changes with your item)'], ['Mine', 'Hold to break blocks'], ['Jump · Sneak', 'Buttons above (Up / Down in the helicopter)'], ['Hotbar', 'Tap a slot to select it'], ['⚔ / ✋ / 🎒 chips', 'Battle · Talk, ride, open · Pack up a vehicle'], ['Pet cards', 'Tap to switch Follow / Attack / Stay / Home'], ['Top icons', 'Bag · Journal · Map · Camera · Partner · Pause']]; return `<div class="controls-grid">${t.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`; }
+    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['H', 'Hera: follow / attack / stay / home'], ['R', 'Dragon: follow / attack / stay / home'], ['T', 'Quick chat (playing together)'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
     return `<div class="controls-grid">${c.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`;
   }
   help(onBack) {
@@ -262,6 +276,10 @@ export class UI {
       <p><b>Maisie &amp; Dora:</b> two friendly cats live near camp. Drink a <b>Cat Summon Potion</b> in a battle and they come running to help you beat strong Voxlings.</p>
       <p><b>Tata:</b> your dad, the Champion, waits at the Grand Arena. Talk to him for advice, buy things with coins, sell spare blocks, swap items and train your Voxlings.</p>
       <p><b>Night monsters and weapons:</b> grumpy critters come out after dark. Craft swords, a Laser Blaster, a Flame Thrower, a Freeze Ray or a Rocket Launcher. They only hurt monsters: a wild Voxling that gets hit just goes dizzy, which makes it easier to catch! Lost all your hearts? You wake up back at camp with everything still in your bag. You can switch monsters off in Settings.</p>
+      <p><b>Pets:</b> Hera follows you, digs up treasure and helps in battles. Send any pet home (Bag → Pets, or H / R) to play solo, and call them back any time. Hurt pets and Voxlings need a <b>Restore Potion</b>. Don't want monsters to attack? Turn on <b>Peaceful mode</b> in Settings.</p>
+      <p><b>Your own base:</b> craft a house kit in Bag → Crafting → Houses, aim at flat ground and it builds itself. Your first house becomes your base: build a Dog Kennel, Cat House, Dragon Roost or Pet Garden next to it for your pets.</p>
+      <p><b>Farming and animals:</b> plant seeds and saplings on grass or dirt, then press E on ripe crops to harvest them. Collect eggs, milk the cows, shear the sheep and ride the pigs. Feed an animal its favourite food and lead it home!</p>
+      <p><b>Runeheim:</b> find the dragon egg at the top of the World Tree, hatch it and raise your own dragon until you can fly on it. Wild dragons guard the sword Dragonfang on the highest peak, and the gods of Olympus wait at the top of a cloud staircase.</p>
       <p><b>Play together:</b> open the pause menu and choose <b>Play together</b> to get a link (or a 5-letter code) for a friend. They open it and appear next to you on your island. You can see each other, build and blow things up together, fight night monsters together and send quick messages (T). Everyone keeps their own Voxlings, bag and pets.</p>
       <p><b>TNT and vehicles:</b> place TNT and press E to light the fuse. Craft a Hover Kart, a Helicopter or a Sky Plane, put it down with right-click and press E to ride.</p></div>
       <h3>Controls</h3>${this.controlsHTML()}<div class="menu" style="margin-top:20px"><button class="btn" id="help-back">Back</button></div>`;
@@ -269,5 +287,5 @@ export class UI {
     $('help-x').onclick = () => { this.g.audio.sfx('click'); onBack(); };
     this.show('pause'); this.show('dim');
   }
-  closePanels() { for (const id of ['pause', 'bag', 'journal', 'map-panel', 'tata', 'mp', 'chat', 'dim']) this.show(id, false); const m = document.getElementById('mp'); if (m) m.dataset.open = '0'; }
+  closePanels() { for (const id of ['pause', 'bag', 'journal', 'map-panel', 'tata', 'mp', 'chat', 'dragon-panel', 'dim']) this.show(id, false); const m = document.getElementById('mp'); if (m) m.dataset.open = '0'; }
 }

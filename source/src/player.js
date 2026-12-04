@@ -30,6 +30,7 @@ export function humanBuilder(o = {}) {
     if (hs === 'long') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 12, -4, -5, 22, 0, hair); head.box(4, 12, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); }
     if (hs === 'messy') { for (const [x, z] of [[-3, -1], [0, 1], [2, -2], [-1, -3], [1, 2], [-4, 0], [3, 0], [-2, 2]]) head.set(x, 24, z, hair); head.box(-4, 21, 3, 3, 21, 3, hair); head.set(-3, 20, 3, hair).set(1, 20, 3, hair); }
     if (hs === 'bun') head.box(-2, 23, -4, 1, 25, -1, hair);
+    if (hs === 'braids') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 15, -4, -5, 22, 0, hair); head.box(4, 15, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); for (const sd of [-1, 1]) { for (let y = 9; y <= 18; y++) head.set(M(-5, sd), y, 1 + (y % 2), hair); head.set(M(-5, sd), 8, 1, P.clip || 0xffd24a); } }
     if (hs === 'spiky') for (const [x, z, h] of [[-3, -2, 3], [0, -1, 4], [2, 1, 3], [-2, 2, 2], [1, -3, 3], [-4, 1, 2], [3, -2, 2]]) head.box(x, 24, z, x, 23 + h, z, hair);
     if (P.clip) head.box(2, 22, 2, 3, 23, 3, P.clip);
     if (P.ears === 'pointy') for (const sd of [-1, 1]) { head.box(M(-5, sd), 19, 0, M(-5, sd), 21, 1, skin); head.set(M(-6, sd), 21, 0, skin).set(M(-6, sd), 22, 0, skin); }
@@ -58,12 +59,33 @@ export function humanBuilder(o = {}) {
       head.box(-4, 22, -4, 3, 22, 3, 0x3a3030); for (const x0 of [-3, 1]) { head.box(x0, 22, 4, x0 + 1, 23, 4, 0x8fd8ff, 0.35); head.box(x0, 21, 4, x0 + 1, 21, 4, 0x5a4a3a); }
     } else if (P.style === 'helmet') {
       head.box(-5, 22, -5, 4, 25, 4, P.hat); head.box(-5, 22, 5, 4, 22, 6, P.hatD); head.box(-1, 26, -4, 0, 26, 3, P.hatD); head.set(-1, 24, 5, 0xfff2a0, 0.8).set(0, 24, 5, 0xfff2a0, 0.8);
+    } else if (P.style === 'viking') {
+      head.box(-5, 22, -5, 4, 24, 4, P.hat); head.box(-4, 25, -4, 3, 25, 3, P.hat); head.box(-2, 26, -2, 1, 26, 1, P.hat); head.box(-5, 22, -5, 4, 22, 4, P.hatD);
+      head.box(-1, 18, 4, 0, 22, 4, P.hatD); head.box(-1, 23, -1, 0, 26, 0, P.hatD); head.set(-1, 26, 4, P.hatD).set(0, 26, 4, P.hatD);
+    } else if (P.style === 'circlet') {
+      head.box(-4, 22, -4, 3, 22, 3, P.hat); head.set(-1, 22, 4, 0x7ff6ff, 0.8).set(0, 22, 4, 0x7ff6ff, 0.8); head.set(-1, 23, 3, P.hat).set(0, 23, 3, P.hat);
     } else if (P.style === 'beret') {
       head.box(-5, 23, -5, 4, 24, 3, P.hat); head.box(-4, 25, -4, 2, 25, 2, P.hat); head.set(-1, 26, -1, P.hatD);
     } else if (P.style === 'hood') {
       head.box(-5, 17, -5, 4, 24, -2, P.hat); head.box(-5, 23, -1, 4, 24, 3, P.hat); head.box(-5, 17, -1, -5, 22, 3, P.hat); head.box(4, 17, -1, 4, 22, 3, P.hat); head.box(-5, 24, 4, 4, 24, 4, P.hatD);
     } else if (P.style === 'bandana') {
       head.box(-4, 22, -4, 3, 23, 3, P.hat); head.box(-4, 21, -4, 3, 21, 3, P.hatD); head.box(-1, 19, -5, 0, 22, -5, P.hat);
+    } else if (P.style === 'greek') {
+      // a bronze helmet with cheek guards and a tall plume
+      head.box(-5, 21, -5, 4, 24, 4, P.hat); head.box(-5, 17, -5, -5, 21, 1, P.hat); head.box(4, 17, -5, 4, 21, 1, P.hat); head.box(-5, 21, 4, 4, 21, 4, P.hatD); head.box(-1, 19, 4, 0, 20, 4, P.hat);
+      head.box(-1, 25, -7, 0, 27, 3, P.plume || 0xd8302a); head.box(-1, 28, -6, 0, 28, 1, P.plume || 0xd8302a);
+    } else if (P.style === 'winged') {
+      // a round cap with little white wings
+      head.box(-4, 22, -4, 3, 24, 3, P.hat); head.box(-5, 22, -5, 4, 22, 4, P.hatD); head.set(-1, 25, 0, P.hat).set(0, 25, 0, P.hat);
+      for (const sd of [-1, 1]) { head.box(M(-5, sd), 23, -2, M(-5, sd), 24, 1, 0xffffff); head.box(M(-6, sd), 24, -3, M(-6, sd), 26, 0, 0xffffff); head.box(M(-7, sd), 25, -4, M(-7, sd), 27, -1, 0xffffff); head.set(M(-8, sd), 27, -3, 0xffffff); }
+    } else if (P.style === 'laurel') {
+      // a golden laurel wreath
+      for (const sd of [-1, 1]) { head.box(M(-5, sd), 22, -4, M(-5, sd), 22, 2, P.hat, 0.3); for (const z of [-3, -1, 1]) head.set(M(-6, sd), 23, z, 0xffe070, 0.3); }
+      head.box(-4, 22, -5, 3, 22, -5, P.hat, 0.3); head.set(-2, 23, -6, 0xffe070, 0.3).set(1, 23, -6, 0xffe070, 0.3);
+    } else if (P.style === 'seacrown') {
+      // a crown of coral points
+      head.box(-4, 22, -4, 3, 22, 3, P.hat); for (const [x, z, h] of [[-4, 3, 2], [-1, 3, 3], [0, 3, 3], [3, 3, 2], [-4, -1, 2], [3, -1, 2], [-4, -4, 1], [3, -4, 1], [-1, -4, 2], [0, -4, 2]]) head.box(x, 23, z, x, 22 + h, z, P.hat);
+      head.set(-1, 22, 4, P.gem || 0x7ffff0, 0.9).set(0, 22, 4, P.gem || 0x7ffff0, 0.9);
     } else if (P.style === 'elf') {
       head.box(-5, 22, -5, 4, 22, 4, P.hatD); for (let k = 0; k < 6; k++) { const r = 4 - Math.floor(k * 0.7); head.box(-r, 23 + k, -r - Math.floor(k / 2), r - 1, 23 + k, r - 1 - Math.floor(k / 2), P.hat); } head.box(-1, 29, -5, 0, 29, -4, 0xffd24a, 0.6);
     }
@@ -143,7 +165,8 @@ export class Player {
     const feetB = w.getF(p.x, p.y + 0.3, p.z), bodyB = w.getF(p.x, p.y + 1.0, p.z);
     this.inWater = feetB === B.WATER || bodyB === B.WATER;
     this.headInWater = w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
-    let speed = (this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7) * (this.speedMul || 1); if (this.inWater) speed *= 0.62;
+    const sandals = this.g.inv && this.g.inv.count('winged_sandals') > 0;
+    let speed = (this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7) * (this.speedMul || 1) * (sandals ? 1.22 : 1); if (this.inWater) speed *= 0.62;
     if (analog < 1 && !this.sprinting) speed *= Math.max(0.35, analog);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
@@ -158,7 +181,7 @@ export class Player {
       else v.y = damp(v.y, clamp((rest - p.y) * 3.2, -3, 2.2), 6, dt);
     } else {
       v.y -= 28 * dt; if (v.y < -40) v.y = -40;
-      if (controls && down('Space') && this.onGround) { v.y = 8.6; this.onGround = false; this.g.audio?.sfx('jump'); }
+      if (controls && down('Space') && this.onGround) { v.y = sandals ? 11.2 : 8.6; this.onGround = false; this.g.audio?.sfx('jump'); if (sandals && Math.random() < 0.5) this.g.vfx?.burst('sparkle', this.pos.clone().setY(this.pos.y + 0.2), 4); }
     }
     // integrate per axis
     const steps = Math.ceil(Math.max(Math.abs(v.x), Math.abs(v.y), Math.abs(v.z)) * dt / 0.3) || 1; const sdt = dt / steps;

@@ -6,14 +6,15 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { angleDiff, clamp, rand, randInt } from './util.js';
 import { B, ITEMS, IS_SOLID, RUNES, RUNE_COLOR } from './blocks.js';
 import { SEA, W, D } from './world.js';
+import { Dragon } from './dragon.js';
 
 export const HERA_COLORS = { fur: 0xc8904a, furD: 0x9a6a36, light: 0xf2dcb4, nose: 0x1e1612, collar: 0xe03a6a, tag: 0xffd24a, eye: 0x1a120c };
 export const CATS = {
   maisie: { name: 'Maisie', fur: 0xa8703e, furD: 0x704622, light: 0xf0d8b4, eye: 0x6ad86a, nose: 0xe88a9a, stripes: true, paws: 0xf0d8b4 },
   dora: { name: 'Dora', fur: 0x6a4228, furD: 0x4a2c18, light: 0xd8b088, eye: 0xf2b42a, nose: 0xd8707a, stripes: false, paws: 0xf4ece0 },
 };
-export const MODES = ['follow', 'attack', 'stay'];
-export const MODE_NAME = { follow: 'Follow', attack: 'Attack', stay: 'Stay' };
+export const MODES = ['follow', 'attack', 'stay', 'home'];
+export const MODE_NAME = { follow: 'Follow', attack: 'Attack', stay: 'Stay', home: 'Home' };
 const DIG_TABLE = [['berry', 24, 2], ['orb', 18, 3], ['health_potion', 9, 1], ['cure', 6, 1], ['power_potion', 5, 1], ['guard_potion', 5, 1], ['swift_potion', 5, 1], ['tonic', 5, 1], ['copper', 8, 2], ['iron', 6, 2], ['coal', 5, 2], ['prism', 4, 1], ['team_tonic', 3, 1], ['star_snack', 3, 1], ['cat_potion', 3, 1], ['golden_revive', 2, 1], ['evo_crystal', 1, 1], ['energy_cell', 4, 6]];
 const DIGGABLE = new Set([B.GRASS, B.DIRT, B.SAND, B.SNOW, B.SNOW_GRASS, B.GRAVEL, B.CLAY, B.ASH]);
 const tmp = new THREE.Vector3();
@@ -60,14 +61,14 @@ function catBuilder(C) {
     if (C.stripes) head.paint((x, y, z) => (y >= 10 && z <= 5 && (x === -1 || x === 0) ? C.furD : null));
     head.box(-1, 7, 7, 0, 8, 8, C.light); head.set(-1, 8, 8, C.nose).set(0, 8, 8, C.nose);
     for (const s of [-1, 1]) {
-      const x = s < 0 ? -2 : 1; let z = 9; while (z > 0 && !head.has(x, 10, z)) z--; head.set(x, 10, z, C.eye, 0.25); head.set(x, 9, z, C.light);
-      const wx = s < 0 ? -3 : 2; head.set(wx, 8, 7, 0xf8f8f0).set(s < 0 ? -4 : 3, 8, 7, 0xf8f8f0).set(s < 0 ? -4 : 3, 9, 7, 0xf8f8f0);
+      const x = s < 0 ? -2 : 1; for (const y of [9, 10]) { let z = 9; while (z > 0 && !head.has(x, y, z)) z--; head.set(x, y, z, C.eye, 0.3); }
+      let z = 9; while (z > 0 && !head.has(x, 11, z)) z--; if (head.has(x, 11, z)) head.set(x, 11, z, C.furD); // a little brow line
     }
     for (const s of [-1, 1]) {
       const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 1.5, 11, 5.5] });
       const X = (x) => (s < 0 ? x : -x - 1);
       for (const [x, y, z] of [[-3, 11, 5], [-2, 11, 5], [-1, 11, 5], [-3, 11, 6], [-2, 11, 6], [-3, 12, 5], [-2, 12, 5], [-3, 13, 5]]) e.set(X(x), y, z, C.fur);
-      e.set(X(-2), 11, 6, 0xf0a0b0);
+      e.set(X(-2), 12, 6, 0xf0a0b0).set(X(-3), 12, 6, C.fur).set(X(-2), 11, 6, 0xf0a0b0);
     }
     for (const [n, x, z] of [['legFL', -2, 2], ['legFR', 0, 2], ['legBL', -2, -4], ['legBR', 0, -4]]) {
       const l = m.part(n, { parent: 'body', pivot: [x + 1, 4.5, z + 0.5] }); l.box(x, 1, z, x + 1, 4, z, C.fur); l.box(x, 0, z, x + 1, 0, z, C.paws);
@@ -83,8 +84,8 @@ export class Pet {
     const C = this.isDog ? HERA_COLORS : CATS[id]; this.C = C; this.name = this.isDog ? 'Hera' : C.name;
     this.maxHp = this.isDog ? 30 : 24; this.hp = this.maxHp; this.mode = this.isDog ? 'follow' : 'attack'; this.runes = [];
     this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(); this.yaw = 0; this.t = rand(0, 10); this.speed = 0; this.vy = 0; this.stuckT = 0;
-    this.happyT = 0; this.sitT = 0; this.digT = rand(50, 90); this.digging = 0; this.barkT = rand(20, 40); this.biteT = 0; this.tiredT = 0; this.regenT = 0; this.target = null; this.napT = 0;
-    this.lunge = null; this.with = this.isDog; this.summonT = 0; this.sparkT = 0; this.wanderT = 0; this.wanderTo = null;
+    this.happyT = 0; this.sitT = 0; this.digT = rand(50, 90); this.digging = 0; this.barkT = rand(20, 40); this.biteT = 0; this.injured = false; this.regenT = 0; this.target = null; this.napT = 0; this.leaveT = 0;
+    this.lunge = null; this.with = this.isDog; this.ownMode = this.isDog; this.summonT = 0; this.sparkT = 0; this.wanderT = 0; this.wanderTo = null;
     this.buildModel();
   }
   buildModel() {
@@ -99,7 +100,9 @@ export class Pet {
   }
   setRunes(r) { this.runes = r.slice(0, 3); this.buildModel(); }
   has(rune) { return this.runes.includes(rune); }
-  get tired() { return this.tiredT > 0; }
+  // an injured pet limps along and can't fight, dig or help in battles until it gets a Restore Potion
+  get tired() { return this.injured; }
+  get her() { return 'her'; }
   canFight() { return !this.tired && this.hp > 0; }
   center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z); }
   place(P = this.g.player.pos, dist = 2) {
@@ -125,10 +128,12 @@ export class Pet {
     const tot = tab.reduce((s, e) => s + e[1], 0); let r = Math.random() * tot; for (const [k, w, n] of tab) { r -= w; if (r <= 0) return [k, n]; } return ['berry', 1];
   }
   hurt(n) {
-    if (this.tired) return; this.hp = Math.max(0, this.hp - n); this.mat.userData.u.uFlashColor.value.setRGB(2, 0.4, 0.4); this.mat.userData.u.uFlash.value = 1.2;
-    if (this.hp <= 0) { this.tiredT = 35; this.target = null; this.g.ui.toast(`${this.name} is tired and needs a rest. A Health Potion will perk her up!`, 'fail'); this.g.audio.sfx(this.isDog ? 'whimper' : 'meow', 0.7); }
+    if (this.injured) return; this.hp = Math.max(0, this.hp - n); this.mat.userData.u.uFlashColor.value.setRGB(2, 0.4, 0.4); this.mat.userData.u.uFlash.value = 1.2;
+    if (this.hp <= 0) { this.injured = true; this.target = null; this.digging = 0; this.g.ui.toast(`${this.name} is hurt! Give her a Restore Potion to make her better.`, 'fail', this.g.itemIcon && this.g.itemIcon('restore_potion')); this.g.audio.sfx(this.isDog ? 'whimper' : 'meow', 0.7); this.g.ui.petsKey = ''; if (!this.g._injTip) { this.g._injTip = true; this.g.ui.hint('Hurt pets and Voxlings need a Restore Potion. Brew one in your Bag: Crafting → Health & Pets', 9000); } }
   }
-  heal(frac) { const was = this.tired; this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * frac)); if (was && this.hp > 0) this.tiredT = 0; this.g.vfx.burst('heal', this.center(tmp), 14); }
+  // potions and resting top up health, but an injury needs a Restore Potion
+  heal(frac) { if (this.injured) return false; this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * frac)); this.g.vfx.burst('heal', this.center(tmp), 14); return true; }
+  restore() { this.injured = false; this.hp = this.maxHp; this.happyT = 2.5; this.g.vfx.burst('heal', this.center(tmp), 30); this.g.vfx.burst('hearts', this.center(tmp).setY(this.pos.y + this.height + 0.3), 10); this.g.ui.petsKey = ''; }
   // ---- fighting night monsters
   bite(mon) {
     const g = this.g; const C = this.isDog ? this : null; this.biteT = this.isDog ? 0.8 : 0.55; this.happyT = 0.3;
@@ -142,7 +147,7 @@ export class Pet {
     }
     if (C && this.has('rune_fire')) g.vfx.burst('ember', mon.center(tmp), 10, { speed: 1.2 });
     if (C && this.has('rune_frost')) g.vfx.burst('ice', mon.center(tmp), 10);
-    if (mon.alive && Math.random() < 0.28) this.hurt(mon.def.touch * 2);
+    if (mon.alive && Math.random() < 0.28 && !g.settings.peaceful && !mon.calm) this.hurt(mon.def.touch * 2);
   }
   // a quick hop at a battle foe and back (battle assists)
   async battleLunge(ent) {
@@ -160,20 +165,24 @@ export class Pet {
     if (this.lunge) { this.animate(dt, 1); return; }
     const riding = !!g.riding && this.with;
     this.root.visible = !riding; if (riding) return;
-    // health: tired pets rest, everyone slowly heals
-    if (this.tiredT > 0) { this.tiredT -= dt; if (this.tiredT <= 0) { this.hp = Math.ceil(this.maxHp * 0.5); g.ui.toast(`${this.name} has had a rest and is ready again!`, 'good'); } }
+    // health: everyone slowly heals (but injured pets need a Restore Potion)
     this.regenT += dt; const rate = this.isDog && this.has('rune_heal') ? 1 : 3; if (this.regenT > rate) { this.regenT = 0; if (!this.tired && this.hp < this.maxHp) this.hp++; }
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
     const busy = g.state === 'battle'; let want = 0, goal = null, sprint = 1;
     if (this.with && this.mode !== 'stay' && (d > 34 || Math.abs(P.y - this.pos.y) > 14) && !busy) { this.place(); return; }
-    if (!this.with) {
+    if (this.leaveT > 0) {
+      // sent home: trot off towards the garden, then pop home in a puff of sparkles
+      this.leaveT -= dt; const H = this.homeSpot(); const hx = H.x - this.pos.x, hz = H.z - this.pos.z;
+      if (this.leaveT <= 0 || d > 18 || Math.hypot(hx, hz) < 3) { this.leaveT = 0; this.goHomeNow(); }
+      else { want = this.injured ? 2.6 : 6.5; this.yaw += angleDiff(this.yaw, Math.atan2(hx, hz)) * Math.min(1, dt * 5); this.sitT = 0; this.napT = 0; }
+    } else if (!this.with) {
       // cats at home: wander about the garden, nap, and come and say hello
-      const H = g.pets.home; if (!H) return;
-      const hd = Math.hypot(H.x - this.pos.x, H.z - this.pos.z); if (hd > 30) { this.pos.set(H.x + rand(-2, 2), H.y, H.z + rand(-2, 2)); const f = w.floorBelow(this.pos.x, H.y + 3, this.pos.z, 8); if (f > 0) this.pos.y = f; }
+      if (!(this.owner || g.pets).home) return; const H = this.homeSpot(); const wr = H.r || 5;
+      const hd = Math.hypot(H.x - this.pos.x, H.z - this.pos.z); if (hd > 30) { this.goHomeNow(); return; }
       this.wanderT -= dt;
       if (d < 4.5 && !busy) { this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 3); this.sitT += dt; this.napT = 0; }
       else if (this.wanderTo) { goal = this.wanderTo; if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.8) { this.wanderTo = null; this.wanderT = rand(4, 12); } }
-      else if (this.wanderT < 0) { const a = rand(0, Math.PI * 2), r = rand(0, 5); this.wanderTo = { x: H.x + Math.cos(a) * r, z: H.z + Math.sin(a) * r }; }
+      else if (this.wanderT < 0) { const a = rand(0, Math.PI * 2), r = rand(0, wr); this.wanderTo = { x: H.x + Math.cos(a) * r, z: H.z + Math.sin(a) * r }; }
       else { this.sitT += dt; if (this.sitT > 12) this.napT += dt; }
       if (goal) { const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z; want = 1.6; this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * 5); this.sitT = 0; this.napT = 0; }
     } else if (this.digging > 0) {
@@ -256,13 +265,19 @@ export class Pet {
     if (this.happyT > 2.2) this.pos.y += Math.max(0, Math.sin(this.t * 14)) * 0.03;
     const fu = this.mat.userData.u; if (fu.uFlash.value > 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
   }
+  // where this pet sits in the garden at home
+  homeSpot() { const own = this.g.homes && this.g.homes.spotFor(this.id); if (own) return own; const H = (this.owner || this.g.pets).home; const o = this.isDog ? [0.2, 1.6] : this.id === 'maisie' ? [-1.2, -0.4] : [1.2, 0.6]; return { x: H.x + o[0], y: H.y, z: H.z + o[1] }; }
+  goHomeNow() {
+    const g = this.g; g.vfx.burst('sparkle', this.center(tmp), 12); const s = this.homeSpot(); const f = g.world.floorBelow(s.x, s.y + 3, s.z, 8);
+    this.pos.set(s.x, f > 0 ? f : s.y, s.z); this.vy = 0; this.target = null; this.wanderTo = null; this.wanderT = rand(2, 6); this.leaveT = 0; this.digging = 0;
+  }
   dispose() { this.g.scene.remove(this.root); this.mat.dispose(); if (this.isDog && this.g.lights) this.g.lights.clearExtra('hera'); }
 }
 
 export class Pets {
   constructor(g) {
     this.g = g; this.hera = new Pet(g, 'hera', 'dog'); this.cats = [new Pet(g, 'maisie', 'cat'), new Pet(g, 'dora', 'cat')];
-    this.list = [this.hera, ...this.cats]; this.home = null; this.metCats = false;
+    this.list = [this.hera, ...this.cats]; this.home = null; this.metCats = false; for (const p of this.list) p.owner = this;
     this.findHome(); this.placeAll();
   }
   get catsWith() { return this.cats[0].with; }
@@ -281,32 +296,51 @@ export class Pets {
     this.home = best || { x: c.x + 8.5, y: w.groundAt(c.x + 8, c.z + 8) + 1, z: c.z + 8.5 };
   }
   placeAll() {
-    this.hera.place();
-    this.cats.forEach((c, i) => { if (c.with) c.place(this.g.player.pos, 2.4); else { const H = this.home; c.pos.set(H.x + (i ? 1.2 : -1.2), H.y, H.z + (i ? 0.6 : -0.4)); c.yaw = i ? 2 : -1; } });
+    for (const p of this.list) { if (p.with) p.place(this.g.player.pos, p.isDog ? 2 : 2.4); else { p.goHomeNow(); p.yaw = p.id === 'dora' ? 2 : -1; } }
   }
   nearPet(P, r = 2.8) { let best = null, bd = r; for (const p of this.list) { if (!p.root.visible) continue; const d = p.pos.distanceTo(P); if (d < bd) { bd = d; best = p; } } return best; }
-  calmNear(pos) { return this.hera.has('rune_calm') && this.hera.root.visible && this.hera.pos.distanceTo(pos) < 12; }
-  speedBoost() { const h = this.hera; return h.has('rune_swift') && h.root.visible && h.pos.distanceTo(this.g.player.pos) < 12 ? 1.15 : 1; }
-  shield() { return this.hera.has('rune_shield') && this.hera.canFight() && this.hera.pos.distanceTo(this.g.player.pos) < 16; }
-  cycleMode(p) { const i = MODES.indexOf(p.mode); p.mode = MODES[(i + 1) % MODES.length]; this.announceMode(p); }
-  setMode(p, m) { p.mode = m; this.announceMode(p); }
-  announceMode(p) {
-    const g = this.g; const msg = { follow: `${p.name} will follow you`, attack: `${p.name} will fight night monsters (and help in battles)!`, stay: `${p.name} will stay here` }[p.mode];
-    g.ui.toast(msg, p.mode === 'attack' ? 'bonus' : 'good'); if (p.isDog) g.audio.sfx('bark', p.mode === 'attack' ? 1.3 : 1); else g.audio.sfx('meow'); p.happyT = 1; p.sitT = 0; g.ui.petsKey = '';
+  calmNear(pos) { return this.hera.has('rune_calm') && this.hera.with && this.hera.root.visible && this.hera.pos.distanceTo(pos) < 12; }
+  speedBoost() { const h = this.hera; return h.has('rune_swift') && h.with && h.root.visible && h.pos.distanceTo(this.g.player.pos) < 12 ? 1.15 : 1; }
+  shield() { return this.hera.has('rune_shield') && this.hera.with && this.hera.canFight() && this.hera.pos.distanceTo(this.g.player.pos) < 16; }
+  // H (or tapping a pet's card): Follow → Attack → Stay → Home → back to Follow
+  cycleMode(p) {
+    if (!p.ownMode) { if (p.with) this.catsLeave(); return; }
+    const cur = p.with ? p.mode : 'home'; const i = MODES.indexOf(cur); this.setMode(p, MODES[(i + 1) % MODES.length]);
   }
+  setMode(p, m) {
+    if (!p.ownMode) { if (m === 'home' && p.with) this.catsLeave(); return; }
+    const g = this.g;
+    if (m === 'home') { if (!p.with) return; if (g.riding === p) g.vehicles.dismount(); p.with = false; p.leaveT = 2.6; p.target = null; p.sendHome && p.sendHome(); this.announceMode(p, 'home'); return; }
+    const back = !p.with; p.mode = m;
+    if (back) { p.with = true; p.leaveT = 0; p.comeBack ? p.comeBack() : this.comeBack(p); }
+    this.announceMode(p, back ? 'back' : m);
+  }
+  // called back from home: they come running from behind you
+  comeBack(p) {
+    const g = this.g, P = g.player.pos; const a = g.player.yaw + rand(-0.6, 0.6); const x = clamp(P.x + Math.sin(a) * 10, 2, W - 2), z = clamp(P.z + Math.cos(a) * 10, 2, D - 2);
+    const f = g.world.floorBelow(x, P.y + 4, z, 14); if (f > 0 && Math.abs(f - P.y) < 6) p.pos.set(x, f, z); else p.place();
+    p.vy = 0; p.happyT = 2; p.napT = 0; p.sitT = 0; g.vfx.burst('sparkle', p.center(tmp), 12);
+  }
+  announceMode(p, what = p.mode) {
+    const g = this.g; const touch = g.touchUI && g.touchUI.on; const call = touch ? `tap ${p.name}'s picture in the corner` : `press ${p.key || 'H'}`;
+    const msg = { follow: `${p.name} will follow you`, attack: `${p.name} will fight night monsters (and help in battles)!`, stay: `${p.name} will stay here`, home: `${p.name} is going home. To call ${p.name} back, ${call}.`, back: `Here comes ${p.name}!` }[what];
+    g.ui.toast(msg, what === 'attack' || what === 'back' ? 'bonus' : 'good'); p.voice ? p.voice(what) : (p.isDog ? g.audio.sfx('bark', what === 'attack' ? 1.3 : what === 'home' ? 0.9 : 1) : g.audio.sfx('meow')); p.happyT = 1; p.sitT = 0; g.ui.petsKey = '';
+  }
+  // play solo: everybody goes home (and comes back again when you want them)
+  allHome() { let n = 0; for (const p of this.list) if (p.with) { n++; if (p.ownMode) this.setMode(p, 'home'); } if (this.catsWith) this.catsLeave(true); this.g.ui.petsKey = ''; return n; }
+  allBack() { let n = 0; for (const p of this.list) if (p.ownMode && !p.with) { n++; this.setMode(p, 'follow'); } return n; }
   // drink a Cat Summon Potion: Maisie and Dora come running (they stay a few minutes, or the whole battle)
   summonCats(seconds = 180) {
     const g = this.g; const P = g.player.pos; const was = this.catsWith;
     this.cats.forEach((c, i) => {
       if (!was) { const a = g.player.yaw + (i ? 2.2 : -2.2); const x = clamp(P.x + Math.sin(a) * 9, 2, W - 2), z = clamp(P.z + Math.cos(a) * 9, 2, D - 2); const f = g.world.floorBelow(x, P.y + 4, z, 14); c.pos.set(x, f > 0 ? f : P.y, z); }
-      c.with = true; c.summonT = Math.max(c.summonT, seconds); c.mode = 'attack'; c.hp = Math.max(c.hp, Math.ceil(c.maxHp * 0.75)); c.tiredT = 0; c.happyT = 2; c.napT = 0;
+      c.with = true; c.summonT = Math.max(c.summonT, seconds); c.mode = 'attack'; c.hp = Math.max(c.hp, Math.ceil(c.maxHp * 0.75)); c.injured = false; c.happyT = 2; c.napT = 0; c.leaveT = 0;
     });
     g.audio.sfx('meow', 1.1); setTimeout(() => g.audio.sfx('meow', 0.85), 260); g.ui.petsKey = '';
   }
   catsLeave(silent) {
     const g = this.g; if (!this.catsWith) return;
-    this.cats.forEach((c) => { c.with = false; c.summonT = 0; c.target = null; c.wanderTo = null; c.wanderT = 0; g.vfx.burst('sparkle', c.center(tmp), 12); });
-    const H = this.home; this.cats.forEach((c, i) => { c.pos.set(H.x + (i ? 1.2 : -1.2), H.y, H.z + (i ? 0.6 : -0.4)); });
+    this.cats.forEach((c) => { c.with = false; c.summonT = 0; c.target = null; c.wanderTo = null; c.wanderT = 0; c.goHomeNow(); });
     if (!silent) {
       g.ui.toast('Maisie and Dora head home for a nap. Bye bye!', 'good');
       if (Math.random() < 0.5) { const k = Math.random() < 0.3 ? 'cat_potion' : Math.random() < 0.5 ? 'berry' : 'orb'; const n = k === 'cat_potion' ? 1 : 3; g.inv.add(k, n); g.ui.toast(`They left you a present: ${n > 1 ? n + ' × ' : ''}${ITEMS[k].name}`, 'bonus', g.itemIcon(k)); }
@@ -321,16 +355,20 @@ export class Pets {
   // positions for battle helpers: beside and a little behind your Voxling
   battleSpots(allyPos, dir) {
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
-    return [allyPos.clone().addScaledVector(dir, 1.2).addScaledVector(side, 1.6), allyPos.clone().addScaledVector(dir, 0.9).addScaledVector(side, -1.7), allyPos.clone().addScaledVector(dir, 2.1).addScaledVector(side, -0.4)];
+    return [allyPos.clone().addScaledVector(dir, 1.2).addScaledVector(side, 1.6), allyPos.clone().addScaledVector(dir, 0.9).addScaledVector(side, -1.7), allyPos.clone().addScaledVector(dir, 2.1).addScaledVector(side, -0.4), allyPos.clone().addScaledVector(dir, 3.6).addScaledVector(side, 2.6)];
   }
-  toJSON() { return { hera: { mode: this.hera.mode, hp: this.hera.hp, runes: this.hera.runes, tired: this.hera.tiredT }, cats: this.cats.map((c) => ({ hp: c.hp })), met: this.metCats }; }
+  toJSON() { return { hera: { mode: this.hera.mode, hp: this.hera.hp, runes: this.hera.runes, injured: this.hera.injured, home: !this.hera.with }, cats: this.cats.map((c) => ({ hp: c.hp, injured: c.injured })), met: this.metCats, dragon: this.dragon ? this.dragon.toJSON() : null }; }
+  addDragon(d) { d.owner = this; this.dragon = d; this.list.push(d); if (d.with) { if (d.pos.lengthSq() < 1) d.place(); } else d.goHomeNow(); this.g.ui.petsKey = ''; }
   load(o) {
     if (!o) return; const h = o.hera || {};
-    this.hera.mode = MODES.includes(h.mode) ? h.mode : 'follow'; this.hera.hp = clamp(h.hp ?? this.hera.maxHp, 0, this.hera.maxHp); this.hera.tiredT = h.tired || 0; if (this.hera.hp <= 0 && !this.hera.tiredT) this.hera.hp = this.hera.maxHp;
+    this.hera.mode = MODES.includes(h.mode) && h.mode !== 'home' ? h.mode : 'follow'; this.hera.hp = clamp(h.hp ?? this.hera.maxHp, 0, this.hera.maxHp); this.hera.injured = !!h.injured; if (this.hera.injured) this.hera.hp = 0; else if (this.hera.hp <= 0) this.hera.hp = this.hera.maxHp;
+    if (h.home) { this.hera.with = false; this.hera.goHomeNow(); }
     if (Array.isArray(h.runes) && h.runes.length) this.hera.setRunes(h.runes.filter((r) => RUNES.includes(r)));
-    (o.cats || []).forEach((c, i) => { if (this.cats[i]) this.cats[i].hp = clamp(c.hp ?? 24, 1, 24); });
+    (o.cats || []).forEach((c, i) => { const k = this.cats[i]; if (!k) return; k.injured = !!c.injured; k.hp = k.injured ? 0 : clamp(c.hp ?? 24, 1, 24); });
+    if (o.dragon && !this.dragon) this.addDragon(new Dragon(this.g, o.dragon));
     this.metCats = !!o.met;
   }
   dispose() { for (const p of this.list) p.dispose(); }
 }
 const BLOCK_HOT = new Set([B.LAVA, B.MAGMA_ROCK]);
+export { dogBuilder, catBuilder };

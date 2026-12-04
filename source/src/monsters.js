@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { B, IS_SOLID, ITEMS, RUNES } from './blocks.js';
-import { BIOME, SEA, W, D } from './world.js';
-import { angleDiff, clamp, rand, randInt } from './util.js';
+import { BIOME, SEA, W, D, H } from './world.js';
+import { angleDiff, clamp, damp, rand, randInt } from './util.js';
+import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 
 const tv = new THREE.Vector3();
 let NID = 1;
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp'];
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon'];
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
@@ -63,6 +64,8 @@ export const MONSTERS = {
   grumblestone: { name: 'Grumblestone', build: grumblestone, hp: 18, touch: 3, speed: 2.1, size: 0.95, throws: 'pebble', range: [5, 13], rate: 2.8, drops: [['iron', 0.45, 2], ['copper', 0.5, 2], ['coal', 0.4, 2], ['gloom_shard', 0.4, 1], ['health_potion', 0.1, 1]], rune: 0.07 },
   snowgrump: { name: 'Snow Grump', build: snowgrump, hp: 12, touch: 2, speed: 2.7, size: 0.85, throws: 'snowball', range: [5, 12], rate: 2.1, drops: [['frost_core', 0.6, 1], ['gloom_shard', 0.4, 1], ['energy_cell', 0.3, 4], ['health_potion', 0.08, 1]], rune: 0.05 },
   cinderimp: { name: 'Cinder Imp', build: cinderimp, hp: 10, touch: 2, speed: 3.6, size: 0.85, fly: 1.5, throws: 'fireball', range: [5, 12], rate: 2.4, drops: [['ember_core', 0.6, 1], ['fuel', 0.4, 6], ['gloom_shard', 0.3, 1], ['health_potion', 0.08, 1]], rune: 0.05 },
+  // Runeheim's wild dragons: they guard Dragonfang and only fight if you (or your dragon) pick a fight first
+  wilddragon: { name: 'Wild Dragon', build: dragonBuilder(WILD_COLORS, 2, { fold: false }), hp: 70, touch: 3, speed: 9, size: 0.92, fly: 8, drops: [['dragon_scale', 1, 1], ['dragon_scale', 0.5, 1], ['ember_core', 0.5, 2], ['golden_apple', 0.25, 1]], rune: 0.1, persist: true, dragon: true },
 };
 
 export class Monster {
@@ -92,7 +95,8 @@ export class Monster {
     const g = this.g; this.alive = false; this.leaving = 0.35; g.audio.sfx('poof');
     if (g.net && g.net.isHost) { g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (by === 'remote' || (by === 'burn' && this.lastBy != null)) { g.net.sendTo(this.lastBy, { t: 'kill', type: this.type }); by = 'remote'; } }
     const c = this.center(tv); g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); g.vfx.burst('success', c, 26, { speed: 0.7 });
-    if (by === 'player' || by === 'pet') {
+    if (by === 'dragon' && g.pets && g.pets.dragon) g.pets.dragon.gainXP(this.def.dragon ? 40 : 10);
+    if (by === 'player' || by === 'pet' || by === 'dragon') {
       const P = g.player.pos; if (Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 60) {
         for (const [k, p, n] of this.def.drops) if (Math.random() < p) { g.inv.add(k, n); g.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', g.itemIcon(k)); }
         if (Math.random() < this.def.rune) { const r = RUNES[Math.floor(Math.random() * RUNES.length)]; g.inv.add(r, 1); g.ui.toast(`The ${this.name} dropped a ${ITEMS[r].name}!`, 'bonus', g.itemIcon(r)); g.audio.sfx('shrine'); }
@@ -114,7 +118,8 @@ export class Monster {
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, dist = Math.hypot(dx, dz); const dy = P.y - this.pos.y;
     if (this.atkT > 0) this.atkT -= dt;
     let want = 0; const toP = Math.atan2(dx, dz);
-    const chasing = dist < 34 && (remote ? true : localOk);
+    // peaceful mode: monsters just wander about and never attack anyone
+    const chasing = !g.settings.peaceful && !this.calm && dist < 34 && (remote ? true : localOk);
     if (chasing) {
       this.yaw += angleDiff(this.yaw, toP) * Math.min(1, dt * 5);
       if (d.throws) {
@@ -188,14 +193,15 @@ export class Monster {
 }
 
 export class Monsters {
-  constructor(g) { this.g = g; this.list = []; this.spawnT = 5; this.dawnMsg = false; }
+  constructor(g) { this.g = g; this.list = []; this.spawnT = 5; this.dawnMsg = false; this.WildDragon = WildDragon; }
   get max() { return this.g.touchCapable && this.g.settings.quality !== 'ultra' ? 3 : 5; }
   enabled() { return this.g.settings.monsters !== false; }
-  nearest(P, r, from) { let best = null, bd = r; for (const m of this.list) { if (!m.alive) continue; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z); if (d < bd && Math.abs(m.pos.y - P.y) < 6) { bd = d; best = m; } } return best; }
+  nearest(P, r, from) { let best = null, bd = r; for (const m of this.list) { if (!m.alive || m.def.dragon) continue; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z); if (d < bd && Math.abs(m.pos.y - P.y) < 6) { bd = d; best = m; } } return best; }
   pickType(x, z) {
     const w = this.g.world; const b = w.biomeAt(x, z);
     if (w.lava) return Math.random() < 0.6 ? 'cinderimp' : Math.random() < 0.5 ? 'gloomlet' : 'grumblestone';
     if (w.xmas) return Math.random() < 0.65 ? 'snowgrump' : 'gloomlet';
+    if (w.norse) { const r = Math.random(); return r < 0.4 ? 'snowgrump' : r < 0.7 ? 'grumblestone' : 'gloomlet'; }
     const rocky = b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK || b === BIOME.DESERT || b === BIOME.TUNDRA;
     return Math.random() < (rocky ? 0.55 : 0.25) ? 'grumblestone' : 'gloomlet';
   }
@@ -205,7 +211,7 @@ export class Monsters {
     const a = rand(0, Math.PI * 2), d = rand(20, 34); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 8)) return;
     const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 28) return;
-    const H0 = g.pets && g.pets.home; if (H0 && Math.hypot(x - H0.x, z - H0.z) < 12) return;
+    const H0 = g.pets && g.pets.home; if (H0 && Math.hypot(x - H0.x, z - H0.z) < 12) return; if (g.homes && g.homes.nearBase(x, z, 28)) return;
     for (const r of g.rangers.list) if (Math.hypot(x - r.home.x, z - r.home.z) < 10) return;
     const gy = w.groundAt(x, z); if (gy <= SEA) return; const top = w.get(x, gy, z);
     if (top === B.WATER || top === B.LAVA || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
@@ -217,21 +223,38 @@ export class Monsters {
     const g = this.g;
     if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
     const night = g.sky.isNight && this.enabled() && g.state === 'play';
-    if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
+    if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive && !m.def.persist).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
+    if (g.started) this.dragonsUpdate(dt);
     if (!g.sky.isNight || !this.enabled()) {
       // sunrise (or monsters switched off): they fade away
-      for (const m of this.list) if (m.alive && Math.random() < dt * 0.8) { m.alive = false; m.leaving = 0.35; g.vfx.burst('smoke', m.center(tv), 8, { color: [0.55, 0.5, 0.6] }); }
-      if (this.list.length && !this.dawnMsg && this.enabled()) { this.dawnMsg = true; g.ui.toast('The sun is up! The night monsters fade away…', 'good'); }
+      for (const m of this.list) if (m.alive && !m.def.persist && Math.random() < dt * 0.8) { m.alive = false; m.leaving = 0.35; g.vfx.burst('smoke', m.center(tv), 8, { color: [0.55, 0.5, 0.6] }); }
+      if (this.list.some((m) => !m.def.persist) && !this.dawnMsg && this.enabled()) { this.dawnMsg = true; g.ui.toast('The sun is up! The night monsters fade away…', 'good'); }
     }
     const P = g.player.pos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const m = this.list[i]; let gone = m.update(dt);
-      if (m.alive && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
+      if (m.alive && !m.def.persist && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
       if (gone && m.alive && g.net && g.net.isHost) g.net.send({ t: 'mx', id: m.nid, die: 0 });
       if (!m.alive && !m.leaving) gone = true;
       if (gone) { m.dispose(); this.list.splice(i, 1); }
     }
   }
+  // ---- the wild dragons of Runeheim live around their lair, day and night
+  dragonsUpdate(dt) {
+    const g = this.g, L = g.world.dragonLair; if (!L) return;
+    this.wdT = (this.wdT || 0) - dt; if (this.wdT > 0) return; this.wdT = 1; this.wdRespawn = (this.wdRespawn || []).filter((r) => (r.t -= 1) > 0);
+    const P = g.player.pos; const at = tv.set(L.x, L.y, L.z); const near = Math.hypot(P.x - L.x, P.z - L.z) < 150 || !!(g.net && g.net.isHost && g.net.nearest(at, 150));
+    const mine = this.list.filter((m) => m.type === 'wilddragon' && m.alive);
+    if (!near) { for (const m of mine) { m.alive = false; m.leaving = 0.35; } return; }
+    const guards = mine.filter((m) => m.guard).length;
+    if (mine.length + this.wdRespawn.length < 5) {
+      const guard = guards < 3; const a = rand(0, Math.PI * 2); const r = guard ? rand(8, 15) : rand(30, 64);
+      this.list.push(new WildDragon(g, new THREE.Vector3(L.x + Math.cos(a) * r, L.y + rand(8, 16), L.z + Math.sin(a) * r), { anchor: new THREE.Vector3(L.x, L.y, L.z), guard, r, alt: guard ? rand(6, 11) : rand(14, 24) }));
+    }
+  }
+  dragonGone() { (this.wdRespawn = this.wdRespawn || []).push({ t: 150 }); }
+  provokeGuards() { const g = this.g, L = g.world.dragonLair; if (g.settings.peaceful || !L) return 0; let n = 0; for (const m of this.list) if (m.type === 'wilddragon' && m.alive && !m.proxy && Math.hypot(m.pos.x - L.x, m.pos.z - L.z) < 90) { m.provoke('player', true); n++; } return n; }
+  calmDragons() { for (const m of this.list) if (m.type === 'wilddragon') m.angry = 0; }
   clearNear(pos, r) { for (const m of this.list) if (m.alive && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
   clear() { for (const m of this.list) m.dispose(); this.list = []; }
   // ---- playing together: the host runs the monsters and tells everyone else where they are
@@ -240,7 +263,7 @@ export class Monsters {
     const g = this.g; const seen = new Set();
     for (const [nid, ti, x, y, z, yaw, hp, fl] of l) {
       seen.add(nid); let m = this.list.find((q) => q.nid === nid);
-      if (!m) { m = new Monster(g, TYPES[ti] || 'gloomlet', new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
+      if (!m) { const tp = TYPES[ti] || 'gloomlet'; m = tp === 'wilddragon' ? new WildDragon(g, new THREE.Vector3(x, y, z)) : new Monster(g, tp, new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
       if (!m.alive) continue; m.netPos = (m.netPos || new THREE.Vector3()).set(x, y, z); m.netYaw = yaw; m.hp = hp; m.burnT = fl & 1 ? 1 : 0; m.freezeT = fl & 2 ? 1 : 0;
     }
     for (const m of this.list) if (m.alive && !seen.has(m.nid)) { m.alive = false; m.leaving = 0.35; }
@@ -252,5 +275,91 @@ export class Monsters {
     for (const [k, p, n] of def.drops) if (Math.random() < p) { g.inv.add(k, n); g.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', g.itemIcon(k)); }
     if (Math.random() < def.rune) { const r = RUNES[Math.floor(Math.random() * RUNES.length)]; g.inv.add(r, 1); g.ui.toast(`The ${def.name} dropped a ${ITEMS[r].name}!`, 'bonus', g.itemIcon(r)); g.audio.sfx('shrine'); }
     g.quests && g.quests.add('monster', 1); g.addCoins && g.addCoins(type === 'gloomlet' ? 2 : 5);
+  }
+}
+
+// ---------------------------------------------------------------- the wild dragons
+// They circle lazily over their lair (or roam the skies of Runeheim) and leave you alone, unless you or your dragon
+// attack one, or you pull Dragonfang out of its stone. Then they get cross: they circle you and spit fireballs until
+// they calm down (or you fly far enough away). Beaten ones are worn out and fly off home, dropping Dragon Scales.
+const tw = new THREE.Vector3();
+export class WildDragon extends Monster {
+  constructor(g, pos, o = {}) {
+    super(g, 'wilddragon', pos); this.root.rotation.order = 'YXZ';
+    this.anchor = o.anchor || pos.clone(); this.guard = !!o.guard; this.orbR = o.r || rand(9, 16); this.orbA = Math.atan2(pos.z - this.anchor.z, pos.x - this.anchor.x); this.orbDir = Math.random() < 0.5 ? 1 : -1; this.alt = o.alt || rand(7, 12);
+    this.angry = 0; this.foe = null; this.fireT = rand(1.5, 3); this.flapT = rand(0, 6); this.pitch = 0; this.roll = 0; this.jaw = 0; this.swoopCd = 0; this.flee = 0;
+    this.mouthL = snout(STAGES[2], 2).mouth; this.headPivot = STAGES[2].n1;
+  }
+  get calm() { return !(this.angry > 0); }
+  hurt(n, o = {}) {
+    const was = this.alive && !this.leaving; super.hurt(n, o); if (this.proxy || !was || !this.alive || o.soft) return;
+    if (this.g.settings.peaceful) { this.flee = 4; return; }
+    const foe = o.by === 'dragon' ? 'dragon' : o.by === 'remote' ? { remote: o.who } : 'player';
+    this.provoke(foe);
+    for (const m of this.g.monsters.list) if (m !== this && m.type === 'wilddragon' && m.alive && !(m.angry > 0) && m.pos.distanceTo(this.pos) < 32) m.provoke(foe, true);
+  }
+  provoke(foe, quiet) {
+    const g = this.g; if (g.settings.peaceful || !this.alive || this.proxy) return; const first = !(this.angry > 0); this.angry = 30; this.foe = foe;
+    if (first) { g.audio.sfx('roar', 0.85); if (!quiet && performance.now() - (g._wdMsg || 0) > 8000) { g._wdMsg = performance.now(); g.ui.toast(foe === 'dragon' ? `A wild dragon is cross with ${g.pets && g.pets.dragon ? g.pets.dragon.name : 'your dragon'}! Watch out!` : 'You made a wild dragon cross! Watch out for fireballs!', 'fail'); } }
+  }
+  foePos(out) {
+    const g = this.g;
+    if (this.foe === 'dragon') { const d = g.pets && g.pets.dragon; return d && d.root.visible && !d.injured ? d.center(out) : null; }
+    if (this.foe && this.foe.remote != null) { const r = g.net && g.net.remotes.get(this.foe.remote); return r && r.has ? out.set(r.pos.x, r.pos.y + 1, r.pos.z) : null; }
+    if (g.health && g.health.down > 0) return null; const P = g.player.pos; return out.set(P.x, P.y + 1.1, P.z);
+  }
+  mouth(out) { this.root.updateMatrixWorld(); const M = this.mouthL, hp = this.headPivot, s = 1 / 14; return this.parts.head.localToWorld(out.set((M[0] - hp[0]) * s, (M[1] - hp[1]) * s, (M[2] - hp[2]) * s)); }
+  spit(at) {
+    const g = this.g; const from = this.mouth(new THREE.Vector3()); const aim = at.clone(); if (this.foe === 'player' && !g.riding) aim.addScaledVector(g.player.vel, 0.3);
+    g.combat.spawn('fireball', from, aim.sub(from).normalize().multiplyScalar(16), { owner: 'monster', dmg: 2 }); g.audio.sfx('fx_ember', 0.8); this.jaw = 1;
+  }
+  die(by) {
+    super.die(by); this.g.monsters.dragonGone(this);
+    if (by === 'player' || by === 'dragon' || by === 'pet') { this.g.ui.toast('The wild dragon is worn out and flies home to rest!', 'bonus'); if (this.g.quests) this.g.quests.add('monster', 1); }
+  }
+  update(dt) {
+    if (this.proxy) return this.updateProxy(dt);
+    const g = this.g, w = g.world, d = this.def; this.t += dt; if (this.hitCd > 0) this.hitCd -= dt; if (this.swoopCd > 0) this.swoopCd -= dt; this.jaw = Math.max(0, this.jaw - dt * 2);
+    if (this.leaving) { this.leaving -= dt; this.root.scale.setScalar(Math.max(0.01, d.size * (this.leaving / 0.35))); return this.leaving <= 0; }
+    if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt * 1.2); this.root.scale.setScalar(d.size * (0.2 + 0.8 * this.fade)); }
+    const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(this.freezeT > 0 ? 0.55 : 0, u.uFlash.value - dt * 3);
+    if (this.burnT > 0) { this.burnT -= dt; this.burnTick -= dt; if (Math.random() < dt * 14) g.vfx.burst('ember', this.center(tw), 1, { speed: 0.6 }); if (this.burnTick <= 0) { this.burnTick = 0.6; this.hurt(1, { soft: true, by: this.lastBy != null ? 'remote' : 'player', who: this.lastBy }); if (!this.alive) return false; } }
+    let slow = 1; if (this.freezeT > 0) { this.freezeT -= dt; slow = 0.3; u.uFlashColor.value.setRGB(1.0, 1.8, 2.4); u.uFlash.value = Math.max(u.uFlash.value, 0.55); if (Math.random() < dt * 6) g.vfx.burst('ice', this.center(tw), 1, { speed: 0.3 }); }
+    if (g.settings.peaceful) this.angry = 0; if (this.angry > 0) this.angry -= dt; if (this.flee > 0) this.flee -= dt;
+    const foe = this.angry > 0 ? this.foePos(tw) : null; if (this.angry > 0 && !foe) this.angry = Math.max(0, this.angry - dt * 5);
+    if (this.angry > 0 && Math.hypot(this.pos.x - this.anchor.x, this.pos.z - this.anchor.z) > 120) { this.angry = 0; if (Math.random() < 0.5) g.ui.toast('The wild dragon gives up and flies back to its lair.', 'good'); }
+    let tx, ty, tz, spd;
+    if (foe) {
+      // circle whoever made it cross, spitting fireballs, and now and then swoop past
+      this.orbA += dt * 0.75 * this.orbDir; const R = this.swoopCd > 3.5 ? 3 : 13; tx = foe.x + Math.cos(this.orbA) * R; tz = foe.z + Math.sin(this.orbA) * R; ty = foe.y + (R < 5 ? 1.5 : 5) + Math.sin(this.t * 0.8) * 2; spd = R < 5 ? 15 : 11;
+      this.fireT -= dt; if (this.fireT <= 0 && this.pos.distanceTo(foe) < 34) { this.fireT = rand(1.7, 2.7); this.spit(foe); }
+      if (this.swoopCd <= 0 && Math.random() < dt * 0.15) this.swoopCd = 5;
+      const P = g.player.pos; if (this.foe === 'player' && !g.riding && this.hitCd <= 0 && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 2.6 && Math.abs(P.y + 1 - this.pos.y - 0.6) < 2.5) { this.hitCd = 2; g.health.damage(d.touch, { from: this.pos, kind: 'hit' }); }
+    } else {
+      // patrol: lazy circles over the lair (guards) or wide loops over Runeheim (roamers); flee a bit when bonked in peaceful mode
+      this.orbA += dt * (this.guard ? 0.22 : 0.11) * this.orbDir * (this.flee > 0 ? 3 : 1); tx = this.anchor.x + Math.cos(this.orbA) * this.orbR; tz = this.anchor.z + Math.sin(this.orbA) * this.orbR;
+      ty = this.anchor.y + this.alt + Math.sin(this.t * 0.5) * 1.5 + (this.flee > 0 ? 8 : 0); spd = this.flee > 0 ? 13 : 7.5;
+    }
+    spd *= slow;
+    const dx = tx - this.pos.x, dz = tz - this.pos.z, dh = Math.hypot(dx, dz); const turn = angleDiff(this.yaw, Math.atan2(dx, dz)); this.yaw += turn * Math.min(1, dt * 1.7);
+    const v = Math.min(spd, dh * 1.3 + 2.5); let nx = this.pos.x + Math.sin(this.yaw) * v * dt, nz = this.pos.z + Math.cos(this.yaw) * v * dt;
+    if (this.knock) { nx += this.knock[0] * dt; nz += this.knock[1] * dt; this.knock[0] *= Math.exp(-4 * dt); this.knock[1] *= Math.exp(-4 * dt); if (Math.abs(this.knock[0]) + Math.abs(this.knock[1]) < 0.2) this.knock = null; }
+    const ground = Math.max(w.groundAt(nx, nz) + 1, SEA + 1); const minY = ground + 3; ty = clamp(Math.max(ty, minY), 0, H + 20);
+    this.vy = damp(this.vy, clamp((ty - this.pos.y) * 1.5, -6, 6), 2, dt); let ny = this.pos.y + this.vy * dt;
+    if (IS_SOLID[w.get(Math.floor(nx), Math.floor(ny + 0.6), Math.floor(nz))] || IS_SOLID[w.get(Math.floor(nx), Math.floor(ny + 1.6), Math.floor(nz))]) { nx = this.pos.x; nz = this.pos.z; ny = this.pos.y + 4 * dt; this.vy = 3; }
+    if (ny < minY - 1.5) ny = Math.min(this.pos.y + 5 * dt, minY);
+    this.pos.set(clamp(nx, 2, W - 2), ny, clamp(nz, 2, D - 2));
+    this.pitch = damp(this.pitch, clamp(this.vy * 0.06, -0.3, 0.3), 3, dt); this.roll = damp(this.roll, clamp(-turn * 0.8, -0.5, 0.5), 3, dt);
+    this.root.rotation.set(-this.pitch, this.yaw, this.roll);
+    this.animate(dt);
+    return false;
+  }
+  animate(dt) {
+    const p = this.parts, t = this.t; this.flapT += dt * (this.vy > 1 ? 9.5 : 6); const flap = Math.sin(this.flapT) * 0.85 + 0.12;
+    p.wingR.rotation.set(0, 0, flap); p.wingL.rotation.set(0, 0, -flap);
+    for (const n of ['legFL', 'legFR']) p[n].rotation.x = 0.9; for (const n of ['legBL', 'legBR']) p[n].rotation.x = 1.0;
+    p.tail1.rotation.y = Math.sin(t * 1.4) * 0.15; p.tail2.rotation.y = Math.sin(t * 1.4 - 1) * 0.2; p.tail1.rotation.x = 0.1;
+    p.neck.rotation.x = this.angry > 0 ? 0.2 : -0.1 + Math.sin(t * 0.9) * 0.05; p.jaw.rotation.x = this.jaw * 0.5 + (this.angry > 0 ? 0.1 : 0);
+    const P = this.g.player.pos; if (Math.sin(this.flapT) > 0.98 && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 30 && Math.random() < 0.3) this.g.audio.sfx('flap', 0.7, this.pos);
   }
 }

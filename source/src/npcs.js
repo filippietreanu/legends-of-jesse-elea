@@ -168,7 +168,85 @@ export function magmawBuilder(m) {
     for (let x = -12; x <= -7; x++) for (let z = -2; z <= 1; z++) arm.set(X(x), 22, z, rock[2]);
   }
 }
+// ---------------------------------------------------------------- Runeheim: King Frostbeard, his Rune Wardens and the village folk
+const VIKING = { boot: 0x3a2a1a, belt: 0x5a3a22, pack: false };
+export const NORSE_FOLK = {
+  frostbeard: { name: 'King Frostbeard',
+    lines: { greet: 'HO HO! A tiny traveller in MY hall in the clouds? First you must beat my three Rune Wardens!', ready: 'All three Rune Wardens beaten? Ha! Then face the King of the Frost Giants!', win: 'Brrr-avo! What a battle! You are the true Hero of Runeheim. Take my Rune Medal!', after: 'Come back any time, hero. And mind the rainbow on the way down — it is a long way!' } },
+  wardens: [
+    { name: 'Astrid', outfit: Object.assign({}, VIKING, { skin: 0xf2d0b4, hair: 0xe8c070, hairStyle: 'braids', style: 'viking', hat: 0x9aa2ae, hatD: 0x6a727e, jacket: 0x3a6a9a, jacketD: 0x2a5078, pants: 0x5a4a3a, cape: 0xece6da, capeD: 0xc4baa8, scarf: 0xece6da, pin: 0x7ff6ff }), roster: ['pufflet', 'frostpup'] },
+    { name: 'Leif', outfit: Object.assign({}, VIKING, { skin: 0xe8b890, hair: 0xb8642a, hairStyle: 'short', beard: 0xb8642a, style: 'viking', hat: 0x8a929e, hatD: 0xd8b040, jacket: 0x4f7a3a, jacketD: 0x3a5e2a, pants: 0x4a3a2a, cape: 0x8a6a4a, capeD: 0x6a4a2a, scarf: 0x8a6a4a, pin: 0xffd24a }), roster: ['trundle', 'runebug'] },
+    { name: 'Solveig', outfit: Object.assign({}, VIKING, { skin: 0xf6d8c0, hair: 0xf2ead8, hairStyle: 'braids', style: 'none', jacket: 0x7a3a6a, jacketD: 0x5e2a52, pants: 0x3a3a4a, cape: 0x2a4a7a, capeD: 0xffd24a, scarf: 0xece6da, clip: 0x7ff6ff, pin: 0x7ff6ff }), roster: ['runebug', 'pufflet', 'frostpup'] },
+  ],
+  wardenLines: { greet: 'Halt, traveller! I am a Rune Warden of King Frostbeard. Nobody reaches his hall without beating us!', win: 'The runes have spoken — you are strong! Climb the World Tree and cross the rainbow to the King.', after: 'The way to King Frostbeard is up the World Tree and over the rainbow bridge.' },
+  chief: { name: 'Chief Sigrun', scale: 1.04,
+    outfit: Object.assign({}, VIKING, { skin: 0xf0c8a8, hair: 0xb8542a, hairStyle: 'braids', style: 'circlet', hat: 0xffd24a, jacket: 0x9a2a2a, jacketD: 0x7a1e1e, trim: 0xffd24a, pants: 0x4a3a2a, cape: 0xece6da, capeD: 0xc8c0b0, belt: 0xffd24a, scarf: 0xece6da, clip: 0xffd24a, pin: 0xffd24a }),
+    lines: { greet: 'Welcome to Runeheim, traveller! Visit my hall every day — there is always a feast for friends.', gift: 'Eat up, friend! Here is today\'s feast from the village.', given: 'You have had today\'s feast already — come back tomorrow!', win: 'Ha! You battle like a true Viking. The village is proud of you!', after: 'The World Tree is as old as the island. They say a dragon sleeps in its crown.' } },
+  kids: [
+    { name: 'Ottar', scale: 0.72, outfit: Object.assign({}, VIKING, { skin: 0xf6d2b4, hair: 0xf0d070, hairStyle: 'messy', style: 'none', jacket: 0x4f8a3a, jacketD: 0x3a6a2a, pants: 0x5a4a3a, scarf: 0xe8d8b0, pin: 0x9ae86a }) },
+    { name: 'Runa', scale: 0.66, outfit: Object.assign({}, VIKING, { skin: 0xf2c8a8, hair: 0x6a3a1e, hairStyle: 'braids', style: 'none', jacket: 0xc83a3a, jacketD: 0xa02a2a, pants: 0x3a4a6a, scarf: 0xffe0a0, clip: 0x7ff6ff, pin: 0xff9ad0 }) },
+  ],
+  kidLines: { greet: 'Do you want to see my Voxlings? They are the toughest in the whole village!', win: 'Wow! You battle like a real Viking! Here, take these.', after: 'Have you climbed the World Tree? You can see the whole island from the top!' },
+};
+// ---------------------------------------------------------------- the gods of Olympus (original designs, from public-domain Greek myth)
+const GREEK = { skin: 0xf0c8a8, boot: 0xc89a5a, pants: 0xf2eee4, scarf: 0xffd24a, pin: 0xffd24a };
+export const GODS = {
+  hermes: { id: 720, name: 'Hermes', title: 'Hermes, Messenger of Olympus', gift: 'winged_sandals', scale: 1.0, roster: ['propellid', 'pufflet', 'sparkit', 'glimmerfly'],
+    outfit: Object.assign({}, GREEK, { hair: 0xc88a3a, hairStyle: 'messy', style: 'winged', hat: 0xd8b060, hatD: 0xb08a3a, jacket: 0x3ab8a8, jacketD: 0x2a8a80, pants: 0xe8dcc0, cape: 0xff9a3a, capeD: 0xffd24a, pack: true }),
+    lines: { greet: 'Hello, speedy one! I am Hermes, messenger of Olympus. Can your Voxlings keep up with mine?', win: 'Ha! Faster than the wind! Take my Winged Sandals: you will run and jump like me.', after: 'Have you tried the sandals? Run, jump, zoom!' } },
+  athena: { id: 721, name: 'Athena', title: 'Athena, the Wise', gift: 'owl_charm', scale: 1.05, roster: ['prismite', 'runebug', 'shardstag', 'hollowisp'],
+    outfit: Object.assign({}, GREEK, { skin: 0xf2d0b4, hair: 0x3a2a1e, hairStyle: 'braids', clip: 0xffd24a, style: 'greek', hat: 0xc8903a, hatD: 0xa8702a, plume: 0x2a5ad8, jacket: 0xd8dce8, jacketD: 0x9aa4bc, cape: 0x2a5ad8, capeD: 0xffd24a, belt: 0xc8903a }),
+    lines: { greet: 'I am Athena. Wise trainers win with clever moves, not just strong ones. Show me your wisdom!', win: 'Wisely battled! This Owl Charm will help your Capture Orbs catch Voxlings.', after: 'Sneak up quietly, and the Owl Charm does the rest.' } },
+  poseidon: { id: 722, name: 'Poseidon', title: 'Poseidon, King of the Seas', gift: 'trident', scale: 1.2, roster: ['splatypus', 'narwhisk', 'pufflet', 'frostlop'],
+    outfit: Object.assign({}, GREEK, { skin: 0xd8b090, hair: 0x2a8a8a, beard: 0x2a8a8a, hairStyle: 'long', style: 'seacrown', hat: 0xffd24a, gem: 0x7ffff0, jacket: 0x1e7a98, jacketD: 0x16607a, pants: 0x1e5a78, cape: 0x3ac8c8, capeD: 0xffffff, belt: 0xffd24a }),
+    lines: { greet: 'HO HO! I am Poseidon, king of the seas! Shall we make some waves?', win: 'You are as mighty as the ocean! My Trident is yours.', after: 'Swing that Trident about! It hits with the power of the sea.' } },
+  zeus: { id: 723, name: 'Zeus', title: 'Zeus, King of Olympus', gift: 'thunderbolt', scale: 1.32, roster: ['coilmoth', 'sparkit', 'propellid', 'shardstag', 'prismite'],
+    outfit: Object.assign({}, GREEK, { skin: 0xf0c8a8, hair: 0xf4f4f4, beard: 0xf4f4f4, hairStyle: 'long', style: 'laurel', hat: 0xffd24a, jacket: 0xf8f6f0, jacketD: 0xe8e2d4, trim: 0xffd24a, pants: 0xf0ece0, cape: 0x3a5ac8, capeD: 0xffd24a, pin: 0x9ad8ff }),
+    lines: { locked: 'I am Zeus, king of Olympus! Beat Hermes, Athena and Poseidon first, then come back and face me.', ready: 'So, you have beaten the others! Now face the king of Olympus!', greet: 'So, you have beaten the others! Now face the king of Olympus!', win: 'By my beard! You are a true hero. Take my Thunderbolt, and this Laurel Crown!', after: 'Point the Thunderbolt anywhere and click. KA-BOOM!' } },
+};
+export function godTeam(key, badges) {
+  const G = GODS[key]; const L = clamp(leaderLevel(badges) + (key === 'zeus' ? 6 : 2), 10, 56);
+  return G.roster.map((sp, k) => ({ species: sp, level: clamp(L - G.roster.length + 1 + k, 8, 58) }));
+}
+export function norseTeam(kind, i, badges) {
+  const L = clamp(leaderLevel(badges) + (kind === 'frostbeard' ? 3 : 0), 8, 52);
+  if (kind === 'frostbeard') return [{ species: 'runebug', level: L - 2 }, { species: 'pufflet', level: L - 1 }, { species: 'trundle', level: L }, { species: 'glaciwhisk', level: L + 1 }, { species: 'frostpup', level: L + 2 }];
+  if (kind === 'chief') return [{ species: 'trundle', level: L - 2 }, { species: 'pufflet', level: L - 1 }, { species: 'jinglehoof', level: L }];
+  if (kind === 'kid') return [{ species: i ? 'pufflet' : 'frostpup', level: clamp(L - 5, 3, 40) }, { species: i ? 'trundle' : 'runebug', level: clamp(L - 4, 3, 40) }];
+  return NORSE_FOLK.wardens[i].roster.map((sp, k) => ({ species: sp, level: clamp(L - 3 + k, 5, 50) }));
+}
+// King Frostbeard: a jolly frost giant with icy blue skin, a huge snowy beard hung with icicles, a fur cloak and a crown of ice
+export function frostbeardBuilder(m) {
+  const M = (x, s) => (s < 0 ? x : -x - 1);
+  const skin = 0x9cc6de, skinD = 0x7aa6c4, beard = [0xf6fbff, 0xe2f2ff, 0xcce8fa], ice = 0x9ff0ff, tunic = 0x2a4a8a, tunicD = 0x1e3666, fur = [0x8a6a4a, 0x7a5a3a, 0xa0805a], gold = 0xffd24a, boot = 0x4a3426, trou = 0x46566e;
+  const legL = m.part('legL', { pivot: [-3, 9, 0] }), legR = m.part('legR', { pivot: [3, 9, 0] });
+  for (const [Lg, x0] of [[legL, -6], [legR, 1]]) { Lg.box(x0, 0, -2, x0 + 4, 9, 2, trou); Lg.box(x0, 0, -2, x0 + 4, 3, 3, boot); Lg.box(x0 - 1, 4, -3, x0 + 5, 5, 3, fur[2]); }
+  const torso = m.part('torso', { pivot: [0, 9, 0] });
+  torso.ell(0, 16, 0, 7.4, 7.6, 4.8, tunic);
+  torso.paint((x, y, z) => { if (!torso.surface(x, y, z)) return null; if (y >= 21 || z <= -3) return fur[((x * 3 + y * 5 + z * 7) % 3 + 3) % 3]; if (y === 11 || y === 12) return Math.abs(x + 0.5) < 2 && z > 2 ? gold : 0x5a3a22; if (Math.abs(x + 0.5) < 1 && z > 2) return tunicD; return null; });
+  torso.set(-1, 12, 5, 0xfff2a0, 0.5).set(0, 12, 5, 0xfff2a0, 0.5);
+  const head = m.part('head', { parent: 'torso', pivot: [0, 23, 0.5] });
+  head.box(-4, 23, -3, 3, 30, 3, skin);
+  head.box(-5, 25, -4, 4, 31, -3, beard[1]); head.box(-4, 31, -3, 3, 31, 2, beard[0]); head.box(-5, 26, -3, -5, 30, 1, beard[1]); head.box(4, 26, -3, 4, 30, 1, beard[1]);
+  for (const sd of [-1, 1]) { head.set(M(-3, sd), 27, 4, 0xffffff).set(M(-2, sd), 27, 4, 0x24346a); head.set(M(-4, sd), 28, 4, beard[0]).set(M(-3, sd), 28, 4, beard[0]).set(M(-2, sd), 29, 4, beard[0]); head.set(M(-4, sd), 26, 4, 0xb8d8f0); }
+  head.box(-1, 25, 4, 0, 26, 5, skinD); head.set(-1, 24, 6, skinD).set(0, 24, 6, skinD);
+  // the beard: a great snowy waterfall with icicles at the tips
+  head.box(-4, 19, 3, 3, 24, 5, beard[1]); head.box(-5, 20, 2, 4, 25, 3, beard[2]); head.box(-3, 16, 4, 2, 19, 6, beard[0]); head.box(-2, 14, 5, 1, 16, 6, beard[1]);
+  head.box(-4, 24, 6, -1, 24, 6, beard[0]); head.box(0, 24, 6, 3, 24, 6, beard[0]); head.set(-1, 23, 6, 0x5a3a4a).set(0, 23, 6, 0x5a3a4a);
+  for (const [x, y0, n] of [[-3, 16, 2], [-1, 13, 2], [0, 13, 3], [2, 16, 2], [-4, 19, 2], [3, 19, 2]]) for (let k = 1; k <= n; k++) head.set(x, y0 - k, 5, k === n ? 0xe0fbff : ice, 0.35);
+  // a crown of ice spikes
+  for (const [x, z, h] of [[-4, 3, 3], [3, 3, 3], [-2, 3, 4], [1, 3, 4], [-1, 3, 5], [0, 3, 5], [-4, -2, 3], [3, -2, 3], [-1, -3, 4], [0, -3, 3], [-4, 0, 2], [3, 0, 2]]) for (let k = 1; k <= h; k++) head.set(x, 31 + k, z, k === h ? 0xe8fdff : ice, k === h ? 0.9 : 0.45);
+  head.box(-4, 32, -3, 3, 32, 3, gold);
+  for (const s of [-1, 1]) {
+    const arm = m.part(s < 0 ? 'armL' : 'armR', { parent: 'torso', pivot: [s * 8, 20, 0] }); const X = (x) => (s < 0 ? x : -x - 1);
+    for (let x = -11; x <= -8; x++) for (let y = 11; y <= 21; y++) for (let z = -2; z <= 1; z++) arm.set(X(x), y, z, y >= 18 ? fur[(x + y + z + 30) % 3] : tunic);
+    for (let x = -12; x <= -7; x++) for (let z = -3; z <= 2; z++) arm.set(X(x), 10, z, fur[2]);
+    for (let x = -11; x <= -8; x++) for (let y = 5; y <= 9; y++) for (let z = -2; z <= 1; z++) arm.set(X(x), y, z, y === 9 ? skinD : skin);
+  }
+}
 export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];
 export { GYM_ORDER };
 export const giftFor = (day, seed) => SANTA_GIFTS[Math.abs((day * 7 + (seed | 0)) % SANTA_GIFTS.length)];
+export const FEASTS = [[['honey_cake', 2], ['berry', 3]], [['honey_cake', 1], ['health_potion', 1], ['orb', 2]], [['golden_apple', 1], ['berry', 2]], [['honey_cake', 2], ['tonic', 1]], [['honey_cake', 1], ['prism', 1], ['berry', 2]]];
+export const feastFor = (day, seed) => FEASTS[Math.abs((day * 5 + (seed | 0)) % FEASTS.length)];
 export const rngFor = (s) => mulberry32(s >>> 0);

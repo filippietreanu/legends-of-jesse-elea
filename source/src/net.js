@@ -173,7 +173,7 @@ export class Net {
       case 'm': g.monsters.applyNet(m.l); break;
       case 'mx': g.monsters.netGone(m.id, m.die); break;
       case 'kill': g.monsters.netKill(m.type); break;
-      case 'dmg': g.health.damage(m.n, { from: m.f ? new THREE.Vector3(m.f[0], m.f[1], m.f[2]) : null, kind: m.k }); if (m.slow) g.player.slowT = 1.6; break;
+      case 'dmg': if (g.settings.peaceful) break; g.health.damage(m.n, { from: m.f ? new THREE.Vector3(m.f[0], m.f[1], m.f[2]) : null, kind: m.k }); if (m.slow) g.player.slowT = 1.6; break;
       case 'time': if (Math.abs(g.sky.time - m.time) > 0.004) g.sky.time = m.time; g.dayCount = m.day; break;
     }
   }

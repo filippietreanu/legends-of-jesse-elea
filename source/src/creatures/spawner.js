@@ -41,13 +41,14 @@ export class Spawner {
     for (const sp of SPECIES) {
       if (sp.xmasOnly && !xmas) continue;
       if (sp.lavaOnly && !w.lava) continue;
+      if (sp.norseOnly && !w.norse) continue;
       if (sp.needsHero && !g.lavaHero) continue;
       if (sp.time === 'night' && tag !== 'night') continue;
       if (sp.time === 'day' && tag === 'night') continue;
       if (sp.time === 'dusk' && tag === 'day') continue;
       if (sp.legendary && (this.list.some((c) => c.sp.legendary) || gy < SEA + 26)) continue;
       if (sp.minLevel && lvl0 + 2 < sp.minLevel) continue; // evolved Voxlings live where the wilds are tougher
-      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
+      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : w.norse ? (sp.nspawn || sp.spawn) : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
     }
     if (!cands.length) return;
     const sp = pickWeighted(cands).sp;

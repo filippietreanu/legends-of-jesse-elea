@@ -18,6 +18,8 @@ const SHOP = [
   ['iron', 3, 30, 'Materials'], ['copper', 3, 15, 'Materials'], ['cobalt', 2, 25, 'Materials'], ['coal', 4, 10, 'Materials'], ['sunstone', 1, 40, 'Materials'],
   ['sword_iron', 1, 90, 'Gear'], ['blaster', 1, 150, 'Gear'], ['flamethrower', 1, 180, 'Gear'], ['kart', 1, 300, 'Gear'], ['heli', 1, 600, 'Gear'], ['plane', 1, 700, 'Gear'],
   ['rune', 1, 120, 'Special'], ['star_snack', 1, 100, 'Special'], ['evo_crystal', 1, 250, 'Special'],
+  ['restore_potion', 1, 25, 'Potions'], ['wheat_seeds', 5, 8, 'Farm'], ['carrot', 3, 10, 'Farm'], ['pumpkin_seeds', 3, 12, 'Farm'], ['sapling', 2, 12, 'Farm'],
+  ['kit_cabin', 1, 220, 'Houses'], ['kit_kennel', 1, 60, 'Houses'], ['kit_cathouse', 1, 60, 'Houses'], ['kit_garden', 1, 80, 'Houses'], ['kit_roost', 1, 120, 'Houses'],
 ];
 // what Tata pays for spare things: [batch, coins]
 const SELL = {
@@ -26,6 +28,7 @@ const SELL = {
   ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
   coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
   fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],
+  wheat: [3, 3], carrot: [3, 3], pumpkin: [1, 4], egg: [2, 3], milk: [1, 3], dragon_scale: [1, 12],
 };
 const SWAPS = [
   [[['gloom_shard', 4]], ['rune', 1]], [[['b:' + B.COBBLE, 16]], ['iron', 2]], [[[LOGS, 8]], ['copper', 3]], [[['berry', 5]], ['health_potion', 1]],
@@ -47,7 +50,16 @@ export class Tata {
   advice() {
     const g = this.g, inv = g.inv, P = g.player.pos, tips = [];
     const tired = g.team.filter((m) => m.hp <= 0).length, hurt = g.team.some((m) => m.hp > 0 && m.hp < monStats(m).hp * 0.5);
-    if (tired || hurt) tips.push(`${tired ? 'Some of your Voxlings are worn out' : 'Your Voxlings look tired'}. Rest by the campfire at camp and everyone gets better.`);
+    if (tired) tips.push(`${tired > 1 ? `${tired} of your Voxlings are hurt` : 'One of your Voxlings is hurt'}. Give them a Restore Potion: brew one from 3 Glowberries and a crystal in Crafting → Health & Pets, or buy one in my shop.`);
+    else if (hurt) tips.push('Your Voxlings look tired. Rest by the campfire at camp and everyone gets better.');
+    const hurtPet = g.pets && g.pets.list.find((p) => p.injured); if (hurtPet) tips.push(`${hurtPet.name} is hurt! A Restore Potion will make ${hurtPet.isDragon ? 'it' : 'her'} better. Open your Bag → Pets and tap Give one.`);
+    if (g.homes && !g.homes.base) tips.push('Why not build your own base? Craft a house kit in Crafting → Houses, then point at flat ground. Your pets can live there too!');
+    else if (g.homes && g.homes.base && !g.homes.has('kennel')) tips.push('Hera would love a kennel at your base! Craft a Dog Kennel kit in Crafting → Houses.');
+    if (g.farm && !g.farm.list.length && inv.count('wheat_seeds') > 0) tips.push('You have Wheat Seeds! Plant them on grass or dirt and they grow into wheat. Plant them next to water and they grow even faster.');
+    if (g.pets && !g.pets.dragon && !g.eggTaken) tips.push(g.world.norse ? 'Have you climbed to the top of the World Tree? I heard there is a dragon egg up there!' : 'Sail to Runeheim (Pause → Sail to another island). People say a dragon egg waits at the top of its World Tree!');
+    if (g.pets && g.pets.dragon && g.pets.dragon.stage < 2) tips.push(`${g.pets.dragon.name} grows by eating treats (Bag → Pets → Feed) and by winning battles with you. Soon you will be able to fly on it!`);
+    if (g.world.norse && !g.swordTaken && g.world.dragonLair) { const L = g.world.dragonLair; tips.push(`The wild dragons guard a legendary sword called Dragonfang on the peak ${Math.round(Math.hypot(L.x - P.x, L.z - P.z))} blocks ${dirName(L.x - P.x, L.z - P.z)} of here. Pull it out and they get cross!`); }
+    if (g.world.olympus && !g.olympusHero) { const O = g.world.olympus; tips.push(`Look up! The gods of Olympus live on a cloud ${Math.round(Math.hypot(O.x - P.x, O.z - P.z))} blocks ${dirName(O.x - P.x, O.z - P.z)} of here. Climb the cloud stairs and beat them for amazing gifts.`); }
     if (g.health && g.health.hp <= 10) tips.push('You look a bit bumped and bruised, champ. Drink a Health Potion, or have a rest by the campfire.');
     const loose = RUNES.filter((r) => inv.count(r) > 0);
     if (loose.length && g.pets && g.pets.hera.runes.length < 3) tips.push(`You've got a ${ITEMS[loose[0]].name} in your bag! Open your Bag, go to Pets, and put it on Hera's collar. She'll love it.`);
