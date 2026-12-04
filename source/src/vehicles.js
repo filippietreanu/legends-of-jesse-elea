@@ -154,8 +154,9 @@ export class Vehicles {
   place(type, bt) {
     const g = this.g, w = g.world; if (!bt) { g.ui.toast('Aim at the ground to put it down', 'fail'); return false; }
     const x = bt.x + bt.nx + 0.5, z = bt.z + bt.nz + 0.5; let y = bt.y + bt.ny; const f = w.floorBelow(x, y + 0.5, z, 6); if (f > 0) y = f;
-    const room = type === 'plane' ? 2 : 1;
-    for (let dx = -room; dx <= room; dx++) for (let dz = -room; dz <= room; dz++) for (let dy = 0; dy <= 1; dy++) if (IS_SOLID[w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz)] && !isLeaves(w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz))) { g.ui.toast(`Not enough room for the ${ITEMS[type].name} here. Find a flat open spot!`, 'fail'); return false; }
+    // only the space the vehicle needs: small bumps underneath are fine, it rides over them
+    const room = type === 'plane' ? 2 : type === 'heli' ? 1 : 0;
+    for (let dx = -room; dx <= room; dx++) for (let dz = -room; dz <= room; dz++) for (const dy of dx || dz ? [1, 2] : [0, 1]) { const b = w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz); if (IS_SOLID[b] && !isLeaves(b)) { g.ui.toast(`Not enough room for the ${ITEMS[type].name} here. Find a more open spot!`, 'fail'); return false; } }
     if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1.2) { g.ui.toast('Step back a little first', 'fail'); return false; }
     if (!g.inv.take(type)) return false;
     const v = new Vehicle(g, type, x, y + (type === 'kart' ? 0.5 : 0), z, g.player.yaw + Math.PI); this.list.push(v);

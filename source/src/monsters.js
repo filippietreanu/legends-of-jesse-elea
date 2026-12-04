@@ -7,6 +7,8 @@ import { BIOME, SEA, W, D } from './world.js';
 import { angleDiff, clamp, rand, randInt } from './util.js';
 
 const tv = new THREE.Vector3();
+let NID = 1;
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp'];
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
@@ -70,13 +72,15 @@ export class Monster {
     this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.root.scale.setScalar(d.size); this.height = inst.height * d.size; this.radius = Math.max(0.35, inst.radius * d.size * 0.85);
     this.pos = this.root.position; this.pos.copy(pos); this.yaw = rand(0, 6.28); this.vy = 0; this.speed = 0; this.t = rand(0, 10);
     this.hp = d.hp; this.alive = true; this.atkT = rand(1, 2.5); this.burnT = 0; this.burnTick = 0; this.freezeT = 0; this.knock = null; this.hopT = 0; this.fade = 0; this.leaving = 0; this.hitCd = 0; this.throwT = 0; this.stuckT = 0;
-    this.mat.userData.u.uFade.value = 1; this.root.scale.setScalar(0.01);
+    this.mat.userData.u.uFade.value = 1; this.root.scale.setScalar(0.01); this.nid = NID++; this.proxy = false; this.netPos = null;
     g.scene.add(this.root);
   }
   get name() { return this.def.name; }
   center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
   hurt(n, o = {}) {
-    if (!this.alive || this.leaving) return; const g = this.g; this.hp -= n;
+    if (!this.alive || this.leaving) return; const g = this.g;
+    if (this.proxy) { const u = this.mat.userData.u; u.uFlashColor.value.setRGB(o.freeze ? 1.2 : 2.2, o.freeze ? 2 : 1.2, o.freeze ? 2.6 : 1.2); u.uFlash.value = 1.4; if (!o.soft) g.audio.sfx('grump', 1 + rand(-0.1, 0.1)); g.net.send({ t: 'mh', id: this.nid, n, f: o.from ? [o.from.x, o.from.y, o.from.z] : null, fire: !!o.fire, frz: o.freeze || 0, k: o.knock || 0, soft: !!o.soft }); return; }
+    this.hp -= n; if (o.by === 'remote') { this.lastBy = o.who; } else if (o.by) this.lastBy = null;
     const u = this.mat.userData.u; u.uFlashColor.value.setRGB(o.freeze ? 1.2 : 2.2, o.freeze ? 2 : 1.2, o.freeze ? 2.6 : 1.2); u.uFlash.value = 1.4;
     if (!o.soft) g.audio.sfx('grump', 1 + rand(-0.1, 0.1));
     if (o.from && !o.soft) { const dx = this.pos.x - o.from.x, dz = this.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; const k = o.knock || 5; this.knock = [dx / L * k, dz / L * k]; if (!this.def.fly) this.vy = Math.max(this.vy, k * 0.55); }
@@ -86,6 +90,7 @@ export class Monster {
   }
   die(by) {
     const g = this.g; this.alive = false; this.leaving = 0.35; g.audio.sfx('poof');
+    if (g.net && g.net.isHost) { g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (by === 'remote' || (by === 'burn' && this.lastBy != null)) { g.net.sendTo(this.lastBy, { t: 'kill', type: this.type }); by = 'remote'; } }
     const c = this.center(tv); g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); g.vfx.burst('success', c, 26, { speed: 0.7 });
     if (by === 'player' || by === 'pet') {
       const P = g.player.pos; if (Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 60) {
@@ -96,25 +101,29 @@ export class Monster {
     }
   }
   update(dt) {
-    const g = this.g, w = g.world, P = g.player.pos, d = this.def; this.t += dt; if (this.hitCd > 0) this.hitCd -= dt;
+    if (this.proxy) return this.updateProxy(dt);
+    const g = this.g, w = g.world, d = this.def; this.t += dt; if (this.hitCd > 0) this.hitCd -= dt;
+    // chase whoever is closest: you, or a friend on your island
+    let P = g.player.pos, remote = null; const localOk = !g.riding && !(g.health && g.health.down > 0) && g.state === 'play';
+    if (g.net && g.net.isHost) { const n = g.net.nearest(this.pos, localOk ? Math.hypot(P.x - this.pos.x, P.z - this.pos.z) : 1e9); if (n) { remote = n.r; P = n.r.pos; } }
     if (this.leaving) { this.leaving -= dt; this.root.scale.setScalar(Math.max(0.01, d.size * (this.leaving / 0.35))); return this.leaving <= 0; }
     if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt * 1.5); this.root.scale.setScalar(d.size * (0.2 + 0.8 * this.fade)); }
     const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(this.freezeT > 0 ? 0.55 : 0, u.uFlash.value - dt * 3);
     if (this.freezeT > 0) { this.freezeT -= dt; u.uFlashColor.value.setRGB(1.0, 1.8, 2.4); u.uFlash.value = Math.max(u.uFlash.value, 0.55); if (Math.random() < dt * 6) g.vfx.burst('ice', this.center(tv), 1, { speed: 0.3 }); this.gravity(dt); return false; }
-    if (this.burnT > 0) { this.burnT -= dt; this.burnTick -= dt; if (Math.random() < dt * 14) g.vfx.burst('ember', this.center(tv), 1, { speed: 0.6 }); if (this.burnTick <= 0) { this.burnTick = 0.6; this.hurt(1, { soft: true }); if (!this.alive) return false; } }
+    if (this.burnT > 0) { this.burnT -= dt; this.burnTick -= dt; if (Math.random() < dt * 14) g.vfx.burst('ember', this.center(tv), 1, { speed: 0.6 }); if (this.burnTick <= 0) { this.burnTick = 0.6; this.hurt(1, { soft: true, by: this.lastBy != null ? 'remote' : 'player', who: this.lastBy }); if (!this.alive) return false; } }
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, dist = Math.hypot(dx, dz); const dy = P.y - this.pos.y;
     if (this.atkT > 0) this.atkT -= dt;
     let want = 0; const toP = Math.atan2(dx, dz);
-    const chasing = dist < 34 && !g.riding && !(g.health && g.health.down > 0) && g.state === 'play';
+    const chasing = dist < 34 && (remote ? true : localOk);
     if (chasing) {
       this.yaw += angleDiff(this.yaw, toP) * Math.min(1, dt * 5);
       if (d.throws) {
         if (dist > d.range[1]) want = d.speed; else if (dist < d.range[0]) want = -d.speed * 0.6; else want = 0;
-        if (this.atkT <= 0 && dist < d.range[1] + 2 && Math.abs(dy) < 8) { this.atkT = d.rate * rand(0.85, 1.2); this.throwAt(P); }
-        if (dist < 1.6 + this.radius && this.hitCd <= 0 && Math.abs(dy) < 1.6) { this.hitCd = 1.2; g.health.damage(d.touch, { from: this.pos, kind: 'hit' }); }
+        if (this.atkT <= 0 && dist < d.range[1] + 2 && Math.abs(dy) < 8) { this.atkT = d.rate * rand(0.85, 1.2); this.throwAt(P, remote); }
+        if (dist < 1.6 + this.radius && this.hitCd <= 0 && Math.abs(dy) < 1.6) { this.hitCd = 1.2; if (remote) g.net.hurtRemote(remote, d.touch, this.pos, 'hit'); else g.health.damage(d.touch, { from: this.pos, kind: 'hit' }); }
       } else {
         want = dist > 1 ? d.speed : 0;
-        if (dist < 0.9 + this.radius && this.atkT <= 0 && Math.abs(dy) < 1.4) { this.atkT = 1.3; g.health.damage(d.touch, { from: this.pos, kind: 'hit' }); this.knock = [-dx / (dist || 1) * 5, -dz / (dist || 1) * 5]; this.vy = 5; }
+        if (dist < 0.9 + this.radius && this.atkT <= 0 && Math.abs(dy) < 1.4) { this.atkT = 1.3; if (remote) g.net.hurtRemote(remote, d.touch, this.pos, 'hit'); else g.health.damage(d.touch, { from: this.pos, kind: 'hit' }); this.knock = [-dx / (dist || 1) * 5, -dz / (dist || 1) * 5]; this.vy = 5; }
       }
     } else { this.wanderT = (this.wanderT || 0) - dt; if (this.wanderT < 0) { this.wanderT = rand(2, 5); this.wanderYaw = rand(0, 6.28); } this.yaw += angleDiff(this.yaw, this.wanderYaw || 0) * Math.min(1, dt * 2); want = d.speed * 0.35; }
     this.speed += (want - this.speed) * Math.min(1, dt * 5);
@@ -145,9 +154,9 @@ export class Monster {
     if (fl >= 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
     if (this.pos.y < 0) this.alive = false;
   }
-  throwAt(P) {
+  throwAt(P, remote) {
     const g = this.g, d = this.def; const from = this.center(tv).clone(); from.y += this.height * 0.3;
-    const aim = new THREE.Vector3(P.x + g.player.vel.x * 0.3, P.y + 1.1, P.z + g.player.vel.z * 0.3);
+    const aim = remote ? new THREE.Vector3(P.x, P.y + 1.1, P.z) : new THREE.Vector3(P.x + g.player.vel.x * 0.3, P.y + 1.1, P.z + g.player.vel.z * 0.3);
     let vel;
     if (d.throws === 'fireball') vel = aim.sub(from).normalize().multiplyScalar(11);
     else { const sp = d.throws === 'pebble' ? 15 : 14; const grav = d.throws === 'pebble' ? 20 : 16; const dx = aim.x - from.x, dy = aim.y - from.y, dz = aim.z - from.z; const flat = Math.hypot(dx, dz); const t = clamp(flat / sp, 0.25, 1.4); vel = new THREE.Vector3(dx / t, dy / t + 0.5 * grav * t, dz / t); }
@@ -163,6 +172,17 @@ export class Monster {
     if (p.tuft) p.tuft.rotation.z = Math.sin(t * 4) * 0.4;
     if (this.def.hop) { const k = this.onGround ? 1 : 0; p.body.scale.set(1 + k * 0.08, 1 - k * 0.1, 1 + k * 0.08); }
     if (this.def.fly) p.body.rotation.x = Math.sin(t * 2.2) * 0.08;
+  }
+  updateProxy(dt) {
+    const g = this.g, d = this.def; this.t += dt;
+    if (this.leaving) { this.leaving -= dt; this.root.scale.setScalar(Math.max(0.01, d.size * (this.leaving / 0.35))); return this.leaving <= 0; }
+    if (this.fade < 1) { this.fade = Math.min(1, this.fade + dt * 1.5); this.root.scale.setScalar(d.size * (0.2 + 0.8 * this.fade)); }
+    const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(this.freezeT > 0 ? 0.55 : 0, u.uFlash.value - dt * 3);
+    if (this.netPos) { const k = 1 - Math.exp(-10 * dt); const old = this.pos.clone(); this.pos.lerp(this.netPos, k); this.speed = Math.hypot(this.pos.x - old.x, this.pos.z - old.z) / Math.max(dt, 1e-3); this.onGround = Math.abs(this.netPos.y - this.pos.y) < 0.05; }
+    this.yaw += angleDiff(this.yaw, this.netYaw || 0) * Math.min(1, dt * 10); this.root.rotation.y = this.yaw;
+    if (this.burnT > 0 && Math.random() < dt * 14) g.vfx.burst('ember', this.center(tv), 1, { speed: 0.6 });
+    if (this.freezeT > 0) { u.uFlashColor.value.setRGB(1.0, 1.8, 2.4); u.uFlash.value = Math.max(u.uFlash.value, 0.55); }
+    this.animate(dt); return false;
   }
   dispose() { this.g.scene.remove(this.root); this.mat.dispose(); }
 }
@@ -180,7 +200,8 @@ export class Monsters {
     return Math.random() < (rocky ? 0.55 : 0.25) ? 'grumblestone' : 'gloomlet';
   }
   trySpawn() {
-    const g = this.g, w = g.world, P = g.player.pos;
+    const g = this.g, w = g.world; let P = g.player.pos;
+    if (g.net && g.net.isHost && g.net.remotes.size && Math.random() < g.net.remotes.size / (g.net.remotes.size + 1)) { const rs = [...g.net.remotes.values()].filter((r) => !r.ride && r.has); if (rs.length) P = rs[Math.floor(Math.random() * rs.length)].pos; }
     const a = rand(0, Math.PI * 2), d = rand(20, 34); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 8)) return;
     const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 28) return;
@@ -193,7 +214,9 @@ export class Monsters {
     this.list.push(m); g.vfx.burst('smoke', m.center(tv), 6, { color: [0.4, 0.32, 0.55] });
   }
   update(dt) {
-    const g = this.g; const night = g.sky.isNight && this.enabled() && g.state === 'play';
+    const g = this.g;
+    if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
+    const night = g.sky.isNight && this.enabled() && g.state === 'play';
     if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
     if (!g.sky.isNight || !this.enabled()) {
       // sunrise (or monsters switched off): they fade away
@@ -203,11 +226,31 @@ export class Monsters {
     const P = g.player.pos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const m = this.list[i]; let gone = m.update(dt);
-      if (m.alive && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72) gone = true;
+      if (m.alive && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
+      if (gone && m.alive && g.net && g.net.isHost) g.net.send({ t: 'mx', id: m.nid, die: 0 });
       if (!m.alive && !m.leaving) gone = true;
       if (gone) { m.dispose(); this.list.splice(i, 1); }
     }
   }
   clearNear(pos, r) { for (const m of this.list) if (m.alive && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
   clear() { for (const m of this.list) m.dispose(); this.list = []; }
+  // ---- playing together: the host runs the monsters and tells everyone else where they are
+  netList() { const r2 = (v) => Math.round(v * 100) / 100; return this.list.filter((m) => m.alive).map((m) => [m.nid, TYPES.indexOf(m.type), r2(m.pos.x), r2(m.pos.y), r2(m.pos.z), r2(m.yaw), m.hp, (m.burnT > 0 ? 1 : 0) | (m.freezeT > 0 ? 2 : 0), m.def.hp]); }
+  applyNet(l) {
+    const g = this.g; const seen = new Set();
+    for (const [nid, ti, x, y, z, yaw, hp, fl] of l) {
+      seen.add(nid); let m = this.list.find((q) => q.nid === nid);
+      if (!m) { m = new Monster(g, TYPES[ti] || 'gloomlet', new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
+      if (!m.alive) continue; m.netPos = (m.netPos || new THREE.Vector3()).set(x, y, z); m.netYaw = yaw; m.hp = hp; m.burnT = fl & 1 ? 1 : 0; m.freezeT = fl & 2 ? 1 : 0;
+    }
+    for (const m of this.list) if (m.alive && !seen.has(m.nid)) { m.alive = false; m.leaving = 0.35; }
+  }
+  netGone(nid, die) { const m = this.list.find((q) => q.nid === nid); if (!m || !m.alive) return; m.alive = false; m.leaving = 0.35; const c = m.center(tv); if (die) { this.g.audio.sfx('poof'); this.g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); this.g.vfx.burst('success', c, 26, { speed: 0.7 }); } else this.g.vfx.burst('smoke', c, 6); }
+  // you beat a monster on a friend's island: the prize is yours
+  netKill(type) {
+    const g = this.g, def = MONSTERS[type]; if (!def) return;
+    for (const [k, p, n] of def.drops) if (Math.random() < p) { g.inv.add(k, n); g.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', g.itemIcon(k)); }
+    if (Math.random() < def.rune) { const r = RUNES[Math.floor(Math.random() * RUNES.length)]; g.inv.add(r, 1); g.ui.toast(`The ${def.name} dropped a ${ITEMS[r].name}!`, 'bonus', g.itemIcon(r)); g.audio.sfx('shrine'); }
+    g.quests && g.quests.add('monster', 1); g.addCoins && g.addCoins(type === 'gloomlet' ? 2 : 5);
+  }
 }

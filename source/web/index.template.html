@@ -364,6 +364,24 @@ body.riding:not(.touch) #prompt { top: auto; bottom: 190px; } body:not(.touch) #
 @media (max-width: 760px) { .petgrid { grid-template-columns: 1fr; } .qrow { grid-template-columns: 1fr; } .shop { grid-template-columns: 1fr; } }
 @media (max-height: 520px) { #quests-hud { display: none; } .tface { width: 70px; height: 70px; } .tbubble { font-size: 12.5px; padding: 7px 10px; } }
 
+/* ---------- playing together ---------- */
+.mprow { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; font-weight: 800; }
+.mprow input, .mpjoin input { font: inherit; font-weight: 800; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255,255,255,.08); color: var(--text); width: 180px; }
+.mpjoin { display: flex; gap: 8px; } .mpjoin input { width: 130px; text-transform: uppercase; letter-spacing: .25em; text-align: center; font-size: 20px; }
+.mpcols { display: flex; gap: 6px; } .mpcol { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.3); cursor: pointer; padding: 0; } .mpcol.on { border-color: #fff; box-shadow: 0 0 0 3px rgba(79,240,216,.6); }
+.mpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .mpbox { padding: 16px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid var(--line); } .mpbox h3 { margin: 0 0 6px; } .mpbox p { margin: 0 0 12px; color: #c8d4ec; font-weight: 700; font-size: 13.5px; line-height: 1.45; }
+.mpnote { color: var(--muted); font-weight: 700; font-size: 12.5px; margin-top: 8px; }
+.mpcode { text-align: center; padding: 14px; border-radius: 14px; background: rgba(79,240,216,.06); border: 1px solid rgba(79,240,216,.35); }
+.mpcode .lbl, .mpplayers .lbl { font-size: 11px; letter-spacing: .25em; color: var(--gold); font-weight: 900; } .mpcode .code { font-size: 46px; font-weight: 900; letter-spacing: .18em; margin: 4px 0; } .mpcode .code.small { font-size: 26px; letter-spacing: .02em; }
+.mpcode .link { font-size: 12px; color: #9fb0cc; font-weight: 700; word-break: break-all; user-select: all; -webkit-user-select: all; margin-bottom: 10px; } .mpbtns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.mpplayers { margin-top: 14px; } .mpp { display: inline-flex; align-items: center; gap: 6px; margin: 6px 10px 0 0; padding: 5px 12px; border-radius: 999px; background: rgba(255,255,255,.06); font-weight: 800; }
+.mpp .dot, .np .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.mpstatus { margin-top: 12px; text-align: center; font-weight: 800; color: #ffe39a; min-height: 20px; }
+.np .bubble { padding: 5px 12px; border-radius: 14px; background: #fff; color: #1a2030; font-weight: 900; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,.35); animation: pop .3s cubic-bezier(.2,1.6,.4,1); }
+#chat .chatgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.mp-only { display: none !important; } body.mp-on .mp-only { display: flex !important; }
+@media (max-width: 760px) { .mpgrid { grid-template-columns: 1fr; } .mpcode .code { font-size: 34px; } }
+
 </style>
 </head>
 <body>
@@ -415,6 +433,8 @@ body.riding:not(.touch) #prompt { top: auto; bottom: 190px; } body:not(.touch) #
 <div id="pause" class="panel glass hidden"></div>
 <div id="bag" class="panel glass hidden" style="width:min(980px,94vw)"></div>
 <div id="tata" class="panel glass hidden" style="width:min(940px,94vw)"></div>
+<div id="mp" class="panel glass hidden" style="width:min(780px,94vw)"></div>
+<div id="chat" class="panel glass hidden" style="width:min(420px,92vw)"></div>
 <div id="journal" class="panel glass hidden" style="width:min(1040px,95vw)"></div>
 <div id="map-panel" class="panel glass hidden" style="text-align:center"></div>
 <div id="lockhint" class="lockhint glass hidden">Click to look around</div>

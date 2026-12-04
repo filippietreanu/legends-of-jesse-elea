@@ -19,6 +19,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Night monsters** (Gloomlets, Grumblestones, Snow Grumps and Cinder Imps) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
 - **Hearts and Health Potions**, **TNT**, **fireworks**, **daily quests** and **coins**.
 - **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs.
+- **Play together:** open the pause menu and choose **Play together** to get a link (or a 5-letter code) for up to three friends. They open it and appear next to you on your island: you see each other, build and blow things up together, fight night monsters together and send quick messages. Everyone keeps their own Voxlings, bag, pets and coins. It connects the devices directly (PeerJS's free service only introduces them), so both games need to be open at the same time.
 
 ## Controls
 
@@ -37,7 +38,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - Right-click throws or places, and holding the left button mines.
 - F battles, E talks, rides a vehicle or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack and Stay.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb.
-- Tab opens the bag, J the journal and M the map.
+- Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.
 - V switches the camera and F3 shows the frame rate.
 
 ## Building from source
@@ -48,4 +49,4 @@ npm install
 npm run build
 ```
 
-The build writes `dist/index.html`, a single self-contained file, along with the icons and manifest. The game uses three.js and esbuild.
+The build writes `dist/index.html`, a single self-contained file, along with the icons and manifest. The game uses three.js, PeerJS and esbuild.

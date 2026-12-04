@@ -182,6 +182,7 @@ export class Combat {
     else mesh = new THREE.Mesh(this.geo.ball, this.mat[kind] || this.mat.snowball);
     mesh.position.copy(from); g.scene.add(mesh);
     const grav = kind === 'pebble' ? 20 : kind === 'snowball' ? 16 : kind === 'firework' ? 4 : kind === 'bomb' ? 22 : 0;
+    if (g.net && g.net.active && o.owner !== 'ghost') { const r2 = (v) => Math.round(v * 100) / 100; g.net.fx('proj', { kind, f: [r2(from.x), r2(from.y), r2(from.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], tr: o.tracer ? 1 : 0, col: o.col }); }
     const p = Object.assign({ kind, pos: mesh.position, vel: vel.clone(), mesh, life: kind === 'firework' ? rand(1.0, 1.4) : kind === 'bomb' ? 12 : 3.5, grav, trailT: 0, spin: rand(-8, 8) }, o);
     this.proj.push(p); return p;
   }
@@ -209,6 +210,7 @@ export class Combat {
           if (!done) for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(p.pos) < c.radius + 0.4) { this.dizzy(c, p.kind === 'freeze' ? 5 : 7, p.pos); if (p.kind === 'freeze') c.freezeFx = 2; done = true; hitPos = p.pos; break; } }
         } else if (p.owner === 'monster') {
           const P = g.player.pos; if (tv.set(P.x, P.y + 0.9, P.z).distanceTo(p.pos) < 0.65 && !g.riding) { g.health.damage(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.1), kind: p.kind }); if (p.kind === 'snowball') g.player.slowT = 1.6; done = true; hitPos = p.pos; }
+          if (!done && g.net && g.net.isHost) for (const r of g.net.remotes.values()) { if (r.ride || !r.has) continue; if (tv.set(r.pos.x, r.pos.y + 0.9, r.pos.z).distanceTo(p.pos) < 0.65) { g.net.hurtRemote(r, p.dmg, p.pos.clone().addScaledVector(p.vel, -0.1), p.kind); done = true; hitPos = p.pos; break; } }
         }
       }
       if (!done) {
@@ -224,7 +226,8 @@ export class Combat {
       }
       // impact
       const at = hitPos || p.pos;
-      if (p.kind === 'rocket') this.explode(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, { dmg: p.dmg });
+      if (p.owner === 'ghost') { if (p.kind === 'rocket' || p.kind === 'bomb') g.vfx.burst('smoke', at, 4); }
+      else if (p.kind === 'rocket') this.explode(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, { dmg: p.dmg });
       else if (p.kind === 'bomb') this.explode(at.clone().addScaledVector(p.vel, -0.03), 3.3, { dmg: 18, tnt: true });
       else if (p.kind === 'bolt') { g.vfx.burst('spark', at, 10, { color: [0.4, 1, 0.9] }); }
       else if (p.kind === 'freeze') g.vfx.burst('ice', at, 14);
@@ -242,7 +245,7 @@ export class Combat {
       // fall if the ground is gone
       const below = w.get(Math.floor(t.pos.x), Math.floor(t.pos.y - 0.05), Math.floor(t.pos.z));
       if (!IS_SOLID[below]) { t.vy -= 22 * dt; t.pos.y += t.vy * dt; const f = w.floorBelow(t.pos.x, t.pos.y + 0.5, t.pos.z, 4); if (f >= 0 && t.pos.y < f) { t.pos.y = f; t.vy = 0; } } else t.vy = 0;
-      if (t.t <= 0) { this.tnts.splice(i, 1); g.scene.remove(t.root); t.mat.dispose(); this.explode(tv.set(t.pos.x, t.pos.y + 0.5, t.pos.z).clone(), 3.6, { dmg: 20, tnt: true }); }
+      if (t.t <= 0) { this.tnts.splice(i, 1); g.scene.remove(t.root); t.mat.dispose(); if (!t.ghost) this.explode(tv.set(t.pos.x, t.pos.y + 0.5, t.pos.z).clone(), 3.6, { dmg: 20, tnt: true }); }
     }
   }
   kill(i) { const p = this.proj[i]; this.g.scene.remove(p.mesh); this.proj.splice(i, 1); }
@@ -263,11 +266,12 @@ export class Combat {
     g.audio.sfx('zap');
   }
   // ---------------------------------------------------------------- TNT and explosions
-  prime(x, y, z, fuse = 3) {
-    const g = this.g, w = g.world; if (w.get(x, y, z) === B.TNT) { w.setBlock(x, y, z, B.AIR); g.updateMapPixel(x, z); }
+  prime(x, y, z, fuse = 3, ghost = false) {
+    const g = this.g, w = g.world; if (!ghost && w.get(x, y, z) === B.TNT) { w.setBlock(x, y, z, B.AIR); g.updateMapPixel(x, z); }
     if (this.tnts.length > 24) return;
+    if (!ghost && g.net && g.net.active) g.net.fx('tnt', { p: [x, y, z], fuse });
     const mat = makeCreatureMaterial(); const inst = instantiate('tnt_lit', tntBuilder, mat); inst.root.position.set(x + 0.5, y, z + 0.5); g.scene.add(inst.root);
-    this.tnts.push({ root: inst.root, pos: inst.root.position, mat, t: fuse, vy: 0 });
+    this.tnts.push({ root: inst.root, pos: inst.root.position, mat, t: fuse, vy: 0, ghost });
     g.audio.sfx('fuse');
   }
   safeCell(x, y, z) {
@@ -298,15 +302,19 @@ export class Combat {
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(pos) < reach) this.dizzy(c, 8, pos); }
     if (pd < reach + 1 && !g.riding) { const k = (1 - pd / (reach + 1)); const dir = tv.set(P.x - pos.x, 0, P.z - pos.z); const L = dir.length() || 1; g.player.vel.x += (dir.x / L) * 9 * k; g.player.vel.z += (dir.z / L) * 9 * k; g.player.vel.y = Math.max(g.player.vel.y, 7 * k); g.player.onGround = false; }
     if (g.pets) for (const p of g.pets.list) { const d = p.pos.distanceTo(pos); if (d < reach && p.root.visible) { p.vy = 6 * (1 - d / reach); p.happyT = 0; } }
-    // the show
     const big = o.tnt ? 1.3 : 1;
+    this.explodeFx(pos, big);
+    if (g.net && g.net.active) g.net.fx('boom', { p: [Math.round(pos.x * 100) / 100, Math.round(pos.y * 100) / 100, Math.round(pos.z * 100) / 100], big });
+    if (o.tnt) g.quests && g.quests.add('boom', 1);
+  }
+  explodeFx(pos, big = 1) {
+    const g = this.g; const P = g.player.pos; const pd = Math.hypot(P.x - pos.x, P.y + 0.9 - pos.y, P.z - pos.z);
     for (let i = 0; i < 90 * big; i++) { const u = rand(-0.4, 1), a = rand(0, Math.PI * 2), s = rand(2, 9) * big; const k = Math.random(); g.vfx.glow.add(pos.x + rand(-0.5, 0.5), pos.y + rand(-0.3, 0.5), pos.z + rand(-0.5, 0.5), Math.cos(a) * s * Math.sqrt(1 - u * u), u * s, Math.sin(a) * s * Math.sqrt(1 - u * u), rand(0.35, 0.8), rand(0.25, 0.55) * big, 3, 1.1 + k * 1.6, 0.2 + k * 0.5, -1, 2.6); }
     for (let i = 0; i < 30 * big; i++) { const v = rand(0.16, 0.3); g.vfx.soft.add(pos.x + rand(-1.6, 1.6), pos.y + rand(-0.5, 1.6), pos.z + rand(-1.6, 1.6), rand(-1.8, 1.8), rand(0.8, 3.2), rand(-1.8, 1.8), rand(1.2, 2.4), rand(0.28, 0.48), v, v * 0.95, v * 0.92, -0.4, 1.4, 0.6); }
     if (g.lights) g.lights.flash(pos.x, pos.y + 1, pos.z, 0xffa040, 9 * big, 22, 0.7);
     g.audio.sfx('boom', clamp(1.3 - pd / 60, 0.25, 1.2));
     g.shake = Math.max(g.shake || 0, clamp(1.4 - pd / 22, 0, 1.2) * big);
     if (pd < 10) g.post.flash(0.25 * (1 - pd / 10));
-    if (o.tnt) g.quests && g.quests.add('boom', 1);
   }
   // the hover kart bumping into things
   ram(v) {

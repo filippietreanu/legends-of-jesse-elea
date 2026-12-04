@@ -10,6 +10,7 @@ import { GYMS, GYM_ORDER } from './npcs.js';
 
 const $ = (id) => document.getElementById(id);
 import { GLYPH } from './glyphs.js';
+const MPCOL = [0x2a9d8f, 0xe8403a, 0x3a6ad8, 0xf0b020, 0x9a4ad8, 0xff7ab0, 0x40b850, 0xff8a30];
 export const typeDot = (t) => `<span class="tdot" style="background:${TYPES[t].color}" title="${TYPES[t].name}"><svg viewBox="0 0 24 24"><path fill="rgba(10,16,30,.85)" d="${GLYPH[TYPES[t].glyph]}"/></svg></span>`;
 export const typeTag = (t) => `<span class="tag" style="background:${TYPES[t].color}">${typeDot(t).replace('class="tdot"', 'class="tdot" style="background:rgba(255,255,255,.35)"')}${TYPES[t].name}</span>`;
 const hpClass = (f) => (f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp');
@@ -55,6 +56,7 @@ export class UI {
     const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = () => { this.g.audio.init(); this.g.audio.sfx('click'); fn(); }; b.onmouseenter = () => this.g.audio.sfx('hover'); m.appendChild(b); };
     if (hasSave) add('Continue Adventure', 'primary', h.cont);
     add(hasSave ? 'New Adventure' : 'Begin Adventure', hasSave ? '' : 'primary', h.newGame);
+    if (h.friends) add('Play with a friend 👥', '', h.friends);
     add('Settings', '', h.settings); add('How to Play', '', h.help);
     this.show('title');
   }
@@ -177,7 +179,7 @@ export class UI {
     const s = this.g.sky; const h = s.hour; const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
     const night = s.isNight; const day = this.g.dayCount;
     const icon = night ? `<svg width="15" height="15" viewBox="0 0 24 24"><path fill="#cfd8ff" d="${GLYPH.moon}"/></svg>` : `<svg width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#ffd46a"/><g stroke="#ffd46a" stroke-width="2"><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></g></svg>`;
-    const txt = `${icon}<span>Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>${input.touch ? `<span style="color:#ffe39a;display:inline-flex;gap:4px;align-items:center"><i class="coin"></i>${this.g.coins | 0}</span>` : ''}`;
+    const txt = `${icon}<span>Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>${input.touch ? `<span style="color:#ffe39a;display:inline-flex;gap:4px;align-items:center"><i class="coin"></i>${this.g.coins | 0}</span>` : ''}${this.g.net && this.g.net.active ? `<span style="color:#9fffe8">👥${this.g.net.count}</span>` : ''}`;
     if (txt !== this._ck) { $('clock').innerHTML = txt; this._ck = txt; }
   }
   biome(b) {
@@ -198,6 +200,7 @@ export class UI {
     c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x - P.x, g.world.camp.z - P.z, 2.6, 0, 6.3); c.fill();
     if (g.pets && g.pets.home) { const H = g.pets.home; c.fillStyle = '#ffb0d8'; c.beginPath(); c.arc(H.x - P.x, H.z - P.z, 2.4, 0, 6.3); c.fill(); }
     if (g.vehicles) for (const v of g.vehicles.list) { if (v === g.riding) continue; c.fillStyle = '#4ff0d8'; c.fillRect(v.pos.x - P.x - 2, v.pos.z - P.z - 2, 4, 4); }
+    if (g.net && g.net.active) for (const r of g.net.remotes.values()) { const dx = r.pos.x - P.x, dz = r.pos.z - P.z; const L = Math.hypot(dx, dz); const k = L > 64 ? 64 / L : 1; c.fillStyle = '#' + MPCOL[r.color % MPCOL.length].toString(16).padStart(6, '0'); c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.arc(dx * k, dz * k, 3.2, 0, 6.3); c.fill(); c.stroke(); }
     if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const dx = m.pos.x - P.x, dz = m.pos.z - P.z; if (dx * dx + dz * dz > 4900) continue; c.fillStyle = '#b08aff'; c.strokeStyle = '#000'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(dx, dz - 2.4); c.lineTo(dx + 2.2, dz + 1.8); c.lineTo(dx - 2.2, dz + 1.8); c.closePath(); c.fill(); c.stroke(); }
     for (const cr of g.spawner.list) { if (!cr.root.visible) continue; const dx = cr.pos.x - P.x, dz = cr.pos.z - P.z; if (dx * dx + dz * dz > 4900) continue; c.fillStyle = cr.wild ? TYPES[cr.sp.types[0]].color : '#ffffff'; c.beginPath(); c.arc(dx, dz, cr.wild ? 1.6 : 1.9, 0, 6.3); c.fill(); }
     c.restore();
@@ -239,7 +242,7 @@ export class UI {
   }
   controlsHTML() {
     if (input.touch) { const t = [['Left thumb', 'Move (push to the edge to sprint)'], ['Right thumb', 'Look around'], ['Big button', 'Throw · Use · Place · Swing · Fire (changes with your item)'], ['Mine', 'Hold to break blocks'], ['Jump · Sneak', 'Buttons above (Up / Down in the helicopter)'], ['Hotbar', 'Tap a slot to select it'], ['⚔ / ✋ / 🎒 chips', 'Battle · Talk, ride, open · Pack up a vehicle'], ['Hera\'s card', 'Tap to switch Follow / Attack / Stay'], ['Top icons', 'Bag · Journal · Map · Camera · Partner · Pause']]; return `<div class="controls-grid">${t.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`; }
-    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['H', 'Hera: follow / attack / stay'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
+    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['H', 'Hera: follow / attack / stay'], ['T', 'Quick chat (playing together)'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
     return `<div class="controls-grid">${c.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`;
   }
   help(onBack) {
@@ -259,11 +262,12 @@ export class UI {
       <p><b>Maisie &amp; Dora:</b> two friendly cats live near camp. Drink a <b>Cat Summon Potion</b> in a battle and they come running to help you beat strong Voxlings.</p>
       <p><b>Tata:</b> your dad, the Champion, waits at the Grand Arena. Talk to him for advice, buy things with coins, sell spare blocks, swap items and train your Voxlings.</p>
       <p><b>Night monsters and weapons:</b> grumpy critters come out after dark. Craft swords, a Laser Blaster, a Flame Thrower, a Freeze Ray or a Rocket Launcher. They only hurt monsters: a wild Voxling that gets hit just goes dizzy, which makes it easier to catch! Lost all your hearts? You wake up back at camp with everything still in your bag. You can switch monsters off in Settings.</p>
+      <p><b>Play together:</b> open the pause menu and choose <b>Play together</b> to get a link (or a 5-letter code) for a friend. They open it and appear next to you on your island. You can see each other, build and blow things up together, fight night monsters together and send quick messages (T). Everyone keeps their own Voxlings, bag and pets.</p>
       <p><b>TNT and vehicles:</b> place TNT and press E to light the fuse. Craft a Hover Kart, a Helicopter or a Sky Plane, put it down with right-click and press E to ride.</p></div>
       <h3>Controls</h3>${this.controlsHTML()}<div class="menu" style="margin-top:20px"><button class="btn" id="help-back">Back</button></div>`;
     $('help-back').onclick = () => { this.g.audio.sfx('click'); onBack(); };
     $('help-x').onclick = () => { this.g.audio.sfx('click'); onBack(); };
     this.show('pause'); this.show('dim');
   }
-  closePanels() { for (const id of ['pause', 'bag', 'journal', 'map-panel', 'tata', 'dim']) this.show(id, false); }
+  closePanels() { for (const id of ['pause', 'bag', 'journal', 'map-panel', 'tata', 'mp', 'chat', 'dim']) this.show(id, false); const m = document.getElementById('mp'); if (m) m.dataset.open = '0'; }
 }

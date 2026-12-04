@@ -1,9 +1,15 @@
 {
   "name": "legends-of-jesse-elea",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Legends of Jesse & Elea: an original voxel creature-catching adventure for phone and desktop browsers.",
   "type": "module",
-  "scripts": { "build": "node build.mjs" },
-  "dependencies": { "esbuild": "^0.28.2", "three": "^0.187.0" }
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0",
+    "peerjs": "^1.5.5"
+  }
 }

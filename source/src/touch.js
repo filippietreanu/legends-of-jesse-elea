@@ -36,7 +36,7 @@ export class Touch {
         <button class="tb sm" id="t-sneak">${ICON.sneak}<span class="lb">Sneak</span></button>
       </div>
       <div id="t-top">
-        <button class="tt" data-k="Tab" aria-label="Bag">${ICON.bag}</button><button class="tt" data-k="KeyJ" aria-label="Journal">${ICON.book}</button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}</button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}</button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}</button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}</button>
+        <button class="tt" data-k="Tab" aria-label="Bag">${ICON.bag}</button><button class="tt" data-k="KeyJ" aria-label="Journal">${ICON.book}</button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}</button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}</button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}</button><button class="tt mp-only" data-k="KeyT" aria-label="Chat"><span style="font-size:20px">💬</span></button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}</button>
       </div>`;
     document.body.appendChild(el); this.el = el;
     this.zone = el.querySelector('#t-zone'); this.joy = el.querySelector('#t-joy'); this.knob = this.joy.querySelector('.knob');

@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { input, down, hit } from './input.js';
 import { B, IS_SOLID, BLOCKS, isLeaves } from './blocks.js';
-import { clamp, damp, lerp, angleDiff } from './util.js';
+import { clamp, damp, lerp, angleDiff, shade } from './util.js';
 import { W, D, H } from './world.js';
 
 const M = (x, s) => (s < 0 ? x : -x - 1);
+// jacket colours players can pick (others see you in yours when playing together)
+export const PLAYER_COLORS = [0x2a9d8f, 0xe8403a, 0x3a6ad8, 0xf0b020, 0x9a4ad8, 0xff7ab0, 0x40b850, 0xff8a30];
 const DEFAULT_OUTFIT = { skin: 0xf2c8a0, jacket: 0x2a9d8f, jacketD: 0x1f7a70, pants: 0x3a4a5e, boot: 0x6b4a2e, hair: 0x5a3a24, hat: 0xc8a06a, hatD: 0x9a7448, scarf: 0xf08a3a, style: 'explorer', pack: true };
 export function humanBuilder(o = {}) {
   const P = Object.assign({}, DEFAULT_OUTFIT, o);
@@ -90,8 +92,10 @@ export class Player {
   }
   buildModel(xmas) {
     if (this.model) this.g.scene.remove(this.model);
-    const key = xmas ? 'player_xmas' : 'player';
-    const inst = instantiate(key, humanBuilder(xmas ? { style: 'santa', scarf: 0x2a9a4a } : {}), this.mat);
+    const ci = ((this.g.settings && this.g.settings.color) | 0) % PLAYER_COLORS.length; const jc = PLAYER_COLORS[ci];
+    const look = ci ? { jacket: jc, jacketD: shade(jc, 0.75) } : {};
+    const key = (xmas ? 'player_xmas' : 'player') + (ci ? '_c' + ci : '');
+    const inst = instantiate(key, humanBuilder(xmas ? Object.assign({ style: 'santa', scarf: 0x2a9a4a }, look) : look), this.mat);
     this.model = inst.root; this.parts = inst.parts; this.model.scale.setScalar(0.93); this.g.scene.add(this.model);
     if (this.heldSprite) this.heldKey = null;
   }
