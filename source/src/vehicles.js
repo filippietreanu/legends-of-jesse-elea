@@ -189,6 +189,7 @@ export class Vehicles {
     return true;
   }
   mount(v) {
+    if (this.g.armor && this.g.armor.flying) this.g.armor.land(true);
     const g = this.g, P = g.player; if (g.riding) return;
     if (v.type === 'dragon' && !v.canRide) { g.ui.toast(`${v.name} can't carry you right now`, 'fail'); return; }
     g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;

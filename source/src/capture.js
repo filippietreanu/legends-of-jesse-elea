@@ -4,17 +4,40 @@ import { rand, clamp, wait, easeInOut, anim } from './util.js';
 import { SPECIES_BY_ID, makeMon, monStats } from './creatures/species.js';
 
 function berryMesh() { const g = new THREE.Group(); const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12, 1), new THREE.MeshLambertMaterial({ color: 0xff3a6a, emissive: 0x801030, flatShading: true })); const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.06), new THREE.MeshLambertMaterial({ color: 0x3f8f3a })); l.position.y = 0.12; g.add(m, l); g.userData = { core: m }; return g; }
-function orbMesh(kind) {
+// Capture Orbs: a sleek glossy orb in two halves joined by a thin gold seam. The top half carries a gold star and a little
+// glowing gem, and swings open on a hinge to pull a Voxling inside. (Prism Orbs are crimson with a silver star.)
+const orbTex = {};
+function star(g, x, y, r, fill, edge) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r * 0.45 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fillStyle = fill; g.fill(); g.lineWidth = r * 0.09; g.strokeStyle = edge; g.stroke(); }
+export const ORB_LOOK = { orb: { top: '#ff7a68', mid: '#e8202a', low: '#7a0810', star: '#ffd34a', edge: '#d8981e', seam: 0xffc84a, gem: [3, 2.2, 0.8], glow: [2.6, 1.4, 0.9] }, prism: { top: '#ff6a9a', mid: '#a8124a', low: '#3a0424', star: '#f4f0ff', edge: '#b8a8d8', seam: 0xe8e4ff, gem: [2.6, 1.6, 3], glow: [2.2, 1.2, 2.8] } };
+function orbTexture(kind, half) {
+  const id = kind + half; if (orbTex[id]) return orbTex[id];
+  const L = ORB_LOOK[kind] || ORB_LOOK.orb; const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 64); if (half === 'top') { gr.addColorStop(0, L.top); gr.addColorStop(1, L.mid); } else { gr.addColorStop(0, L.mid); gr.addColorStop(1, L.low); }
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 64);
+  if (half === 'top') for (const u of [64, 192]) star(g, u, 38, 18, L.star, L.edge);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return (orbTex[id] = t);
+}
+export function orbMesh(kind) {
   if (kind === 'berry') return berryMesh();
-  const g = new THREE.Group();
-  const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(0.17, 2), new THREE.MeshPhongMaterial({ color: kind === 'prism' ? 0x7a3ad8 : 0x15a0a8, emissive: kind === 'prism' ? 0x5a1aa8 : 0x0a6a70, emissiveIntensity: 0.9, shininess: 120, specular: 0xffffff, flatShading: true }));
-  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.1, 1), new THREE.MeshBasicMaterial({ color: kind === 'prism' ? new THREE.Color(2.2, 1.4, 3) : new THREE.Color(1.2, 3, 2.8) }));
-  const ringMat = new THREE.MeshPhongMaterial({ color: 0xffc94a, emissive: 0x7a5010, shininess: 90, specular: 0xffffff });
-  const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.022, 6, 24), ringMat); const r2 = r1.clone(); r2.rotation.y = Math.PI / 2; const r3 = r1.clone(); r3.rotation.x = Math.PI / 2;
-  g.add(shell, core, r1, r2, r3); g.userData = { shell, core, rings: [r1, r2, r3] };
-  shell.castShadow = true;
+  const g = new THREE.Group(); const L = ORB_LOOK[kind] || ORB_LOOK.orb; const R = 0.17;
+  const mat = (half) => new THREE.MeshPhongMaterial({ map: orbTexture(kind, half), emissive: kind === 'prism' ? 0x300418 : 0x300404, shininess: 140, specular: 0xffffff, side: THREE.DoubleSide });
+  const inner = new THREE.MeshBasicMaterial({ color: new THREE.Color(...L.glow).multiplyScalar(0.35), side: THREE.DoubleSide });
+  const bottom = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 9, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat('low'));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(R * 0.97, 28), inner); floor.rotation.x = -Math.PI / 2;
+  const seam = new THREE.Mesh(new THREE.TorusGeometry(R + 0.002, 0.0075, 6, 48), new THREE.MeshPhongMaterial({ color: L.seam, emissive: 0x4a3008, shininess: 120, specular: 0xffffff })); seam.rotation.x = Math.PI / 2;
+  // the lid hinges at the back edge so it can swing open
+  const lid = new THREE.Group(); lid.position.set(0, 0, -R);
+  const top = new THREE.Mesh(new THREE.SphereGeometry(R, 28, 9, 0, Math.PI * 2, 0, Math.PI / 2), mat('top')); top.position.z = R;
+  const ceil = new THREE.Mesh(new THREE.CircleGeometry(R * 0.97, 28), inner); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 0.001, R);
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.04, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(...L.gem) })); gem.position.set(0, R + 0.01, R); gem.scale.y = 1.3;
+  lid.add(top, ceil, gem);
+  const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.075, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(...L.glow) })); core.position.y = 0.02;
+  g.add(bottom, floor, seam, lid, core); g.userData = { shell: bottom, core, lid, gem };
+  bottom.castShadow = true; top.castShadow = true;
   return g;
 }
+// swing the lid open (k = 1) or shut (k = 0)
+function setLid(m, k) { if (m.userData.lid) m.userData.lid.rotation.x = -1.25 * k; }
 
 export class Capture {
   constructor(game) { this.g = game; this.orbs = []; this.busy = false; }
@@ -33,7 +56,7 @@ export class Capture {
       if (o.state === 'fly') {
         o.vel.y -= 21 * dt; const p = m.position; const np = p.clone().addScaledVector(o.vel, dt);
         m.rotation.x += o.spin.x * dt; m.rotation.y += o.spin.y * dt;
-        if (Math.random() < 0.8 && o.kind !== 'berry') this.g.vfx.trail('sparkle', p, { color: o.kind === 'prism' ? [1, 0.6, 1.2] : [0.4, 1.2, 1.1] });
+        if (Math.random() < 0.8 && o.kind !== 'berry') this.g.vfx.trail('sparkle', p, { color: o.kind === 'prism' ? [1.2, 0.6, 1.1] : [1.3, 0.7, 0.4] });
         // creature hit
         let hitC = null;
         for (const c of this.g.spawner.list) {
@@ -77,7 +100,8 @@ export class Capture {
     if (stealth) g.ui.toast('Sneak bonus!', 'bonus');
     g.audio?.sfx('absorb');
     const start = c.root.scale.x; const cpos = c.pos.clone(); const orbPos = c.center(new THREE.Vector3()).add(new THREE.Vector3(0, 0.25, 0));
-    m.position.copy(orbPos); m.rotation.set(0, 0, 0);
+    m.position.copy(orbPos); m.rotation.set(0, Math.atan2(g.player.pos.x - orbPos.x, g.player.pos.z - orbPos.z) + Math.PI, 0);
+    await anim(0.16, (t) => setLid(m, easeInOut(t)));
     const u = c.mat.userData.u; u.uFlashColor.value.set(o.kind === 'prism' ? 1.4 : 0.6, o.kind === 'prism' ? 0.8 : 1.6, o.kind === 'prism' ? 1.8 : 1.5);
     const low = orbPos.clone(); low.y -= c.height * 0.4;
     await anim(0.75, (t) => {
@@ -86,6 +110,7 @@ export class Capture {
       g.vfx.burst('capture', orbPos, 2);
     });
     c.setVisible(false); u.uFlash.value = 0;
+    await anim(0.14, (t) => setLid(m, 1 - easeInOut(t))); g.audio?.sfx('bounce', 1.6);
     g.vfx.burst('success', orbPos, 14, { speed: 0.4 });
     // drop to ground
     const ground = g.world.floorBelow(orbPos.x, orbPos.y, orbPos.z, 14);
@@ -118,6 +143,7 @@ export class Capture {
       return true;
     } else {
       g.audio?.sfx('breakfree');
+      await anim(0.12, (t) => setLid(m, t));
       g.vfx.burst('fail', m.position, 30); g.post?.flash(0.2);
       g.scene.remove(m);
       c.setVisible(true); c.pos.copy(cpos);

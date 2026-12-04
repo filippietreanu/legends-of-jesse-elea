@@ -14,14 +14,22 @@ export function humanBuilder(o = {}) {
   return (m) => {
     const { skin, jacket, jacketD, pants, boot, hair } = P;
     const torso = m.part('torso', { pivot: [0, 8, 0], anim: { type: 'torso' } });
-    torso.box(-4, 8, -2, 3, 15, 1, jacket); torso.paint((x, y, z) => (z === 1 && (x === -1 || x === 0) && y > 9 ? 0xe8e0c8 : (y === 8 ? 0x5a3e2a : null)));
+    const shirt = P.shirt || 0xe8e0c8;
+    torso.box(-4, 8, -2, 3, 15, 1, jacket);
+    // an open jacket over a shirt, with darker edges, pockets, side seams and a belt with a gold buckle
+    torso.paint((x, y, z) => (y === 8 ? 0x5a3e2a : z === 1 && (x === -1 || x === 0) && y > 8 ? shirt : z === 1 && (x === -2 || x === 1) && y > 8 ? jacketD : z === 1 && y === 10 && (x === -4 || x === 3) ? jacketD : (x === -4 || x === 3) && z === -2 && y > 8 ? jacketD : null));
     torso.set(-1, 8, 1, 0xffcf4a).set(0, 8, 1, 0xffcf4a);
-    torso.box(-4, 15, -2, 3, 15, 1, P.scarf); torso.box(-1, 13, 2, 0, 14, 2, P.scarf);
-    torso.box(2, 9, 2, 3, 10, 2, P.pin || 0x4ff0d8, 0.8);
+    torso.box(-4, 15, -2, 3, 15, 1, P.scarf); torso.box(-1, 13, 2, 0, 14, 2, P.scarf); torso.set(-1, 12, 2, shade(P.scarf, 0.85));
+    torso.set(2, 13, 2, P.pin || 0x4ff0d8, 0.8);
     if (P.trim) { torso.box(-4, 8, -2, 3, 8, 1, P.trim); torso.box(-1, 9, 1, 0, 14, 1, P.trim); }
     if (P.belt) { torso.box(-4, 10, -2, 3, 10, 1, P.belt); torso.box(-1, 10, 1, 0, 10, 1, 0xffd24a, 0.4); }
     if (P.apron) { torso.box(-3, 7, 2, 2, 14, 2, P.apron); }
-    if (P.pack) { torso.box(-3, 9, -5, 2, 14, -3, 0x8a5a34); torso.box(-3, 15, -5, 2, 15, -4, 0x6a8a4a); torso.box(-2, 11, -6, 1, 12, -6, 0x6e4626); }
+    if (P.pack) {
+      // a backpack with straps over the shoulders, a front pocket with buckles and a rolled-up blanket on top
+      torso.box(-3, 9, -5, 2, 14, -3, 0x8a5a34); torso.box(-3, 14, -5, 2, 14, -3, 0x7a4c2a); torso.box(-2, 10, -6, 1, 12, -6, 0x6e4626); torso.set(-2, 12, -6, 0xffcf4a).set(1, 12, -6, 0xffcf4a);
+      torso.box(-4, 15, -5, 3, 16, -4, 0x6a8a4a); torso.set(-4, 15, -5, 0x587838).set(3, 16, -4, 0x587838).set(-1, 16, -5, 0x8a5a34).set(0, 16, -5, 0x8a5a34);
+      for (const x of [-3, 2]) { torso.box(x, 9, 2, x, 14, 2, 0x6e4626); torso.set(x, 15, 1, 0x6e4626); }
+    }
     if (P.cape) { torso.box(-4, 3, -3, 3, 15, -3, P.cape); torso.paint((x, y, z) => (z === -3 && (y === 3 || x === -4 || x === 3) ? (P.capeD || P.cape) : null)); }
     const head = m.part('head', { parent: 'torso', pivot: [0, 16, 0], anim: { type: 'phead' } });
     head.box(-4, 16, -4, 3, 23, 3, skin);
@@ -31,11 +39,25 @@ export function humanBuilder(o = {}) {
     if (hs === 'messy') { for (const [x, z] of [[-3, -1], [0, 1], [2, -2], [-1, -3], [1, 2], [-4, 0], [3, 0], [-2, 2]]) head.set(x, 24, z, hair); head.box(-4, 21, 3, 3, 21, 3, hair); head.set(-3, 20, 3, hair).set(1, 20, 3, hair); }
     if (hs === 'bun') head.box(-2, 23, -4, 1, 25, -1, hair);
     if (hs === 'braids') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 15, -4, -5, 22, 0, hair); head.box(4, 15, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); for (const sd of [-1, 1]) { for (let y = 9; y <= 18; y++) head.set(M(-5, sd), y, 1 + (y % 2), hair); head.set(M(-5, sd), 8, 1, P.clip || 0xffd24a); } }
+    if (hs === 'hero') {
+      // swept-up hair with a little quiff at the front and a few lighter strands catching the sun
+      const hl = shade(hair, 1.22);
+      head.box(-4, 24, -4, 3, 24, 2, hair); head.box(-3, 25, -3, 2, 25, 1, hair); head.box(-4, 22, 4, 1, 24, 4, hair); head.box(-3, 25, 2, 0, 25, 4, hair); head.set(-2, 26, 3, hair).set(-1, 26, 4, hair).set(-3, 26, 2, hair);
+      head.box(-4, 21, 4, -3, 21, 4, hair); head.box(-4, 16, -5, 3, 23, -5, hair); head.box(-5, 18, -4, -5, 23, -1, hair); head.box(4, 18, -4, 4, 23, -1, hair);
+      for (const [x, y, z] of [[-2, 25, 0], [1, 24, -2], [-1, 26, 4], [-3, 24, 1], [0, 25, 3], [2, 24, 1]]) head.set(x, y, z, hl);
+    }
     if (hs === 'spiky') for (const [x, z, h] of [[-3, -2, 3], [0, -1, 4], [2, 1, 3], [-2, 2, 2], [1, -3, 3], [-4, 1, 2], [3, -2, 2]]) head.box(x, 24, z, x, 23 + h, z, hair);
     if (P.clip) head.box(2, 22, 2, 3, 23, 3, P.clip);
     if (P.ears === 'pointy') for (const sd of [-1, 1]) { head.box(M(-5, sd), 19, 0, M(-5, sd), 21, 1, skin); head.set(M(-6, sd), 21, 0, skin).set(M(-6, sd), 22, 0, skin); }
-    for (const sd of [-1, 1]) { head.set(M(-3, sd), 19, 3, P.eye || 0x2a2030).set(M(-3, sd), 20, 3, 0xffffff); head.set(M(-4, sd), 18, 3, P.cheek || 0xf0a890); }
-    head.set(-1, 17, 3, 0xc88a70).set(0, 17, 3, 0xc88a70);
+    // the face: eyes with whites and coloured irises, eyebrows, a nose, a smile, rosy cheeks and ears
+    const brow = shade(hair, 0.8);
+    for (const sd of [-1, 1]) {
+      head.set(M(-3, sd), 19, 3, 0xffffff).set(M(-3, sd), 20, 3, 0xf4f0ea); head.set(M(-2, sd), 20, 3, P.eye || 0x2a2030).set(M(-2, sd), 19, 3, P.iris || 0x4a7ac8);
+      head.set(M(-3, sd), 21, 3, brow).set(M(-2, sd), 21, 3, brow); head.set(M(-4, sd), 18, 3, P.cheek || 0xf0a890);
+      head.box(M(-5, sd), 18, 0, M(-5, sd), 19, 0, skin); head.set(M(-5, sd), 18, 0, shade(skin, 0.9));
+    }
+    head.set(-1, 18, 3, shade(skin, 0.9)).set(0, 18, 3, shade(skin, 0.9)); head.set(-1, 17, 3, shade(skin, 0.66)).set(0, 17, 3, shade(skin, 0.66)); head.set(-2, 18, 3, shade(skin, 0.86)).set(1, 18, 3, shade(skin, 0.86));
+    if (hs === 'short' || hs === 'messy' || hs === 'spiky') { head.box(-4, 21, 3, -2, 21, 3, hair); head.set(-4, 20, 3, hair); head.box(-4, 22, 4, 1, 22, 4, hair); head.set(-4, 21, 4, hair); }
     if (P.beard) {
       const bd = P.beard; head.box(-4, 16, 3, 3, 18, 3, bd); head.box(-4, 16, 0, -4, 19, 2, bd); head.box(3, 16, 0, 3, 19, 2, bd); head.box(-3, 14, 3, 2, 16, 4, bd); head.box(-2, 13, 4, 1, 14, 4, bd);
       head.set(-1, 17, 3, 0x6a4030).set(0, 17, 3, 0x6a4030); head.box(-3, 18, 4, 2, 18, 4, P.mustache || bd);
@@ -91,12 +113,53 @@ export function humanBuilder(o = {}) {
     }
     for (const sd of [-1, 1]) {
       const a = m.part(sd < 0 ? 'armL' : 'armR', { parent: 'torso', pivot: [sd * 5, 14.5, -0.5], anim: { type: 'arm', side: sd } });
-      a.box(Math.min(M(-6, sd), M(-5, sd)), 9, -1, Math.max(M(-6, sd), M(-5, sd)), 15, 0, jacketD); a.box(Math.min(M(-6, sd), M(-5, sd)), 8, -1, Math.max(M(-6, sd), M(-5, sd)), 8, 0, skin);
+      const ax0 = Math.min(M(-6, sd), M(-5, sd)), ax1 = Math.max(M(-6, sd), M(-5, sd));
+      a.box(ax0, 9, -1, ax1, 15, 0, jacket); a.box(ax0, 9, -1, ax1, 9, 0, jacketD); a.box(ax0, 14, -1, ax1, 15, 0, shade(jacket, 0.92)); a.box(ax0, 7, -1, ax1, 8, 0, skin); a.set(sd < 0 ? ax1 : ax0, 8, 1, skin);
       const l = m.part(sd < 0 ? 'legL' : 'legR', { pivot: [sd * 2, 7.5, -0.5], anim: { type: 'pleg', side: sd } });
       l.box(Math.min(M(-4, sd), M(-1, sd)), 0, -2, Math.max(M(-4, sd), M(-1, sd)), 7, 1, pants);
-      l.paint((x, y) => (y <= 2 ? boot : null)); l.box(Math.min(M(-4, sd), M(-1, sd)), 0, 2, Math.max(M(-4, sd), M(-1, sd)), 1, 2, boot);
+      const lx0 = Math.min(M(-4, sd), M(-1, sd)), lx1 = Math.max(M(-4, sd), M(-1, sd));
+      l.paint((x, y, z) => (y === 0 ? shade(boot, 0.62) : y <= 2 ? boot : y === 3 ? shade(pants, 0.82) : (x === (sd < 0 ? lx0 : lx1) && z === -2) ? shade(pants, 0.88) : null)); l.box(lx0, 0, 2, lx1, 1, 2, boot); l.box(lx0, 0, 2, lx1, 0, 2, shade(boot, 0.62));
+      l.set(sd < 0 ? lx0 + 1 : lx1 - 1, 2, 2, 0xd8cfc2).set(sd < 0 ? lx0 + 2 : lx1 - 2, 2, 2, 0xd8cfc2);
     }
+    if (P.armor) armorOverlay(m, P.armor);
   };
+}
+// armour drawn over the body: a helmet, chest and back plates, shoulder guards, bracers, greaves and boots.
+// The Sky Suit (a.suit) is a full steel suit: a visor helmet, a glowing chevron on the chest, a little jetpack and rocket boots.
+function armorOverlay(m, A) {
+  const { col, colD, trim } = A; const suit = !!A.suit; const T = m.byName.torso, Hd = m.byName.head;
+  if (suit) T.carve((x, y, z) => z <= -3 || y > 15 || z >= 2);
+  T.box(-4, 9, 2, 3, 14, 2, col); T.box(-4, 9, -3, 3, 14, -3, col);
+  T.paint((x, y, z) => ((z === 2 || z === -3) && (x === -4 || x === 3 || y === 9) ? colD : null));
+  T.box(-4, 15, -2, 3, 15, 1, colD); T.box(-4, 8, -2, 3, 8, 2, trim); T.box(-1, 8, 2, 0, 8, 2, colD);
+  if (suit) {
+    for (const [x, y] of [[-2, 13], [1, 13], [-1, 12], [0, 12]]) T.set(x, y, 2, A.gem, 0.95);
+    T.box(-1, 10, 2, 0, 10, 2, trim, 0.6);
+    for (const x0 of [-3, 1]) { T.box(x0, 9, -5, x0 + 1, 14, -4, colD); T.box(x0, 8, -5, x0 + 1, 8, -4, 0x2a2e36); T.set(x0 + (x0 < 0 ? 0 : 1), 12, -5, trim, 0.8); }
+    T.box(-1, 10, -4, 0, 13, -4, col);
+  } else {
+    T.box(-1, 10, 2, 0, 13, 2, trim); if (A.gem) { T.set(-1, 12, 2, A.gem, 0.6).set(0, 12, 2, A.gem, 0.6); }
+  }
+  // helmet: a shell one voxel outside the head (hair and hats tucked away inside)
+  Hd.carve((x, y, z) => x < -4 || x > 3 || y > 23 || z < -4 || z > 3);
+  for (let x = -5; x <= 4; x++) for (let y = 17; y <= 24; y++) for (let z = -5; z <= 4; z++) if (x === -5 || x === 4 || y === 24 || z === -5 || z === 4) Hd.set(x, y, z, y === 17 ? colD : col);
+  if (suit) {
+    Hd.box(-4, 19, 4, 3, 20, 4, trim, 0.9); Hd.box(-4, 21, 4, 3, 21, 4, colD); Hd.box(-4, 18, 4, 3, 18, 4, colD); Hd.box(-2, 17, 4, 1, 17, 4, colD); Hd.set(-1, 17, 4, 0x2a2e36).set(0, 17, 4, 0x2a2e36);
+    Hd.box(-1, 25, -3, 0, 25, 2, colD); for (const x of [-6, 5]) { Hd.box(x, 18, -1, x, 20, 1, colD); Hd.set(x, 19, 0, trim, 0.8); }
+  } else {
+    Hd.carve((x, y, z) => z === 4 && x >= -3 && x <= 2 && y >= 17 && y <= 21); Hd.box(-1, 19, 4, 0, 21, 4, col);
+    Hd.box(-1, 25, -4, 0, 25, 3, trim); Hd.box(-1, 26, -3, 0, 26, 1, trim); if (A.gem) Hd.set(-1, 23, 4, A.gem, 0.6).set(0, 23, 4, A.gem, 0.6);
+  }
+  for (const n of ['armL', 'armR']) {
+    const a = m.byName[n]; const sd = n === 'armL' ? -1 : 1; const ax0 = sd < 0 ? -6 : 4, ax1 = sd < 0 ? -5 : 5;
+    a.paint((x, y) => (x >= ax0 && x <= ax1 && y >= 9 ? (y === 9 || y === 11 ? colD : col) : suit && y <= 8 ? colD : null));
+    const px0 = sd < 0 ? -7 : 3, px1 = sd < 0 ? -4 : 6; a.box(px0, 14, -2, px1, 16, 1, col); a.box(px0, 14, -2, px1, 14, 1, trim, suit ? 0.6 : 0);
+  }
+  for (const n of ['legL', 'legR']) {
+    const l = m.byName[n]; const sd = n === 'legL' ? -1 : 1; const lx0 = sd < 0 ? -4 : 0, lx1 = sd < 0 ? -1 : 3;
+    l.paint((x, y) => (y <= 2 ? colD : y === 3 ? trim : col)); l.box(lx0 + 1, 4, 2, lx1 - 1, 5, 2, col); l.box(lx0 + 1, 4, 2, lx1 - 1, 4, 2, colD);
+    if (suit) { const ox = sd < 0 ? lx0 : lx1; l.box(ox, 1, -2, ox, 1, 1, trim, 0.8); l.box(lx0 + 1, 0, -1, lx1 - 1, 0, 0, 0x2a2e36); }
+  }
 }
 
 export class Player {
@@ -116,11 +179,14 @@ export class Player {
     if (this.model) this.g.scene.remove(this.model);
     const ci = ((this.g.settings && this.g.settings.color) | 0) % PLAYER_COLORS.length; const jc = PLAYER_COLORS[ci];
     const look = ci ? { jacket: jc, jacketD: shade(jc, 0.75) } : {};
-    const key = (xmas ? 'player_xmas' : 'player') + (ci ? '_c' + ci : '');
-    const inst = instantiate(key, humanBuilder(xmas ? Object.assign({ style: 'santa', scarf: 0x2a9a4a }, look) : look), this.mat);
+    const ar = this.g.armor ? this.g.armor.look() : null;
+    const outfit = Object.assign({ style: 'none', hairStyle: 'hero' }, xmas ? { scarf: 0x2a9a4a } : {}, look, ar ? { armor: ar } : {});
+    const key = 'hero_' + (xmas ? 'xmas' : 'isle') + (ci ? '_c' + ci : '') + (ar ? '_' + ar.key : '');
+    const inst = instantiate(key, humanBuilder(outfit), this.mat);
     this.model = inst.root; this.parts = inst.parts; this.model.scale.setScalar(0.93); this.g.scene.add(this.model);
     if (this.heldSprite) this.heldKey = null;
   }
+  rebuild() { const keep = this.model ? this.model.visible : true; this.buildModel(this.g.world && this.g.world.xmas); this.model.visible = keep; this.bodyYaw = undefined; }
   setHeld(key, iconUrl) {
     if (key === this.heldKey) return; this.heldKey = key;
     if (!key || !iconUrl) { this.heldSprite.visible = false; return; }
@@ -160,19 +226,27 @@ export class Player {
     // analog thumb-stick (touch): magnitude scales speed, pushing past the ring sprints
     let analog = 1;
     if (controls && !fwd && !str && (input.joyX || input.joyY)) { fwd = input.joyY; str = input.joyX; analog = Math.min(1, Math.hypot(fwd, str)); }
-    this.crouch = controls && (down('KeyC') || down('ControlLeft'));
+    const suitA = this.g.armor; const flying = !!(suitA && suitA.flying);
+    this.crouch = !flying && controls && (down('KeyC') || down('ControlLeft'));
     this.sprinting = controls && (down('ShiftLeft') || input.joySprint) && fwd > 0.3 && !this.crouch;
     const feetB = w.getF(p.x, p.y + 0.3, p.z), bodyB = w.getF(p.x, p.y + 1.0, p.z);
     this.inWater = feetB === B.WATER || bodyB === B.WATER;
     this.headInWater = w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
     const sandals = this.g.inv && this.g.inv.count('winged_sandals') > 0;
     let speed = (this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7) * (this.speedMul || 1) * (sandals ? 1.22 : 1); if (this.inWater) speed *= 0.62;
+    if (flying) speed = this.sprinting ? 15 : 9.5;
     if (analog < 1 && !this.sprinting) speed *= Math.max(0.35, analog);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
-    const accel = this.onGround ? 14 : this.inWater ? 6 : 4.5;
+    const accel = flying ? 5.5 : this.onGround ? 14 : this.inWater ? 6 : 4.5;
     v.x = damp(v.x, wx * speed, accel, dt); v.z = damp(v.z, wz * speed, accel, dt);
-    if (this.inWater) {
+    if (flying) {
+      // the Sky Suit: hover in place, hold Jump to rise and Sneak to sink; with no power left it glides gently down
+      const up = controls && down('Space'), dn = controls && (down('KeyC') || down('ControlLeft')); const pw = suitA.power > 0;
+      const tgt = !pw ? (dn ? -5 : -2.4) : up ? 7 : dn ? -7 : Math.sin(performance.now() * 0.002) * 0.25;
+      v.y = damp(v.y, tgt, up || dn || !pw ? 5 : 3.5, dt);
+      if (p.y > H - 4 && v.y > 0) v.y = 0;
+    } else if (this.inWater) {
       // float gently at the surface (eyes above water); Space swims up/out, C dives
       let top = Math.floor(p.y + 0.3); while (w.get(Math.floor(p.x), top + 1, Math.floor(p.z)) === B.WATER && top < p.y + 4) top++;
       const surface = top + 0.875, rest = surface - 1.22;
@@ -237,11 +311,20 @@ export class Player {
     this.bodyYaw += angleDiff(this.bodyYaw, target) * Math.min(1, dt * 11);
     m.rotation.y = this.bodyYaw;
     const ph = this.walkPhase, a = this.moveAmt; const P = this.parts;
-    P.legL.rotation.x = Math.sin(ph) * 0.8 * a; P.legR.rotation.x = -Math.sin(ph) * 0.8 * a;
-    P.armL.rotation.x = -Math.sin(ph) * 0.7 * a; P.armR.rotation.x = Math.sin(ph) * 0.7 * a;
+    const fly = this.g.armor && this.g.armor.flying;
+    if (fly) {
+      // flying pose: legs together pointing down and back, arms out a little, leaning into the direction of travel
+      const lean = clamp(hs / 15, 0, 1); const t = performance.now() * 0.003;
+      P.legL.rotation.x = 0.25 + lean * 0.5 + Math.sin(t) * 0.05; P.legR.rotation.x = 0.25 + lean * 0.5 + Math.sin(t + 0.6) * 0.05;
+      P.armL.rotation.x = 0.35 + lean * 0.6; P.armR.rotation.x = 0.35 + lean * 0.6; P.armL.rotation.z = -0.28; P.armR.rotation.z = 0.28;
+    } else {
+      P.armL.rotation.z = 0; P.armR.rotation.z = 0;
+      P.legL.rotation.x = Math.sin(ph) * 0.8 * a; P.legR.rotation.x = -Math.sin(ph) * 0.8 * a;
+      P.armL.rotation.x = -Math.sin(ph) * 0.7 * a; P.armR.rotation.x = Math.sin(ph) * 0.7 * a;
+    }
     if (this.throwT > 0) { const k = this.throwT / 0.45; P.armR.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
     P.torso.position.y = P.torso.userData.base.y + Math.abs(Math.sin(ph)) * 0.04 * a - (this.crouch ? 0.18 : 0);
-    P.torso.rotation.x = this.crouch ? 0.35 : a * 0.08;
+    P.torso.rotation.x = fly ? clamp(hs / 15, 0, 1) * 0.55 : this.crouch ? 0.35 : a * 0.08;
     const headYaw = clamp(angleDiff(this.bodyYaw, this.yaw + Math.PI), -0.9, 0.9);
     P.head.rotation.y = headYaw; P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (this.crouch ? 0.3 : 0);
     m.visible = this.camMode === 'third' || this.g.state === 'battle';

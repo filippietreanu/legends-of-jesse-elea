@@ -1,6 +1,7 @@
 // Jesse's hearts: 10 hearts (20 health). Night monsters can knock some off; they come back on their own after a
 // little while, and Health Potions refill them. Lose them all and Hera helps you back to camp (you keep everything).
 import { clamp } from './util.js';
+import { itemIcon } from './textures.js';
 
 const $ = (id) => document.getElementById(id);
 export class Health {
@@ -14,6 +15,7 @@ export class Health {
       if (!this._shieldTip || performance.now() - this._shieldTip > 8000) { this._shieldTip = performance.now(); g.ui.toast('Hera\'s Shield Rune blocked the hit!', 'good'); }
       return false;
     }
+    if (g.armor && g.armor.worn) { n = g.armor.absorb(n); if (n <= 0) { this.invuln = 0.5; return false; } }
     this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; this.since = 0; this.hurtFx = 1; this._key = '';
     g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);
     const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += (dx / L) * 6; P.vel.z += (dz / L) * 6; P.vel.y = Math.max(P.vel.y, 5); P.onGround = false; }
@@ -23,7 +25,7 @@ export class Health {
   }
   heal(n) { const was = this.hp; this.hp = clamp(this.hp + n, 0, this.max); this._key = ''; if (this.hp > 6) this._lowTip = false; return this.hp - was; }
   knockOut() {
-    const g = this.g; this.down = 2.6; this.hp = 0;
+    const g = this.g; this.down = 2.6; this.hp = 0; if (g.armor) g.armor.land(true);
     if (g.riding) g.vehicles.dismount(true);
     g.ui.banner('Knocked out!', g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
     document.body.classList.add('ko');
@@ -49,9 +51,11 @@ export class Health {
     $('hurt').style.opacity = Math.max(this.hurtFx * 0.85, low).toFixed(3);
   }
   hud() {
-    const key = this.hp + '/' + this.max; if (key === this._key) return; this._key = key;
+    const A = this.g.armor && this.g.armor.worn; const ad = A ? Math.round(this.g.inv.dura(A) * 20) * 5 : 0;
+    const key = this.hp + '/' + this.max + (A ? A + ad : ''); if (key === this._key) return; this._key = key;
     const el = $('hearts'); let h = '';
     for (let i = 0; i < this.max / 2; i++) { const v = this.hp - i * 2; h += `<span class="ht ${v >= 2 ? 'f' : v === 1 ? 'h' : 'e'}"></span>`; }
+    if (A) h += `<span class="arm" title="Armour"><img src="${itemIcon(A)}"><b style="color:${ad > 50 ? '#9dffc8' : ad > 20 ? '#ffd24a' : '#ff8a8a'}">${ad}%</b></span>`;
     el.innerHTML = h; el.classList.toggle('low', this.hp <= 4); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
   }
   toJSON() { return { hp: this.hp }; }

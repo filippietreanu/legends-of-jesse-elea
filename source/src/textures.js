@@ -517,16 +517,21 @@ export function itemIcon(key) {
   if (key.startsWith('b:')) return blockIcon(+key.slice(2));
   if (iconCache[key]) return iconCache[key];
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  const orb = (a, b, ring) => {
-    const gr = g.createRadialGradient(24, 22, 3, 32, 32, 24); gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.25, a); gr.addColorStop(1, b);
-    g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 22, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = ring; g.lineWidth = 4; g.beginPath(); g.ellipse(32, 32, 23, 8, -0.35, 0, Math.PI * 2); g.stroke();
-    g.lineWidth = 2.5; g.beginPath(); g.ellipse(32, 32, 9, 23, -0.35, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.8)'; g.beginPath(); g.ellipse(24, 21, 6, 3.5, -0.6, 0, Math.PI * 2); g.fill();
+  // a glossy solid orb with a star on the front and a little gem on top (no rings)
+  const orb = (hi, mid, low, starCol, starEdge, gemCol, seamCol) => {
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(33, 57, 16, 4, 0, 0, Math.PI * 2); g.fill();
+    const gr = g.createRadialGradient(24, 22, 2, 32, 34, 25); gr.addColorStop(0, hi); gr.addColorStop(0.45, mid); gr.addColorStop(1, low);
+    g.fillStyle = gr; g.beginPath(); g.arc(32, 34, 22, 0, Math.PI * 2); g.fill();
+    // the thin gold seam where the two halves meet
+    g.strokeStyle = seamCol; g.lineWidth = 2.2; g.beginPath(); g.ellipse(32, 35, 22, 6, 0, 0.05, Math.PI - 0.05); g.stroke();
+    g.save(); g.translate(33, 25); g.scale(0.78, 0.78); g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 4.2 : 9.5; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fillStyle = starCol; g.fill(); g.lineWidth = 1.2; g.strokeStyle = starEdge; g.stroke(); g.restore();
+    g.fillStyle = gemCol; g.beginPath(); g.moveTo(32, 6); g.lineTo(37, 12); g.lineTo(32, 17); g.lineTo(27, 12); g.closePath(); g.fill(); g.fillStyle = 'rgba(255,255,255,.75)'; g.beginPath(); g.moveTo(32, 6); g.lineTo(34.5, 10); g.lineTo(32, 12); g.lineTo(29.5, 10); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(24, 24, 6.5, 3.8, -0.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.5)'; g.beginPath(); g.arc(41, 22, 1.8, 0, Math.PI * 2); g.fill();
   };
   const gem = (c1, c2, c3) => { g.fillStyle = c2; g.beginPath(); g.moveTo(32, 6); g.lineTo(52, 26); g.lineTo(40, 58); g.lineTo(24, 58); g.lineTo(12, 26); g.closePath(); g.fill(); g.fillStyle = c1; g.beginPath(); g.moveTo(32, 6); g.lineTo(40, 28); g.lineTo(32, 58); g.lineTo(24, 28); g.closePath(); g.fill(); g.fillStyle = c3; g.beginPath(); g.moveTo(32, 6); g.lineTo(12, 26); g.lineTo(24, 28); g.closePath(); g.fill(); };
-  if (key === 'orb') orb('#7ff6e6', '#0f6f78', '#ffcf4a');
-  else if (key === 'prism') orb('#e2b8ff', '#5a2aa8', '#fff0a0');
+  if (key === 'orb') orb('#ffb0a0', '#e8202a', '#7a0810', '#ffd34a', '#a86a10', '#ffe27a', '#ffc84a');
+  else if (key === 'prism') orb('#ffb0c8', '#a8124a', '#36041e', '#f4f0ff', '#b8a8d8', '#ffd8ff', '#ece6ff');
   else if (key === 'berry') {
     g.fillStyle = '#3f8f3a'; g.beginPath(); g.ellipse(36, 14, 12, 5, -0.5, 0, Math.PI * 2); g.fill();
     for (const [x, y] of [[24, 36], [40, 40], [32, 26]]) { const gr = g.createRadialGradient(x - 4, y - 4, 1, x, y, 12); gr.addColorStop(0, '#ffd0e0'); gr.addColorStop(0.3, '#ff4a7a'); gr.addColorStop(1, '#a01040'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 11, 0, Math.PI * 2); g.fill(); }
@@ -682,6 +687,22 @@ function drawNewIcon(g, key) {
   if (key === 'owl_charm') { g.fillStyle = '#c8a060'; g.beginPath(); g.arc(32, 34, 22, 0, 6.3); g.fill(); g.fillStyle = '#e8d0a0'; g.beginPath(); g.ellipse(32, 40, 13, 14, 0, 0, 6.3); g.fill(); g.fillStyle = '#c8a060'; g.beginPath(); g.moveTo(14, 18); g.lineTo(20, 8); g.lineTo(26, 16); g.fill(); g.beginPath(); g.moveTo(50, 18); g.lineTo(44, 8); g.lineTo(38, 16); g.fill(); for (const x of [24, 40]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 28, 7, 0, 6.3); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x, 28, 4, 0, 6.3); g.fill(); g.fillStyle = '#1a1420'; g.beginPath(); g.arc(x, 28, 2, 0, 6.3); g.fill(); } g.fillStyle = '#ff9a2a'; g.beginPath(); g.moveTo(29, 34); g.lineTo(35, 34); g.lineTo(32, 40); g.fill(); return; }
   if (key === 'winged_sandals') { g.fillStyle = '#c88a40'; g.beginPath(); g.ellipse(30, 48, 22, 8, -0.1, 0, 6.3); g.fill(); g.strokeStyle = '#8a5a20'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 46); g.lineTo(26, 30); g.moveTo(32, 46); g.lineTo(30, 30); g.stroke(); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(46 + i * 2, 36 - i * 6, 10, 3.5, -0.6 - i * 0.15, 0, 6.3); g.fill(); } return; }
   if (key === 'laurel') { g.strokeStyle = '#3aa850'; g.lineWidth = 3; g.beginPath(); g.arc(32, 34, 20, Math.PI * 0.75, Math.PI * 2.25); g.stroke(); g.fillStyle = '#5ad86a'; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.8 + i * Math.PI * 0.18; g.beginPath(); g.ellipse(32 + Math.cos(a) * 20, 34 + Math.sin(a) * 20, 6, 3, a + 1.2, 0, 6.3); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 14, 4, 0, 6.3); g.fill(); return; }
+  if (key.startsWith('armor_') || key === 'sky_suit') {
+    const A = { armor_copper: ['#f0a060', '#c8682a', '#7a3a14', '#ffd8a8'], armor_iron: ['#f2f4f8', '#b8bec8', '#6a7280', '#ffffff'], armor_ruby: ['#ff6a78', '#d02838', '#6a0a16', '#ffd24a'], armor_dragon: ['#7aaab4', '#4e7c86', '#1e3038', '#ffb84a'], sky_suit: ['#eef2f6', '#b4bcc8', '#4a5868', '#4ff0e0'] }[key];
+    const gr = g.createLinearGradient(14, 10, 50, 58); gr.addColorStop(0, A[0]); gr.addColorStop(0.5, A[1]); gr.addColorStop(1, A[2]);
+    if (key === 'sky_suit') {
+      // a rounded flight helmet with a glowing visor
+      g.fillStyle = gr; g.beginPath(); g.moveTo(10, 40); g.quadraticCurveTo(8, 8, 32, 6); g.quadraticCurveTo(56, 8, 54, 40); g.lineTo(50, 54); g.lineTo(14, 54); g.closePath(); g.fill();
+      g.fillStyle = '#2a3444'; g.beginPath(); g.moveTo(14, 26); g.lineTo(50, 26); g.lineTo(48, 38); g.lineTo(16, 38); g.closePath(); g.fill();
+      g.shadowColor = A[3]; g.shadowBlur = 10; g.fillStyle = A[3]; g.fillRect(18, 29, 28, 6); g.shadowBlur = 0; g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(20, 30, 8, 2);
+      g.fillStyle = A[2]; g.fillRect(28, 44, 8, 3); g.fillRect(28, 49, 8, 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(22, 15, 7, 3, -0.5, 0, 6.3); g.fill(); return;
+    }
+    // a chest plate with shoulder guards and a trim line
+    g.fillStyle = gr; g.beginPath(); g.moveTo(6, 16); g.lineTo(22, 8); g.quadraticCurveTo(32, 16, 42, 8); g.lineTo(58, 16); g.lineTo(54, 30); g.lineTo(48, 28); g.lineTo(46, 56); g.lineTo(18, 56); g.lineTo(16, 28); g.lineTo(10, 30); g.closePath(); g.fill();
+    g.strokeStyle = A[2]; g.lineWidth = 2; g.stroke(); g.strokeStyle = A[3]; g.lineWidth = 2.5; g.beginPath(); g.moveTo(32, 18); g.lineTo(32, 54); g.moveTo(18, 44); g.lineTo(46, 44); g.stroke();
+    if (key === 'armor_ruby' || key === 'armor_dragon') { g.fillStyle = key === 'armor_ruby' ? '#ff9aa8' : '#ff7a3a'; g.shadowColor = g.fillStyle; g.shadowBlur = 8; g.beginPath(); g.moveTo(32, 24); g.lineTo(37, 30); g.lineTo(32, 36); g.lineTo(27, 30); g.closePath(); g.fill(); g.shadowBlur = 0; }
+    g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(22, 22, 5, 2.5, -0.5, 0, 6.3); g.fill(); return;
+  }
   if (key.startsWith('kit_')) {
     const K = { kit_cabin: ['#c8904a', '#8a5a2a', '#9ad8ff'], kit_cottage: ['#a8a8b0', '#6a4a3a', '#9ad8ff'], kit_longhouse: ['#7a5030', '#d8b060', '#ffd24a'], kit_kennel: ['#d8a868', '#e8403a', '#3a2a20'], kit_cathouse: ['#f0b8d8', '#a05ad8', '#3a2a20'], kit_roost: ['#7a5030', '#d8b060', '#ff7a3a'], kit_garden: ['#c8904a', '#5ab83a', '#ff6aa8'] }[key] || ['#c8904a', '#8a5a2a', '#9ad8ff'];
     g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(32, 32, 30, 0, 6.3); g.fill();

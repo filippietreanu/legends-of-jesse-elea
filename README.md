@@ -13,6 +13,10 @@ An original voxel creature-catching adventure that runs in the browser on phones
   - **Your own dragon:** climb the World Tree, take the egg from the nest and tap it until it hatches. Name your baby dragon and pick its colour, then feed it and take it on adventures. It grows into a young dragon, then a grown dragon you can fly on. It breathes fire and shoots fireballs that burn away whatever they hit.
   - **Wild dragons** circle the highest peak and guard **Dragonfang**, a powerful sword in a stone. They leave you alone unless you attack them or pull out the sword.
   - **Mount Olympus:** climb the cloud staircase to the temple, battle Hermes, Athena and Poseidon, then Zeus, and win their gifts (Winged Sandals, an Owl Charm, a trident and more).
+- **Capture Orbs** are sleek red orbs with a gold seam and star: they swing open to pull a Voxling inside, then wobble while you wait.
+- **Armour and the Sky Suit:** craft Copper, Iron, Ruby or Dragon Scale Armour (Bag → Crafting → Armour) and it shows on your character and takes the sting out of monster hits. The **Sky Suit** is a steel-and-teal flying suit with a visor helmet, a jetpack and rocket boots. Fly anywhere on suit power that refills on the ground.
+- **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home.
+- **Saved Games:** three save slots (one for each player), a Save button in the pause menu, and backup files you can download and load again. A new adventure never wipes an old one.
 - **48 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
@@ -37,6 +41,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - Right thumb looks around.
 - The big button throws, uses, places, swings or fires the item you're holding. Mine, Jump and Sneak have their own buttons (Up, Down and Rocket in the helicopter, Bomb in the plane).
 - Tap a pet's card in the corner to switch it between Follow, Attack, Stay and Home.
+- In the Sky Suit, double-tap Jump to take off, then hold Up to rise and Down to sink.
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
 
 Tip: use **Add to Home Screen** to play full-screen.
@@ -45,6 +50,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - WASD to move, the mouse to look.
 - Space to jump, Shift to sprint, C to sneak.
 - Right-click throws or places, and holding the left button mines.
+- X (or double-tap Space) takes off in the Sky Suit: hold Space to rise, C to sink and Shift to zoom; sink to the ground to land.
 - F battles, E talks, rides a vehicle, the dragon or a pig, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
 - Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.

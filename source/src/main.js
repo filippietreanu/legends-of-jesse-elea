@@ -36,8 +36,9 @@ import { DragonKeeper, Dragon, dragonfangModel } from './dragon.js';
 import { Homes } from './homes.js';
 import { Farm } from './farm.js';
 import { Animals, Animal } from './animals.js';
+import { Armor, isArmor } from './armor.js';
 
-const SAVE_KEY = 'voxlings_save_v1', SET_KEY = 'voxlings_settings_v1';
+const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
 const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0 };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
@@ -46,6 +47,11 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
 };
+// three save slots (so brothers and sisters can each have their own adventure); slot 1 keeps the original key
+let slot = Math.min(3, Math.max(1, parseInt(store.get(SLOT_KEY) || '1', 10) || 1));
+const saveKey = (n = slot) => (n === 1 ? 'voxlings_save_v1' : 'voxlings_save_v1_s' + n);
+function setSlot(n) { slot = n; store.set(SLOT_KEY, String(n)); }
+function readSlot(n) { try { const s = store.get(saveKey(n)); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 
 class Inventory {
   constructor() { this.items = {}; this.slots = ['orb', 'prism', 'berry', null, null, null, null, null, null]; this.sel = 0; this.wear = {}; this.tank = {}; }
@@ -114,7 +120,7 @@ async function boot() {
   if (sv) { G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; }
   G.rangers = new Rangers(G); G.rangers.build(new Set(sv ? sv.rangers || [] : [])); wireNPCs();
   G.capture = new Capture(G); G.spawner = new Spawner(G); G.battle = new Battle(G); G.menus = new Menus(G);
-  G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.tata = new Tata(G); G.net = new Net(G);
+  G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.armor = new Armor(G); G.tata = new Tata(G); G.net = new Net(G);
   G.handFrom = handFrom; G.updateMapPixel = updateMapPixel; G.useItemPublic = useItem; G.petIcon = petIcon; G.restorePet = restorePet; G.animalClass = Animal; G.dragonfangModel = dragonfangModel;
   buildCampfire();
   initInput(canvas);
@@ -281,14 +287,14 @@ function updateCampfire(dt) {
 }
 
 // ---------------------------------------------------------------- save / load
-function loadSave() { try { const s = store.get(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
+function loadSave() { return readSlot(slot); }
 function save() {
   if (!G.started) return;
   if (G.net && G.net.isGuest) return saveVisitor();
   const P = G.player;
-  const data = { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, theme: G.world.theme, rangers: G.rangers.defeatedIds, regrow: G.regrow, seed: G.world.seed, edits: G.world.serializeEdits(), team: G.team, sanctuary: G.sanctuary, inv: G.inv.toJSON(), journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, player: { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch }, time: G.sky.time, day: G.dayCount, playTime: G.playTime, companionOut: G.companionOut, friendDays: G.friendDays, shrineDays: G.shrineDays, potionDay: G.potionDay, lavaHero: !!G.lavaHero, norseHero: !!G.norseHero, feastDay: G.feastDay || 0, runeDays: G.runeDays || {}, eggTaken: !!G.eggTaken, swordTaken: !!G.swordTaken, olympusHero: !!G.olympusHero, isles: G.isles || {}, gift18: !!G.gift18, eggPlaced: G.eggPlaced || null, base: G.homes ? G.homes.toJSON() : G._homesSave || null, farm: G.farm ? G.farm.toJSON() : G._farmSave || null, animals: G.animals ? G.animals.toJSON() : G._animalSave || null, pets: G.pets ? G.pets.toJSON() : G._petSave || null, health: G.health.toJSON(), vehicles: G.vehicles.toJSON(), quests: G.quests.toJSON(), coins: G.coins | 0, gift16: !!G.gift16 };
+  const data = { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, theme: G.world.theme, rangers: G.rangers.defeatedIds, regrow: G.regrow, seed: G.world.seed, edits: G.world.serializeEdits(), team: G.team, sanctuary: G.sanctuary, inv: G.inv.toJSON(), journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, player: { x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw, pitch: P.pitch }, time: G.sky.time, day: G.dayCount, playTime: G.playTime, companionOut: G.companionOut, friendDays: G.friendDays, shrineDays: G.shrineDays, potionDay: G.potionDay, lavaHero: !!G.lavaHero, norseHero: !!G.norseHero, feastDay: G.feastDay || 0, runeDays: G.runeDays || {}, eggTaken: !!G.eggTaken, swordTaken: !!G.swordTaken, olympusHero: !!G.olympusHero, isles: G.isles || {}, gift18: !!G.gift18, eggPlaced: G.eggPlaced || null, base: G.homes ? G.homes.toJSON() : G._homesSave || null, farm: G.farm ? G.farm.toJSON() : G._farmSave || null, animals: G.animals ? G.animals.toJSON() : G._animalSave || null, pets: G.pets ? G.pets.toJSON() : G._petSave || null, health: G.health.toJSON(), armor: G.armor.toJSON(), gift19: !!G.gift19, buddy: G.buddy || null, vehicles: G.vehicles.toJSON(), quests: G.quests.toJSON(), coins: G.coins | 0, gift16: !!G.gift16 };
   if (G.riding) { const v = G.riding; const gy = G.world.groundAt(v.pos.x + 2, v.pos.z); data.player.x = v.pos.x + 2; data.player.y = Math.max(gy + 1, SEA + 1); data.player.z = v.pos.z; }
-  if (!store.set(SAVE_KEY, JSON.stringify(data))) G.ui.toast('Could not save (storage unavailable)', 'fail');
+  data.savedAt = Date.now(); if (!store.set(saveKey(), JSON.stringify(data))) G.ui.toast('Could not save (storage unavailable)', 'fail');
   G.lastSave = performance.now();
 }
 G.save = save;
@@ -296,16 +302,17 @@ G.save = save;
 function saveVisitor() {
   const own = loadSave() || { v: 3, seed: null };
   const inv = JSON.parse(JSON.stringify(G.inv.toJSON())); for (const v of G.vehicles.list) inv.items[v.type] = (inv.items[v.type] || 0) + 1;
-  Object.assign(own, { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, team: G.team, sanctuary: G.sanctuary, inv, journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, playTime: G.playTime, companionOut: G.companionOut, friendDays: G.friendDays, shrineDays: G.shrineDays, potionDay: G.potionDay, lavaHero: !!G.lavaHero, norseHero: !!G.norseHero, feastDay: G.feastDay || 0, runeDays: G.runeDays || {}, eggTaken: !!G.eggTaken, swordTaken: !!G.swordTaken, olympusHero: !!G.olympusHero, gift18: !!G.gift18, pets: G.pets ? G.pets.toJSON() : null, health: G.health.toJSON(), quests: G.quests.toJSON(), coins: G.coins | 0, gift16: !!G.gift16 });
+  Object.assign(own, { v: 3, badges: [...G.badges], champion: G.champion, santaDay: G.santaDay, team: G.team, sanctuary: G.sanctuary, inv, journal: { seen: [...G.journal.seen], caught: [...G.journal.caught] }, playTime: G.playTime, companionOut: G.companionOut, friendDays: G.friendDays, shrineDays: G.shrineDays, potionDay: G.potionDay, lavaHero: !!G.lavaHero, norseHero: !!G.norseHero, feastDay: G.feastDay || 0, runeDays: G.runeDays || {}, eggTaken: !!G.eggTaken, swordTaken: !!G.swordTaken, olympusHero: !!G.olympusHero, gift18: !!G.gift18, pets: G.pets ? G.pets.toJSON() : null, health: G.health.toJSON(), armor: G.armor.toJSON(), gift19: !!G.gift19, buddy: G.buddy || null, quests: G.quests.toJSON(), coins: G.coins | 0, gift16: !!G.gift16 });
   if (own.seed === undefined) own.seed = null;
-  store.set(SAVE_KEY, JSON.stringify(own)); G.lastSave = performance.now();
+  own.savedAt = Date.now(); store.set(saveKey(), JSON.stringify(own)); G.lastSave = performance.now();
 }
 function applyPersonal(sv) {
   G.team = sv.team || []; G.sanctuary = sv.sanctuary || []; G.inv.load(sv.inv || {}); G.journal.seen = new Set(sv.journal?.seen || []); G.journal.caught = new Set(sv.journal?.caught || []);
   G.playTime = sv.playTime || 0; G.companionOut = sv.companionOut !== false;
   G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; G.santaDay = sv.santaDay || 0;
   G.friendDays = sv.friendDays || {}; G.shrineDays = sv.shrineDays || {}; G.potionDay = sv.potionDay || 0; G.lavaHero = !!sv.lavaHero; G.norseHero = !!sv.norseHero; G.feastDay = sv.feastDay || 0; G.runeDays = sv.runeDays || {}; G.eggTaken = !!sv.eggTaken; G.swordTaken = !!sv.swordTaken; G.olympusHero = !!sv.olympusHero; G.gift18 = !!sv.gift18; for (const f of G.rangers.friends) f.beatDay = G.friendDays[f.id] ?? -1;
-  G._petSave = sv.pets || null; G.health.load(sv.health); G.quests.load(sv.quests); G.coins = sv.coins | 0; G.gift16 = !!sv.gift16;
+  G._petSave = sv.pets || null; G.health.load(sv.health); G.quests.load(sv.quests); G.coins = sv.coins | 0; G.gift16 = !!sv.gift16; G.gift19 = !!sv.gift19; G.buddy = sv.buddy || null;
+  G.armor.load(sv.armor); G.player.rebuild();
 }
 function applySave(sv) {
   applyPersonal(sv);
@@ -326,7 +333,7 @@ G.enterGuestWorld = async (m) => {
   if (own && own.team && own.team.length) { applyPersonal(own); G.started = true; enterPlay(true); }
   else {
     G.badges = new Set(); G.champion = false; G.santaDay = 0; G.friendDays = {}; G.shrineDays = {}; G.potionDay = 0; G.pendingEvo = []; G.lavaHero = false; G.norseHero = false; G.feastDay = 0; G.runeDays = {}; G.coins = 0; G.gift16 = false; G._petSave = null;
-    G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.playTime = 0; G.health.load(null); G.quests = new Quests(G);
+    G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.playTime = 0; G.health.load(null); G.quests = new Quests(G); G.armor.load(null); G.gift19 = false; G.player.rebuild();
     G.inv.add('orb', 10); G.inv.add('berry', 4); G.inv.add('prism', 1); G.inv.add('pick_wood', 1); G.inv.slots[3] = 'pick_wood';
     enterStarter();
   }
@@ -343,29 +350,130 @@ function toTitle() {
     settings: () => { G.ui.show('title', false); G.ui.pause({ title: 'Settings', buttons: [['Back', () => { G.ui.closePanels(); G.ui.show('title'); }, 'primary']] }); },
     help: () => { G.ui.show('title', false); G.ui.help(() => { G.ui.closePanels(); G.ui.show('title'); }); },
     friends: () => openMP(G, { fromTitle: true }),
+    saves: () => { G.ui.show('title', false); openSlots(); },
   });
 }
 async function startNew() {
+  if (G.saveData) {
+    const empty = [1, 2, 3].find((n) => !readSlot(n));
+    if (!empty) { G.ui.show('title', false); openSlots({ replace: true }); return; }
+    setSlot(empty); G.saveData = null; if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
+    setTimeout(() => G.ui.toast(`Your new adventure is in Save ${empty}. Your other adventures are safe in Saved Games!`, 'good'), 2500);
+  }
   G.net.stop();
   G.ui.show('title', false); if (input.touch) G.fullscreen();
   const theme = await G.ui.mapSelect();
   if (!theme) { G.ui.show('title'); return; }
   if (G.saveData || theme !== G.world.theme || G.world.edits.size) {
     document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, theme === 'xmas' ? 'Wrapping up Christmas Isle' : theme === 'norse' ? 'Sailing to Runeheim' : theme === 'lava' ? 'Warming up the Lava Kingdom' : 'Discovering a new island');
-    G.spawner.clearWild(); store.del(SAVE_KEY); G.saveData = null;
+    G.spawner.clearWild(); store.del(saveKey()); G.saveData = null;
     await createWorld((Math.random() * 2e9) | 0, null, theme);
     document.getElementById('loading').classList.add('hidden');
   }
   G.regrow = []; G.badges = new Set(); G.champion = false; G.santaDay = 0; G.friendDays = {}; G.shrineDays = {}; G.potionDay = 0; G.pendingEvo = []; G.lavaHero = false; G.norseHero = false; G.feastDay = 0; G.runeDays = {}; G.eggTaken = false; G.swordTaken = false; G.olympusHero = false; G.gift18 = false; G.isles = {}; G.eggPlaced = null; G._homesSave = null; G.homes = null; G._farmSave = null; G.farm = null; G._animalSave = null; if (G.animals) { G.animals.clear(); G.animals = null; } G.rangers.build(new Set()); wireNPCs();
   G.coins = 0; G.gift16 = false; G._petSave = null; if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; } G.health.load(null); G.vehicles.clear(); G.monsters.clear(); G.combat.clear(); G.quests = new Quests(G);
-  G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.dayCount = 1; G.sky.time = 0.3; G.playTime = 0;
+  G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.dayCount = 1; G.sky.time = 0.3; G.playTime = 0; G.armor.load(null); G.gift19 = false; G.player.rebuild();
   G.inv.add('orb', 10); G.inv.add('berry', 4); G.inv.add('prism', 1); G.inv.add('pick_wood', 1); G.inv.slots[3] = 'pick_wood';
   const s = G.world.spawn; G.player.pos.set(s.x, s.y, s.z); G.player.yaw = 0; G.player.pitch = -0.12;
   enterStarter();
 }
+// ---------------------------------------------------------------- saved games: three slots, backups to a file and back
+function slotInfo(sv) {
+  if (!sv) return null; const lead = (sv.team || [])[0]; const sp = lead && SPECIES_BY_ID[lead.species];
+  const mins = Math.round((sv.playTime || 0) / 60); const when = sv.savedAt ? new Date(sv.savedAt) : null;
+  return { isle: (ISLE_NAME[sv.theme] || 'the Wild Isles').replace(/^the /, ''), day: sv.day || 1, badges: (sv.badges || []).length, caught: ((sv.journal && sv.journal.caught) || []).length, lead: sp ? sp.name : null, leadId: lead && lead.species, radiant: lead && lead.radiant, time: mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`, when: when ? when.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) + ' ' + when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '' };
+}
+async function playSlot(n) {
+  const sv = readSlot(n); G.ui.closePanels();
+  if (!sv) { setSlot(n); G.saveData = null; startNew(); return; }
+  if (n === slot && G.saveData && !G._slotDirty) { startContinue(); return; }
+  setSlot(n); G.saveData = sv; G._slotDirty = false; G.net.stop();
+  if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; } G.vehicles.clear(); G.monsters.clear(); G.combat.clear(); removeCompanion();
+  document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, 'Loading your adventure');
+  G.spawner.clearWild(); await createWorld(Number.isFinite(sv.seed) ? sv.seed : (Math.random() * 2e9) | 0, sv, sv.theme || 'classic');
+  G.rangers.build(new Set(sv.rangers || [])); wireNPCs();
+  document.getElementById('loading').classList.add('hidden'); startContinue();
+}
+function downloadSlot(n) {
+  const raw = store.get(saveKey(n)); if (!raw) return; const d = new Date(); const name = `legends-of-jesse-elea-save${n}-${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.json`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  G.ui.toast('Backup saved as a file. Keep it somewhere safe!', 'good');
+}
+function restoreSlot(n, done) {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json';
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => {
+    let sv = null; try { sv = JSON.parse(String(rd.result)); } catch (e) { sv = null; }
+    if (!sv || typeof sv !== 'object' || !Array.isArray(sv.team) || !sv.inv) { G.ui.toast('That file is not a Legends of Jesse & Elea save', 'fail'); return; }
+    store.set(saveKey(n), JSON.stringify(sv)); if (n === slot) { G.saveData = sv; G._slotDirty = true; } G.audio.sfx('levelup'); G.ui.toast(`Backup loaded into Save ${n}!`, 'good'); done();
+  }; rd.readAsText(f); };
+  inp.click();
+}
+function openSlots(opts = {}) {
+  const el = document.getElementById('pause'); const confirmAt = {};
+  const render = () => {
+    let h = `<button class="pclose" id="sl-x" aria-label="Close">✕</button><h2>${opts.replace ? 'All three saves are full' : 'Saved Games 💾'}</h2><p class="csub">${opts.replace ? 'Pick an adventure to replace with a brand new one (or keep them all and go back).' : 'Three adventures, one for everyone! Your game saves itself every 45 seconds. Make a backup file so you never lose it.'}</p><div class="svslots">`;
+    for (const n of [1, 2, 3]) {
+      const i = slotInfo(readSlot(n)); const act = n === slot;
+      const sure = (k) => confirmAt[k + n] && performance.now() - confirmAt[k + n] < 4000;
+      h += `<div class="svslot ${act ? 'act' : ''} ${i ? '' : 'empty'}"><div class="shead"><b>Save ${n}</b>${act ? '<span class="stag">last played</span>' : ''}</div>`;
+      if (i) h += `<div class="sbody">${i.leadId ? `<img src="${G.ui.portraits.get(i.leadId, i.radiant)}">` : ''}<div><div class="sisle">${i.isle}</div><div class="sstat">Day ${i.day} · ${i.badges} badge${i.badges === 1 ? '' : 's'} · ${i.caught} caught</div><div class="sstat">Played ${i.time}${i.when ? ' · saved ' + i.when : ''}</div></div></div>
+        <div class="sbtns">${opts.replace ? `<button class="btn small ${sure('rep') ? 'danger' : ''}" data-rep="${n}">${sure('rep') ? 'Sure? Tap again' : 'Replace'}</button>` : `<button class="btn small primary" data-play="${n}">▶ Play</button>`}<button class="btn small" data-dl="${n}" title="Download a backup file">⬇ Backup</button><button class="btn small" data-up="${n}" title="Load a backup file">⬆ Load</button>${opts.replace ? '' : `<button class="btn small ${sure('del') ? 'danger' : ''}" data-del="${n}">${sure('del') ? 'Sure? Tap again' : '🗑'}</button>`}</div>`;
+      else h += `<div class="sbody"><div class="sempty">Empty</div></div><div class="sbtns"><button class="btn small primary" data-new="${n}">✨ New adventure</button><button class="btn small" data-up="${n}">⬆ Load backup</button></div>`;
+      h += '</div>';
+    }
+    h += `</div><div class="menu" style="margin-top:16px;flex-direction:row;justify-content:center"><button class="btn" id="sl-back">Back</button></div>`;
+    el.innerHTML = h;
+    const back = () => { G.audio.sfx('click'); G.ui.closePanels(); toTitle(); };
+    document.getElementById('sl-x').onclick = back; document.getElementById('sl-back').onclick = back;
+    el.querySelectorAll('[data-play]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); playSlot(+b.dataset.play); });
+    el.querySelectorAll('[data-new]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); setSlot(+b.dataset.new); G.saveData = null; if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; } G.ui.closePanels(); startNew(); });
+    el.querySelectorAll('[data-dl]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); downloadSlot(+b.dataset.dl); });
+    el.querySelectorAll('[data-up]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); restoreSlot(+b.dataset.up, render); });
+    const twice = (k, n, fn) => { if (confirmAt[k + n] && performance.now() - confirmAt[k + n] < 4000) { confirmAt[k + n] = 0; fn(); } else { confirmAt[k + n] = performance.now(); G.audio.sfx('click'); render(); setTimeout(render, 4100); } };
+    el.querySelectorAll('[data-del]').forEach((b) => b.onclick = () => twice('del', +b.dataset.del, () => { const n = +b.dataset.del; store.del(saveKey(n)); if (n === slot) { G.saveData = null; if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; } } G.audio.sfx('bump'); G.ui.toast(`Save ${n} deleted`); render(); }));
+    el.querySelectorAll('[data-rep]').forEach((b) => b.onclick = () => twice('rep', +b.dataset.rep, () => { const n = +b.dataset.rep; store.del(saveKey(n)); setSlot(n); G.saveData = null; if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; } G.ui.closePanels(); startNew(); }));
+  };
+  render(); G.ui.show('pause'); G.ui.show('dim');
+}
 function startContinue() {
   G.ui.show('title', false); if (input.touch) G.fullscreen(); applySave(G.saveData); G.started = true; enterPlay(true);
+  // pick who comes along today (only once there's more than one choice)
+  if (G.state === 'play' && ((G.pets && G.pets.dragon) || G.team.length > 0)) setTimeout(() => { if (G.state === 'play') openCompanions(); }, 1400);
 }
+// ---------------------------------------------------------------- who comes along: Hera, the dragon and/or a favourite Voxling
+function openCompanions(onDone) {
+  const el = document.getElementById('pause'); const pets = G.pets; const hera = pets && pets.hera, dragon = pets && pets.dragon; if (!pets) return;
+  G.state = 'menu'; G.menuKind = 'companions'; if (document.pointerLockElement) document.exitPointerLock();
+  const live = () => G.team.filter((m) => m.hp > 0);
+  const pick = { hera: hera.with, dragon: !!(dragon && dragon.with), buddy: G.companionOut && live().length > 0, uid: (G.companion && G.companion.mon && G.companion.mon.uid) || G.buddy || (live()[0] && live()[0].uid) };
+  const render = () => {
+    const L = live(); const bm = L.find((m) => m.uid === pick.uid) || L[0];
+    const card = (id, img, name, sub, on, off) => `<button class="ccard ${on ? 'on' : ''}" data-c="${id}" ${off ? 'disabled' : ''}><span class="cimg"><img src="${img}"></span><b>${name}</b><small>${sub}</small><span class="tick">${off || (on ? '✓ Coming along' : 'Stays home')}</span></button>`;
+    let h = `<button class="pclose" id="cp-x" aria-label="Close">✕</button><h2>Who's coming with you?</h2><p class="csub">Pick one friend or a few. The others wait at ${G.homes && G.homes.base ? 'your base' : 'camp'} until you call them.</p><div class="ccards">`;
+    h += card('hera', petIcon('hera'), 'Hera', 'Your dog · digs up treasure', pick.hera, hera.injured ? 'Hurt: needs a Restore Potion' : '');
+    if (dragon) h += card('dragon', petIcon('dragon', dragon.color), dragon.name, dragon.stageName, pick.dragon, dragon.injured ? 'Hurt: needs a Restore Potion' : '');
+    if (bm) h += card('buddy', G.ui.portraits.get(bm.species, bm.radiant), SPECIES_BY_ID[bm.species].name, `Lv ${bm.level} · your Voxling partner`, pick.buddy);
+    h += '</div>';
+    if (L.length > 1) h += `<div class="csub" style="margin-top:14px">Which Voxling walks with you?</div><div class="cmons">${L.map((m) => `<button class="cmon ${bm && m.uid === bm.uid ? 'on' : ''}" data-m="${m.uid}"><img src="${G.ui.portraits.get(m.species, m.radiant)}"><span>${SPECIES_BY_ID[m.species].name}</span><small>Lv ${m.level}</small></button>`).join('')}</div>`;
+    h += `<div class="menu" style="margin-top:18px"><button class="btn primary" id="cp-go">Let's go!</button></div>`;
+    el.innerHTML = h;
+    el.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); pick[b.dataset.c] = !pick[b.dataset.c]; render(); });
+    el.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { G.audio.sfx('click'); pick.uid = b.dataset.m; pick.buddy = true; render(); });
+    document.getElementById('cp-go').onclick = apply; document.getElementById('cp-x').onclick = apply;
+  };
+  const apply = () => {
+    G.audio.sfx('click'); G.ui.closePanels(); G.state = 'play'; G.menuKind = null;
+    if (pick.hera !== hera.with && !hera.injured) pets.setMode(hera, pick.hera ? 'follow' : 'home');
+    if (dragon && pick.dragon !== dragon.with && !dragon.injured) pets.setMode(dragon, pick.dragon ? 'follow' : 'home');
+    const newBuddy = pick.buddy && pick.uid !== (G.companion && G.companion.mon && G.companion.mon.uid);
+    G.buddy = pick.uid || null; G.companionOut = !!pick.buddy;
+    if (!pick.buddy) { if (G.companion) { G.vfx.burst('sparkle', G.companion.center(new THREE.Vector3()), 16); removeCompanion(); } }
+    else if (!G.companion || newBuddy) respawnCompanion();
+    G.ui.petsKey = ''; save(); requestLock(); if (onDone) onDone();
+  };
+  render(); G.ui.show('pause'); G.ui.show('dim');
+}
+G.openCompanions = openCompanions; G.openPause = () => openPause(); G.openSlots = (o) => openSlots(o);
 function enterStarter() {
   G.state = 'starter'; G.spawner.clearWild(); G.spawner.enabled = false;
   const c = G.world.camp; const base = new THREE.Vector3(c.x + 0.5, c.y, c.z + 0.5);
@@ -409,6 +517,7 @@ function enterPlay(fromSave) {
   if (G._guestNear) { G._guestNear(); G._guestNear = null; }
   if (!G.gift16) setTimeout(giveUpdateGift, fromSave ? 2800 : 47000);
   else if (!G.gift18) setTimeout(giveGift18, fromSave ? 3200 : 30000);
+  else if (!G.gift19) setTimeout(giveGift19, fromSave ? 3200 : 30000);
   G.player.camInit = false;
   if (fromSave) G.ui.banner('Welcome back', `Day ${G.dayCount}`, 2400);
   requestLock();
@@ -416,12 +525,21 @@ function enterPlay(fromSave) {
 }
 // a present from Tata so the new things can be tried straight away
 // the v1.8 present: try building a base, farming and looking after hurt friends straight away
+// the v1.9 present: armour to wear straight away and everything needed to craft a Sky Suit
+async function giveGift19() {
+  if (G.gift19 || !G.started || G.state === 'title') return; if (G.state !== 'play') { setTimeout(giveGift19, 4000); return; } G.gift19 = true;
+  for (const [k, n] of [['armor_copper', 1], ['iron', 10], ['copper', 4], ['energy_cell', 6], ['sunstone', 2]]) G.inv.add(k, n);
+  G.armor.put('armor_copper', true); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner('A present from Tata!', 'Copper Armour · parts for a Sky Suit', 3600);
+  G.ui.toast('Tata sent you Copper Armour (you\'re wearing it!) and everything you need to craft a Sky Suit that flies. Bag → Crafting → Armour!', 'bonus', itemIcon('sky_suit')); save();
+  const T = input.touch; const hs = ['New! Open your Bag → Crafting → Armour and craft the Sky Suit. It goes on straight away!', T ? 'In the Sky Suit, double-tap Jump to fly. Hold Up to rise and Down to sink!' : 'In the Sky Suit, double-tap Space (or press X) to fly. Hold Space to rise, C to sink and Shift to zoom!', 'Armour takes the sting out of monster hits. Use it in your Bag to take it off or swap.'];
+  for (const h of hs) { await wait(9000); if (G.state === 'title') return; G.ui.hint(h, 8000); }
+}
 async function giveGift18() {
   if (G.gift18 || !G.started || G.state === 'title') return; if (G.state !== 'play') { setTimeout(giveGift18, 4000); return; } G.gift18 = true;
   const gifts = [['kit_cabin', 1], ['kit_kennel', 1], ['kit_garden', 1], ['restore_potion', 3], ['wheat_seeds', 6], ['carrot', 4], ['sapling', 2], ['fuel', 12], ['berry', 4]];
   for (const [k, n] of gifts) G.inv.add(k, n); for (const k of ['kit_cabin', 'wheat_seeds']) { if (!G.inv.slots.includes(k)) { const e = G.inv.slots.findIndex((x, i) => i >= 3 && (!x || G.inv.count(x) <= 0)); if (e >= 0) G.inv.slots[e] = k; } }
   G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner('A present from Tata!', 'House kits · seeds · Restore Potions', 3600);
-  G.ui.toast('Tata sent you a Cozy Cabin kit, a Dog Kennel kit, a Pet Garden kit, seeds, saplings, 3 Restore Potions and Fire Fuel!', 'bonus', itemIcon('kit_cabin')); save();
+  G.ui.toast('Tata sent you a Cozy Cabin kit, a Dog Kennel kit, a Pet Garden kit, seeds, saplings, 3 Restore Potions and Fire Fuel!', 'bonus', itemIcon('kit_cabin')); save(); setTimeout(giveGift19, 60000);
   const T = input.touch; const hs = [T ? 'New! Pick the Cozy Cabin kit and tap Build on flat ground: it builds itself and becomes your base!' : 'New! Select the Cozy Cabin kit and right-click flat ground: it builds itself and becomes your base!', 'Plant seeds on grass or dirt and watch them grow. Press E on ripe crops to harvest them!', 'Find chickens, cows, sheep, pigs and rabbits in the meadows. You can even ride the pigs!', 'Sail to Runeheim (Pause → Sail to another island) to find a dragon egg at the top of the World Tree!'];
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; G.ui.hint(h, 8000); }
 }
@@ -448,7 +566,8 @@ function openPause() {
   const together = ['Play together 👥', () => { G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); }];
   const sail = ['Sail to another island ⛵', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) travelTo(t); else { G.state = 'play'; openPause(); } }];
   if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
-  else G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, sail, ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
+  const saveNow = ['Save game 💾', () => { save(); G.audio.sfx('pickup'); G.ui.toast(`Game saved in Save ${slot}! (It also saves itself every 45 seconds.)`, 'good'); }];
+  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
 }
 function closeMenus() { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.audio.sfx('close'); requestLock(); }
 // ---------------------------------------------------------------- sailing between islands: your Voxlings, bag, pets, badges and coins come
@@ -488,7 +607,7 @@ function openMenu(kind) {
 // ---------------------------------------------------------------- companion
 function removeCompanion() { if (G.companion) { G.spawner.remove(G.companion); G.companion = null; } }
 function respawnCompanion() {
-  removeCompanion(); const lead = G.team.find((m) => m.hp > 0) || null; if (!lead || !G.companionOut) return;
+  removeCompanion(); const lead = (G.buddy && G.team.find((m) => m.uid === G.buddy && m.hp > 0)) || G.team.find((m) => m.hp > 0) || null; if (!lead || !G.companionOut) return;
   const P = G.player.pos; const a = G.player.yaw + Math.PI * 0.75; const p = new THREE.Vector3(P.x + Math.sin(a) * 2, P.y, P.z + Math.cos(a) * 2);
   const f = G.world.floorBelow(p.x, P.y + 2, p.z, 6); p.y = f > 0 ? f : P.y;
   const sp = SPECIES_BY_ID[lead.species]; if (sp.habitat === 'air') p.y += sp.hover; if (sp.habitat === 'water') p.y = Math.max(p.y, SEA + 0.6);
@@ -617,6 +736,7 @@ function useBerry(ctarget, btarget) {
 }
 function useItem(k) {
   if (G.inv.count(k) <= 0) { G.ui.toast(`No ${ITEMS[k].name} left`, 'fail'); return; }
+  if (isArmor(k)) { G.armor.toggle(k); save(); return; }
   if (k === 'tonic') { const m = G.team.filter((x) => x.hp > 0 && x.hp < monStats(x).hp).sort((a, b) => a.hp / monStats(a).hp - b.hp / monStats(b).hp)[0]; if (!m) { G.ui.toast('Your team is already healthy'); return; } G.inv.take(k); m.hp = monStats(m).hp; G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is fully healed!`, 'good'); if (G.companion && G.companion.mon === m) { G.companion.hp = m.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 24); } }
   else if (k === 'revive') { const m = G.team.find((x) => x.hp <= 0); if (!m) { G.ui.toast('No one on your team needs reviving'); return; } G.inv.take(k); m.hp = Math.ceil(monStats(m).hp * 0.5); G.audio.sfx('heal'); G.ui.toast(`${SPECIES_BY_ID[m.species].name} is back on its feet!`, 'good'); if (!G.companion && G.companionOut) respawnCompanion(); }
   else if (k === 'team_tonic') { if (!G.team.some((x) => x.hp > 0 && x.hp < monStats(x).hp)) { G.ui.toast('Your team is already healthy'); return; } G.inv.take(k); for (const m of G.team) if (m.hp > 0) m.hp = monStats(m).hp; if (G.companion && G.companion.mon) { G.companion.hp = G.companion.mon.hp; G.vfx.burst('heal', G.companion.center(new THREE.Vector3()), 30); } G.audio.sfx('heal'); G.ui.toast('Your whole team is fully healed!', 'good'); }
@@ -834,7 +954,7 @@ function update(dt) {
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
     if (G.pets && G.started && (st === 'play' || st === 'battle')) safely('pets', () => G.pets.update(dt));
-    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); }
+    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
     if (G.started && st === 'play') {
       if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
       G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
@@ -1017,6 +1137,10 @@ function playControls(dt) {
   const rg = G.rangers.near(P.pos, 5.5); curRanger = rg;
   interactPrompt(bt, ct, rg);
   if (hit('F3')) G.setSetting('fps', !G.settings.fps);
+  if (G.armor.suit) {
+    if (hit('KeyX')) G.armor.toggleFly();
+    if (hit('Space') && !G.armor.flying) { const now = performance.now(); if (now - G.armor.lastJump < 330) { G.armor.takeOff(); G.armor.lastJump = 0; } else G.armor.lastJump = now; }
+  }
   if (hit('KeyE')) { if (G.dragons && G.dragons.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && !ct) talkRanger(rg); else doInteract(bt); }
   if (hit('KeyG')) { const v = G.vehicles.near(P.pos, 3.6); if (v) G.vehicles.packUp(v); }
   if (hit('KeyF')) {

@@ -57,6 +57,7 @@ export class UI {
     if (hasSave) add('Continue Adventure', 'primary', h.cont);
     add(hasSave ? 'New Adventure' : 'Begin Adventure', hasSave ? '' : 'primary', h.newGame);
     if (h.friends) add('Play with a friend 👥', '', h.friends);
+    if (h.saves) add('Saved Games 💾', '', h.saves);
     add('Settings', '', h.settings); add('How to Play', '', h.help);
     this.show('title');
   }
@@ -139,11 +140,12 @@ export class UI {
   }
   coinsHud() { const c = this.g.coins | 0; if (c === this._coins && this.coinsKey) return; this._coins = c; this.coinsKey = 'x'; $('coins').innerHTML = `<i class="coin"></i>${c}`; }
   vehHud() {
-    const info = this.g.vehicles && this.g.vehicles.hudInfo(); const el = $('veh-hud');
+    const info = (this.g.vehicles && this.g.vehicles.hudInfo()) || (this.g.armor && this.g.armor.hudInfo()); const el = $('veh-hud');
     if (!info) { if (this._vk) { this._vk = ''; el.classList.add('hidden'); } return; }
     const key = `${info.type}:${info.speed}:${info.alt}:${Math.round(info.thr * 20)}:${info.cells}:${info.rockets}:${info.tnt}:${Math.round(info.hp * 40)}:${Math.round(info.fuel * 40)}:${info.fuelItems}`; if (key === this._vk) return; this._vk = key; el.classList.remove('hidden');
     const bar = (lab, f, col) => `<span class="thr">${lab}<div><div style="width:${Math.max(3, Math.round(f * 100))}%;background:${col}"></div></div></span>`;
     const hpCol = info.hp > 0.5 ? '#5ae06a' : info.hp > 0.25 ? '#ffd24a' : '#ff4a4a';
+    if (info.type === 'suit') { el.innerHTML = `<span style="white-space:nowrap"><img src="${itemIcon('sky_suit')}" style="width:24px;height:24px;vertical-align:-7px"> Sky Suit</span><span>⚡ ${info.speed} <small>km/h</small></span><span>⬆ ${info.alt} <small>m</small></span>${bar('POWER', info.fuel, info.fuel > 0.25 ? 'linear-gradient(90deg,#2ad8c8,#9affff)' : '#ff8a4a')}${bar('ARMOUR', info.hp, hpCol)}<span class="am"><img src="${itemIcon('energy_cell')}">${info.cells}</span>`; return; }
     if (info.type === 'dragon') { el.innerHTML = `<span><img src="${petIcon('dragon', info.color)}" style="width:26px;height:26px;vertical-align:-8px"> ${info.name}</span><span>⚡ ${info.speed} <small>km/h</small></span><span>⬆ ${info.alt} <small>m</small></span>${bar('HEALTH', info.hp, hpCol)}${bar('FIRE', info.fuel, 'linear-gradient(90deg,#ff5a1a,#ffd24a)')}`; return; }
     el.innerHTML = `${bar('CONDITION', info.hp, hpCol)}${bar(`FUEL <small>(+${info.fuelItems})</small>`, info.fuel, info.fuel > 0.25 ? '#4ff0d8' : '#ff8a4a')}<span>⚡ ${info.speed} <small>km/h</small></span>${info.type !== 'kart' ? `<span>⬆ ${info.alt} <small>m</small></span>` : ''}${info.type === 'plane' ? `<span class="thr">THROTTLE<div><div style="width:${Math.round(info.thr * 100)}%"></div></div></span><span class="am"><img src="${itemIcon('b:115')}">${info.tnt}</span>` : ''}${info.type === 'heli' ? `<span class="am"><img src="${itemIcon('energy_cell')}">${info.cells}</span><span class="am"><img src="${itemIcon('rocket')}">${info.rockets}</span>` : ''}`;
   }
@@ -256,7 +258,7 @@ export class UI {
   }
   controlsHTML() {
     if (input.touch) { const t = [['Left thumb', 'Move (push to the edge to sprint)'], ['Right thumb', 'Look around'], ['Big button', 'Throw · Use · Place · Swing · Fire (changes with your item)'], ['Mine', 'Hold to break blocks'], ['Jump · Sneak', 'Buttons above (Up / Down in the helicopter)'], ['Hotbar', 'Tap a slot to select it'], ['⚔ / ✋ / 🎒 chips', 'Battle · Talk, ride, open · Pack up a vehicle'], ['Pet cards', 'Tap to switch Follow / Attack / Stay / Home'], ['Top icons', 'Bag · Journal · Map · Camera · Partner · Pause']]; return `<div class="controls-grid">${t.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`; }
-    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['H', 'Hera: follow / attack / stay / home'], ['R', 'Dragon: follow / attack / stay / home'], ['T', 'Quick chat (playing together)'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
+    const c = [['W A S D', 'Move'], ['Mouse', 'Look'], ['Space', 'Jump / swim'], ['Shift', 'Sprint'], ['C', 'Sneak (stealth bonus)'], ['1-9 / Wheel', 'Select item'], ['Right click', 'Throw orb · place block · use item'], ['Left click', 'Throw orb · mine (hold) · swing sword · fire'], ['F', 'Battle targeted Voxling'], ['E', 'Interact · ride / leave a vehicle'], ['G', 'Pack up a vehicle'], ['X / Space ×2', 'Fly in the Sky Suit'], ['H', 'Hera: follow / attack / stay / home'], ['R', 'Dragon: follow / attack / stay / home'], ['T', 'Quick chat (playing together)'], ['Q', 'Recall / send partner'], ['Tab', 'Bag & crafting'], ['J', 'Field Journal'], ['M', 'Island map'], ['V', 'Toggle camera'], ['Esc', 'Pause']];
     return `<div class="controls-grid">${c.map(([k, v]) => `<div><b>${k}</b></div><div>${v}</div>`).join('')}</div>`;
   }
   help(onBack) {
@@ -277,6 +279,7 @@ export class UI {
       <p><b>Tata:</b> your dad, the Champion, waits at the Grand Arena. Talk to him for advice, buy things with coins, sell spare blocks, swap items and train your Voxlings.</p>
       <p><b>Night monsters and weapons:</b> grumpy critters come out after dark. Craft swords, a Laser Blaster, a Flame Thrower, a Freeze Ray or a Rocket Launcher. They only hurt monsters: a wild Voxling that gets hit just goes dizzy, which makes it easier to catch! Lost all your hearts? You wake up back at camp with everything still in your bag. You can switch monsters off in Settings.</p>
       <p><b>Pets:</b> Hera follows you, digs up treasure and helps in battles. Send any pet home (Bag → Pets, or H / R) to play solo, and call them back any time. Hurt pets and Voxlings need a <b>Restore Potion</b>. Don't want monsters to attack? Turn on <b>Peaceful mode</b> in Settings.</p>
+      <p><b>Armour and the Sky Suit:</b> craft Copper, Iron, Ruby or Dragon Scale Armour in Bag → Crafting → Armour and you put it on straight away: monster hits hurt much less. The <b>Sky Suit</b> flies! Double-tap Jump (or press X), hold Jump to rise and Sneak to sink. Its power refills on the ground, and Energy Cells top it up in the air.</p>
       <p><b>Your own base:</b> craft a house kit in Bag → Crafting → Houses, aim at flat ground and it builds itself. Your first house becomes your base: build a Dog Kennel, Cat House, Dragon Roost or Pet Garden next to it for your pets.</p>
       <p><b>Farming and animals:</b> plant seeds and saplings on grass or dirt, then press E on ripe crops to harvest them. Collect eggs, milk the cows, shear the sheep and ride the pigs. Feed an animal its favourite food and lead it home!</p>
       <p><b>Runeheim:</b> find the dragon egg at the top of the World Tree, hatch it and raise your own dragon until you can fly on it. Wild dragons guard the sword Dragonfang on the highest peak, and the gods of Olympus wait at the top of a cloud staircase.</p>

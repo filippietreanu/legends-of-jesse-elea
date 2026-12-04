@@ -78,6 +78,7 @@ export class Battle {
     await this.log(`${next.by || this.ranger.name} sends out ${c.sp.name}!`, 900);
   }
   async start(wild, opts = {}) {
+    if (this.g.armor && this.g.armor.flying) { this.g.armor.land(true); const P = this.g.player; const f = this.g.world.floorBelow(P.pos.x, P.pos.y + 0.5, P.pos.z, 40); if (f > 0) P.pos.y = f; P.vel.set(0, 0, 0); }
     const g = this.g;
     if (!opts.ranger) { this.ranger = null; this.foeQueue = []; }
     if (this.active || !wild || !wild.alive || (wild.busy && !opts.ranger) || g._evoBusy) return;

@@ -223,6 +223,11 @@ export const ITEMS = {
   thunderbolt: { name: 'Thunderbolt', desc: 'Zeus\'s gift. Click to call down lightning wherever you point. Never breaks.', weapon: true },
   trident: { name: 'Trident', desc: 'Poseidon\'s gift. A mighty three-pronged spear that hits with a splash of sea magic. Never breaks.', weapon: true },
   owl_charm: { name: 'Owl Charm', desc: 'Athena\'s gift. While it is in your bag, Capture Orbs catch Voxlings more easily.' },
+  armor_copper: { name: 'Copper Armour', desc: 'A copper helmet, chest plate, bracers and boots. Monster hits hurt less. Use it to put it on or take it off.' },
+  armor_iron: { name: 'Iron Armour', desc: 'Strong iron armour. Monster hits hurt much less.' },
+  armor_ruby: { name: 'Ruby Armour', desc: 'Gleaming ruby armour with gold trim. Very strong.' },
+  armor_dragon: { name: 'Dragon Scale Armour', desc: 'Armour made from wild dragon scales. The strongest of all.' },
+  sky_suit: { name: 'Sky Suit', desc: 'A steel suit with rocket boots. Double-tap Jump (or press X) to fly! Runs on suit power, which recharges on the ground.' },
   winged_sandals: { name: 'Winged Sandals', desc: 'Hermes\'s gift. While they are in your bag you run faster and jump higher.' },
   laurel: { name: 'Laurel Crown', desc: 'Proof that you beat the gods of Olympus. Hero of Olympus!' },
   // ---- farming
@@ -287,9 +292,9 @@ export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'run
 export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };
 export const VEHICLES = ['kart', 'heli', 'plane'];
 // Minecraft-style durability: how many uses a weapon or tool has before it breaks (gifts from the gods never break)
-export const DURABILITY = { dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
+export const DURABILITY = { armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
 // what it takes to fix one up again (Bag → Crafting → Repair)
-export const REPAIR = { dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
+export const REPAIR = { armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
   sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
   blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);

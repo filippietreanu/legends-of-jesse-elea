@@ -22,7 +22,7 @@ class RemotePlayer {
   constructor(g, id, name, color) {
     this.g = g; this.id = id; this.name = name; this.color = color | 0; const c = COLORS[this.color % COLORS.length];
     this.mat = makeCreatureMaterial();
-    const inst = instantiate('remote_' + (this.color % COLORS.length), humanBuilder({ jacket: c, jacketD: shade(c, 0.75), scarf: 0xffffff, pin: c, hat: 0xc8a06a }), this.mat);
+    const inst = instantiate('remote2_' + (this.color % COLORS.length), humanBuilder({ jacket: c, jacketD: shade(c, 0.75), scarf: 0xffffff, pin: c, style: 'none', hairStyle: 'hero' }), this.mat);
     this.root = inst.root; this.parts = inst.parts; this.root.scale.setScalar(0.93); this.root.rotation.order = 'YXZ'; g.scene.add(this.root);
     this.pos = this.root.position; this.target = new THREE.Vector3(); this.has = false; this.yaw = 0; this.tyaw = 0; this.pitch = 0; this.mv = 0; this.walk = 0; this.cr = 0; this.th = 0;
     this.ride = null; this.veh = null; this.vt = null; this.vs = null; this.say = ''; this.sayT = 0; this.battle = false; this.seen = performance.now();
