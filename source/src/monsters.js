@@ -7,9 +7,9 @@ import { BIOME, SEA, W, D, H } from './world.js';
 import { angleDiff, clamp, damp, rand, randInt } from './util.js';
 import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 
-const tv = new THREE.Vector3();
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 let NID = 1;
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon'];
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain'];
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
@@ -59,12 +59,32 @@ function cinderimp(m) {
   for (const [x, y, z, c] of [[-1, 10, 0, 0xffd040], [0, 10, 0, 0xffd040], [-1, 11, 0, 0xffe880], [0, 11, -1, 0xffd040], [-1, 12, -1, 0xfff2b0], [-2, 10, -1, 0xff9a2a], [1, 10, -1, 0xff9a2a], [-2, 11, -2, 0xffc040], [1, 11, -2, 0xffc040]]) fl.set(x, y, z, c, 0.95);
   for (const s of [-1, 1]) { const a = m.part(s < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [s * 3.5, 6, 0] }); const x = s < 0 ? -5 : 4; a.set(x, 5, 0, 0xff9a2a, 0.6).set(s < 0 ? x - 1 : x + 1, 4, 0, 0xffd040, 0.8); }
 }
+// a shuffling mummy wrapped in old linen, arms out in front, with glowing green eyes. A big gold-collared captain guards the seal.
+function mummyBuilder(captain) {
+  return (m) => {
+    const L = [0xe8dcc0, 0xd8caa8, 0xf2e8d2, 0xc8b890], dark = 0x2a2420; const band = (P, seed) => P.paint((x, y, z) => { if (!P.surface(x, y, z)) return null; const k = Math.floor(y + (x * 0.6) + (z * 0.3) + seed) % 3; const h = ((x * 73856093) ^ (y * 19349663) ^ (z * 83492791)) & 15; return h === 0 ? 0x9a8a6a : L[(k + 3) % 3 + (h === 1 ? 1 : 0)]; });
+    const torso = m.part('body', { pivot: [0, 8, 0] }); torso.box(-4, 8, -2, 3, 15, 1, L[0]); band(torso, 0);
+    if (captain) { for (let x = -4; x <= 3; x++) { torso.set(x, 15, 2, 0xffd24a, 0.3); torso.set(x, 14, 2, x % 2 ? 0x2a5ad8 : 0x3ad8c8); } torso.set(-1, 13, 2, 0xffd24a, 0.4).set(0, 13, 2, 0xffd24a, 0.4); torso.box(-4, 8, -2, 3, 8, 1, 0xffd24a); }
+    for (const [x, y, z] of [[-4, 12, 2], [3, 10, 2], [2, 13, -3], [-3, 9, -3]]) torso.set(x, y, z, L[3]);
+    const head = m.part('head', { parent: 'body', pivot: [0, 16, 0] }); head.box(-3, 16, -3, 2, 22, 2, L[1]); band(head, 1);
+    for (const x of [-2, 1]) { head.set(x, 19, 3, dark).set(x, 19, 3, 0x7aff6a, 0.95); head.set(x + (x < 0 ? 1 : -1), 19, 3, dark); }
+    head.box(-2, 20, 3, 1, 20, 3, L[2]); head.box(-2, 18, 3, 1, 18, 3, L[2]); head.set(-1, 17, 3, dark).set(0, 17, 3, dark);
+    if (captain) { head.box(-4, 21, -4, 3, 23, 3, 0x2a5ad8); head.paint((x, y, z) => (y >= 21 && ((y & 1) || z === -4) ? 0xffd24a : null)); for (const sd of [-1, 1]) for (let y = 14; y <= 20; y++) head.set(sd < 0 ? -4 : 3, y, -2, (y & 1) ? 0xffd24a : 0x2a5ad8); head.set(-1, 22, 3, 0xffd24a, 0.4).set(0, 22, 3, 0xffd24a, 0.4).set(-1, 23, 3, 0xd8402a, 0.5); }
+    for (const sd of [-1, 1]) {
+      const a = m.part(sd < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [sd * 5, 14.5, -0.5] }); const x0 = sd < 0 ? -6 : 4;
+      a.box(x0, 13, 0, x0 + 1, 14, 7, L[0]); band(a, 2); a.set(x0 + (sd < 0 ? 0 : 1), 12, 6, L[3]).set(x0 + (sd < 0 ? 0 : 1), 11, 5, L[3]);
+      const l = m.part(sd < 0 ? 'legL' : 'legR', { pivot: [sd * 2, 7.5, -0.5] }); const lx = sd < 0 ? -4 : 1; l.box(lx, 0, -2, lx + 2, 7, 1, L[1]); band(l, 3);
+    }
+  };
+}
 export const MONSTERS = {
   gloomlet: { name: 'Gloomlet', build: gloomlet, hp: 6, touch: 2, speed: 4.4, hop: true, size: 0.85, drops: [['gloom_shard', 0.6, 1], ['energy_cell', 0.3, 4], ['coal', 0.25, 1], ['health_potion', 0.07, 1]], rune: 0.03 },
   grumblestone: { name: 'Grumblestone', build: grumblestone, hp: 18, touch: 3, speed: 2.1, size: 0.95, throws: 'pebble', range: [5, 13], rate: 2.8, drops: [['iron', 0.45, 2], ['copper', 0.5, 2], ['coal', 0.4, 2], ['gloom_shard', 0.4, 1], ['health_potion', 0.1, 1]], rune: 0.07 },
   snowgrump: { name: 'Snow Grump', build: snowgrump, hp: 12, touch: 2, speed: 2.7, size: 0.85, throws: 'snowball', range: [5, 12], rate: 2.1, drops: [['frost_core', 0.6, 1], ['gloom_shard', 0.4, 1], ['energy_cell', 0.3, 4], ['health_potion', 0.08, 1]], rune: 0.05 },
   cinderimp: { name: 'Cinder Imp', build: cinderimp, hp: 10, touch: 2, speed: 3.6, size: 0.85, fly: 1.5, throws: 'fireball', range: [5, 12], rate: 2.4, drops: [['ember_core', 0.6, 1], ['fuel', 0.4, 6], ['gloom_shard', 0.3, 1], ['health_potion', 0.08, 1]], rune: 0.05 },
   // Runeheim's wild dragons: they guard Dragonfang and only fight if you (or your dragon) pick a fight first
+  mummy: { name: 'Mummy', build: mummyBuilder(false), hp: 14, touch: 2, speed: 2.2, size: 0.95, sand: true, drops: [['golden_scarab', 0.3, 1], ['lapis', 0.25, 1], ['gloom_shard', 0.35, 1], ['dates', 0.15, 2], ['health_potion', 0.08, 1]], rune: 0.04 },
+  mummycaptain: { name: 'Mummy Captain', build: mummyBuilder(true), hp: 34, touch: 3, speed: 2.5, size: 1.25, sand: true, drops: [['gold_bar', 1, 1], ['golden_scarab', 1, 2], ['health_potion', 0.5, 1]], rune: 0.3 },
   wilddragon: { name: 'Wild Dragon', build: dragonBuilder(WILD_COLORS, 2, { fold: false }), hp: 70, touch: 3, speed: 9, size: 0.92, fly: 8, drops: [['dragon_scale', 1, 1], ['dragon_scale', 0.5, 1], ['ember_core', 0.5, 2], ['golden_apple', 0.25, 1]], rune: 0.1, persist: true, dragon: true },
 };
 
@@ -94,7 +114,10 @@ export class Monster {
   die(by) {
     const g = this.g; this.alive = false; this.leaving = 0.35; g.audio.sfx('poof');
     if (g.net && g.net.isHost) { g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (by === 'remote' || (by === 'burn' && this.lastBy != null)) { g.net.sendTo(this.lastBy, { t: 'kill', type: this.type }); by = 'remote'; } }
-    const c = this.center(tv); g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); g.vfx.burst('success', c, 26, { speed: 0.7 });
+    const c = this.center(tv);
+    if (this.def.sand) { g.vfx.burst('smoke', c, 18, { color: [0.95, 0.84, 0.58] }); g.vfx.burst('block', tv2.set(this.pos.x - 0.5, this.pos.y + 0.2, this.pos.z - 0.5), 20, { color: [0.93, 0.83, 0.6], speed: 1.3 }); g.vfx.burst('sparkle', c, 14); if (Math.random() < 0.5 || this.guard) g.ui.toast(this.guard ? 'The mummy guard puffs away into sand!' : 'Poof! The mummy crumbles into sand.', 'bonus'); }
+    else { g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); g.vfx.burst('success', c, 26, { speed: 0.7 }); }
+    if (this.guard && g.tomb) g.tomb.guardDown(this, by);
     if (by === 'dragon' && g.pets && g.pets.dragon) g.pets.dragon.gainXP(this.def.dragon ? 40 : 10);
     if (by === 'player' || by === 'pet' || by === 'dragon') {
       const P = g.player.pos; if (Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 60) {
@@ -172,6 +195,7 @@ export class Monster {
     const p = this.parts, t = this.t; const mv = clamp(Math.abs(this.speed) / 3, 0, 1);
     if (this.throwT > 0) this.throwT -= dt;
     if (p.legL) { p.legL.rotation.x = Math.sin(t * 6) * 0.6 * mv; p.legR.rotation.x = -Math.sin(t * 6) * 0.6 * mv; }
+    if (this.def.sand) { p.armL.rotation.x = Math.sin(t * 3) * 0.12 - 0.05; p.armR.rotation.x = Math.sin(t * 3 + 1.5) * 0.12 - 0.05; p.body.rotation.z = Math.sin(t * 3) * 0.06 * (0.4 + mv); p.head.rotation.z = Math.sin(t * 1.7) * 0.15; return; }
     if (p.armL) { const th = this.throwT > 0 ? -2.2 * (this.throwT / 0.4) : 0; p.armL.rotation.x = -Math.sin(t * 6) * 0.4 * mv + (this.type === 'snowgrump' ? Math.sin(t * 3) * 0.2 : 0); p.armR.rotation.x = Math.sin(t * 6) * 0.4 * mv + th; if (this.type === 'cinderimp') { p.armL.rotation.z = Math.sin(t * 8) * 0.3; p.armR.rotation.z = -Math.sin(t * 8) * 0.3; } }
     if (p.flame) { p.flame.scale.y = 1 + Math.sin(t * 13) * 0.18; p.flame.rotation.y = Math.sin(t * 5) * 0.3; }
     if (p.tuft) p.tuft.rotation.z = Math.sin(t * 4) * 0.4;
@@ -202,6 +226,7 @@ export class Monsters {
     if (w.lava) return Math.random() < 0.6 ? 'cinderimp' : Math.random() < 0.5 ? 'gloomlet' : 'grumblestone';
     if (w.xmas) return Math.random() < 0.65 ? 'snowgrump' : 'gloomlet';
     if (w.norse) { const r = Math.random(); return r < 0.4 ? 'snowgrump' : r < 0.7 ? 'grumblestone' : 'gloomlet'; }
+    if (w.egypt) { const sandy = b === BIOME.DESERT || b === BIOME.TUNDRA || b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK; const r = Math.random(); return r < (sandy ? 0.65 : 0.3) ? 'mummy' : r < 0.82 ? 'gloomlet' : 'grumblestone'; }
     const rocky = b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK || b === BIOME.DESERT || b === BIOME.TUNDRA;
     return Math.random() < (rocky ? 0.55 : 0.25) ? 'grumblestone' : 'gloomlet';
   }
@@ -223,17 +248,17 @@ export class Monsters {
     const g = this.g;
     if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
     const night = g.sky.isNight && this.enabled() && g.state === 'play';
-    if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive && !m.def.persist).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
+    if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive && !m.def.persist && !m.persist).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
     if (g.started) this.dragonsUpdate(dt);
     if (!g.sky.isNight || !this.enabled()) {
       // sunrise (or monsters switched off): they fade away
-      for (const m of this.list) if (m.alive && !m.def.persist && Math.random() < dt * 0.8) { m.alive = false; m.leaving = 0.35; g.vfx.burst('smoke', m.center(tv), 8, { color: [0.55, 0.5, 0.6] }); }
-      if (this.list.some((m) => !m.def.persist) && !this.dawnMsg && this.enabled()) { this.dawnMsg = true; g.ui.toast('The sun is up! The night monsters fade away…', 'good'); }
+      for (const m of this.list) if (m.alive && !m.def.persist && !m.persist && Math.random() < dt * 0.8) { m.alive = false; m.leaving = 0.35; g.vfx.burst('smoke', m.center(tv), 8, { color: [0.55, 0.5, 0.6] }); }
+      if (this.list.some((m) => !m.def.persist && !m.persist) && !this.dawnMsg && this.enabled()) { this.dawnMsg = true; g.ui.toast('The sun is up! The night monsters fade away…', 'good'); }
     }
     const P = g.player.pos;
     for (let i = this.list.length - 1; i >= 0; i--) {
       const m = this.list[i]; let gone = m.update(dt);
-      if (m.alive && !m.def.persist && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
+      if (m.alive && !m.def.persist && !m.persist && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
       if (gone && m.alive && g.net && g.net.isHost) g.net.send({ t: 'mx', id: m.nid, die: 0 });
       if (!m.alive && !m.leaving) gone = true;
       if (gone) { m.dispose(); this.list.splice(i, 1); }

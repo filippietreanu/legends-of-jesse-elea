@@ -16,6 +16,8 @@ const PAL = {
 const LAVA = { top: C(0x5a3022), hor: C(0xffa868), bot: C(0x5a2a1a), nightTop: C(0x12060a), nightHor: C(0x4a140a), cloud: new THREE.Color(0.3, 0.24, 0.22) };
 // Runeheim: crisp cold blue days and deep blue nights full of aurora
 const NORSE = { top: C(0x2a64cc), hor: C(0xd2ecff), bot: C(0x86aac8), nightTop: C(0x020818), nightHor: C(0x0a2234) };
+// Sunsand Egypt: deep blue sky over a warm, hazy golden horizon; starry violet nights
+const EGYPT = { top: C(0x2a78e0), hor: C(0xf4dcae), bot: C(0xd8b888), nightTop: C(0x060a22), nightHor: C(0x261c3a) };
 const G = 160, CELL = 10, CLOUD_Y = 150;
 
 export class Sky {
@@ -133,8 +135,9 @@ export class Sky {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 3, R * 3), new THREE.MeshLambertMaterial({ color: 0x8a8060 }));
     floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, SEA - 16, D / 2); this.scene.add(floor);
   }
+  setOceanTint(c) { const g = this.oceanGeo; if (!g) return; const a = g.getAttribute('aTint'); for (let i = 0; i < a.count; i++) a.setXYZW(i, c[0], c[1], c[2], 255); a.needsUpdate = true; }
   attachOcean(waterMat) { const m = new THREE.Mesh(this.oceanGeo, waterMat); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); }
-  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : t === 'norse' ? 1.6 : 0; this.xmas = t === 'xmas'; this.lava = t === 'lava'; this.norse = t === 'norse'; if (this.cloudMat && this.cloudMat.color) this.cloudMat.color.setHex(this.lava ? 0x8a7a76 : 0xffffff); }
+  setTheme(t) { this.u.uAurora.value = t === 'xmas' ? 1 : t === 'norse' ? 1.6 : 0; this.xmas = t === 'xmas'; this.lava = t === 'lava'; this.norse = t === 'norse'; this.egypt = t === 'egypt'; this.setOceanTint(this.egypt ? [24, 124, 160] : [18, 84, 150]); if (this.cloudMat && this.cloudMat.color) this.cloudMat.color.setHex(this.lava ? 0x8a7a76 : 0xffffff); }
   get isNight() { return this.sunDir.y < -0.06; }
   get hour() { return (this.time * 24) % 24; }
   update(dt, focus, camera) {
@@ -158,6 +161,11 @@ export class Sky {
       u.uTop.value.lerp(NORSE.top, 0.45 * day).lerp(NORSE.nightTop, 0.55 * night);
       u.uHorizon.value.lerp(NORSE.hor, 0.4 * day).lerp(NORSE.nightHor, 0.6 * night);
       u.uBottom.value.lerp(NORSE.bot, 0.4 * day);
+    }
+    if (this.egypt) {
+      u.uTop.value.lerp(EGYPT.top, 0.42 * day).lerp(EGYPT.nightTop, 0.5 * night);
+      u.uHorizon.value.lerp(EGYPT.hor, 0.62 * day).lerp(EGYPT.nightHor, 0.5 * night);
+      u.uBottom.value.lerp(EGYPT.bot, 0.5 * day);
     }
     u.uTwilight.value = tw * 0.95; u.uNight.value = night; u.uSunVis.value = smoothstep(-0.06, 0.02, e);
     const sunCol = u.uSunColor.value; sunCol.setRGB(1, 0.62 + 0.33 * smoothstep(0, 0.45, e), 0.38 + 0.52 * smoothstep(0.02, 0.5, e));
@@ -187,7 +195,7 @@ export class Sky {
     this.sun.target.updateMatrixWorld();
     shared.uSunDir.value.copy(ld); shared.uCloudShadow.value = useMoon ? 0 : 0.55 * sunUp;
     shared.uSunCol.value.copy(this.sun.color).multiplyScalar(this.sun.intensity * (useMoon ? 0.25 : 1));
-    shared.uMist.value = 0.14 + tw * 0.4 + night * 0.22 + (this.lava ? 0.18 : 0);
+    shared.uMist.value = 0.14 + tw * 0.4 + night * 0.22 + (this.lava ? 0.18 : this.egypt ? 0.07 : 0);
     // fog & sky reflection
     const fog = this.scene.fog; fog.color.copy(u.uHorizon.value).lerp(u.uSunset.value, tw * 0.32);
     shared.uSkyColor.value.copy(fog.color).lerp(u.uTop.value, 0.35);

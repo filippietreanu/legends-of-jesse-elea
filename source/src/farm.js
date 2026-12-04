@@ -79,6 +79,18 @@ export class Farm {
     else if (bio === BIOME.AUTUMN) { log = B.OAK_LOG; leaf = B.AUTUMN_LEAVES; }
     else if (bio === BIOME.TUNDRA || bio === BIOME.SNOWPEAK || bio === BIOME.MOUNTAIN || w.xmas) { log = B.PINE_LOG; leaf = w.xmas ? B.SNOWY_PINE : B.PINE_LEAVES; pine = true; h = randInt(6, 8); }
     else if (bio === BIOME.FOREST && Math.random() < 0.4) { log = B.BIRCH_LOG; leaf = B.BIRCH_LEAVES; }
+    if (w.egypt) {
+      // on Sunsand a sapling grows into a date palm with drooping fronds
+      h = randInt(5, 7); if (y + h + 3 >= H) h = Math.max(3, H - y - 4); const top = y + h; const cols2 = new Set([x * D + z]);
+      const free2 = (bx, by, bz) => { const b = w.get(bx, by, bz); return b === B.AIR || (IS_CROSS[b] && !isCrop(b)) || isLeaves(b); };
+      for (let i = 0; i < h; i++) w.setBlock(x, y + i, z, B.PALM_LOG);
+      const put = (bx, by, bz) => { if (free2(bx, by, bz)) { w.setBlock(bx, by, bz, B.PALM_LEAVES); cols2.add(bx * D + bz); } };
+      put(x, top, z); put(x, top + 1, z);
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const n = dx && dz ? 3 : 4; for (let k = 1; k <= n; k++) { const yy = top - Math.max(0, k - 2) - (dx && dz ? 1 : 0); put(x + dx * k, yy, z + dz * k); if (k === n) put(x + dx * k, yy - 1, z + dz * k); } }
+      for (const c of cols2) g.updateMapPixel(Math.floor(c / D), c % D);
+      if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 40) { g.vfx.burst('leaf', tv.set(x + 0.5, y + h * 0.6, z + 0.5), 20, { speed: 1 }); g.vfx.burst('sparkle', tv, 12); g.audio.sfx('shrine'); g.ui.toast('Your sapling grew into a palm tree!', 'bonus'); }
+      return;
+    }
     if (y + h + 3 >= H) h = Math.max(3, H - y - 4);
     const free = (bx, by, bz) => { const b = w.get(bx, by, bz); return b === B.AIR || (IS_CROSS[b] && !isCrop(b)) || isLeaves(b); };
     const cols = new Set();

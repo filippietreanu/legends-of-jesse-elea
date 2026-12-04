@@ -1,6 +1,6 @@
 // Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
 // Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
-export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armor_dragon', 'sky_suit', 'tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie']);
+export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armor_dragon', 'sky_suit', 'tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie', 'dates', 'sun_disc']);
 import { ITEMS } from './blocks.js';
 import { input } from './input.js';
 import { itemIcon } from './textures.js';
@@ -83,7 +83,7 @@ export class Touch {
   // in a vehicle the jump and sneak buttons become Up / Down (helicopter), Hop (kart) or Boost (plane)
   ridingMode(type) {
     const flyer = type === 'heli' || type === 'dragon' || type === 'suit'; this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer);
-    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' ? 'Hop' : type === 'plane' ? 'Boost' : type === 'pig' ? 'Hop' : 'Jump';
+    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' ? 'Hop' : type === 'plane' ? 'Boost' : type === 'pig' || type === 'camel' ? 'Hop' : 'Jump';
     el.querySelector('#t-sneak .lb').textContent = flyer ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
     el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : 'Mine'; input.vGun = false;
     this.heldKey = undefined;

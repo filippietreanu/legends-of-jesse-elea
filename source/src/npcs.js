@@ -244,6 +244,48 @@ export function frostbeardBuilder(m) {
     for (let x = -11; x <= -8; x++) for (let y = 5; y <= 9; y++) for (let z = -2; z <= 1; z++) arm.set(X(x), y, z, y === 9 ? skinD : skin);
   }
 }
+// ---------------------------------------------------------------- Sunsand Egypt: the Queen, the village children, the explorer and the gods
+// (original characters and designs; the gods come from public-domain Egyptian myth)
+const KEMET = { skin: 0xc8946a, boot: 0xc89a5a, pants: 0xf4f0e6, belt: 0xffd24a, pack: false, collar: true, armband: 0xffd24a };
+export const EGYPT_FOLK = {
+  queen: { name: 'Queen Nefera', scale: 1.04,
+    outfit: Object.assign({}, KEMET, { skin: 0xc89070, hair: 0x14101a, hairStyle: 'wig', style: 'diadem', hat: 0xffd24a, gem: 0x3ad8c8, jacket: 0xf6f2e8, jacketD: 0xe0d8c4, shirt: 0xf6f2e8, iris: 0x3a2a1a, cheek: 0xd8806a }),
+    lines: { greet: 'Welcome to Sunsand, traveller! Come and see me every day. There is always a basket of treats for a friend of the village.', gift: 'Here is today\'s basket from the palace kitchens. Enjoy!', given: 'You have had today\'s basket already. Come back tomorrow!', win: 'What a battle! You fight like a true champion of the Nile.', after: 'They say the Pharaoh\'s Sun Staff still lies deep under the Great Pyramid, guarded by mummies…' } },
+  kids: [
+    { name: 'Tutu', scale: 0.72, outfit: Object.assign({}, KEMET, { skin: 0xc8946a, hair: 0x1a1414, hairStyle: 'short', style: 'none', jacket: 0xf4f0e6, jacketD: 0xe0d8c4, shirt: 0xf4f0e6, armband: null, collar: true }) },
+    { name: 'Nefi', scale: 0.66, outfit: Object.assign({}, KEMET, { skin: 0xd8a47a, hair: 0x1a1414, hairStyle: 'wig', style: 'none', jacket: 0x3ad8c8, jacketD: 0x2ab8a8, shirt: 0xf4f0e6, armband: null, clip: 0xffd24a }) },
+  ],
+  kidLines: { greet: 'Want to see my Voxlings? We found them by the river!', win: 'Wow, you are good! Here, take these.', after: 'Have you met the Sphinx? It asks the trickiest riddles!' },
+  explorer: { name: 'Professor Amira', scale: 1.0,
+    outfit: { skin: 0xd8a47a, hair: 0x3a2418, hairStyle: 'bun', style: 'explorer', hat: 0xe8d8a8, hatD: 0xa88a5a, jacket: 0xc8a870, jacketD: 0x9a7a48, pants: 0x6a5a40, boot: 0x5a3a22, scarf: 0xd8402a, pin: 0xffd24a, pack: true, belt: 0x5a3a22 },
+    lines: { greet: 'Hello! I\'m Professor Amira, explorer. Inside this pyramid five mummy guards protect a sealed door. Beat them all and the seal will crumble! Fancy a battle first?', win: 'Brilliant! You\'re ready for the pyramid. Mummies hate sunlight and swords!', after: 'The Hall of Guards is straight ahead. Beat all five mummies and the golden seal will open the way down.' } },
+};
+export const EGODS = {
+  anubis: { id: 760, name: 'Anubis', title: 'Anubis, Guardian of Tombs', gift: 'ankh', scale: 1.12, roster: ['cobrette', 'hollowisp', 'scarabix', 'cobraja'],
+    outfit: Object.assign({}, KEMET, { beast: 'jackal', skin: 0x8a5a3a, jacket: 0x8a5a3a, jacketD: 0x7a4a2e, shirt: 0x8a5a3a, pants: 0xf4f0e6 }),
+    lines: { greet: 'I am Anubis, guardian of the old tombs. Only the brave may pass. Show me your courage!', win: 'Your heart is brave and true. Take my Ankh of Life: your hearts will heal all by themselves.', after: 'Keep the Ankh in your bag, little hero, and your hearts will never stay empty for long.' } },
+  bastet: { id: 761, name: 'Bastet', title: 'Bastet, Protector of Homes', gift: 'cat_charm', scale: 1.05, roster: ['fennix', 'glimmerfly', 'fennaflare', 'sparkit'],
+    outfit: Object.assign({}, KEMET, { beast: 'cat', skin: 0xb07a52, jacket: 0x1e8a7a, jacketD: 0x16685c, shirt: 0x1e8a7a, pants: 0x1e8a7a, trim: 0xffd24a }),
+    lines: { greet: 'Purr… I am Bastet, and I look after every home and every cat on this island. Shall we play a game of battles?', win: 'Purr-fect! Take my Nine Lives Charm. Once a day it will catch you when you fall.', after: 'Cats always land on their feet. With my charm, so will you!' } },
+  thoth: { id: 762, name: 'Thoth', title: 'Thoth, Keeper of Wisdom', gift: 'thoth_scroll', scale: 1.1, roster: ['ibisu', 'prismite', 'sunscarab', 'propellid'],
+    outfit: Object.assign({}, KEMET, { beast: 'ibis', skin: 0xa8784e, jacket: 0xf4f0e6, jacketD: 0xe0d8c4, shirt: 0xf4f0e6, pants: 0x2a5ad8 }),
+    lines: { greet: 'I am Thoth, who wrote down everything there is to know. Let us see what your Voxlings have learned!', win: 'Well done! Take my Scroll of Thoth: your Voxlings will learn much faster now.', after: 'Every battle is a lesson. With my scroll, your Voxlings learn half as much again!' } },
+  ra: { id: 763, name: 'Ra', title: 'Ra, Lord of the Sun', gift: 'sun_disc', scale: 1.34, roster: ['ibisu', 'cobraja', 'crocolossus', 'sunscarab', 'fennaflare'],
+    outfit: Object.assign({}, KEMET, { beast: 'falcon', skin: 0xc08a5a, jacket: 0xf8f4ea, jacketD: 0xe8e0cc, shirt: 0xf8f4ea, pants: 0xf4f0e6, trim: 0xffd24a, cape: 0xd8401a, capeD: 0xffd24a }),
+    lines: { locked: 'I am Ra, Lord of the Sun! Beat Anubis, Bastet and Thoth first, then come and face me.', ready: 'So, you have beaten the others! Now face the light of the sun itself!', greet: 'So, you have beaten the others! Now face the light of the sun itself!', win: 'Dazzling! You are the true Hero of Sunsand. Take my Sun Disc, and wear this Pharaoh\'s Crown with pride!', after: 'Hold up the Sun Disc at night and I will bring the morning for you.' } },
+};
+export function egodTeam(key, badges) {
+  const G = EGODS[key]; const L = clamp(leaderLevel(badges) + (key === 'ra' ? 6 : 2), 10, 56);
+  return G.roster.map((sp, k) => ({ species: sp, level: clamp(L - G.roster.length + 1 + k, 8, 58) }));
+}
+export function egyptTeam(kind, i, badges) {
+  const L = clamp(leaderLevel(badges), 6, 50);
+  if (kind === 'queen') return [{ species: 'hippuddle', level: L - 2 }, { species: 'ibisu', level: L - 1 }, { species: 'snappadile', level: L }];
+  if (kind === 'explorer') return [{ species: 'scarabix', level: clamp(L - 3, 4, 40) }, { species: 'fennix', level: clamp(L - 2, 4, 40) }, { species: 'cobrette', level: clamp(L - 1, 4, 40) }];
+  return [{ species: i ? 'scarabix' : 'snappadile', level: clamp(L - 5, 3, 40) }, { species: i ? 'ibisu' : 'fennix', level: clamp(L - 4, 3, 40) }];
+}
+export const QUEEN_GIFTS = [[['dates', 3], ['berry', 3]], [['dates', 2], ['health_potion', 1], ['orb', 2]], [['golden_scarab', 1], ['dates', 2]], [['dates', 2], ['tonic', 1], ['lapis', 1]], [['dates', 2], ['prism', 1], ['berry', 2]]];
+export const queenGiftFor = (day, seed) => QUEEN_GIFTS[Math.abs((day * 3 + (seed | 0)) % QUEEN_GIFTS.length)];
 export const SANTA_GIFTS = [[['orb', 4], ['berry', 3]], [['prism', 1], ['tonic', 1]], [['orb', 3], ['revive', 1]], [['lure', 1], ['berry', 4]], [['prism', 1], ['orb', 2], ['sunstone', 1]]];
 export { GYM_ORDER };
 export const giftFor = (day, seed) => SANTA_GIFTS[Math.abs((day * 7 + (seed | 0)) % SANTA_GIFTS.length)];

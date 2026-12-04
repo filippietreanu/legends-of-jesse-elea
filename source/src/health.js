@@ -19,6 +19,12 @@ export class Health {
     this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; g.buzz && g.buzz(45); this.since = 0; this.hurtFx = 1; this._key = '';
     g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);
     const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += (dx / L) * 6; P.vel.z += (dz / L) * 6; P.vel.y = Math.max(P.vel.y, 5); P.onGround = false; }
+    if (this.hp <= 0 && g.inv && g.inv.count('cat_charm') > 0 && g.catCharmDay !== g.dayCount) {
+      // Bastet's Nine Lives Charm: once a day it catches you before you are knocked out
+      g.catCharmDay = g.dayCount; this.hp = this.max; this.invuln = 2.5; this._key = ''; g.audio.sfx('meow', 1.1); g.audio.sfx('shrine'); g.post && g.post.flash && g.post.flash(0.25);
+      const Pp = g.player.pos; for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.vfx.glow.add(Pp.x + Math.cos(a) * 0.8, Pp.y + 0.4 + (i % 3) * 0.5, Pp.z + Math.sin(a) * 0.8, Math.cos(a) * 0.8, 1.2, Math.sin(a) * 0.8, 0.7, 0.14, 3, 2.4, 0.8, 0, 1); }
+      g.ui.banner('Bastet\'s charm saved you!', 'All your hearts are back. It works again tomorrow.', 3000); g.save && g.save(); return true;
+    }
     if (this.hp <= 0) this.knockOut();
     else if (this.hp <= 6 && !this._lowTip) { this._lowTip = true; g.ui.hint('Low on hearts! Drink a Health Potion, or run back to the campfire', 7000); }
     return true;
@@ -45,7 +51,8 @@ export class Health {
     this.since += dt;
     // hearts come back by themselves after a short break from danger (faster with Hera's Heal Rune)
     const heraHeal = g.pets && g.pets.hera.has('rune_heal') && g.pets.hera.root.visible && g.pets.hera.pos.distanceTo(g.player.pos) < 14;
-    if (this.hp < this.max && this.hp > 0 && this.since > (heraHeal ? 3 : 6)) { this.regenT += dt; if (this.regenT > (heraHeal ? 1.2 : 2.5)) { this.regenT = 0; this.heal(1); if (heraHeal) g.vfx.burst('heal', g.player.pos.clone().setY(g.player.pos.y + 1), 4); } }
+    const ankh = g.inv && g.inv.count('ankh') > 0;
+    if (this.hp < this.max && this.hp > 0 && this.since > (ankh ? 1 : heraHeal ? 3 : 6)) { this.regenT += dt; if (this.regenT > (ankh ? 1.1 : heraHeal ? 1.2 : 2.5)) { if (ankh && Math.random() < 0.5) g.vfx.burst('heal', g.player.pos.clone().setY(g.player.pos.y + 1), 3); this.regenT = 0; this.heal(1); if (heraHeal) g.vfx.burst('heal', g.player.pos.clone().setY(g.player.pos.y + 1), 4); } }
     if (this.hurtFx > 0) { this.hurtFx = Math.max(0, this.hurtFx - dt * 1.8); }
     const low = this.hp > 0 && this.hp <= 4 ? 0.25 + 0.15 * Math.sin(performance.now() / 180) : 0;
     $('hurt').style.opacity = Math.max(this.hurtFx * 0.85, low).toFixed(3);

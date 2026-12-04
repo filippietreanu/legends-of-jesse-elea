@@ -1,6 +1,6 @@
 // Tata: Jesse's dad, the island's Champion and its wise old trainer. Talk to him at the Grand Arena for advice,
 // shop for potions and gear with coins, sell spare materials, swap items, and train your Voxlings.
-import { ITEMS, RUNES, B, BLOCKS, VEHICLES } from './blocks.js';
+import { ITEMS, RUNES, B, BLOCKS, VEHICLES, TREASURES } from './blocks.js';
 import { itemIcon, petIcon } from './textures.js';
 import { SPECIES_BY_ID, TYPES, CHART, monStats, xpToNext, evoOf } from './creatures/species.js';
 import { GYMS, GYM_ORDER } from './npcs.js';
@@ -26,6 +26,7 @@ const SELL = {
   ['b:' + B.COBBLE]: [10, 4], ['b:' + B.DIRT]: [10, 2], ['b:' + B.SAND]: [10, 3], ['b:' + B.GRAVEL]: [10, 3], ['b:' + B.PLANKS]: [10, 4], ['b:' + B.GRANITE]: [10, 5], ['b:' + B.MARBLE]: [10, 5], ['b:' + B.BASALT]: [10, 5],
   ['b:' + B.SNOW]: [10, 2], ['b:' + B.ASH]: [10, 2], ['b:' + B.SANDSTONE]: [10, 4], ['b:' + B.CLAY]: [10, 4], ['b:' + B.MAGMA_ROCK]: [5, 6], ['b:' + B.OBSIDIAN]: [3, 8],
   ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
+  golden_scarab: [1, 25], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
   coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
   fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],
   wheat: [3, 3], carrot: [3, 3], pumpkin: [1, 4], egg: [2, 3], milk: [1, 3], dragon_scale: [1, 12],
@@ -59,6 +60,11 @@ export class Tata {
     if (g.pets && !g.pets.dragon && !g.eggTaken) tips.push(g.world.norse ? 'Have you climbed to the top of the World Tree? I heard there is a dragon egg up there!' : 'Sail to Runeheim (Pause → Sail to another island). People say a dragon egg waits at the top of its World Tree!');
     if (g.pets && g.pets.dragon && g.pets.dragon.stage < 2) tips.push(`${g.pets.dragon.name} grows by eating treats (Bag → Pets → Feed) and by winning battles with you. Soon you will be able to fly on it!`);
     if (g.world.norse && !g.swordTaken && g.world.dragonLair) { const L = g.world.dragonLair; tips.push(`The wild dragons guard a legendary sword called Dragonfang on the peak ${Math.round(Math.hypot(L.x - P.x, L.z - P.z))} blocks ${dirName(L.x - P.x, L.z - P.z)} of here. Pull it out and they get cross!`); }
+    const Pm = g.world.pyramid;
+    if (Pm && !g.staffTaken) tips.push(g.tombOpen ? `The seal on the Great Pyramid is broken! Go down the stairs inside to the burial chamber and take the Sun Staff. It's ${Math.round(Math.hypot(Pm.cx - P.x, Pm.cz - P.z))} blocks ${dirName(Pm.cx - P.x, Pm.cz - P.z)} of here.` : `The Great Pyramid is ${Math.round(Math.hypot(Pm.cx - P.x, Pm.cz - P.z))} blocks ${dirName(Pm.cx - P.x, Pm.cz - P.z)} of here. Five mummy guards protect its sealed tomb (${g.tombBeaten | 0}/5 beaten). Bring a good sword!`);
+    if (g.world.temple && !g.egyptHero) { const T = g.world.temple; tips.push(`The gods of Egypt wait in the Temple of the Sun, ${Math.round(Math.hypot(T.cx - P.x, T.cz - P.z))} blocks ${dirName(T.cx - P.x, T.cz - P.z)} of here. Beat Anubis, Bastet and Thoth for amazing gifts, then face Ra!`); }
+    if (g.world.sphinx && g.sphinxDay !== g.dayCount) { const S = g.world.sphinx; tips.push(`The Sphinx asks one riddle every day, ${Math.round(Math.hypot(S.x - P.x, S.z - P.z))} blocks ${dirName(S.x - P.x, S.z - P.z)} of here. Answer it right for a treasure!`); }
+    if (TREASURES.some((k) => inv.count(k) > 0)) tips.push('You have treasure from Sunsand! I\'ll buy Golden Scarabs, Gold Bars and Lapis Gems for lots of coins. Look in my Sell tab.');
     if (g.world.olympus && !g.olympusHero) { const O = g.world.olympus; tips.push(`Look up! The gods of Olympus live on a cloud ${Math.round(Math.hypot(O.x - P.x, O.z - P.z))} blocks ${dirName(O.x - P.x, O.z - P.z)} of here. Climb the cloud stairs and beat them for amazing gifts.`); }
     if (g.health && g.health.hp <= 10) tips.push('You look a bit bumped and bruised, champ. Drink a Health Potion, or have a rest by the campfire.');
     const loose = RUNES.filter((r) => inv.count(r) > 0);
@@ -74,7 +80,7 @@ export class Tata {
       const mine = g.team.find((m) => SPECIES_BY_ID[m.species].types.some((t) => (CHART[t] && CHART[t][A.type] || 1) > 1));
       tips.push(`The ${Gm.gym} is ${Math.round(Math.hypot(A.cx - P.x, A.cz - P.z))} blocks ${dirName(A.cx - P.x, A.cz - P.z)} of here. ${Gm.leader} uses ${TYPES[A.type].name} Voxlings${strong.length ? `, so ${strong.join(' or ')} moves hit them extra hard` : ''}.${mine ? ` Your ${SPECIES_BY_ID[mine.species].name} would be great there!` : ''}`);
     } else if (g.world.gyms.length && !g.champion) tips.push('All eight badges! Jesse, Elea and I are ready for you. Press F next to me when you want the Championship battle.');
-    else if (g.champion) tips.push('Our Champion! Have you explored the Christmas Isle and the Lava Kingdom too? There are Voxlings there you won\'t find anywhere else.');
+    else if (g.champion) tips.push(g.world.egypt ? 'Our Champion! Did you know the mummies in the desert hate sunlight? The Sun Staff is the best way to send them packing.' : 'Our Champion! Have you sailed to Sunsand Egypt? There are pyramids, a Sphinx and Voxlings you won\'t find anywhere else. Pause → Sail to another island.');
     const evo = g.team.map((m) => [m, SPECIES_BY_ID[m.species]]).find(([m, sp]) => sp.evo && m.level < sp.evo.level && sp.evo.level - m.level <= 4);
     if (evo) tips.push(`Your ${evo[1].name} is only ${evo[1].evo.level - evo[0].level} level${evo[1].evo.level - evo[0].level > 1 ? 's' : ''} away from evolving! Win a few more battles, or let me train it.`);
     tips.push('Catching tip: weaken a wild Voxling in battle first, or bonk it with your sword so it gets dizzy. Sneaking up on it (C) helps too!');

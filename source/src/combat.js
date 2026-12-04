@@ -15,6 +15,7 @@ export const WEAPONS = {
   sword_lava: { kind: 'melee', dmg: 8, reach: 3.6, rate: 0.38, fire: true, power: 1.4 },
   trident: { kind: 'melee', dmg: 8, reach: 4.4, rate: 0.36, power: 1.3, splash: true },
   thunderbolt: { kind: 'bolt', rate: 0.9, dmg: 10, range: 70 },
+  sun_staff: { kind: 'staff', rate: 0.42, dmg: 9, speed: 40, radius: 2.8 },
   dragonfang: { kind: 'melee', dmg: 14, reach: 4.2, rate: 0.34, power: 2.4, fire: true, wave: true },
   blaster: { kind: 'gun', ammo: 'energy_cell', rate: 0.2, dmg: 4, speed: 54, proj: 'bolt' },
   freeze_ray: { kind: 'gun', ammo: 'energy_cell', rate: 0.42, dmg: 2, speed: 42, proj: 'freeze', freeze: 4 },
@@ -57,7 +58,7 @@ export class Combat {
     this.g = g; this.proj = []; this.tnts = []; this.cool = 0; this.flameAmmoT = 0; this.flameTick = 0; this.burnCell = null; this.burnT = 0; this.flameOn = false; this.dizzyMsgT = 0; this.ammoMsgT = 0;
     this.geo = { bolt: new THREE.BoxGeometry(0.07, 0.07, 0.75), ball: new THREE.IcosahedronGeometry(0.17, 1), pebble: new THREE.BoxGeometry(0.24, 0.24, 0.24), spark: new THREE.BoxGeometry(0.1, 0.1, 0.1) };
     const basic = (r, gg, b) => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, gg, b) });
-    this.mat = { tracer: basic(3.2, 2.4, 0.6), bolt: basic(0.4, 3.2, 2.6), freeze: basic(1.4, 2.8, 3.4), fireball: basic(3.2, 1.3, 0.25), firework: basic(3, 2.6, 1.6), pebble: new THREE.MeshLambertMaterial({ color: 0x8a8580 }), snowball: new THREE.MeshLambertMaterial({ color: 0xf4f8ff }) };
+    this.mat = { tracer: basic(3.2, 2.4, 0.6), bolt: basic(0.4, 3.2, 2.6), freeze: basic(1.4, 2.8, 3.4), fireball: basic(3.2, 1.3, 0.25), sunball: basic(3.4, 2.6, 0.9), firework: basic(3, 2.6, 1.6), pebble: new THREE.MeshLambertMaterial({ color: 0x8a8580 }), snowball: new THREE.MeshLambertMaterial({ color: 0xf4f8ff }) };
     this.rocketMat = makeCreatureMaterial(); this.vCool = 0; this.vRocketCool = 0; this.gunShots = 0; this.barrel = 1; this.blockDmg = new Map(); this.dmgT = 0;
     this.sight = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 0.4, 0.4), transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
     this.sight.rotation.x = -Math.PI / 2; this.sight.visible = false; this.sight.renderOrder = 6; g.scene.add(this.sight); this.sightT = 0;
@@ -87,6 +88,15 @@ export class Combat {
     if (wd.kind === 'flame') { if (firing) this.flame(dt, wd, sel); else this.stopFlame(); return; }
     this.stopFlame();
     if (wd.kind === 'bolt') { if (o.click && this.cool <= 0) { this.cool = wd.rate; this.thunder(wd); } return; }
+    if (wd.kind === 'staff') {
+      // the Sun Staff: a blazing ball of sunlight that bursts over a wide area (it never breaks and needs no ammo)
+      if (firing && this.cool <= 0) {
+        this.cool = wd.rate; const a = this.aim(); const from = this.muzzle(); const v = a.point.clone().sub(from).normalize();
+        g.player.heldSwing = 0.8; g.player.throwT = 0.25; this.spawn('sunball', from.addScaledVector(v, 0.4), v.multiplyScalar(wd.speed), { owner: 'player', dmg: wd.dmg, radius: wd.radius });
+        g.audio.sfx('fx_lumen', 1.1); if (g.lights) g.lights.flash(from.x, from.y, from.z, 0xffd070, 3, 8, 0.15);
+      }
+      return;
+    }
     if (firing && this.cool <= 0) {
       if (!g.inv.take(wd.ammo)) { this.cool = 0.4; this.noAmmo(wd.ammo); return; }
       g.inv.wearOut(sel);
@@ -296,7 +306,7 @@ export class Combat {
         if (IS_SOLID[b] && p.kind !== 'firework') { done = true; hitPos = p.pos; if (p.owner === 'player') { if (p.kind === 'bolt') this.hitBlock(x, y, z, p.tracer ? 0.7 : 1.0); else if (p.kind === 'freeze') this.freezeBlock(x, y, z); else if (b === B.TNT) this.prime(x, y, z, rand(0.4, 1.0)); } break; }
         if (p.pos.y < 0 || p.pos.x < 0 || p.pos.z < 0 || p.pos.x > W || p.pos.z > D || p.pos.y > H + 60) { done = true; break; }
         if (p.owner === 'player') {
-          if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; if (m.center(tv).distanceTo(p.pos) < m.radius + 0.35) { if (p.kind !== 'rocket') m.hurt(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), by: p.by || 'player', freeze: p.freeze, fire: p.kind === 'fireball' }); done = true; hitPos = p.pos; break; } }
+          if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; if (m.center(tv).distanceTo(p.pos) < m.radius + 0.35) { if (p.kind !== 'rocket' && p.kind !== 'sunball') m.hurt(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), by: p.by || 'player', freeze: p.freeze, fire: p.kind === 'fireball' }); done = true; hitPos = p.pos; break; } }
           if (!done && g.animals) { const a = g.animals.hitAt(p.pos, 0.4); if (a) { g.animals.bonk(a, p.pos); done = true; hitPos = p.pos; } }
           if (!done) for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(p.pos) < c.radius + 0.4) { this.dizzy(c, p.kind === 'freeze' ? 5 : 7, p.pos); if (p.kind === 'freeze') c.freezeFx = 2; done = true; hitPos = p.pos; break; } }
         } else if (p.owner === 'monster') {
@@ -313,6 +323,7 @@ export class Combat {
         else if (p.kind === 'bolt') { p.mesh.lookAt(tv.copy(p.pos).add(p.vel)); if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.18, 0.12, 0.4, 2.6, 2.2, 0, 0); } }
         else if (p.kind === 'freeze') { if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.burst('ice', p.pos, 1, { speed: 0.3 }); } }
         else if (p.kind === 'fireball') { if (p.trailT <= 0) { p.trailT = 0.03; g.vfx.burst('ember', p.pos, 1, { speed: 0.4 }); } }
+        else if (p.kind === 'sunball') { if (p.trailT <= 0) { p.trailT = 0.016; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6), rand(0.25, 0.45), rand(0.16, 0.26), 3, 2.3, 0.7, 0, 1.5); } p.mesh.scale.setScalar(1.5 + Math.sin(p.life * 30) * 0.25); }
         else if (p.kind === 'firework') { if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.6, 0.6), rand(-2, -0.5), rand(-0.6, 0.6), rand(0.3, 0.6), 0.1, 3, 2.2, 1, 3, 1); } }
         else { p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.y += p.spin * dt * 0.7; }
         continue;
@@ -325,6 +336,7 @@ export class Combat {
       else if (p.kind === 'bolt') { g.vfx.burst('spark', at, 10, { color: [0.4, 1, 0.9] }); }
       else if (p.kind === 'freeze') g.vfx.burst('ice', at, 14);
       else if (p.kind === 'fireball') { g.vfx.burst('ember', at, 14, { speed: 1.4 }); g.vfx.burst('smoke', at, 3); if (p.owner === 'player' && p.blast) this.explode(at.clone().addScaledVector(p.vel, -0.03), p.blast, { dmg: p.dmg, quiet: true, noDrops: true, fire: true, fxScale: 0.55, by: p.by }); }
+      else if (p.kind === 'sunball') this.sunBurst(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, p.dmg);
       else if (p.kind === 'snowball') g.vfx.burst('splash', at, 6);
       else if (p.kind === 'pebble') g.vfx.burst('rock', at, 5);
       this.kill(i);
@@ -340,6 +352,16 @@ export class Combat {
       if (!IS_SOLID[below]) { t.vy -= 22 * dt; t.pos.y += t.vy * dt; const f = w.floorBelow(t.pos.x, t.pos.y + 0.5, t.pos.z, 4); if (f >= 0 && t.pos.y < f) { t.pos.y = f; t.vy = 0; } } else t.vy = 0;
       if (t.t <= 0) { this.tnts.splice(i, 1); g.scene.remove(t.root); t.mat.dispose(); if (!t.ghost) this.explode(tv.set(t.pos.x, t.pos.y + 0.5, t.pos.z).clone(), 3.6, { dmg: 20, tnt: true }); }
     }
+  }
+  // a burst of sunlight: hurts monsters all around (mummies most of all), makes wild Voxlings dizzy, never breaks blocks
+  sunBurst(at, r, dmg) {
+    const g = this.g; g.audio.sfx('pop', 0.8); g.audio.sfx('fx_lumen', 0.7);
+    for (let i = 0; i < 60; i++) { const u = rand(-1, 1), a = rand(0, Math.PI * 2), q = Math.sqrt(1 - u * u); const s = rand(2.5, 6); g.vfx.glow.add(at.x, at.y, at.z, Math.cos(a) * q * s, u * s, Math.sin(a) * q * s, rand(0.35, 0.7), rand(0.12, 0.22), 3, 2.4, 0.8, 1.5, 1.2); }
+    g.vfx.burst('sparkle', at, 14); if (g.lights) g.lights.flash(at.x, at.y, at.z, 0xffd070, 7, 16, 0.4);
+    const reach = r * 1.5;
+    if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const d = m.center(tv).distanceTo(at); if (d < reach + m.radius) m.hurt(Math.max(2, Math.round(dmg * (m.def.sand ? 2 : 1) * (1 - d / (reach + m.radius) * 0.5))), { from: at, by: 'player', knock: 6 }); }
+    if (g.animals) g.animals.blast(at, reach * 0.7);
+    for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(at) < reach) this.dizzy(c, 8, at); }
   }
   kill(i) { const p = this.proj[i]; this.g.scene.remove(p.mesh); this.proj.splice(i, 1); }
   fireworkBurst(pos, col) {

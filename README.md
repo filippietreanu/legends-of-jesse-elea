@@ -4,7 +4,7 @@
 
 An original voxel creature-catching adventure that runs in the browser on phones, tablets and computers.
 
-- Explore a new island every adventure. Choose **Wild Isles**, the holiday **Christmas Isle**, the volcanic **Lava Kingdom** or the Viking island **Runeheim**, and sail between them from the pause menu.
+- Explore a new island every adventure. Choose **Wild Isles**, the holiday **Christmas Isle**, the volcanic **Lava Kingdom**, the Viking island **Runeheim** or **Sunsand Egypt**, and sail between them from the pause menu.
 - Catch Voxlings, train your team, mine and craft tools and orbs.
 - Win all **8 Gym Badges**, then battle **Champion Tata** with **Jesse** and **Elea** at the Grand Arena near camp.
 - On Christmas Isle you'll find Santa's workshop, elves, a reindeer herd, penguins and Frostnip the snow goblin.
@@ -13,19 +13,26 @@ An original voxel creature-catching adventure that runs in the browser on phones
   - **Your own dragon:** climb the World Tree, take the egg from the nest and tap it until it hatches. Name your baby dragon and pick its colour, then feed it and take it on adventures. It grows into a young dragon, then a grown dragon you can fly on. It breathes fire and shoots fireballs that burn away whatever they hit.
   - **Wild dragons** circle the highest peak and guard **Dragonfang**, a powerful sword in a stone. They leave you alone unless you attack them or pull out the sword.
   - **Mount Olympus:** climb the cloud staircase to the temple, battle Hermes, Athena and Poseidon, then Zeus, and win their gifts (Winged Sandals, an Owl Charm, a trident and more).
+- **Sunsand Egypt:** the river Nile winds through papyrus marshes, palm groves, oases, an acacia savanna, rolling dunes, sandstone mesas and red cliffs. Crocodiles bask by the water, and you can ride a camel (they love dates).
+  - **The Great Pyramid**, with the Sphinx lying in front and two little queens' pyramids beside it. Five mummy guards stand in the Hall of Guards in front of a golden seal, with two black-and-gold guardian statues. Beat the mummies and the seal crumbles, opening the stairs down to the burial chamber, where the **Sun Staff** floats over its altar. It fires blazing sun orbs: mummies puff away into sand and Voxlings only get dizzy. At night it glows like a torch. The Golden Mask waits in the chamber too.
+  - **Treasure:** golden scarabs, gold bars, lapis and the Golden Mask. Golden chests hide in the pyramids, in desert ruins and half-buried in the sand. Tata buys treasure for coins.
+  - **The Sphinx** asks a riddle once a day and gives a treasure for the right answer.
+  - **The Temple of the Sun:** battle Anubis, Bastet and Thoth, then Ra. Their gifts are the Ankh of Life (your hearts heal by themselves), the Nine Lives Charm (it catches you once a day), the Scroll of Thoth (Voxlings learn faster) and the Sun Disc (it brings the morning), plus the Pharaoh's Crown.
+  - **Queen Nefera's village** on the Nile, with mud-brick houses, a palace, a market, wheat fields and a boat at the jetty. The Queen has a basket of gifts every day. You'll also meet Tutu, Nefi and Professor Amira the explorer.
+  - **Eleven new Voxlings**: Snappadile, Fennix, Scarabix, Ibisu, Cobrette and Hippuddle, their evolutions Crocolossus, Fennaflare, Sunscarab and Cobraja, and the legendary **Solarion**, which only appears once you have the Sun Staff. At night, mummies shuffle out of the sand.
 - **Capture Orbs** are sleek red orbs with a gold seam and star: they swing open to pull a Voxling inside, then wobble while you wait.
 - **Armour and the Sky Suit:** craft Copper, Iron, Ruby or Dragon Scale Armour (Bag → Crafting → Armour) and it shows on your character and takes the sting out of monster hits. The **Sky Suit** is a steel-and-teal flying suit with a visor helmet, a jetpack and rocket boots. Fly anywhere on suit power that refills on the ground.
 - **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home.
 - **Settings that fit everyone:** a tidy pause menu with big buttons, and Settings in four sections (Graphics, Sound, Controls, Game): brightness, camera shake, day length, minimap and quest list on/off, tips on/off, jacket colour, touch button size, a left-handed layout, vibration and a reset button. Menus fit phones, tablets and computers.
 - **Saved Games:** three save slots (one for each player), a Save button in the pause menu, and backup files you can download and load again. A new adventure never wipes an old one.
-- **48 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
+- **67 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
 - **Friends** to battle every day: Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
 - **Hera's magic collar:** she digs up runes (fire, frost, storm, heal, swift, treasure, light, shield, calm). Put up to three on her collar, and switch her between Follow, Attack and Stay. On Attack she fights night monsters and helps in battles.
 - **Maisie and Dora**, two friendly brown cats, live near camp. Drink a **Cat Summon Potion** and they come running to help you beat strong Voxlings.
 - **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
-- **Night monsters** (Gloomlets, Grumblestones, Snow Grumps and Cinder Imps) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
+- **Night monsters** (Gloomlets, Grumblestones, Snow Grumps, Cinder Imps and mummies) come out after dark. Craft swords, a Laser Blaster, a Freeze Ray, a Flame Thrower and a Rocket Launcher. Weapons never hurt Voxlings: a hit only makes them dizzy, which makes them easier to catch. Monsters can be switched off in Settings.
 - **Hearts and Health Potions**, **TNT**, **fireworks**, **daily quests** and **coins**.
 - **Vehicles:** a Hover Kart that floats over land, water and lava, a Helicopter with a gun and rockets, and a Sky Plane that drops bombs. They burn fuel, take damage and can be wrecked, so keep fuel in your bag and repair them.
 - **Wear and tear, like Minecraft:** weapons wear out and break and blasters run out of ammo. Repair them with materials or craft new ones.
@@ -52,7 +59,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - Space to jump, Shift to sprint, C to sneak.
 - Right-click throws or places, and holding the left button mines.
 - X (or double-tap Space) takes off in the Sky Suit: hold Space to rise, C to sink and Shift to zoom; sink to the ground to land.
-- F battles, E talks, rides a vehicle, the dragon or a pig, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
+- F battles, E talks, rides a vehicle, the dragon, a pig or a camel, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
 - Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.
 - V switches the camera and F3 shows the frame rate.

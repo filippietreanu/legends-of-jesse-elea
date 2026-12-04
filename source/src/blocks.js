@@ -20,6 +20,7 @@ export const B = {
   RUNESTONE: 116, GLACIER: 117, RB_RED: 118, RB_ORANGE: 119, RB_YELLOW: 120, RB_GREEN: 121, RB_BLUE: 122, RB_VIOLET: 123,
   THATCH: 124, DARK_PLANKS: 125, CARVED_WOOD: 126, HEATHER: 127, FROSTBLOOM: 128, ELDER_LOG: 129, ELDER_LEAVES: 130, GOLDEN_APPLE: 131, ICE_BRICK: 132, CLOUD: 133,
   FARMLAND: 134, WHEAT_1: 135, WHEAT_2: 136, WHEAT_3: 137, CARROT_1: 138, CARROT_2: 139, CARROT_3: 140, PUMPKIN_1: 141, PUMPKIN_2: 142, PUMPKIN_3: 143, SAPLING: 144, MARBLE_COLUMN: 145, GOLD_TRIM: 146,
+  SANDSTONE_BRICK: 147, HIEROGLYPH: 148, LAPIS_TILE: 149, PALM_LOG: 150, PALM_LEAVES: 151, PAPYRUS: 152, MUD_BRICK: 153, TREASURE: 154, OBELISK: 155, PYRAMID_STONE: 156, TOMB_SEAL: 157, LOTUS: 158, TOMB_GLYPH: 159,
 };
 
 const defs = [];
@@ -155,6 +156,20 @@ def(B.SAPLING, plant('Sapling', 'sapling', { drop: 'sapling', placeable: false, 
 // Olympus: white marble columns with golden trim
 def(B.MARBLE_COLUMN, { name: 'Temple Column', tex: { top: 'polished_marble', side: 'marble_column', bottom: 'polished_marble' }, hardness: -1, placeable: false, sound: 'stone' });
 def(B.GOLD_TRIM, { name: 'Golden Trim', tex: { all: 'gold_trim' }, emissive: 0.35, hardness: -1, placeable: false, sound: 'stone' });
+// Egypt: pyramid blocks, carved walls, lapis, palm trees, papyrus, mud bricks, treasure chests and obelisks
+def(B.SANDSTONE_BRICK, { name: 'Sandstone Bricks', tex: { all: 'sandstone_brick' }, hardness: 1.2 });
+def(B.HIEROGLYPH, { name: 'Carved Sandstone', tex: { top: 'sandstone_top', side: 'hieroglyph', bottom: 'sandstone_top' }, hardness: 1.2 });
+def(B.LAPIS_TILE, { name: 'Lapis Tiles', tex: { all: 'lapis_tile' }, hardness: 1.2, sound: 'glass' });
+def(B.PALM_LOG, { name: 'Palm Trunk', tex: { top: 'palm_log_top', side: 'palm_log', bottom: 'palm_log_top' }, hardness: 0.8, sound: 'wood' });
+def(B.PALM_LEAVES, { name: 'Palm Fronds', opaque: false, cutout: true, tex: { all: 'palm_leaves' }, hardness: 0.2, sound: 'leaves', sway: 0.35, drop: 'leafdrop' });
+def(B.PAPYRUS, plant('Papyrus', 'papyrus', { drop: 'self', sway: 0.8 }));
+def(B.MUD_BRICK, { name: 'Mud Bricks', tex: { all: 'mud_brick' }, hardness: 0.9 });
+def(B.TREASURE, { name: 'Golden Chest', tex: { top: 'chest_gold_top', side: 'chest_gold', bottom: 'chest_gold_top' }, emissive: 0.5, hardness: 0.6, sound: 'wood', placeable: false, drop: 'crate' });
+def(B.OBELISK, { name: 'Obelisk Stone', tex: { top: 'sandstone_top', side: 'obelisk', bottom: 'sandstone_top' }, hardness: -1, placeable: false });
+def(B.PYRAMID_STONE, { name: 'Pyramid Stone', tex: { all: 'pyramid_stone' }, hardness: -1, placeable: false });
+def(B.TOMB_SEAL, { name: 'Tomb Seal', tex: { all: 'tomb_seal' }, emissive: 0.45, hardness: -1, placeable: false });
+def(B.LOTUS, plant('Lotus Flower', 'lotus', { drop: 'self' }));
+def(B.TOMB_GLYPH, { name: 'Ancient Carvings', tex: { top: 'pyramid_stone', side: 'hieroglyph', bottom: 'pyramid_stone' }, hardness: -1, placeable: false });
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -172,9 +187,9 @@ for (const d of defs) {
   IS_AO[d.id] = d.kind === 'cube' && d.ao ? 1 : 0;
   IS_CROSS[d.id] = d.kind === 'cross' ? 1 : 0;
 }
-export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES;
-export const isCrate = (b) => b === B.CRATE || b === B.GIFT;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG;
+export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES || b === B.PALM_LEAVES;
+export const isCrate = (b) => b === B.CRATE || b === B.GIFT || b === B.TREASURE;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG;
 export const isRainbow = (b) => b >= B.RB_RED && b <= B.RB_VIOLET;
 // Items that are not blocks
 export const ITEMS = {
@@ -283,6 +298,18 @@ export const ITEMS = {
   kart: { name: 'Hover Kart', desc: 'A speedy kart that hovers over land, water and even lava. Place it, then press E to ride.', vehicle: true },
   heli: { name: 'Helicopter', desc: 'Fly anywhere! Space to go up, C to go down. Place it, then press E to ride.', vehicle: true },
   plane: { name: 'Sky Plane', desc: 'Super fast! W to speed up, steer by looking around. Place it, then press E to ride.', vehicle: true },
+  // ---- Sunsand Egypt: treasure, the Sun Staff and the gifts of the gods (the gifts never break)
+  sun_staff: { name: 'Sun Staff', desc: 'The Pharaoh\'s legendary staff from the burial chamber. Click to blast a ball of sunlight that bursts over a wide area. Mummies hate it! While you hold it at night it glows like a lantern. Never breaks.', weapon: true },
+  golden_scarab: { name: 'Golden Scarab', desc: 'A lucky golden beetle charm from the old tombs. Tata pays 25 coins for each one in his shop.', treasure: 25 },
+  gold_bar: { name: 'Gold Bar', desc: 'A heavy, shiny bar of pure gold. Tata pays 40 coins for it.', treasure: 40 },
+  lapis: { name: 'Lapis Gem', desc: 'A deep blue gem with golden flecks, loved by the pharaohs. Tata pays 15 coins for it.', treasure: 15 },
+  golden_mask: { name: 'Golden Mask', desc: 'The Pharaoh\'s golden mask, the greatest treasure of the pyramid. Tata pays 300 coins for it, but it looks great in your bag!', treasure: 300 },
+  dates: { name: 'Sweet Dates', desc: 'Sticky sweet dates from the palm trees. Restores 2 hearts. Camels love them!' },
+  ankh: { name: 'Ankh of Life', desc: 'Anubis\'s gift. While it is in your bag your hearts slowly fill up again by themselves.' },
+  cat_charm: { name: 'Nine Lives Charm', desc: 'Bastet\'s gift. Once a day, when you would be knocked out, it saves you and fills all your hearts.' },
+  thoth_scroll: { name: 'Scroll of Thoth', desc: 'Thoth\'s gift. While it is in your bag your Voxlings learn faster and earn half as much XP again.' },
+  sun_disc: { name: 'Sun Disc of Ra', desc: 'Ra\'s gift. Use it at night and the sun rises straight away! Never breaks.' },
+  pharaoh_crown: { name: 'Pharaoh\'s Crown', desc: 'Proof that you beat the gods of Egypt. Hero of Sunsand!' },
   // ---- what night monsters leave behind
   gloom_shard: { name: 'Gloom Shard', desc: 'Dropped by night monsters. Crafts into Energy Cells.' },
   ember_core: { name: 'Ember Core', desc: 'A warm core dropped by Cinder Imps. Crafts into Fire Fuel and the Lava Blade.' },
@@ -298,4 +325,5 @@ export const REPAIR = { armor_copper: [['copper', 3]], armor_iron: [['iron', 3]]
   sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
   blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);
+export const TREASURES = ['golden_scarab', 'gold_bar', 'lapis', 'golden_mask'];
 export const POTIONS = ['cure', 'power_potion', 'guard_potion', 'swift_potion', 'golden_revive', 'team_tonic', 'tonic', 'revive', 'star_snack', 'health_potion', 'big_health_potion', 'cat_potion', 'golden_apple', 'honey_cake'];

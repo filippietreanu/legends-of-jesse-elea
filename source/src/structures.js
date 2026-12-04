@@ -3,6 +3,7 @@
 import { B, IS_SOLID, IS_CROSS, CREST_TYPES, isCrate } from './blocks.js';
 import { mulberry32, clamp } from './util.js';
 import { buildNorseVillage, buildSkyHall, buildDragonLair, buildOlympus } from './norse.js';
+import { buildGreatPyramid, buildTemple, buildEgyptVillage, placeDesertTreasure } from './egypt.js';
 
 export const GYM_ORDER = ['bloom', 'tide', 'ember', 'volt', 'stone', 'gale', 'frost', 'shade'];
 const crestOf = (t) => B.CREST_BLOOM + CREST_TYPES.indexOf(t);
@@ -144,6 +145,11 @@ export function placeStructures(w) {
     }
   }
   if (w.lava) buildFortress(w, r, footprints, okLand, far);
+  if (w.egypt) {
+    try { buildGreatPyramid(w, r, footprints); } catch (e) { w.pyramid = null; console.warn('pyramid', e); }
+    try { buildTemple(w, r, footprints, okLand, clearOf); } catch (e) { w.temple = null; console.warn('temple', e); }
+    try { buildEgyptVillage(w, r, footprints, okLand, clearOf, w.nile); } catch (e) { w.egyptVillage = null; console.warn('egypt village', e); }
+  }
   if (w.norse) { buildSkyHall(w, r, footprints); buildNorseVillage(w, r, footprints, okLand, far, clearOf); try { buildDragonLair(w, r, footprints); } catch (e) { w.dragonLair = null; console.warn('lair', e); } try { buildOlympus(w, r, footprints); } catch (e) { w.olympus = null; console.warn('olympus', e); } }
   // eight gyms spread around the island, each in a fitting biome where possible
   for (const type of GYM_ORDER) {
@@ -161,6 +167,7 @@ export function placeStructures(w) {
   if (w.xmas) { buildVillage(w, r, footprints); buildGoblinHut(w, r, footprints); }
   // anything the builders paved over is gone
   w.arenas = footprints;
+  if (w.egypt) try { placeDesertTreasure(w, r); } catch (e) { console.warn('treasure', e); }
   w.crates = w.crates.filter((c) => isCrate(w.get(c.x, c.y, c.z)));
   w.rangers = w.rangers.filter((g) => !w.arenaAt(g.x, g.z, 3));
 }

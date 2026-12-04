@@ -407,6 +407,50 @@ for (let s = 0; s < 8; s++) {
   };
 }
 
+// ---- Egypt
+gens.sandstone_brick = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = y >> 2; const off = row % 2 ? 4 : 0; const mortar = y % 4 === 3 || (x + off) % 8 === 7; t.set(x, y, shade(mortar ? 0xb89c62 : y % 4 === 0 ? 0xead8a2 : 0xdcc690, 1 + (t.rnd() - 0.5) * 0.07)); }
+};
+gens.hieroglyph = (t) => {
+  // carved sandstone with two columns of little painted glyphs: a bird, water, an ankh, an eye, a reed, the sun and a basket
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0xdcc690, 1 + (t.rnd() - 0.5) * 0.06));
+  for (let y = 0; y < S; y++) { t.set(0, y, 0xc4a870); t.set(8, y, 0xc4a870); }
+  const ink = 0x6a4a2a, blue = 0x3a6ab8, red = 0xb8482a, green = 0x4a8a4a;
+  for (const [x, y] of [[3, 1], [4, 1], [2, 2], [3, 2], [4, 2], [5, 2], [3, 3], [4, 3], [6, 2], [2, 4], [4, 4]]) t.set(x, y, ink);
+  for (let x = 2; x <= 6; x++) t.set(x, 6 + (x % 2), blue);
+  for (const [x, y] of [[4, 9], [3, 10], [5, 10], [4, 11], [2, 12], [3, 12], [4, 12], [5, 12], [6, 12], [4, 13], [4, 14]]) t.set(x, y, y === 12 ? red : ink);
+  for (const [x, y] of [[10, 2], [11, 1], [12, 1], [13, 1], [14, 2], [13, 3], [12, 3], [11, 3]]) t.set(x, y, ink); t.set(12, 2, blue); t.set(11, 4, ink);
+  for (const [x, y] of [[12, 5], [12, 6], [11, 6], [12, 7], [13, 7]]) t.set(x, y, green);
+  for (const [x, y] of [[11, 9], [12, 9], [10, 10], [13, 10], [11, 11], [12, 11]]) t.set(x, y, red); t.set(11, 10, 0xe8a040); t.set(12, 10, 0xe8a040);
+  for (let x = 10; x <= 14; x++) t.set(x, 14, blue); t.set(10, 13, blue); t.set(14, 13, blue);
+};
+gens.lapis_tile = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const edge = x % 8 === 0 || y % 8 === 0; t.set(x, y, shade(edge ? 0x2a4a9a : 0x1e3a8a, 1 + (t.rnd() - 0.5) * 0.12)); } for (let i = 0; i < 9; i++) t.set(t.ri(15), t.ri(15), 0xffd24a); };
+gens.palm_log = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const band = y % 4; const dia = (x + y * 2) % 6 === 0; t.set(x, y, shade(band === 0 ? 0x6a4a2a : dia ? 0x8a6a42 : 0xa0804e, 1 + (t.rnd() - 0.5) * 0.08)); } };
+gens.palm_log_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const d = Math.hypot(x - 7.5, y - 7.5); t.set(x, y, shade(Math.floor(d) % 3 === 0 ? 0x8a6a42 : 0xb8955e, 1 + (t.rnd() - 0.5) * 0.06)); } };
+gens.palm_leaves = (t) => {
+  // long fronds: diagonal ribs with rows of narrow leaflets, and gaps of sky between them
+  t.clear(); const dark = 0x2e7a2a, mid = 0x46a23a, lite = 0x72cc4e;
+  for (const off of [-10, -2, 6]) {
+    for (let k = 0; k < 22; k++) { const x = k + off, y = k; if (x < 0 || x >= S || y < 0 || y >= S) continue; t.set(x, y, 0x8a9a3a);
+      if (k % 2 === 0) for (let l = 1; l <= 3; l++) { t.set(x - l, y + l - 1, l === 3 ? lite : mid); t.set(x + l, y - l + 1, l === 1 ? mid : l === 3 ? dark : mid); } }
+  }
+  for (let i = 0; i < 18; i++) { const x = t.ri(15), y = t.ri(15); if (t.alpha(x, y)) t.set(x, y, shade(mid, 1 + (t.rnd() - 0.5) * 0.3)); }
+};
+gens.papyrus = (t) => { t.clear(); for (const x of [3, 7, 12]) { const top = 3 + t.ri(3); for (let y = top + 2; y < S; y++) t.set(x, y, y % 5 === 0 ? 0x3a8a3a : 0x4aa84a); for (let k = -3; k <= 3; k++) { t.set(x + k, top + Math.abs(k) * 0.5, 0x8ad85a); t.set(x + k, top + 1 + Math.abs(k) * 0.5, 0x6ac84a); } t.set(x, top - 1, 0xc8e87a); } };
+gens.mud_brick = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = y >> 2; const off = row % 2 ? 3 : 0; const mortar = y % 4 === 3 || (x + off) % 6 === 5; t.set(x, y, shade(mortar ? 0x8a6a48 : 0xb8926a, 1 + (t.rnd() - 0.5) * 0.1)); } };
+gens.chest_gold = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const band = x <= 1 || x >= 14 || y === 6 || y === 7; t.set(x, y, shade(band ? 0x8a5a1a : 0xe8b830, 1 + (t.rnd() - 0.5) * 0.08), 255); } for (const [x, y] of [[7, 8], [8, 8], [7, 9], [8, 9]]) t.set(x, y, 0x2a5aff, 255); t.set(7, 10, 0x1a1a1a); t.set(8, 10, 0x1a1a1a); };
+gens.chest_gold_top = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const band = x <= 1 || x >= 14 || y <= 1 || y >= 14; t.set(x, y, shade(band ? 0x8a5a1a : 0xf0c840, 1 + (t.rnd() - 0.5) * 0.08), 255); } for (const [x, y] of [[6, 6], [9, 6], [7, 7], [8, 7], [7, 8], [8, 8], [6, 9], [9, 9]]) t.set(x, y, 0xff5a3a, 255); };
+gens.obelisk = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) t.set(x, y, shade(0xd8c48a, 1 + (t.rnd() - 0.5) * 0.05)); for (const [x, y] of [[7, 2], [8, 2], [7, 3], [8, 3], [6, 6], [7, 6], [8, 6], [9, 6], [7, 7], [8, 7], [7, 10], [8, 11], [7, 12], [8, 13]]) t.set(x, y, 0x6a4a22); };
+gens.pyramid_stone = (t) => { for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const row = y >> 3; const off = row % 2 ? 8 : 0; const seam = y % 8 === 7 || (x + off) % 16 === 15; t.set(x, y, shade(seam ? 0xbf9f6a : y % 8 === 0 ? 0xf6e4b4 : 0xead096, 1 + (t.rnd() - 0.5) * 0.06)); } for (let i = 0; i < 6; i++) t.set(t.ri(15), t.ri(15), 0xd6b67e); };
+gens.tomb_seal = (t) => {
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const edge = x === 0 || y === 0 || x === 15 || y === 15; t.set(x, y, shade(edge ? 0x8a6a2a : 0x3a3048, 1 + (t.rnd() - 0.5) * 0.08)); }
+  // a golden eye with a teardrop line under it
+  for (let x = 3; x <= 12; x++) { const k = Math.round(2.4 * Math.sin(((x - 3) / 9) * Math.PI)); t.set(x, 7 - k, 0xffd24a); t.set(x, 7 + k, 0xffd24a); }
+  for (const [x, y] of [[7, 6], [8, 6], [7, 7], [8, 7], [7, 8], [8, 8]]) t.set(x, y, 0x2a5aff);
+  t.set(7, 7, 0xffffff); for (let y = 10; y <= 13; y++) t.set(6 - (y > 11 ? 1 : 0), y, 0xffd24a); t.set(10, 10, 0xffd24a); t.set(11, 11, 0xffd24a); t.set(12, 11, 0xffd24a);
+  for (let x = 4; x <= 11; x++) t.set(x, 3, 0xffd24a);
+};
+gens.lotus = (t) => { t.clear(); for (let y = 9; y < S; y++) t.set(7, y, 0x3a8a3a); for (const [x, y] of [[5, 12], [4, 11], [9, 13], [10, 12]]) t.set(x, y, 0x4aa84a); const pet = [[7, 3], [6, 4], [8, 4], [5, 5], [9, 5], [4, 6], [10, 6], [6, 6], [8, 6], [7, 5], [7, 6], [7, 4], [5, 7], [9, 7], [6, 7], [8, 7], [7, 7], [4, 7], [10, 7], [6, 8], [7, 8], [8, 8]]; for (const [x, y] of pet) t.set(x, y, y < 5 ? 0xffd8f0 : x === 7 ? 0xff9ad0 : 0xffb8e0); t.set(7, 7, 0xffd24a); };
 export const TEX_NAMES = Object.keys(gens);
 export const TEX_INDEX = {}; TEX_NAMES.forEach((n, i) => (TEX_INDEX[n] = i));
 export const TEX_DATA = {};
@@ -686,6 +730,65 @@ function drawNewIcon(g, key) {
   if (key === 'trident') { g.save(); g.translate(32, 32); g.rotate(Math.PI / 4); g.fillStyle = '#ffd24a'; g.fillRect(-2, -12, 4, 42); g.fillStyle = '#3ad8e8'; g.shadowColor = '#3ad8e8'; g.shadowBlur = 8; g.beginPath(); g.moveTo(-12, -12); g.lineTo(-12, -24); g.lineTo(-9, -30); g.lineTo(-7, -18); g.lineTo(-2, -18); g.lineTo(-2, -26); g.lineTo(0, -33); g.lineTo(2, -26); g.lineTo(2, -18); g.lineTo(7, -18); g.lineTo(9, -30); g.lineTo(12, -24); g.lineTo(12, -12); g.closePath(); g.fill(); g.shadowBlur = 0; g.restore(); return; }
   if (key === 'owl_charm') { g.fillStyle = '#c8a060'; g.beginPath(); g.arc(32, 34, 22, 0, 6.3); g.fill(); g.fillStyle = '#e8d0a0'; g.beginPath(); g.ellipse(32, 40, 13, 14, 0, 0, 6.3); g.fill(); g.fillStyle = '#c8a060'; g.beginPath(); g.moveTo(14, 18); g.lineTo(20, 8); g.lineTo(26, 16); g.fill(); g.beginPath(); g.moveTo(50, 18); g.lineTo(44, 8); g.lineTo(38, 16); g.fill(); for (const x of [24, 40]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(x, 28, 7, 0, 6.3); g.fill(); g.fillStyle = '#ffb020'; g.beginPath(); g.arc(x, 28, 4, 0, 6.3); g.fill(); g.fillStyle = '#1a1420'; g.beginPath(); g.arc(x, 28, 2, 0, 6.3); g.fill(); } g.fillStyle = '#ff9a2a'; g.beginPath(); g.moveTo(29, 34); g.lineTo(35, 34); g.lineTo(32, 40); g.fill(); return; }
   if (key === 'winged_sandals') { g.fillStyle = '#c88a40'; g.beginPath(); g.ellipse(30, 48, 22, 8, -0.1, 0, 6.3); g.fill(); g.strokeStyle = '#8a5a20'; g.lineWidth = 3; g.beginPath(); g.moveTo(20, 46); g.lineTo(26, 30); g.moveTo(32, 46); g.lineTo(30, 30); g.stroke(); g.fillStyle = '#ffffff'; for (let i = 0; i < 4; i++) { g.beginPath(); g.ellipse(46 + i * 2, 36 - i * 6, 10, 3.5, -0.6 - i * 0.15, 0, 6.3); g.fill(); } return; }
+  // ---- Sunsand Egypt
+  if (key === 'sun_staff') {
+    g.save(); g.translate(32, 32); g.rotate(Math.PI / 4);
+    const sg = g.createLinearGradient(-3, 0, 3, 0); sg.addColorStop(0, '#a87010'); sg.addColorStop(0.5, '#ffe27a'); sg.addColorStop(1, '#a87010'); g.fillStyle = sg; g.fillRect(-2.5, -6, 5, 36);
+    g.fillStyle = '#2a5ad8'; for (const y of [2, 12, 22]) g.fillRect(-3.5, y, 7, 3);
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(-10, -8); g.quadraticCurveTo(-12, -22, 0, -24); g.quadraticCurveTo(12, -22, 10, -8); g.lineTo(6, -8); g.quadraticCurveTo(8, -18, 0, -19); g.quadraticCurveTo(-8, -18, -6, -8); g.closePath(); g.fill();
+    g.shadowColor = '#ff8a2a'; g.shadowBlur = 12; const rg = g.createRadialGradient(-2, -17, 1, 0, -15, 8); rg.addColorStop(0, '#fff6c0'); rg.addColorStop(0.5, '#ff8a2a'); rg.addColorStop(1, '#d83a10'); g.fillStyle = rg; g.beginPath(); g.arc(0, -15, 7, 0, 6.3); g.fill(); g.shadowBlur = 0;
+    g.restore(); return;
+  }
+  if (key === 'golden_scarab') {
+    const gr = g.createLinearGradient(14, 10, 50, 56); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(0.5, '#ffc83a'); gr.addColorStop(1, '#a86a10'); g.fillStyle = gr;
+    g.beginPath(); g.ellipse(32, 36, 15, 19, 0, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(32, 15, 9, 6, 0, 0, 6.3); g.fill();
+    g.strokeStyle = '#8a5a10'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 22); g.lineTo(32, 55); g.moveTo(17, 30); g.lineTo(47, 30); g.stroke();
+    g.lineWidth = 3; for (const s of [-1, 1]) for (const y of [28, 38, 48]) { g.beginPath(); g.moveTo(32 + s * 14, y); g.lineTo(32 + s * 22, y + 4 * (y > 34 ? 1 : -1)); g.stroke(); }
+    g.fillStyle = '#2a5ad8'; g.beginPath(); g.arc(32, 41, 4, 0, 6.3); g.fill(); g.fillStyle = 'rgba(255,255,255,.7)'; g.beginPath(); g.ellipse(25, 30, 3, 6, 0.4, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'gold_bar') {
+    const gr = g.createLinearGradient(0, 20, 0, 50); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(1, '#c8861a'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(16, 24); g.lineTo(48, 24); g.lineTo(56, 48); g.lineTo(8, 48); g.closePath(); g.fill(); g.fillStyle = '#ffe27a'; g.beginPath(); g.moveTo(16, 24); g.lineTo(48, 24); g.lineTo(44, 30); g.lineTo(20, 30); g.closePath(); g.fill();
+    g.strokeStyle = '#a86a10'; g.lineWidth = 2; g.strokeRect(22, 35, 20, 7); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(18, 26, 10, 2); return;
+  }
+  if (key === 'lapis') { const c1 = '#8ab0ff', c2 = '#2a4ab8', c3 = '#10205a'; g.fillStyle = c2; g.beginPath(); g.moveTo(32, 6); g.lineTo(52, 26); g.lineTo(40, 58); g.lineTo(24, 58); g.lineTo(12, 26); g.closePath(); g.fill(); g.fillStyle = c1; g.beginPath(); g.moveTo(32, 6); g.lineTo(40, 28); g.lineTo(32, 58); g.lineTo(24, 28); g.closePath(); g.fill(); g.fillStyle = c3; g.beginPath(); g.moveTo(32, 6); g.lineTo(12, 26); g.lineTo(24, 28); g.closePath(); g.fill(); g.fillStyle = '#ffd24a'; for (const [x, y] of [[26, 30], [36, 40], [30, 46], [38, 26]]) g.fillRect(x, y, 2, 2); return; }
+  if (key === 'golden_mask') {
+    g.fillStyle = '#2a4ab8'; g.beginPath(); g.moveTo(10, 18); g.quadraticCurveTo(32, 2, 54, 18); g.lineTo(58, 52); g.lineTo(44, 58); g.lineTo(20, 58); g.lineTo(6, 52); g.closePath(); g.fill();
+    g.strokeStyle = '#ffd24a'; g.lineWidth = 3; for (let y = 22; y <= 52; y += 7) { g.beginPath(); g.moveTo(8, y); g.lineTo(18, y); g.moveTo(46, y); g.lineTo(56, y); g.stroke(); }
+    const gr = g.createLinearGradient(20, 10, 44, 58); gr.addColorStop(0, '#fff2a0'); gr.addColorStop(0.5, '#ffc83a'); gr.addColorStop(1, '#b0700a'); g.fillStyle = gr;
+    g.beginPath(); g.moveTo(20, 18); g.quadraticCurveTo(32, 10, 44, 18); g.lineTo(44, 44); g.quadraticCurveTo(32, 58, 20, 44); g.closePath(); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(23, 27, 7, 4); g.fillRect(34, 27, 7, 4); g.fillStyle = '#1a1420'; g.fillRect(25, 27, 3, 4); g.fillRect(36, 27, 3, 4); g.fillRect(22, 26, 9, 1); g.fillRect(33, 26, 9, 1);
+    g.fillStyle = '#c8861a'; g.fillRect(30, 32, 4, 6); g.fillStyle = '#b05a2a'; g.fillRect(28, 42, 8, 2); g.fillStyle = '#2a4ab8'; g.fillRect(30, 50, 4, 8); g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 14, 3, 0, 6.3); g.fill(); return;
+  }
+  if (key === 'dates') {
+    g.strokeStyle = '#c8a050'; g.lineWidth = 2; g.beginPath(); g.moveTo(32, 6); g.lineTo(32, 20); g.stroke();
+    for (const [x, y] of [[24, 26], [40, 26], [32, 30], [20, 38], [44, 38], [28, 42], [38, 44], [32, 52], [22, 50], [42, 52]]) { const gr = g.createRadialGradient(x - 2, y - 3, 1, x, y, 7); gr.addColorStop(0, '#e89a4a'); gr.addColorStop(0.6, '#a8501a'); gr.addColorStop(1, '#5a2a0a'); g.fillStyle = gr; g.beginPath(); g.ellipse(x, y, 5, 7, 0, 0, 6.3); g.fill(); }
+    return;
+  }
+  if (key === 'ankh') {
+    g.shadowColor = '#ffd24a'; g.shadowBlur = 8; g.strokeStyle = '#ffc83a'; g.lineWidth = 7; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(32, 18, 9, 12, 0, 0, 6.3); g.stroke(); g.beginPath(); g.moveTo(14, 34); g.lineTo(50, 34); g.moveTo(32, 30); g.lineTo(32, 58); g.stroke(); g.shadowBlur = 0;
+    g.strokeStyle = '#fff6c0'; g.lineWidth = 2; g.beginPath(); g.moveTo(30, 36); g.lineTo(30, 54); g.stroke(); return;
+  }
+  if (key === 'cat_charm') {
+    g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 36, 23, 0, 6.3); g.fill(); g.fillStyle = '#2a2630';
+    g.beginPath(); g.moveTo(20, 30); g.lineTo(18, 14); g.lineTo(28, 24); g.lineTo(36, 24); g.lineTo(46, 14); g.lineTo(44, 30); g.quadraticCurveTo(46, 50, 32, 52); g.quadraticCurveTo(18, 50, 20, 30); g.fill();
+    g.fillStyle = '#6aff8a'; g.beginPath(); g.ellipse(26, 34, 4, 3, 0, 0, 6.3); g.ellipse(38, 34, 4, 3, 0, 0, 6.3); g.fill(); g.fillStyle = '#1a1420'; g.fillRect(25, 31, 2, 6); g.fillRect(37, 31, 2, 6);
+    g.fillStyle = '#ff8aa0'; g.beginPath(); g.moveTo(30, 41); g.lineTo(34, 41); g.lineTo(32, 44); g.fill(); g.fillStyle = '#ffd24a'; g.font = 'bold 13px sans-serif'; g.textAlign = 'center'; g.fillText('9', 32, 62); return;
+  }
+  if (key === 'thoth_scroll') {
+    g.fillStyle = '#f4e8c8'; g.fillRect(12, 16, 40, 34); g.fillStyle = '#c8a870'; g.fillRect(8, 12, 8, 42); g.fillRect(48, 12, 8, 42); g.fillStyle = '#8a6a3a'; g.fillRect(10, 10, 4, 46); g.fillRect(50, 10, 4, 46);
+    g.fillStyle = '#3a2a1a'; for (const [x, y] of [[20, 22], [28, 22], [36, 22], [20, 32], [32, 32], [40, 32], [24, 42], [36, 42]]) g.fillRect(x, y, 5, 4); g.fillStyle = '#2a5ad8'; g.fillRect(28, 32, 3, 4); g.fillStyle = '#d83a2a'; g.fillRect(44, 22, 3, 4); return;
+  }
+  if (key === 'sun_disc') {
+    g.shadowColor = '#ff9a2a'; g.shadowBlur = 16; const gr = g.createRadialGradient(28, 26, 2, 32, 32, 22); gr.addColorStop(0, '#fff6c0'); gr.addColorStop(0.45, '#ff9a2a'); gr.addColorStop(1, '#d8401a'); g.fillStyle = gr; g.beginPath(); g.arc(32, 32, 20, 0, 6.3); g.fill(); g.shadowBlur = 0;
+    g.strokeStyle = '#ffd24a'; g.lineWidth = 3; g.beginPath(); g.arc(32, 32, 21, 0, 6.3); g.stroke(); g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(28, 56); g.quadraticCurveTo(32, 46, 36, 56); g.lineTo(34, 62); g.lineTo(30, 62); g.closePath(); g.fill(); return;
+  }
+  if (key === 'pharaoh_crown') {
+    g.fillStyle = '#2a4ab8'; g.beginPath(); g.moveTo(14, 56); g.lineTo(18, 18); g.quadraticCurveTo(32, 6, 46, 18); g.lineTo(50, 56); g.closePath(); g.fill();
+    g.strokeStyle = '#ffd24a'; g.lineWidth = 3; for (let y = 24; y <= 50; y += 7) { g.beginPath(); g.moveTo(16, y); g.lineTo(48, y); g.stroke(); }
+    g.fillStyle = '#ffd24a'; g.fillRect(14, 50, 36, 6); g.fillStyle = '#ff5a2a'; g.beginPath(); g.arc(32, 22, 4, 0, 6.3); g.fill(); g.fillStyle = '#ffd24a'; g.fillRect(31, 10, 2, 8); return;
+  }
   if (key === 'laurel') { g.strokeStyle = '#3aa850'; g.lineWidth = 3; g.beginPath(); g.arc(32, 34, 20, Math.PI * 0.75, Math.PI * 2.25); g.stroke(); g.fillStyle = '#5ad86a'; for (let i = 0; i < 9; i++) { const a = Math.PI * 0.8 + i * Math.PI * 0.18; g.beginPath(); g.ellipse(32 + Math.cos(a) * 20, 34 + Math.sin(a) * 20, 6, 3, a + 1.2, 0, 6.3); g.fill(); } g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(32, 14, 4, 0, 6.3); g.fill(); return; }
   if (key.startsWith('armor_') || key === 'sky_suit') {
     const A = { armor_copper: ['#f0a060', '#c8682a', '#7a3a14', '#ffd8a8'], armor_iron: ['#f2f4f8', '#b8bec8', '#6a7280', '#ffffff'], armor_ruby: ['#ff6a78', '#d02838', '#6a0a16', '#ffd24a'], armor_dragon: ['#7aaab4', '#4e7c86', '#1e3038', '#ffb84a'], sky_suit: ['#eef2f6', '#b4bcc8', '#4a5868', '#4ff0e0'] }[key];

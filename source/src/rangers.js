@@ -3,7 +3,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { humanBuilder } from './player.js';
 import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
 import { mulberry32, angleDiff, clamp, rand } from './util.js';
-import { GODS, godTeam } from './npcs.js';
+import { GODS, godTeam, EGODS, egodTeam, EGYPT_FOLK, egyptTeam } from './npcs.js';
 import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, LAVA_FOLK, lavaTeam, magmawBuilder, NORSE_FOLK, norseTeam, frostbeardBuilder, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
 const OUTFITS = [
@@ -62,6 +62,10 @@ class NPC {
     else if (this.kind === 'frostbeard') { this.team = norseTeam('frostbeard', 0, b); this.reward = { prism: 4, evo_crystal: 1, golden_revive: 2, golden_apple: 2, star_snack: 2, orb: 10, rune_medal: 1 }; }
     else if (this.kind === 'chief') { this.team = norseTeam('chief', 0, b); this.reward = { prism: 2, tonic: 2, honey_cake: 2, orb: 6 }; }
     else if (this.kind === 'god') { this.team = godTeam(d.key, b); const gift = GODS[d.key].gift; this.reward = d.key === 'zeus' ? { thunderbolt: 1, laurel: 1, prism: 4, golden_apple: 2, star_snack: 2, orb: 10 } : { [gift]: this.defeated ? 0 : 1, prism: 2, golden_apple: 1, orb: 6 }; }
+    else if (this.kind === 'egod') { this.team = egodTeam(d.key, b); const gift = EGODS[d.key].gift; this.reward = d.key === 'ra' ? { sun_disc: this.defeated ? 0 : 1, pharaoh_crown: this.defeated ? 0 : 1, prism: 4, golden_apple: 2, star_snack: 2, gold_bar: 2, orb: 10 } : { [gift]: this.defeated ? 0 : 1, prism: 2, golden_scarab: 2, orb: 6 }; }
+    else if (this.kind === 'queen') { this.team = egyptTeam('queen', 0, b); this.reward = { prism: 2, tonic: 2, dates: 3, orb: 6 }; }
+    else if (this.kind === 'explorer') { this.team = egyptTeam('explorer', 0, b); this.reward = { orb: 5, health_potion: 2, golden_scarab: 1, berry: 2 }; }
+    else if (this.kind === 'ekid') { this.team = egyptTeam('kid', d.k, b); this.reward = this.defeated ? { orb: 2 } : { orb: 4, dates: 2, berry: 2 }; }
     else if (this.kind === 'vkid') { this.team = norseTeam('kid', d.k, b); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 2, honey_cake: 1 }; }
     else if (this.kind === 'apprentice') { this.team = apprenticeTeam(this.type, b, xmas); this.reward = { orb: 3, berry: 2, cobalt: 1 }; }
     else if (this.kind === 'kid') { this.team = kidTeam(d.who, b, xmas); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 3, tonic: 1 }; }
@@ -78,12 +82,13 @@ class NPC {
     return pickLine(k === 'ready' ? 'greet' : k, this.d.seed || this.id);
   }
   // the championship needs every gym badge
-  get locked() { if (this.kind === 'magmaw') return this.knightsLeft > 0; if (this.kind === 'frostbeard') return this.wardensLeft > 0; if (this.kind === 'god' && this.d.key === 'zeus') return this.godsLeft > 0; return this.kind === 'tata' && this.badges < this.g.world.gyms.length; }
+  get egodsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'egod' && k.d.key !== 'ra' && !k.defeated).length : 0; }
+  get locked() { if (this.kind === 'egod' && this.d.key === 'ra') return this.egodsLeft > 0; if (this.kind === 'magmaw') return this.knightsLeft > 0; if (this.kind === 'frostbeard') return this.wardensLeft > 0; if (this.kind === 'god' && this.d.key === 'zeus') return this.godsLeft > 0; return this.kind === 'tata' && this.badges < this.g.world.gyms.length; }
   get knightsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'knight' && !k.defeated).length : 0; }
   get godsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'god' && k.d.key !== 'zeus' && !k.defeated).length : 0; }
   get wardensLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'warden' && !k.defeated).length : 0; }
-  get boss() { return this.kind === 'magmaw' || this.kind === 'frostbeard' || this.kind === 'god'; }
-  get canBattle() { if (this.kind === 'friend') return this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || (!this.defeated && !this.locked); }
+  get boss() { return this.kind === 'magmaw' || this.kind === 'frostbeard' || this.kind === 'god' || this.kind === 'egod'; }
+  get canBattle() { if (this.kind === 'friend') return this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
   update(dt) {
     const g = this.g, P = g.player.pos; this.t += dt;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz); this.dist = d;
@@ -96,8 +101,8 @@ class NPC {
     this.root.rotation.y = this.yaw;
     const p = this.parts; const br = Math.sin(this.t * 2) * 0.02;
     p.torso.position.y = p.torso.userData.base.y + br; p.head.rotation.x = d < 14 ? -0.05 : Math.sin(this.t * 0.5) * 0.08;
-    if ((this.kind === 'kid' || this.kind === 'vkid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
-    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'tata' || this.boss)) {
+    if ((this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
+    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.boss) && !this.locked && !this.defeated ? 'ready' : this.defeated && this.boss ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
     if (this.d.key === 'smelly') { this.stinkT = (this.stinkT || 0) - dt; if (this.stinkT < 0 && cd < 40) { this.stinkT = rand(0.5, 1.1); this.g.vfx.burst('smoke', new THREE.Vector3(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.3, 1.2), this.pos.z + rand(-0.4, 0.4)), 1, { color: [0.55, 0.78, 0.22] }); } }
@@ -172,6 +177,15 @@ export class Rangers {
     }
     const O = w.olympus;
     if (O) for (const key of ['hermes', 'athena', 'poseidon', 'zeus']) { const Gd = GODS[key]; const p = O.gods[key]; this.list.push(new NPC(this.g, { id: Gd.id, kind: 'god', key, name: Gd.name, display: Gd.title, x: p.x, y: p.y, z: p.z, yaw: p.yaw, seed: Gd.id, outfit: Gd.outfit, scale: Gd.scale, modelKey: 'god_' + key, lines: Gd.lines }, defeated.has(Gd.id))); }
+    const TP = w.temple;
+    if (TP) for (const key of ['anubis', 'bastet', 'thoth', 'ra']) { const Gd = EGODS[key]; const p = TP.gods[key]; this.list.push(new NPC(this.g, { id: Gd.id, kind: 'egod', key, name: Gd.name, display: Gd.title, x: p.x, y: p.y, z: p.z, yaw: p.yaw, seed: Gd.id, outfit: Gd.outfit, scale: Gd.scale, modelKey: 'egod_' + key, lines: Gd.lines, h: key === 'ra' ? 2.5 : 2.1 }, defeated.has(Gd.id))); }
+    const EV = w.egyptVillage, EF = EGYPT_FOLK;
+    if (EV) {
+      this.list.push(new NPC(this.g, { id: 770, kind: 'queen', name: EF.queen.name, display: EF.queen.name, x: EV.queen.x, y: snap(EV.queen.x, EV.queen.y, EV.queen.z), z: EV.queen.z, yaw: EV.yaw, seed: 770, outfit: EF.queen.outfit, scale: EF.queen.scale, modelKey: 'queen_nefera', lines: EF.queen.lines }, defeated.has(770)));
+      EF.kids.forEach((K, k) => { const p = EV.kids[k]; this.list.push(new NPC(this.g, { id: 771 + k, kind: 'ekid', k, name: K.name, display: K.name, x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: EV.yaw + (k ? 2.2 : -2.2), seed: 771 + k, outfit: K.outfit, scale: K.scale, modelKey: 'ekid' + k, lines: EF.kidLines }, defeated.has(771 + k))); });
+    }
+    const PY = w.pyramid;
+    if (PY) { const p = PY.explorer; this.list.push(new NPC(this.g, { id: 775, kind: 'explorer', name: 'Amira', display: EF.explorer.name, x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: PY.yaw, seed: 775, outfit: EF.explorer.outfit, scale: EF.explorer.scale, modelKey: 'explorer_amira', lines: EF.explorer.lines }, defeated.has(775))); }
     const Gb = w.goblin;
     if (Gb) this.list.push(new NPC(this.g, { id: 410, kind: 'goblin', name: 'Frostnip', display: 'Frostnip the Snow Goblin', x: Gb.goblin.x, y: Gb.goblin.y, z: Gb.goblin.z, yaw: Gb.yaw, seed: 410, outfit: XMAS_FOLK.goblin.outfit, scale: XMAS_FOLK.goblin.scale, modelKey: 'goblin', lines: XMAS_FOLK.goblin.lines }, defeated.has(410)));
   }

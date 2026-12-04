@@ -115,7 +115,7 @@ export function meshChunk(world, cx, cz, geos) {
           const above = get(x, y + 1, z); const surf = above !== B.WATER && above !== B.ICE;
           const top = surf ? 0.875 : 1;
           const bi = world.biome[col];
-          const wr = bi === 10 ? 30 : bi === 7 || bi === 9 ? 22 : 18, wg = bi === 10 ? 110 : bi === 7 || bi === 9 ? 70 : 84, wb = bi === 10 ? 140 : bi === 7 || bi === 9 ? 120 : 150;
+          const eg = world.egypt; const wr = eg ? (bi === 10 ? 34 : 24) : bi === 10 ? 30 : bi === 7 || bi === 9 ? 22 : 18, wg = eg ? (bi === 10 ? 118 : 124) : bi === 10 ? 110 : bi === 7 || bi === 9 ? 70 : 84, wb = eg ? (bi === 10 ? 128 : 160) : bi === 10 ? 140 : bi === 7 || bi === 9 ? 120 : 150;
           for (let f = 0; f < 6; f++) {
             const F = FACES[f]; const nb = get(x + F.n[0], y + F.n[1], z + F.n[2]);
             if (nb === B.WATER || IS_OPAQUE[nb] || nb === B.ICE) continue;

@@ -19,8 +19,16 @@ export function humanBuilder(o = {}) {
     // an open jacket over a shirt, with darker edges, pockets, side seams and a belt with a gold buckle
     torso.paint((x, y, z) => (y === 8 ? 0x5a3e2a : z === 1 && (x === -1 || x === 0) && y > 8 ? shirt : z === 1 && (x === -2 || x === 1) && y > 8 ? jacketD : z === 1 && y === 10 && (x === -4 || x === 3) ? jacketD : (x === -4 || x === 3) && z === -2 && y > 8 ? jacketD : null));
     torso.set(-1, 8, 1, 0xffcf4a).set(0, 8, 1, 0xffcf4a);
-    torso.box(-4, 15, -2, 3, 15, 1, P.scarf); torso.box(-1, 13, 2, 0, 14, 2, P.scarf); torso.set(-1, 12, 2, shade(P.scarf, 0.85));
-    torso.set(2, 13, 2, P.pin || 0x4ff0d8, 0.8);
+    if (P.collar) {
+      // a broad Egyptian bead collar: rows of gold, lapis, turquoise and carnelian round the shoulders
+      const rows = [0xffd24a, 0x2a5ad8, 0x3ad8c8, 0xffd24a];
+      for (let k = 0; k < 4; k++) { const y = 15 - k, hw = 4 - (k >= 2 ? k - 1 : 0); for (let x = -hw; x <= hw - 1; x++) { torso.set(x, y, 1, rows[k], k === 0 ? 0.25 : 0); torso.set(x, y, -2, rows[k]); } torso.set(-4, y, 0, rows[k]).set(3, y, 0, rows[k]).set(-4, y, -1, rows[k]).set(3, y, -1, rows[k]); }
+      for (let x = -4; x <= 3; x++) for (let z = -2; z <= 1; z++) torso.set(x, 15, z, rows[0], 0.2);
+      for (const x of [-3, -1, 1]) torso.set(x, 11, 1, 0xd8402a);
+    } else {
+      torso.box(-4, 15, -2, 3, 15, 1, P.scarf); torso.box(-1, 13, 2, 0, 14, 2, P.scarf); torso.set(-1, 12, 2, shade(P.scarf, 0.85));
+      torso.set(2, 13, 2, P.pin || 0x4ff0d8, 0.8);
+    }
     if (P.trim) { torso.box(-4, 8, -2, 3, 8, 1, P.trim); torso.box(-1, 9, 1, 0, 14, 1, P.trim); }
     if (P.belt) { torso.box(-4, 10, -2, 3, 10, 1, P.belt); torso.box(-1, 10, 1, 0, 10, 1, 0xffd24a, 0.4); }
     if (P.apron) { torso.box(-3, 7, 2, 2, 14, 2, P.apron); }
@@ -38,6 +46,11 @@ export function humanBuilder(o = {}) {
     if (hs === 'long') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 12, -4, -5, 22, 0, hair); head.box(4, 12, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); }
     if (hs === 'messy') { for (const [x, z] of [[-3, -1], [0, 1], [2, -2], [-1, -3], [1, 2], [-4, 0], [3, 0], [-2, 2]]) head.set(x, 24, z, hair); head.box(-4, 21, 3, 3, 21, 3, hair); head.set(-3, 20, 3, hair).set(1, 20, 3, hair); }
     if (hs === 'bun') head.box(-2, 23, -4, 1, 25, -1, hair);
+    if (hs === 'wig') {
+      // a straight black bob with a fringe, cut level at the shoulders, with little gold beads at the ends
+      head.box(-5, 15, -5, 4, 24, -4, hair); head.box(-5, 15, -3, -5, 24, 1, hair); head.box(4, 15, -3, 4, 24, 1, hair); head.box(-4, 24, -4, 3, 24, 3, hair); head.box(-4, 22, 4, 3, 23, 4, hair); head.set(-5, 23, 2, hair).set(4, 23, 2, hair);
+      for (let x = -5; x <= 4; x += 2) head.set(x, 15, -5, 0xffd24a, 0.3); head.set(-5, 15, 1, 0xffd24a, 0.3).set(4, 15, 1, 0xffd24a, 0.3);
+    }
     if (hs === 'braids') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 15, -4, -5, 22, 0, hair); head.box(4, 15, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); for (const sd of [-1, 1]) { for (let y = 9; y <= 18; y++) head.set(M(-5, sd), y, 1 + (y % 2), hair); head.set(M(-5, sd), 8, 1, P.clip || 0xffd24a); } }
     if (hs === 'hero') {
       // swept-up hair with a little quiff at the front and a few lighter strands catching the sun
@@ -108,6 +121,16 @@ export function humanBuilder(o = {}) {
       // a crown of coral points
       head.box(-4, 22, -4, 3, 22, 3, P.hat); for (const [x, z, h] of [[-4, 3, 2], [-1, 3, 3], [0, 3, 3], [3, 3, 2], [-4, -1, 2], [3, -1, 2], [-4, -4, 1], [3, -4, 1], [-1, -4, 2], [0, -4, 2]]) head.box(x, 23, z, x, 22 + h, z, P.hat);
       head.set(-1, 22, 4, P.gem || 0x7ffff0, 0.9).set(0, 22, 4, P.gem || 0x7ffff0, 0.9);
+    } else if (P.style === 'diadem') {
+      // a golden band with a rearing cobra at the front
+      head.box(-5, 22, -5, 4, 22, 4, P.hat, 0.25); head.set(-1, 23, 5, P.hat, 0.3).set(0, 23, 5, P.hat, 0.3); head.set(-1, 24, 5, 0xd8402a, 0.5).set(0, 24, 5, P.hat, 0.3); head.set(-1, 22, 5, P.hat, 0.3).set(0, 22, 5, P.hat, 0.3);
+      if (P.gem) head.set(-1, 21, 5, P.gem, 0.8).set(0, 21, 5, P.gem, 0.8);
+    } else if (P.style === 'nemes') {
+      // the royal striped headcloth, with lappets falling onto the chest
+      const st = (y) => ((y & 1) ? P.hat : P.hatD);
+      head.box(-5, 21, -5, 4, 24, 4, P.hat); head.paint((x, y, z) => (y >= 21 && (x === -5 || x === 4 || z === -5 || y === 24) ? st(y) : null));
+      for (const sd of [-1, 1]) for (let y = 13; y <= 21; y++) { head.set(M(-5, sd), y, 1, st(y)).set(M(-5, sd), y, 2, st(y)); head.set(M(-6, sd), y, 0, st(y)); }
+      head.box(-5, 21, 5, 4, 21, 5, 0xffd24a, 0.25); head.set(-1, 22, 5, 0xffd24a, 0.4).set(0, 22, 5, 0xffd24a, 0.4).set(-1, 23, 5, 0xd8402a, 0.5);
     } else if (P.style === 'elf') {
       head.box(-5, 22, -5, 4, 22, 4, P.hatD); for (let k = 0; k < 6; k++) { const r = 4 - Math.floor(k * 0.7); head.box(-r, 23 + k, -r - Math.floor(k / 2), r - 1, 23 + k, r - 1 - Math.floor(k / 2), P.hat); } head.box(-1, 29, -5, 0, 29, -4, 0xffd24a, 0.6);
     }
@@ -121,8 +144,61 @@ export function humanBuilder(o = {}) {
       l.paint((x, y, z) => (y === 0 ? shade(boot, 0.62) : y <= 2 ? boot : y === 3 ? shade(pants, 0.82) : (x === (sd < 0 ? lx0 : lx1) && z === -2) ? shade(pants, 0.88) : null)); l.box(lx0, 0, 2, lx1, 1, 2, boot); l.box(lx0, 0, 2, lx1, 0, 2, shade(boot, 0.62));
       l.set(sd < 0 ? lx0 + 1 : lx1 - 1, 2, 2, 0xd8cfc2).set(sd < 0 ? lx0 + 2 : lx1 - 2, 2, 2, 0xd8cfc2);
     }
+    if (P.armband) for (const n of ['armL', 'armR']) { const a = m.byName[n]; a.paint((x, y) => (y === 13 ? P.armband : y === 8 ? P.armband : null)); }
+    if (P.beast) beastHead(m.byName.head, P);
     if (P.armor) armorOverlay(m, P.armor);
   };
+}
+// Animal heads for the gods of Egypt (original designs from public-domain myth): a jackal, a cat, an ibis and a falcon.
+// They all wear the striped headdress, and some a crown on top.
+function beastHead(H, P) {
+  H.carve(() => true);
+  const gold = 0xffd24a, lap = 0x2a5ad8;
+  const lappets = (c1, c2) => {
+    const st = (y) => ((y & 1) ? c1 : c2);
+    for (let x = -5; x <= 4; x++) for (let y = 13; y <= 22; y++) H.set(x, y, -5, st(y));
+    for (const sd of [-1, 1]) for (let y = 13; y <= 22; y++) for (let z = -4; z <= 0; z++) if (z <= -2 || y <= 19) H.set(M(-5, sd), y, z, st(y));
+  };
+  if (P.beast === 'jackal') {
+    const fur = 0x1c1a22, furL = 0x34303e;
+    H.box(-4, 17, -4, 3, 23, 2, fur); H.carve((x, y, z) => (y === 23 || y === 17) && (x === -4 || x === 3) && (z === -4 || z === 2));
+    H.box(-2, 17, 3, 1, 20, 4, fur); H.box(-2, 17, 5, 1, 19, 6, fur); H.box(-1, 17, 7, 0, 18, 7, fur); H.set(-1, 19, 7, 0x0a0a0e).set(0, 19, 7, 0x0a0a0e); H.box(-1, 18, 8, 0, 18, 8, 0x0a0a0e);
+    H.box(-2, 17, 5, 1, 17, 6, furL); H.set(-1, 16, 4, 0xd8402a);
+    for (const sd of [-1, 1]) {
+      H.set(M(-3, sd), 20, 3, gold, 0.3).set(M(-2, sd), 20, 3, 0xffb020, 0.6).set(M(-4, sd), 20, 2, gold, 0.3).set(M(-2, sd), 21, 3, gold, 0.3);
+      for (let y = 24; y <= 29; y++) { const w = y < 26 ? 3 : y < 28 ? 2 : 1; for (let k = 0; k < w; k++) { H.set(M(-4 + k, sd), y, -1, fur); H.set(M(-4 + k, sd), y, 0, k === w - 1 || y === 29 ? fur : 0x6a4a5a); } }
+    }
+    lappets(gold, lap); H.box(-4, 23, -4, 3, 23, 2, fur);
+  } else if (P.beast === 'cat') {
+    const fur = 0x2a2630, furL = 0x4a4452;
+    H.box(-4, 16, -3, 3, 22, 3, fur); H.carve((x, y, z) => (y === 22 || y === 16) && (x === -4 || x === 3) && (z === -3 || z === 3));
+    H.box(-2, 16, 4, 1, 18, 4, furL); H.set(-1, 18, 5, 0xff8aa0).set(0, 18, 5, 0xff8aa0); H.set(-1, 16, 5, furL).set(0, 16, 5, furL);
+    for (const sd of [-1, 1]) {
+      H.set(M(-3, sd), 19, 4, 0x6aff8a, 0.6).set(M(-2, sd), 19, 4, 0x1a1420).set(M(-3, sd), 20, 4, 0x6aff8a, 0.6).set(M(-2, sd), 20, 4, 0x1a1420).set(M(-4, sd), 20, 3, gold, 0.25);
+      for (let y = 23; y <= 26; y++) { const w = 27 - y; for (let k = 0; k < Math.min(3, w); k++) H.set(M(-4 + k, sd), y, 0, k === 1 && y < 25 ? 0xff9ab0 : fur); }
+      H.set(M(-5, sd), 18, 0, gold, 0.5).set(M(-5, sd), 17, 0, gold, 0.5);
+    }
+    H.box(-4, 21, -4, 3, 21, -4, gold, 0.2);
+  } else if (P.beast === 'ibis') {
+    const fe = 0x1e2236, feL = 0x2e3450, bk = 0x26262e;
+    H.box(-3, 17, -3, 2, 22, 2, fe); H.box(-2, 16, -2, 1, 16, 1, fe); H.carve((x, y, z) => y === 22 && (x === -3 || x === 2) && (z === -3 || z === 2));
+    for (const sd of [-1, 1]) H.set(M(-3, sd), 20, 1, 0xffffff).set(M(-3, sd), 20, 2, 0x1a1420);
+    for (const [z, y0] of [[3, 19], [4, 19], [5, 18], [6, 18], [7, 17], [8, 17], [9, 16], [10, 16]]) { H.set(-1, y0, z, bk).set(0, y0, z, bk); if (z < 6) H.set(-1, y0 + 1, z, bk).set(0, y0 + 1, z, bk); }
+    H.set(-1, 15, 11, bk).set(0, 15, 11, bk); H.set(-1, 20, 3, feL).set(0, 20, 3, feL);
+    lappets(lap, gold); H.box(-3, 23, -3, 2, 23, 2, fe);
+    // the moon crown: a silver crescent holding a shining disc
+    for (const [x, y] of [[-4, 25], [3, 25], [-3, 24], [2, 24], [-2, 24], [1, 24], [-1, 24], [0, 24]]) H.set(x, y, 0, 0xd8e0f0, 0.3);
+    for (let x = -3; x <= 2; x++) for (let y = 25; y <= 30; y++) { const d = Math.hypot(x + 0.5, y - 27.5); if (d <= 2.9) H.set(x, y, 0, d < 1.7 ? 0xffffff : 0xe8eefa, 0.7); }
+  } else if (P.beast === 'falcon') {
+    const fe = 0x3a4256, cheek = 0xf0ece0, stripe = 0x1a1e2a;
+    H.box(-4, 16, -3, 3, 22, 3, fe); H.carve((x, y, z) => (y === 22 || y === 16) && (x === -4 || x === 3) && (z === -3 || z === 3));
+    for (const sd of [-1, 1]) { H.set(M(-4, sd), 17, 3, cheek).set(M(-3, sd), 17, 3, cheek).set(M(-4, sd), 18, 3, cheek); H.set(M(-3, sd), 18, 3, stripe).set(M(-3, sd), 19, 3, stripe); H.set(M(-3, sd), 20, 3, 0xffd040, 0.4).set(M(-2, sd), 20, 3, 0x1a1420).set(M(-2, sd), 21, 3, 0xffd040, 0.4); }
+    H.box(-1, 19, 4, 0, 19, 4, 0xffd040); H.box(-1, 18, 4, 0, 18, 5, 0x2a2a30); H.box(-1, 17, 5, 0, 17, 6, 0x2a2a30); H.set(-1, 16, 6, 0x2a2a30).set(0, 16, 6, 0x2a2a30);
+    lappets(gold, lap); H.box(-4, 23, -3, 3, 23, 3, fe);
+    // the blazing sun disc with a golden cobra in front
+    for (let x = -5; x <= 4; x++) for (let y = 24; y <= 33; y++) { const d = Math.hypot(x + 0.5, y - 28.5); if (d <= 4.8) { H.set(x, y, -1, d > 3.9 ? 0xffc040 : 0xff5a1a, d > 3.9 ? 0.9 : 0.75); if (d <= 3.9) H.set(x, y, -2, 0xd8401a, 0.5); } }
+    H.set(-1, 24, 1, gold, 0.4).set(-1, 25, 1, gold, 0.4).set(-1, 26, 1, 0xd8402a, 0.4).set(0, 24, 1, gold, 0.4);
+  }
 }
 // armour drawn over the body: a helmet, chest and back plates, shoulder guards, bracers, greaves and boots.
 // The Sky Suit (a.suit) is a full steel suit: a visor helmet, a glowing chevron on the chest, a little jetpack and rocket boots.
@@ -344,7 +420,8 @@ export class Player {
     }
     const w = this.g.world;
     const headY = p.y + (this.crouch ? 1.35 : 1.6);
-    if (!this.camInit) { this.pivotY = headY; this.camDistCur = this.camDist; this.camInit = true; }
+    if (!this.camInit || !Number.isFinite(this.pivotY) || !Number.isFinite(this.camDistCur)) { this.pivotY = headY; this.camDistCur = this.camDist; this.camInit = true; }
+    if (!Number.isFinite(this.sideCur)) this.sideCur = undefined;
     // only the height is smoothed (soaks up auto-jumps and steps); x/z follow the player rigidly
     this.pivotY = Math.abs(this.pivotY - headY) > 2.5 ? headY : damp(this.pivotY, headY, 16, dt);
     const head = new THREE.Vector3(p.x, this.pivotY, p.z);
@@ -363,6 +440,7 @@ export class Player {
     this.camPos.copy(tgt).addScaledVector(back, this.camDistCur);
     // never leave the camera buried inside foliage: step it toward the player until it is in the open
     for (let k = 0; k < 8 && isLeaves(w.getF(this.camPos.x, this.camPos.y, this.camPos.z)) && this.camDistCur > 0.6; k++) { this.camDistCur -= 0.35; this.camPos.copy(tgt).addScaledVector(back, this.camDistCur); }
+    if (!Number.isFinite(this.camPos.x + this.camPos.y + this.camPos.z)) { this.camPos.copy(head).addScaledVector(back, 2.5); this.camInit = false; this.sideCur = undefined; }
     cam.position.copy(this.camPos);
     cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
   }

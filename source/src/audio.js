@@ -192,6 +192,9 @@ export class Audio {
       // Runeheim: a Nordic-flavoured dorian tune by day, a slow aurora drone by night
       norse: { bpm: 92, chords: [[50, 57, 62, 65], [48, 55, 60, 64], [46, 53, 58, 62], [48, 55, 60, 64]], bass: [38, 36, 34, 36], scale: [62, 64, 65, 67, 69, 71, 72, 74, 76], arp: 0.55, mel: 0.3, drums: 0, bell: true },
       norsenight: { bpm: 64, chords: [[50, 57, 62, 65], [46, 53, 58, 62], [43, 50, 55, 59], [45, 52, 57, 60]], bass: [38, 34, 31, 33], scale: [62, 65, 67, 69, 72, 74, 77], arp: 0.38, mel: 0.16, drums: 0, bell: true },
+      // Sunsand Egypt: a hijaz-flavoured tune with a bouncy beat by day, a slow starry drone by night
+      egypt: { bpm: 96, chords: [[50, 54, 57, 62], [51, 55, 58, 63], [48, 51, 55, 60], [50, 54, 57, 62]], bass: [38, 39, 36, 38], scale: [62, 63, 66, 67, 69, 70, 72, 74, 75], arp: 0.6, mel: 0.34, drums: 1 },
+      egyptnight: { bpm: 66, chords: [[50, 54, 57, 62], [48, 51, 55, 60], [51, 55, 58, 63], [50, 57, 62, 66]], bass: [38, 36, 39, 38], scale: [62, 63, 66, 67, 69, 70, 74], arp: 0.4, mel: 0.18, drums: 0, bell: true },
       xmasnight: { bpm: 72, chords: [[55, 59, 62, 67], [47, 50, 54, 59], [48, 52, 55, 60], [50, 54, 57, 62]], bass: [43, 35, 36, 38], scale: [71, 74, 76, 79, 81, 83, 86], arp: 0.5, mel: 0.2, drums: 0, bell: true },
       battle: { bpm: 136, chords: [[50, 53, 57, 62], [46, 50, 53, 58], [48, 52, 55, 60], [45, 49, 52, 57]], bass: [38, 34, 36, 33], scale: [62, 64, 65, 67, 69, 70, 72, 74], arp: 0.9, mel: 0.3, drums: 1 },
       gym: { bpm: 148, chords: [[52, 55, 59, 64], [48, 52, 55, 60], [50, 53, 57, 62], [47, 50, 55, 59]], bass: [40, 36, 38, 35], scale: [64, 66, 67, 69, 71, 72, 74, 76], arp: 0.95, mel: 0.38, drums: 1 },

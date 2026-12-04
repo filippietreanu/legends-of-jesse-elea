@@ -266,6 +266,20 @@ body.in-battle #team, body.in-battle #topright, body.in-battle #hotbar, body.in-
 .mpic .skyis::after { content: ''; position: absolute; left: 10px; top: -24px; width: 6px; height: 26px; background: #9ad4f4; box-shadow: 32px 0 0 #9ad4f4; }
 .mpic .mtn { position: absolute; bottom: 0; width: 0; height: 0; border-left: 70px solid transparent; border-right: 70px solid transparent; border-bottom: 92px solid #d8e6f4; filter: drop-shadow(-6px 0 0 #9ab4cc); }
 .mpic .mtn.m1 { left: -30px; } .mpic .mtn.m2 { right: -40px; border-bottom-width: 70px; border-bottom-color: #e8f0fa; }
+.mcard.egypt:hover { border-color: #ffc83a; box-shadow: 0 0 34px rgba(255,200,58,0.35), 0 10px 40px rgba(0,0,0,0.35); }
+.mcard .badge.egyptb { background: linear-gradient(90deg, #e8a020, #ffd84a); color: #3a2400; box-shadow: 0 4px 14px rgba(232,160,32,.5); }
+.btn.egyptbtn { background: linear-gradient(180deg, #ffcf4a, #e0901a); color: #3a2000; }
+.mpic.egyptbg { background: linear-gradient(180deg, #4a8ae0 0%, #9ccaf0 52%, #f6dfa8 53%, #e8c47a 100%); }
+.mpic .esun { position: absolute; width: 40px; height: 40px; border-radius: 50%; background: #fff6c8; box-shadow: 0 0 36px #ffe58a; right: 34px; top: 18px; }
+.mpic .pyr { position: absolute; bottom: 30px; width: 0; height: 0; border-left: 70px solid transparent; border-right: 70px solid transparent; border-bottom: 80px solid #f2e2b0; filter: drop-shadow(10px 0 0 #d8bc80); }
+.mpic .pyr::after { content: ''; position: absolute; left: -10px; top: 0; width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-bottom: 12px solid #ffd24a; }
+.mpic .pyr.p1 { left: 70px; } .mpic .pyr.p2 { left: 10px; bottom: 30px; border-left-width: 36px; border-right-width: 36px; border-bottom-width: 42px; }
+.mpic .pyr.p2::after { left: -6px; border-left-width: 6px; border-right-width: 6px; border-bottom-width: 8px; }
+.mpic .dune { position: absolute; left: -40px; right: -40px; bottom: -36px; height: 72px; border-radius: 50% 50% 0 0; background: #e8c070; }
+.mpic .epalm { position: absolute; right: 52px; bottom: 26px; width: 6px; height: 54px; background: #8a6a42; transform: rotate(6deg); border-radius: 3px; z-index: 1; }
+.mpic .epalm::before { content: ''; position: absolute; left: -22px; top: -12px; width: 50px; height: 22px; border-radius: 50%; background: radial-gradient(ellipse at 50% 40%, #6ac84a, #2e8a2a 75%); }
+@media (min-width: 981px) and (max-width: 1560px) { #mapsel .mcard { width: 232px; } #mapsel .mpic { height: 126px; } #mapsel .mcard .nm { font-size: 20px; } #mapsel .mcard .d { min-height: 64px; font-size: 12.5px; } }
+@media (min-width: 981px) and (max-width: 1290px) { #mapsel .cards { gap: 12px; } #mapsel .mcard { width: 196px; padding: 10px 10px 14px; } #mapsel .mpic { height: 108px; } #mapsel .mcard .nm { font-size: 18px; } #mapsel .mcard .d { font-size: 12px; min-height: 76px; } }
 .mpic .wtree { position: absolute; left: 62px; bottom: 0; width: 22px; height: 80px; background: linear-gradient(90deg, #4a3624, #6a5442, #4a3624); border-radius: 6px 6px 0 0; z-index: 1; }
 .mpic .wtree::before { content: ''; position: absolute; left: -38px; top: -40px; width: 98px; height: 66px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #6ac84a, #3e8a2e 70%); box-shadow: 0 0 14px rgba(255,216,74,.35); }
 .mpic .wtree::after { content: ''; position: absolute; left: -4px; top: 30px; width: 6px; height: 6px; border-radius: 50%; background: #ffd84a; box-shadow: 0 0 8px #ffd84a, 24px -18px 0 #ffd84a, 10px -40px 0 #ffd84a; }

@@ -74,6 +74,21 @@ function pig(m) {
   legs(m, [['legFL', -4, 3], ['legFR', 1, 3], ['legBL', -4, -6], ['legBR', 1, -6]], 0, 4, 3, P, 0xc07080);
   const t = m.part('tail', { parent: 'body', pivot: [0, 9, -6] }); t.set(-1, 9, -7, D).set(-1, 10, -8, D).set(0, 10, -8, D).set(0, 9, -8, D).set(0, 10, -7, D);
 }
+// a dromedary: long legs, one big hump, a curvy neck and a bright saddle blanket with tassels
+function camel(m) {
+  const C = 0xd8b07a, C2 = 0xc89a62, C3 = 0xe8c898, hoof = 0x5a4632;
+  const b = m.part('body', { pivot: [0, 13, 0] }); rbox(b, -3, 10, -7, 2, 15, 6, C); b.paint((x, y) => (y <= 10 ? C3 : null));
+  b.ell(-0.5, 16.5, -1, 2.6, 2.6, 3.4, C); b.paint((x, y, z) => (y >= 17 && ((x + z) & 3) === 0 ? C2 : null));
+  for (let x = -4; x <= 3; x++) for (let z = -4; z <= 2; z++) { const edge = x === -4 || x === 3; if (z === -4 || z === 2 || edge) for (let y = edge ? 12 : 15; y <= 15; y++) if (!b.has(x, y + 1, z) || edge) b.set(x, y, z, ((x + z + 20) % 3 === 0) ? 0xffd24a : (z + 20) % 2 ? 0xd8302a : 0x2a5ad8); }
+  for (const z of [-4, -1, 2]) for (const s of [-1, 1]) b.set(s < 0 ? -4 : 3, 11, z, 0xffd24a, 0.3);
+  const h = m.part('head', { parent: 'body', pivot: [0, 15, 6] });
+  for (let k = 0; k < 6; k++) h.box(-1, 14 + k, 6 + Math.floor(k * 0.55), 0, 15 + k, 7 + Math.floor(k * 0.55), C);
+  rbox(h, -2, 19, 8, 1, 22, 13, C, false); h.box(-1, 19, 13, 0, 20, 14, C3); h.set(-1, 20, 14, 0x3a2a1a).set(0, 20, 14, 0x3a2a1a); h.box(-1, 19, 14, 0, 19, 14, 0x8a5a3a);
+  for (const s of [-1, 1]) { h.set(s < 0 ? -2 : 1, 21, 11, 0x1a1420).set(s < 0 ? -2 : 1, 22, 11, 0x3a2418); h.set(s < 0 ? -2 : 1, 23, 9, C2); }
+  h.box(-2, 20, 11, -2, 20, 13, 0xd8302a); h.box(1, 20, 11, 1, 20, 13, 0xd8302a); h.box(-1, 22, 11, 0, 22, 11, 0xd8302a);
+  legs(m, [['legFL', -3, 3], ['legFR', 1, 3], ['legBL', -3, -6], ['legBR', 1, -6]], 0, 10, 2, C2, hoof);
+  const t = m.part('tail', { parent: 'body', pivot: [0, 14, -7] }); t.set(-1, 13, -8, C2).set(-1, 12, -8, C2).set(-1, 11, -8, 0x5a4632);
+}
 function rabbit(col) {
   return (m) => {
     const light = col === 0xf4f0ea ? 0xfffcf6 : 0xf2e6d4; const pink = 0xf6b8c4;
@@ -95,13 +110,14 @@ export const ANIMALS = {
   cow: { name: 'Cow', build: cow, size: 1.0, speed: 1.3, cry: 'moo', pitch: 1, flee: 4, w: 2 },
   sheep: { name: 'Sheep', build: sheep(false), size: 0.95, speed: 1.3, cry: 'baa', pitch: 1, flee: 4, w: 2 },
   pig: { name: 'Pig', build: pig, size: 1.0, speed: 1.5, cry: 'oink', pitch: 1, flee: 4.5, w: 2, cam: 5.5 },
+  camel: { name: 'Camel', build: camel, size: 1.25, speed: 1.4, cry: 'moan', pitch: 0.55, flee: 4, w: 2, cam: 7.2, seat: [0, 1.32, -0.18], ride: [7, 10.5] },
   rabbit: { name: 'Rabbit', build: rabbit(0xb08860), size: 0.95, speed: 3, cry: 'squeak', pitch: 1.3, flee: 6.5, w: 2, hop: true, shy: true },
 };
 const TYPES = Object.keys(ANIMALS);
 const GRASSY = new Set([B.GRASS, B.SNOW_GRASS]);
 const PIG_SEAT = { seat: [0, 0.8, -0.05], cam: 5.5, half: [0.45, 0.6] };
 // each animal's favourite food (Glowberries work for everyone)
-const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot' };
+const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates' };
 
 export class Animal {
   constructor(g, type, pos, o = {}) {
@@ -127,7 +143,7 @@ export class Animal {
     if (this.type === 'chicken' && this.eggT <= 0) return ['egg', 'Collect the egg'];
     if (this.type === 'cow' && this.milkT <= 0) return ['milk', 'Milk the cow'];
     if (this.type === 'sheep' && !this.shorn) return ['shear', 'Shear the sheep'];
-    if (this.type === 'pig' && !g.riding) return ['ride', 'Ride the pig!'];
+    if ((this.type === 'pig' || this.type === 'camel') && !g.riding) return ['ride', `Ride the ${this.type}!`];
     return ['pat', `Pat the ${this.name.toLowerCase()}`];
   }
   interact() {
@@ -194,10 +210,10 @@ export class Animal {
     if (fl > 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; this.onGround = true; } if (this.pos.y < 0) this.pos.y = Math.max(1, w.groundAt(this.pos.x, this.pos.z) + 1);
   }
   // ---------------------------------------------------------------- riding a pig
-  seatWorld(out) { const s = PIG_SEAT.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
+  seatWorld(out) { const s = this.def.seat || PIG_SEAT.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
   ride(dt, c) {
     const g = this.g, w = g.world; this.t += dt; const turn = angleDiff(this.h, c.yaw); this.h += turn * Math.min(1, dt * 3);
-    const top = c.boost ? 8.5 : 5.5; const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const top = this.def.ride ? this.def.ride[c.boost ? 1 : 0] : c.boost ? 8.5 : 5.5; const fx = Math.sin(this.h), fz = Math.cos(this.h);
     this.speed = damp(this.speed, Math.max(0, c.fwd) * top + Math.min(0, c.fwd) * 2.5, 4, dt);
     const nx = clamp(this.pos.x + fx * this.speed * dt, 2, W - 2), nz = clamp(this.pos.z + fz * this.speed * dt, 2, D - 2); const f = w.floorBelow(nx, this.pos.y + 1.6, nz, 6);
     const wet = w.get(Math.floor(nx), Math.floor(f - 0.5), Math.floor(nz));
@@ -238,9 +254,14 @@ export class Animals {
     const g = this.g, w = g.world, P = g.player.pos; if (w.lava) return;
     const a = rand(0, Math.PI * 2), d = rand(26, 54); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 4)) return; const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 14) return;
-    const gy = w.groundAt(x, z); if (gy <= SEA + 1) return; const top = w.get(x, gy, z); if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
-    const b = w.biomeAt(x, z); if (b === BIOME.DESERT || b === BIOME.SNOWPEAK || b === BIOME.MOUNTAIN) return;
-    const r = Math.random(); const type = b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
+    const gy = w.groundAt(x, z); if (gy <= SEA + 1) return; const top = w.get(x, gy, z);
+    if (w.egypt && (top === B.SAND || top === B.GRAVEL) && !IS_SOLID[w.get(x, gy + 1, z)] && !IS_SOLID[w.get(x, gy + 2, z)] && !IS_SOLID[w.get(x, gy + 3, z)]) {
+      if (this.list.filter((a) => a.type === 'camel' && !a.tame).length >= 3) return;
+      const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-2, 2), pz = z + 0.5 + rand(-2, 2); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > 0) this.list.push(new Animal(g, 'camel', new THREE.Vector3(px, f, pz))); } return;
+    }
+    if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
+    const b = w.biomeAt(x, z); if (!w.egypt && (b === BIOME.DESERT || b === BIOME.SNOWPEAK || b === BIOME.MOUNTAIN)) return;
+    const r = Math.random(); const type = w.egypt ? (r < 0.4 ? 'chicken' : r < 0.7 ? 'cow' : r < 0.85 ? 'sheep' : 'camel') : b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
     const n = type === 'chicken' || type === 'rabbit' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f <= 0) continue; this.list.push(new Animal(g, type, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * 3) })); }
   }

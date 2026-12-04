@@ -775,6 +775,159 @@ export const SPECIES = [
       for (let k = 0; k < 12; k++) for (const x of [-2, -1, 0, 1]) { if (Math.abs(x + 0.5) > 2.2 - k * 0.12) continue; t.set(x, 4 - Math.floor(k * 0.35), -6 - k, flame[Math.min(3, Math.floor(k / 3))], 0.8); }
       for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'footL' : 'footR', { parent: 'body', pivot: [s * 2.5, 1, 1], anim: { type: 'leg', phase: s < 0 ? 0 : Math.PI, amp: 0.3 } }); f.box(Math.min(M(-4, s), M(-2, s)), 0, 0, Math.max(M(-4, s), M(-2, s)), 1, 3, gold); }
     },
+  },  // ---------------------------------------------------------------- Sunsand Egypt Voxlings
+  {
+    id: 'snappadile', name: 'Snappadile', types: ['tide', 'stone'], rarity: 1, base: { hp: 62, atk: 60, def: 62, spd: 40 }, catchRate: 0.6, ability: 'mud_bath', egyptOnly: true,
+    moves: [['pounce', 1], ['spout_shot', 1], ['brace', 5], ['shard_volley', 9], ['bubble_beam', 14], ['rock_roll', 18], ['body_slam', 22]], temperament: 'bold', habitat: 'amphibious', size: 1.0, speed: 1.3,
+    spawn: [], espawn: [[BI.RIVER, 40], [BI.CHERRY, 26], [BI.BEACH, 8]], time: 'any', group: [1, 2],
+    cry: { base: 260, mod: 3, len: 0.32, shape: 'hum' },
+    desc: 'A baby crocodile with a big toothy grin. It loves sunbathing on the warm riverbanks and snaps happily at bubbles.',
+    build(m) {
+      const g1 = 0x4a8a3a, g2 = 0x3a6e2e, g3 = 0x5c9e46, belly = 0xd8dca0, eye = 0xffd040;
+      const body = m.part('body', { pivot: [0, 3, 0], anim: { type: 'breathe' } });
+      body.ell(0, 3.4, -0.5, 3.8, 2.4, 6.2, g1);
+      body.paint((x, y, z) => { if (y < 2.5) return belly; if (y >= 4 && (x === -1 || x === 0) && ((z + 20) % 2 === 0)) return g2; return hsh(x, y, z, 4) < 0.18 ? g3 : null; });
+      for (let z = -5; z <= 4; z += 2) for (const x of [-2, 1]) { const y = topY(body, x, z); if (y !== null) body.set(x, y + 1, z, g2); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 3.5, 5], anim: { type: 'head' } });
+      head.box(-3, 2, 5, 2, 5, 8, g1); head.box(-2, 2, 9, 1, 3, 14, g1); head.box(-2, 4, 9, 1, 4, 10, g1); head.box(-2, 2, 9, 1, 2, 14, belly);
+      head.set(-2, 3, 14, 0x1a2418).set(1, 3, 14, 0x1a2418); head.box(-1, 4, 11, 0, 4, 11, g3);
+      for (let z = 9; z <= 14; z++) { const top = z % 2 === 0; head.set(-3, top ? 2 : 3, z, 0xffffff); head.set(2, top ? 3 : 2, z, 0xffffff); }
+      head.set(-3, 3, 9, g1).set(2, 3, 9, g1);
+      for (const s of [-1, 1]) { const x = M(-3, s); head.box(Math.min(x, M(-2, s)), 6, 6, Math.max(x, M(-2, s)), 7, 7, g1); head.set(x, 7, 7, eye).set(M(-2, s), 7, 7, 0x1a1420); head.set(x, 6, 8, eye, 0.1); }
+      for (const [n, x, z, ph] of [['legFL', -5, 3, 0], ['legFR', 3, 3, Math.PI], ['legBL', -5, -4, Math.PI], ['legBR', 3, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 2, z + 1], anim: { type: 'leg', phase: ph, amp: 0.55 } }); l.box(x, 0, z, x + 1, 2, z + 1, g2); l.set(x + (x < 0 ? -1 : 2), 0, z + 1, g2); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 3, -6], anim: { type: 'tail', amp: 0.45, speed: 3 } });
+      for (let k = 0; k < 9; k++) { const w = k < 3 ? 2 : k < 6 ? 1 : 0; for (let x = -1 - w; x <= w; x++) for (let y = 2; y <= 3 + (k < 4 ? 1 : 0); y++) t.set(x, y - Math.floor(k / 4), -7 - k, y === 2 ? belly : g1); if (k % 2 === 0) t.set(-1, 4 + (k < 4 ? 1 : 0) - Math.floor(k / 4), -7 - k, g2).set(0, 4 + (k < 4 ? 1 : 0) - Math.floor(k / 4), -7 - k, g2); }
+    },
+  },
+  {
+    id: 'fennix', name: 'Fennix', types: ['ember'], rarity: 1, base: { hp: 48, atk: 60, def: 42, spd: 74 }, catchRate: 0.6, ability: 'quick_paws', egyptOnly: true,
+    moves: [['pounce', 1], ['cinder_spit', 1], ['quick_dash', 5], ['flame_wheel', 12], ['heat_haze', 16]], temperament: 'shy', habitat: 'land', size: 0.85, speed: 2.4,
+    spawn: [], espawn: [[BI.DESERT, 30], [BI.TUNDRA, 22], [BI.AUTUMN, 12], [BI.MOUNTAIN, 6]], time: 'any', group: [1, 2],
+    cry: { base: 980, mod: 6, len: 0.16, shape: 'squeak' },
+    desc: 'A little desert fox with enormous ears. It can hear a beetle walking on the other side of a sand dune, and it keeps warm by glowing at night.',
+    build(m) {
+      const fur = 0xf0d6a0, furD = 0xd8b478, cream = 0xfff4e0, inner = 0xffb8a0, nose = 0x2a1a14;
+      const body = m.part('body', { pivot: [0, 5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5, -0.5, 3, 2.7, 4.8, fur); body.paint((x, y) => (y < 4 ? cream : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 7, 4], anim: { type: 'head' } });
+      head.ell(0, 8.2, 5.4, 3.0, 2.6, 2.7, fur); head.box(-1, 7, 7, 0, 8, 9, cream); head.set(-1, 8, 9, nose).set(0, 8, 9, nose);
+      head.box(-3, 6, 5, -2, 7, 7, cream); head.box(1, 6, 5, 2, 7, 7, cream);
+      eyesFront(m, 'head', head, -2, [8, 9], 0x1a1014, 0xffffff);
+      for (const s of [-1, 1]) {
+        const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 2, 10, 5], anim: { type: 'ear', amp: 0.35 } });
+        for (let y = 10; y <= 16; y++) { const w = y < 12 ? 4 : y < 14 ? 3 : y < 15 ? 2 : 1; const x0 = -1 - Math.floor((y - 10) * 0.7); for (let k = 0; k < w; k++) { const edge = k === 0 || k === w - 1; e.set(M(x0 - k, s), y, 5, !edge && w > 2 ? inner : fur); e.set(M(x0 - k, s), y, 4, furD); } }
+      }
+      for (const [n, x, z, ph] of [['legFL', -2, 2, 0], ['legFR', 1, 2, Math.PI], ['legBL', -2, -3, Math.PI], ['legBR', 1, -3, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 3, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.8 } }); l.box(x, 0, z, x, 3, z, furD); l.set(x, 0, z + 1, cream); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 6, -5], anim: { type: 'tail', amp: 0.55, speed: 4 } });
+      t.ell(0, 6.2, -6.8, 1.7, 1.7, 2.6, fur); t.ell(0, 6.6, -9.4, 1.5, 1.5, 1.3, 0x3a2418);
+    },
+  },
+  {
+    id: 'scarabix', name: 'Scarabix', types: ['stone'], rarity: 1, base: { hp: 56, atk: 52, def: 72, spd: 38 }, catchRate: 0.64, ability: 'crystal_hide', egyptOnly: true,
+    moves: [['pounce', 1], ['shard_volley', 1], ['brace', 6], ['rock_roll', 11], ['stone_wall', 16]], temperament: 'curious', habitat: 'land', size: 0.8, speed: 1.2,
+    spawn: [], espawn: [[BI.DESERT, 24], [BI.TUNDRA, 26], [BI.MOUNTAIN, 14], [BI.MEADOW, 6]], time: 'any', group: [1, 3],
+    cry: { base: 1400, mod: 20, len: 0.1, shape: 'buzz' },
+    desc: 'A shiny beetle that rolls balls of sand across the dunes all day long. Long ago people thought it pushed the sun across the sky.',
+    build(m) {
+      const sh = 0x1e5a6a, sh2 = 0x2a7a8a, gold = 0xffc83a, leg = 0x1a2a30, sand = 0xe8cc8a;
+      const body = m.part('body', { pivot: [0, 3, 0], anim: { type: 'breathe' } });
+      body.ell(0, 3.6, -1, 3.6, 2.6, 4.2, sh);
+      body.paint((x, y, z) => { if (y < 2) return 0x163e48; if (x === -1 || x === 0) return y >= 4 ? gold : null; return hsh(x, y, z, 5) < 0.12 ? sh2 : null; });
+      for (const s of [-1, 1]) { const y = topY(body, M(-2, s), -1); if (y !== null) body.set(M(-2, s), y, -1, 0x7ff6ff, 0.3); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 3, 3], anim: { type: 'head' } });
+      head.box(-2, 2, 3, 1, 4, 5, sh); for (const x of [-3, -2, -1, 0, 1, 2]) head.set(x, 4 - (Math.abs(x + 0.5) > 2 ? 1 : 0), 6, gold);
+      eyesFront(m, 'head', head, -2, [4], 0xfff0a0, 0, 0.9);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 3, 2, Math.PI], ['legML', -4, -1, Math.PI], ['legMR', 3, -1, 0], ['legBL', -4, -4, 0], ['legBR', 3, -4, Math.PI]]) { const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 2, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.6 } }); l.set(x, 1, z, leg).set(x + (x < 0 ? -1 : 1), 0, z, leg); }
+      const ball = m.part('ball', { parent: 'body', pivot: [0, 2.5, 9], anim: { type: 'wobble' } });
+      ball.ell(-0.5, 2.6, 9, 2.6, 2.6, 2.6, sand); ball.paint((x, y, z) => (hsh(x, y, z, 9) < 0.25 ? 0xd8b878 : hsh(x, y, z, 10) < 0.06 ? 0xfff0c0 : null));
+    },
+  },
+  {
+    id: 'ibisu', name: 'Ibisu', types: ['gale', 'tide'], rarity: 2, base: { hp: 52, atk: 58, def: 48, spd: 70 }, catchRate: 0.5, ability: 'swift_wings', egyptOnly: true,
+    moves: [['wind_slice', 1], ['spout_shot', 1], ['quick_dash', 6], ['gust_wing', 11], ['bubble_beam', 15], ['feather_dance', 19], ['hurricane', 26]], temperament: 'curious', habitat: 'land', size: 1.0, speed: 1.6,
+    spawn: [], espawn: [[BI.CHERRY, 32], [BI.MEADOW, 14], [BI.FOREST, 8], [BI.BEACH, 6]], time: 'day', group: [1, 3],
+    cry: { base: 620, mod: 5, len: 0.22, shape: 'call' },
+    desc: 'A wise wading bird that pokes its long curved beak into the river mud. It is said to remember everything it has ever seen.',
+    build(m) {
+      const wht = 0xf6f4ee, wht2 = 0xe4e0d6, blk = 0x1e1e26, leg = 0x2a2a30;
+      const body = m.part('body', { pivot: [0, 8, 0], anim: { type: 'breathe' } });
+      body.ell(0, 9.2, -0.8, 2.6, 2.5, 4.0, wht); body.paint((x, y, z) => (z < -3 && y > 8 ? blk : y < 8 ? wht2 : null));
+      for (let k = 0; k < 4; k++) body.set(-1, 10 + k, 2 + Math.floor(k * 0.5), blk).set(0, 10 + k, 2 + Math.floor(k * 0.5), blk);
+      const head = m.part('head', { parent: 'body', pivot: [0, 13, 3], anim: { type: 'head' } });
+      head.ell(-0.5, 14, 3.6, 1.6, 1.6, 1.8, blk);
+      for (const s of [-1, 1]) head.set(M(-2, s), 14, 4, 0xffffff).set(M(-2, s), 14, 5, 0x0a0a10);
+      for (const [z, y] of [[5, 14], [6, 14], [7, 13], [8, 13], [9, 12], [10, 12], [11, 11], [12, 10]]) head.set(-1, y, z, z < 7 ? blk : 0x2a2a34);
+      for (const s of [-1, 1]) { const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 2.5, 10, 0], anim: { type: 'wing', side: s, amp: 0.12, speed: 2 } }); for (let z = -6; z <= 2; z++) for (let y = 8; y <= 10; y++) { if (z < -4 && y < 9) continue; w.set(M(-3, s), y, z, z < -3 ? blk : z < -1 && y === 10 ? 0xd8d4c8 : wht2); } }
+      for (const [n, x, ph] of [['legL', -2, 0], ['legR', 1, Math.PI]]) { const l = m.part(n, { parent: 'body', pivot: [x + 0.5, 7, -0.5], anim: { type: 'leg', phase: ph, amp: 0.5 } }); l.box(x, 0, -1, x, 6, -1, leg); l.box(x, 0, 0, x, 0, 1, leg); l.set(x, 3, -1, 0x3a3a44); }
+    },
+  },
+  {
+    id: 'cobrette', name: 'Cobrette', types: ['shade'], rarity: 2, base: { hp: 50, atk: 66, def: 46, spd: 62 }, catchRate: 0.48, ability: 'night_veil', egyptOnly: true,
+    moves: [['gloom_pulse', 1], ['pounce', 1], ['shadow_bite', 9], ['fade_out', 13], ['phantom_grip', 17]], temperament: 'curious', habitat: 'land', size: 0.9, speed: 1.4,
+    spawn: [], espawn: [[BI.DESERT, 16], [BI.TUNDRA, 24], [BI.MOUNTAIN, 14], [BI.AUTUMN, 8]], time: 'any', group: [1, 1],
+    cry: { base: 520, mod: 30, len: 0.4, shape: 'whirr' },
+    desc: 'A little cobra that spreads its painted hood to look bigger. The two eye-spots on the back of the hood keep watch while it naps.',
+    build(m) {
+      const sk = 0xc8a050, sk2 = 0x8a6a2a, band = 0x2a2420, belly = 0xf0e0b0;
+      const body = m.part('body', { pivot: [0, 1.5, 0], anim: { type: 'wobble' } });
+      for (let k = 0; k < 28; k++) { const a = k * 0.42, r = 4.2 - k * 0.09; const x = Math.cos(a) * r, z = Math.sin(a) * r - 1; for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) body.set(Math.round(x + dx - 0.5), 0 + (k > 20 ? 1 : 0), Math.round(z + dz - 0.5), k % 5 === 0 ? band : sk); }
+      for (let y = 1; y <= 6; y++) body.box(-1, y, 1 + Math.floor(y * 0.2), 0, y, 2 + Math.floor(y * 0.2), y % 3 === 0 ? band : y === 1 ? sk2 : belly);
+      const head = m.part('head', { parent: 'body', pivot: [0, 7, 2], anim: { type: 'head' } });
+      for (let y = 5; y <= 10; y++) for (let x = -4; x <= 3; x++) { const w = y < 7 ? 2 + (y - 5) : y < 9 ? 4 : 3; if (Math.abs(x + 0.5) > w) continue; head.set(x, y, 2, Math.abs(x + 0.5) > w - 1 ? sk2 : sk); head.set(x, y, 1, sk2); }
+      for (const s of [-1, 1]) { head.set(M(-3, s), 8, 1, 0xf0e0b0).set(M(-2, s), 8, 1, band); }
+      head.box(-2, 9, 3, 1, 11, 5, sk); head.box(-1, 9, 6, 0, 10, 6, sk2); head.set(-1, 8, 6, 0xd8402a).set(0, 8, 6, 0xd8402a).set(-1, 7, 6, 0xd8402a);
+      for (const s of [-1, 1]) { head.set(M(-2, s), 11, 5, 0xffffff).set(M(-2, s), 10, 5, 0x1a1420).set(M(-1, s), 11, 5, 0xffe070, 0.3); }
+      for (let y = 5; y <= 9; y++) head.set(-1, y, 3, belly).set(0, y, 3, belly);
+      const tail = m.part('tail', { parent: 'body', pivot: [3, 1, -3], anim: { type: 'tail', amp: 0.4, speed: 5 } }); tail.set(4, 1, -4, sk).set(5, 2, -4, band).set(5, 3, -5, sk);
+    },
+  },
+  {
+    id: 'hippuddle', name: 'Hippuddle', types: ['tide'], rarity: 1, base: { hp: 78, atk: 54, def: 64, spd: 28 }, catchRate: 0.62, ability: 'thick_moss', egyptOnly: true,
+    moves: [['pounce', 1], ['spout_shot', 1], ['brace', 6], ['bubble_beam', 12], ['body_slam', 16], ['mist_veil', 20], ['hydro_cannon', 28]], temperament: 'bold', habitat: 'amphibious', size: 1.15, speed: 0.9,
+    spawn: [], espawn: [[BI.RIVER, 30], [BI.CHERRY, 16], [BI.MEADOW, 4]], time: 'any', group: [1, 2],
+    cry: { base: 180, mod: 2, len: 0.5, shape: 'moan' },
+    desc: 'A round, gentle hippo that spends hot days with only its ears and nose poking out of the Nile. Its yawns are enormous.',
+    build(m) {
+      const sk = 0x8a7a9a, sk2 = 0x75668a, pink = 0xf0a0b0, belly = 0xb0a0b8;
+      const body = m.part('body', { pivot: [0, 4, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5, -0.5, 4.6, 3.8, 5.6, sk); body.paint((x, y, z) => (y < 3 ? belly : hsh(x, y, z, 6) < 0.1 ? sk2 : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 6, 5], anim: { type: 'head' } });
+      head.ell(0, 6.6, 6.6, 3.6, 2.8, 2.6, sk); head.box(-3, 3, 8, 2, 6, 10, sk); head.box(-3, 3, 8, 2, 3, 10, pink); head.box(-3, 4, 10, 2, 4, 10, pink);
+      head.set(-2, 6, 10, 0x3a2a3a).set(1, 6, 10, 0x3a2a3a); head.set(-3, 4, 10, 0xffffff).set(2, 4, 10, 0xffffff);
+      for (const s of [-1, 1]) { head.set(M(-3, s), 9, 7, sk).set(M(-3, s), 9, 6, sk2); head.set(M(-3, s), 10, 6, sk).set(M(-3, s), 10, 5, pink); }
+      eyesFront(m, 'head', head, -2, [8], 0x1a1420, 0xffffff);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 2.5, z + 1], anim: { type: 'leg', phase: ph, amp: 0.4 } }); l.box(x, 0, z, x + 1, 2, z + 1, sk2); l.box(x, 0, z + 1, x + 1, 0, z + 1, 0xd8d0dc); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 5, -6], anim: { type: 'tail', amp: 0.6, speed: 6 } }); t.set(-1, 5, -7, sk).set(0, 5, -7, sk).set(-1, 4, -8, sk2);
+    },
+  },
+  {
+    id: 'solarion', name: 'Solarion', types: ['lumen', 'gale'], rarity: 5, base: { hp: 92, atk: 94, def: 80, spd: 96 }, catchRate: 0.07, ability: 'aurora_born', egyptOnly: true, needsStaff: true,
+    moves: [['solar_lance', 1], ['hurricane', 1], ['inferno_blast', 1], ['mend_glow', 1]], temperament: 'bold', habitat: 'air', size: 1.7, speed: 1.2, hover: 3, legendary: true,
+    spawn: [], espawn: [[BI.SNOWPEAK, 5], [BI.MOUNTAIN, 2]], time: 'day', group: [1, 1],
+    cry: { base: 720, mod: 2, len: 0.9, shape: 'call' },
+    desc: 'A legendary falcon with a sun blazing behind its head. It only shows itself to the hero who carries the Pharaoh\'s Sun Staff.',
+    build(m) {
+      const fe = 0x8a5a2a, fe2 = 0xb07a3a, chest = 0xf6ead0, gold = 0xffc83a, slate = 0x3a4256;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'hover' } });
+      body.ell(0, 0, 0, 3.8, 4.2, 5.0, fe); body.paint((x, y, z) => (z > 1 && y < 2 ? (hsh(x, y, z, 2) < 0.2 ? 0xe0d0b0 : chest) : hsh(x, y, z, 8) < 0.15 ? fe2 : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 3.5, 3], anim: { type: 'head' } });
+      head.ell(0, 5, 4, 2.6, 2.4, 2.6, slate); for (const s of [-1, 1]) { head.set(M(-2, s), 4, 6, chest).set(M(-2, s), 3, 6, chest).set(M(-2, s), 5, 6, 0x1a1420); head.set(M(-3, s), 5, 5, gold, 0.6); }
+      head.box(-1, 4, 7, 0, 5, 7, gold); head.box(-1, 3, 8, 0, 4, 8, 0x2a2a30); head.set(-1, 2, 8, 0x2a2a30).set(0, 2, 8, 0x2a2a30);
+      for (let x = -5; x <= 4; x++) for (let y = 4; y <= 13; y++) { const d = Math.hypot(x + 0.5, y - 8.5); if (d <= 4.4) head.set(x, y, 1, d > 3.5 ? gold : 0xff6a1a, d > 3.5 ? 1 : 0.85); }
+      head.set(-1, 6, 6, gold, 0.6).set(0, 6, 6, gold, 0.6).set(-1, 7, 6, 0xd8402a, 0.6);
+      for (const s of [-1, 1]) {
+        const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 3, 1, 0], anim: { type: 'wing', side: s, amp: 0.55, speed: 3.2 } });
+        for (let x = -18; x <= -3; x++) for (let z = -6; z <= 4; z++) {
+          const t = (-x - 3) / 15; const top = Math.round(4 - t * 2.5), bot = Math.round(-5 + t * 2.5); if (z > top || z < bot) continue;
+          if (t > 0.55 && z < bot + 3 && ((-x) % 2 === 0)) continue; // separated flight feathers at the wing tip
+          const y = t > 0.5 ? 1 : 0; const edge = z === top; const tip = t > 0.8 || (z <= bot + 1 && t > 0.3);
+          w.set(M(x, s), y, z, edge ? fe2 : tip ? gold : z < 0 ? 0x6a4420 : fe, tip ? 0.55 : 0);
+        }
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, -1, -4], anim: { type: 'tailV', amp: 0.2, speed: 2 } });
+      for (let k = 0; k < 7; k++) for (let x = -1 - Math.floor(k / 3); x <= Math.floor(k / 3); x++) t.set(x, -1 - Math.floor(k * 0.3), -5 - k, k > 4 ? gold : fe, k > 4 ? 0.5 : 0);
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'footL' : 'footR', { parent: 'body', pivot: [s * 1.5, -3, 1], anim: { type: 'dangle', phase: s } }); f.box(Math.min(M(-2, s), M(-1, s)), -5, 0, Math.max(M(-2, s), M(-1, s)), -4, 2, gold); }
+    },
   },
 ];
 
@@ -788,7 +941,48 @@ const LAVA_SPAWNS = {
   glimmerfly: [[BI.CHERRY, 8]], mossybara: [[BI.CHERRY, 6]],
 };
 SPECIES.forEach((sp) => { if (LAVA_SPAWNS[sp.id]) sp.lspawn = LAVA_SPAWNS[sp.id]; });
+// where the classic Voxlings live on Sunsand
+const EGYPT_SPAWNS = {
+  splatypus: [[BI.RIVER, 22], [BI.BEACH, 18], [BI.CHERRY, 8]], mudsnout: [[BI.RIVER, 14], [BI.CHERRY, 18], [BI.MEADOW, 6]], narwhisk: [[BI.OCEAN, 50]], sparkit: [[BI.DESERT, 14], [BI.MEADOW, 12], [BI.TUNDRA, 8]],
+  cindermole: [[BI.MOUNTAIN, 22], [BI.SNOWPEAK, 14], [BI.DESERT, 8]], propellid: [[BI.BEACH, 12], [BI.MOUNTAIN, 12], [BI.SNOWPEAK, 8]], glimmerfly: [[BI.FOREST, 14], [BI.MEADOW, 10]], mossybara: [[BI.MEADOW, 12], [BI.FOREST, 8], [BI.CHERRY, 6]],
+  thornhog: [[BI.AUTUMN, 16], [BI.FOREST, 6]], hollowisp: [[BI.DESERT, 6], [BI.TUNDRA, 8], [BI.MOUNTAIN, 6]], prismite: [[BI.SNOWPEAK, 10], [BI.MOUNTAIN, 6]], shardstag: [[BI.MOUNTAIN, 10], [BI.AUTUMN, 6]], coilmoth: [[BI.FOREST, 8], [BI.MEADOW, 6]],
+};
+SPECIES.forEach((sp) => { if (EGYPT_SPAWNS[sp.id]) sp.espawn = EGYPT_SPAWNS[sp.id]; });
 const EVOLUTIONS = [
+  { from: 'snappadile', id: 'crocolossus', name: 'Crocolossus', level: 24,
+    moves: [['pounce', 1], ['spout_shot', 1], ['brace', 5], ['shard_volley', 9], ['bubble_beam', 14], ['rock_roll', 18], ['body_slam', 22], ['riptide_slam', 24], ['quake', 28], ['hydro_cannon', 32]],
+    desc: 'It has grown huge and wears plates of sandstone on its back like armour. Boats on the Nile give it plenty of room.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x4a8a3a ? 0x3e7036 : c === 0x5c9e46 ? 0x4a8240 : null));
+      const B = m.byName.body; for (let z = -5; z <= 4; z += 3) { const y = topY(B, -1, z); if (y === null) continue; for (let x = -3; x <= 2; x++) { B.set(x, y + 1, z, 0xe8d4a0); B.set(x, y + 1, z + 1, 0xd8c08a); } B.set(-1, y + 2, z, 0xffd24a, 0.3).set(0, y + 2, z, 0xffd24a, 0.3); }
+      const T = m.byName.tail; for (let k = 0; k < 9; k += 3) T.set(-1, 5 - Math.floor(k / 4), -7 - k, 0xffd24a, 0.3).set(0, 5 - Math.floor(k / 4), -7 - k, 0xffd24a, 0.3);
+    } },
+  { from: 'fennix', id: 'fennaflare', name: 'Fennaflare', level: 20, types: ['ember', 'lumen'],
+    moves: [['pounce', 1], ['cinder_spit', 1], ['quick_dash', 5], ['flame_wheel', 12], ['heat_haze', 16], ['sparkle_burst', 20], ['inferno_blast', 26], ['solar_lance', 30]],
+    desc: 'Its huge ears glow with sunlight and its tail burns like a little torch. Desert travellers follow it home at night.',
+    deco(m) {
+      const flame = [0xfff2a0, 0xffd040, 0xff9a2a];
+      for (const s of [-1, 1]) { const e = m.byName[s < 0 ? 'earL' : 'earR']; recolor(m, (c) => (c === 0xffb8a0 ? [0xffd040, 0.7] : null), [s < 0 ? 'earL' : 'earR']); for (let k = 0; k < 3; k++) e.set(M(-5 - (k > 1 ? 1 : 0), s), 17 + k, 5, flame[k], 1); }
+      const T = m.byName.tail; recolor(m, (c) => (c === 0x3a2418 ? [0xff9a2a, 0.9] : null), ['tail']); for (let k = 0; k < 4; k++) T.set(-1 + (k % 2), 8 + k, -10 - Math.floor(k / 2), flame[Math.min(2, k)], 1);
+      const B = m.byName.body; for (const z of [-3, 0, 3]) { const y = topY(B, 0, z); if (y !== null) B.set(0, y, z, 0xffd040, 0.6).set(-1, y, z, 0xffd040, 0.6); }
+    } },
+  { from: 'scarabix', id: 'sunscarab', name: 'Sunscarab', level: 22, types: ['stone', 'lumen'],
+    moves: [['pounce', 1], ['shard_volley', 1], ['brace', 6], ['rock_roll', 11], ['stone_wall', 16], ['prism_ray', 22], ['solar_lance', 28], ['quake', 32]],
+    desc: 'Instead of a ball of sand it now pushes a tiny glowing sun. Wherever it walks, the night is a little less dark.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xe8cc8a || c === 0xd8b878 || c === 0xfff0c0 ? [0xff9a2a, 0.9] : c === 0x1e5a6a ? 0x2a4a8a : c === 0x2a7a8a ? 0x3a5aa8 : null));
+      const Bl = m.byName.ball; Bl.paint((x, y, z) => (Bl.surface(x, y, z) && hsh(x, y, z, 3) < 0.4 ? [0xffd040, 1] : null));
+      const B = m.byName.body; for (const [x, z] of [[-3, -2], [2, -2], [-3, 1], [2, 1]]) { const y = topY(B, x, z); if (y !== null) B.set(x, y, z, 0xffd24a, 0.5); }
+    } },
+  { from: 'cobrette', id: 'cobraja', name: 'Cobraja', level: 24, types: ['shade', 'ember'],
+    moves: [['gloom_pulse', 1], ['pounce', 1], ['shadow_bite', 9], ['fade_out', 13], ['phantom_grip', 17], ['flame_wheel', 24], ['nightmare_wave', 28], ['inferno_blast', 32]],
+    desc: 'A royal cobra with a hood striped in gold and lapis blue. Pharaohs once wore little golden cobras like it on their crowns.',
+    deco(m) {
+      const H = m.byName.head; H.paint((x, y, z) => (z === 2 && y >= 5 ? ((y % 2) ? 0xffd24a : 0x2a5ad8) : null));
+      for (const x of [-2, -1, 0, 1]) H.set(x, 12, 4, 0xffd24a, 0.4); H.set(-1, 13, 4, 0xd8402a, 0.6).set(0, 13, 4, 0xd8402a, 0.6);
+      recolor(m, (c) => (c === 0xc8a050 ? 0xd8b048 : c === 0x2a2420 ? 0x2a3a8a : null), ['body']);
+    } },
+
   { from: 'cinderbat', id: 'infernabat', name: 'Infernabat', level: 16,
     moves: [['gloom_pulse', 1], ['cinder_spit', 1], ['quick_dash', 6], ['shadow_bite', 17], ['flame_wheel', 12], ['fade_out', 22], ['nightmare_wave', 26], ['inferno_blast', 30]],
     desc: 'Flames dance on the tips of its huge wings. A flock of Infernabats over the volcano looks like a firework show.',
@@ -1043,7 +1237,7 @@ function makeEvolution(b, e) {
     id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
     base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
     catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
-    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), espawn: thin(b.espawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
     cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
     desc: e.desc, build(m) { b.build(m); e.deco(m); },
   });
