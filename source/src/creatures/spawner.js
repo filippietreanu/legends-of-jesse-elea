@@ -23,6 +23,7 @@ export class Spawner {
       if (!c.alive) { this.list.splice(i, 1); continue; }
       c.update(dt);
     }
+    if (g.world.dino) this.rexTick(dt);
     this.shadowT -= dt;
     if (this.shadowT < 0) { this.shadowT = 0.5; const cam = g.camera.position; for (const c of this.list) { const d = Math.hypot(c.pos.x - cam.x, c.pos.z - cam.z); c.setShadow(d < 32); } }
     this.sparkT -= dt;
@@ -43,6 +44,8 @@ export class Spawner {
       if (sp.lavaOnly && !w.lava) continue;
       if (sp.norseOnly && !w.norse) continue;
       if (sp.egyptOnly && !w.egypt) continue;
+      if (sp.dinoOnly && !w.dino) continue;
+      if (sp.rexOnly) continue; // Tyrannox only ever appears in Rex Valley (see rexTick)
       if (sp.needsStaff && !g.staffTaken) continue;
       if (sp.needsHero && !g.lavaHero) continue;
       if (sp.time === 'night' && tag !== 'night') continue;
@@ -50,7 +53,7 @@ export class Spawner {
       if (sp.time === 'dusk' && tag === 'day') continue;
       if (sp.legendary && (this.list.some((c) => c.sp.legendary) || gy < SEA + (w.egypt ? 18 : 26))) continue;
       if (sp.minLevel && lvl0 + 2 < sp.minLevel) continue; // evolved Voxlings live where the wilds are tougher
-      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : w.norse ? (sp.nspawn || sp.spawn) : w.egypt ? sp.espawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
+      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : w.norse ? (sp.nspawn || sp.spawn) : w.egypt ? sp.espawn || [] : w.dino ? sp.dspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
     }
     if (!cands.length) return;
     const sp = pickWeighted(cands).sp;
@@ -69,6 +72,19 @@ export class Spawner {
       const c = new Creature(g, sp.id, { level, radiant: Math.random() < 1 / 90, pos: new THREE.Vector3(px, y, pz) });
       this.list.push(c);
     }
+  }
+  // Tyrannox, the king of Dino Island, waits in Rex Valley once Dr. Digby has woken it (and until it is caught)
+  rexTick(dt) {
+    const g = this.g, w = g.world, RV = w.rexValley; this.rexT = (this.rexT || 0) - dt; if (this.rexT > 0) return; this.rexT = 2;
+    if (!RV || !RV.spot || !g.dino || !g.dino.rex || g.state !== 'play') return;
+    if (g.journal && g.journal.caught.has('tyrannox')) return;
+    if ((g.dino.rexBack || 0) > (g.playTime || 0)) return; // it went back to sleep for a little while
+    if (this.list.some((c) => c.sp.id === 'tyrannox')) return;
+    const P = g.player.pos; const d = Math.hypot(P.x - RV.spot.x, P.z - RV.spot.z); if (d > 70 || d < 12) return;
+    const lv = Math.max(34, Math.min(42, 30 + (g.badges ? g.badges.size : 0)));
+    // it stands guard beside its nest, on the valley floor towards the way in
+    const L = Math.hypot(RV.ex, RV.ez) || 1; const x = RV.spot.x + (RV.ex / L) * 8, z = RV.spot.z + (RV.ez / L) * 8; const f = w.floorBelow(x, RV.spot.y + 6, z, 14);
+    const c = new Creature(g, 'tyrannox', { level: lv, pos: new THREE.Vector3(x, (f > 0 ? f : RV.spot.y) + 0.1, z) }); c.heading = c.targetHeading = Math.atan2(RV.ex, RV.ez); this.list.push(c);
   }
   lure(P, n) {
     let made = 0;

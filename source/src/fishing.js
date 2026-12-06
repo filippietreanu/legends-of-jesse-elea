@@ -79,10 +79,11 @@ export class Fishing {
     const healthy = g.team.some((m) => m.hp > 0);
     if (a.wy === SEA && healthy && Math.random() < 0.2 + (night ? 0.08 : 0) + (deep ? 0.04 : 0)) {
       const pool = [['finnick', 40], ['puffbub', sea ? (warm ? 26 : 8) : 0], ['jellybell', sea ? 16 : 0], ['rayglide', sea && deep ? 11 : 0], ['glimmangler', night && deep ? 12 : 0],
-        ['narwhisk', sea ? (cold ? 12 : 5) : 0], ['snappadile', w.egypt && river ? 16 : 0], ['hippuddle', w.egypt && river ? 9 : 0], ['splatypus', river && !w.egypt ? 10 : 0], ['lumawhale', night && sea && deep ? 1.4 : 0]];
+        ['narwhisk', sea ? (cold ? 12 : 5) : 0], ['snappadile', w.egypt && river ? 16 : 0], ['hippuddle', w.egypt && river ? 9 : 0], ['splatypus', river && !w.egypt ? 10 : 0], ['lumawhale', night && sea && deep ? 1.4 : 0],
+        ['plesiodon', w.dino ? (sea ? 14 : river ? 8 : 0) : 0], ['orcalot', sea ? (deep ? 7 : 3) : 0], ['leapfin', sea ? 9 : 0], ['turtide', sea ? (warm ? 9 : 4) : 0], ['octopop', sea && deep ? 8 : sea ? 3 : 0]];
       const id = pick(pool); if (id && SPECIES_BY_ID[id]) return { voxling: id };
     }
-    return { item: pick([['fish', 40], ['salmon', river || cold ? 20 : 6], ['tropical_fish', sea && warm ? 16 : 2], ['pufferfish', sea && warm ? 6 : 1], ['golden_fish', 1.3], ['old_boot', 6], ['seashell', sea ? 6 : 0], ['message_bottle', sea ? 2.5 : 0.6], ['treasure', 1.6]]) };
+    return { item: pick([['fish', 40], ['salmon', river || cold ? 20 : 6], ['tropical_fish', sea && warm ? 16 : 2], ['pufferfish', sea && warm ? 6 : 1], ['golden_fish', 1.3], ['old_boot', 6], ['seashell', sea ? 6 : 0], ['starfish', sea ? 5 : 0], ['pearl', sea && deep ? 0.8 : 0.1], ['message_bottle', sea ? 2.5 : 0.6], ['treasure', 1.6]]) };
   }
   reel(onBite) {
     const g = this.g; if (!onBite) { this.stop(); return; }
@@ -103,7 +104,8 @@ export class Fishing {
     if (key === 'coins') { const n = randInt(12, 30); g.addCoins(n, true); g.ui.toast(`You fished up a little bag of ${n} coins!`, 'bonus', itemIcon('coin')); }
     else {
       g.inv.add(key, 1); const fish = ['fish', 'salmon', 'tropical_fish', 'pufferfish', 'golden_fish'].includes(key);
-      const msg = key === 'old_boot' ? 'You caught… a Soggy Boot! Well, it\'s something!' : key === 'golden_fish' ? 'WOW! A shiny Golden Fish!' : key === 'message_bottle' ? 'A Message in a Bottle! Use it to read the note.' : fish ? `You caught a ${ITEMS[key].name}!` : `+1 ${ITEMS[key].name}`;
+      if (key === 'pearl') g.audio.sfx('fanfare');
+      const msg = key === 'old_boot' ? 'You caught… a Soggy Boot! Well, it\'s something!' : key === 'golden_fish' ? 'WOW! A shiny Golden Fish!' : key === 'message_bottle' ? 'A Message in a Bottle! Use it to read the note.' : key === 'pearl' ? 'WOW! You fished up a shiny Pearl!' : key === 'starfish' ? 'A Starfish! Tata will love it for his aquarium.' : fish ? `You caught a ${ITEMS[key].name}!` : `+1 ${ITEMS[key].name}`;
       g.ui.toast(msg, key === 'golden_fish' ? 'bonus' : 'good', itemIcon(key));
       if (fish) { g.quests && g.quests.add('fish', 1); const day = g.dayCount | 0; if (g.fishDay !== day) { g.fishDay = day; g.fishToday = 0; } g.fishToday = (g.fishToday | 0) + 1; g.fishCaught = (g.fishCaught | 0) + 1; }
       if (key === 'golden_fish') { g.vfx.burst('success', tv.set(g.player.pos.x, g.player.pos.y + 1.4, g.player.pos.z), 30); g.audio.sfx('fanfare'); }

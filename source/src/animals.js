@@ -89,6 +89,72 @@ function camel(m) {
   legs(m, [['legFL', -3, 3], ['legFR', 1, 3], ['legBL', -3, -6], ['legBR', 1, -6]], 0, 10, 2, C2, hoof);
   const t = m.part('tail', { parent: 'body', pivot: [0, 14, -7] }); t.set(-1, 13, -8, C2).set(-1, 12, -8, C2).set(-1, 11, -8, 0x5a4632);
 }
+// horses: five coats, a flowing mane and tail. A riding horse wears a saddle with gold stirrups; a chariot horse
+// wears a gold collar, a striped blanket and a feather plume, Egyptian style.
+const HORSE_COATS = [
+  { c: 0x9a5a32, d: 0x7e4628, m: 0x3a2418, n: 0x5a3a26, sock: true }, // chestnut with white socks
+  { c: 0x5e3a24, d: 0x4c2e1c, m: 0x1e1612, n: 0x2e2018, star: true }, // bay with a white star
+  { c: 0xe6e2da, d: 0xc4beb2, m: 0xf8f6f0, n: 0xa8a098, dapple: true }, // dapple grey
+  { c: 0x2c2826, d: 0x201c1a, m: 0x141010, n: 0x3a3430, sock: true, star: true }, // black with socks
+  { c: 0xd8a858, d: 0xc08c40, m: 0xfaf0d8, n: 0xa87a40 }, // palomino
+];
+const GOLD = 0xffd24a;
+function horseParts(m, k, oz, tack) {
+  const C = k.c, Dk = k.d, M = k.m, hoof = 0x3a3028, white = 0xf4efe6;
+  const b = m.part('body', { pivot: [0, 12, oz] });
+  rbox(b, -3, 9, oz - 7, 2, 14, oz + 6, C); b.box(-2, 10, oz + 7, 1, 13, oz + 7, C); b.box(-2, 10, oz - 8, 1, 13, oz - 8, C);
+  if (k.dapple) b.paint((x, y, z) => (hash3(x, y, z, 5) < 0.22 ? Dk : null)); else b.paint((x, y) => (y === 9 ? Dk : null));
+  // the neck lives in the head part, so the whole head and neck dip down when it nibbles the grass
+  const h = m.part('head', { parent: 'body', pivot: [0, 14, oz + 6] });
+  for (let i = 0; i < 6; i++) { const f = Math.floor(i * 0.6); h.box(-2, 13 + i, oz + 5 + f, 1, 14 + i, oz + 7 + f, C); }
+  rbox(h, -2, 18, oz + 8, 1, 21, oz + 11, C, false); rbox(h, -2, 16, oz + 11, 1, 18, oz + 14, C, false);
+  h.box(-2, 16, oz + 14, 1, 16, oz + 14, k.n); h.set(-2, 17, oz + 14, 0x1a1210).set(1, 17, oz + 14, 0x1a1210);
+  for (const x of [-2, 1]) { h.set(x, 20, oz + 10, 0x1a1420).set(x, 20, oz + 9, 0xffffff); h.set(x, 22, oz + 8, C).set(x, 23, oz + 8, Dk); }
+  if (k.star) h.set(-1, 20, oz + 11, white).set(0, 20, oz + 11, white).set(-1, 18, oz + 14, white).set(0, 18, oz + 14, white);
+  for (const [y, z] of [[14, 4], [15, 4], [16, 5], [17, 5], [18, 6], [19, 7], [20, 7], [21, 7]]) { h.set(-1, y, oz + z, M).set(0, y, oz + z, M); h.set(-1, y + 1, oz + z, M); }
+  h.set(-1, 22, oz + 9, M).set(0, 22, oz + 9, M);
+  // legs with dark hooves (and white socks on some)
+  for (const [n, lx, lz] of [['legFL', -3, oz + 3], ['legFR', 1, oz + 3], ['legBL', -3, oz - 6], ['legBR', 1, oz - 6]]) {
+    const L = m.part(n, { parent: 'body', pivot: [lx + 1, 9, lz + 1] }); L.box(lx, 0, lz, lx + 1, 9, lz + 1, C); L.box(lx, 0, lz, lx + 1, 0, lz + 1, hoof);
+    if (k.sock) L.box(lx, 1, lz, lx + 1, 2, lz + 1, white);
+  }
+  const t = m.part('tail', { parent: 'body', pivot: [0, 13, oz - 8] }); t.box(-1, 12, oz - 9, 0, 13, oz - 9, M); t.box(-1, 4, oz - 10, 0, 12, oz - 10, M); t.set(-1, 3, oz - 10, M);
+  if (tack === 'saddle') {
+    const L1 = 0x7a3a1e, L2 = 0x5a2a14;
+    b.box(-3, 15, oz - 3, 2, 15, oz + 1, L1); b.box(-1, 16, oz + 1, 0, 16, oz + 1, L2); b.box(-2, 16, oz - 3, 1, 16, oz - 3, L2);
+    for (const x of [-4, 3]) { b.box(x, 11, oz - 2, x, 15, oz, 0x2a5ad8); b.set(x, 11, oz - 1, GOLD); b.set(x, 9, oz - 1, GOLD); }
+    h.paint((x, y, z) => (z === oz + 12 && y >= 16 && y <= 18 ? L2 : null)); // bridle
+  } else if (tack === 'chariot') {
+    h.paint((x, y, z) => (z === oz + 6 && y >= 13 && y <= 16 ? GOLD : null)); // gold collar
+    h.paint((x, y, z) => (z === oz + 12 && y >= 16 && y <= 18 ? GOLD : null));
+    h.box(-1, 22, oz + 9, 0, 24, oz + 9, 0xd8302a); h.set(-1, 25, oz + 9, 0x2a5ad8).set(0, 25, oz + 8, 0x2a5ad8).set(-1, 26, oz + 8, 0xd8302a); // feather plume
+    for (let z = oz - 4; z <= oz + 3; z++) for (const x of [-4, 3]) for (let y = 10; y <= 14; y++) b.set(x, y, z, y === 10 ? GOLD : (z + 40) % 3 === 0 ? 0xd8302a : (z + 40) % 3 === 1 ? 0x2a5ad8 : 0x2ab8a8);
+    b.box(-3, 15, oz - 4, 2, 15, oz + 3, 0x2a5ad8); b.paint((x, y, z) => (y === 15 && (x === -3 || x === 2) ? GOLD : null));
+  }
+  return b;
+}
+const horse = (k) => (m) => horseParts(m, k, 0, 'saddle');
+// an Egyptian chariot: a red, blue and gold car with six-spoked wheels, pulled by a horse in its finest plume
+function chariot(m) {
+  const b = horseParts(m, HORSE_COATS[4], 9, 'chariot');
+  const R = 0xb8302a, Bl = 0x2a4ab8, T = 0x2ab8a8, WD = 0x8a5a32, WD2 = 0x5a3a20;
+  b.box(-4, 6, -12, 3, 6, -3, WD); b.box(-3, 5, -11, 2, 5, -4, WD2);
+  for (let z = -12; z <= -3; z++) { const top = 7 + Math.round((z + 12) * 0.67); for (const x of [-4, 3]) for (let y = 7; y <= top; y++) b.set(x, y, z, y === top ? GOLD : (z + y + 40) % 4 === 0 ? T : R); }
+  for (let x = -4; x <= 3; x++) for (let y = 7; y <= 13; y++) b.set(x, y, -3, y === 13 || y === 7 ? GOLD : Bl);
+  for (let x = -3; x <= 2; x++) for (let y = 8; y <= 12; y++) { const r = Math.hypot(x + 0.5, y - 10); if (r < 2.1) b.set(x, y, -2, r < 1.1 ? 0xffe890 : GOLD); } // the sun disc
+  for (let z = -2; z <= 12; z++) { const y = 8 + Math.round((z + 2) * 3 / 14); b.set(-4, y, z, WD2).set(3, y, z, WD2); } // shafts along the horse
+  b.box(-4, 11, 13, -4, 15, 13, GOLD); b.box(3, 11, 13, 3, 15, 13, GOLD); b.box(-3, 16, 13, 2, 16, 13, GOLD); // the yoke over its shoulders
+  b.box(-5, 6, -8, 4, 6, -8, WD2);
+  const wheel = (n, x) => {
+    const P = m.part(n, { parent: 'body', pivot: [x + 0.5, 6.5, -7.5] });
+    for (let y = 0; y <= 12; y++) for (let z = -14; z <= -2; z++) {
+      const dy = y - 6, dz = z + 8, r = Math.hypot(dy, dz); if (r > 6.3) continue;
+      const s = Math.atan2(dy, dz) / (Math.PI / 3); const spoke = Math.abs(s - Math.round(s)) * (Math.PI / 3) * r < 0.66;
+      if (r >= 5.1) P.set(x, y, z, (y + z + 40) % 3 === 0 ? GOLD : WD2); else if (r < 1.4) P.set(x, y, z, GOLD); else if (spoke) P.set(x, y, z, WD);
+    }
+  };
+  wheel('wheelL', -6); wheel('wheelR', 5);
+}
 function rabbit(col) {
   return (m) => {
     const light = col === 0xf4f0ea ? 0xfffcf6 : 0xf2e6d4; const pink = 0xf6b8c4;
@@ -132,6 +198,8 @@ export const ANIMALS = {
   sheep: { name: 'Sheep', build: sheep(false), size: 0.95, speed: 1.3, cry: 'baa', pitch: 1, flee: 4, w: 2 },
   pig: { name: 'Pig', build: pig, size: 1.0, speed: 1.5, cry: 'oink', pitch: 1, flee: 4.5, w: 2, cam: 5.5 },
   camel: { name: 'Camel', build: camel, size: 1.25, speed: 1.4, cry: 'moan', pitch: 0.55, flee: 4, w: 2, cam: 7.2, seat: [0, 1.32, -0.18], ride: [7, 10.5] },
+  horse: { name: 'Horse', build: horse(HORSE_COATS[0]), size: 1.2, speed: 1.6, cry: 'neigh', pitch: 1, flee: 6, w: 2, cam: 7, seat: [0, 1.16, -0.07], ride: [8, 13.5], legsDown: true },
+  chariot: { name: 'Chariot', build: chariot, size: 1.3, speed: 1.2, cry: 'neigh', pitch: 1.1, flee: 0, w: 0, cam: 8.5, seat: [0, 0.885, -0.55], ride: [7.5, 12.5], stand: true, park: true },
   rabbit: { name: 'Rabbit', build: rabbit(0xb08860), size: 0.95, speed: 3, cry: 'squeak', pitch: 1.3, flee: 6.5, w: 2, hop: true, shy: true },
   crab: { name: 'Crab', build: crab, size: 1.0, speed: 1.9, cry: 'snip', pitch: 1, flee: 4.2, w: 2, shy: 'fast' }, // crabs only scuttle off if you run at them
 };
@@ -139,7 +207,7 @@ const TYPES = Object.keys(ANIMALS);
 const GRASSY = new Set([B.GRASS, B.SNOW_GRASS]);
 const PIG_SEAT = { seat: [0, 0.8, -0.05], cam: 5.5, half: [0.45, 0.6] };
 // each animal's favourite food (Glowberries work for everyone)
-const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates', crab: 'fish' };
+const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates', crab: 'fish', horse: 'carrot', chariot: 'carrot' };
 
 export class Animal {
   constructor(g, type, pos, o = {}) {
@@ -152,8 +220,8 @@ export class Animal {
   get name() { return this.def.name; }
   build() {
     const g = this.g; const keep = this.root ? this.pos.clone() : null; if (this.root) g.scene.remove(this.root);
-    const key = 'animal_' + this.type + (this.type === 'sheep' && this.shorn ? '_shorn' : '') + (this.type === 'rabbit' ? '_' + this.color : '');
-    const fn = this.type === 'sheep' ? sheep(this.shorn) : this.type === 'rabbit' ? rabbit([0xb08860, 0xf4f0ea, 0x7a6a5a][this.color] || 0xb08860) : this.def.build;
+    const key = 'animal_' + this.type + (this.type === 'sheep' && this.shorn ? '_shorn' : '') + (this.type === 'rabbit' || this.type === 'horse' ? '_' + this.color : '');
+    const fn = this.type === 'sheep' ? sheep(this.shorn) : this.type === 'rabbit' ? rabbit([0xb08860, 0xf4f0ea, 0x7a6a5a][this.color] || 0xb08860) : this.type === 'horse' ? horse(HORSE_COATS[this.color] || HORSE_COATS[0]) : this.def.build;
     const inst = instantiate(key, fn, this.mat); this.root = inst.root; this.parts = inst.parts; this.root.scale.setScalar(this.def.size); this.root.rotation.order = 'YXZ';
     this.height = inst.height * this.def.size; this.radius = Math.max(0.3, inst.radius * this.def.size * 0.8); if (keep) this.root.position.copy(keep); this.pos = this.root.position; g.scene.add(this.root);
   }
@@ -165,7 +233,7 @@ export class Animal {
     if (this.type === 'chicken' && this.eggT <= 0) return ['egg', 'Collect the egg'];
     if (this.type === 'cow' && this.milkT <= 0) return ['milk', 'Milk the cow'];
     if (this.type === 'sheep' && !this.shorn) return ['shear', 'Shear the sheep'];
-    if ((this.type === 'pig' || this.type === 'camel') && !g.riding) return ['ride', `Ride the ${this.type}!`];
+    if ((this.type === 'pig' || this.def.ride) && !g.riding) return ['ride', this.type === 'chariot' ? 'Hop in the chariot!' : `Ride the ${this.type}!`];
     return ['pat', `Pat the ${this.name.toLowerCase()}`];
   }
   interact() {
@@ -178,7 +246,7 @@ export class Animal {
     if (a === 'egg') { this.eggT = rand(60, 110); g.inv.add('egg', 1); g.ui.toast('+1 Egg', 'bonus', g.itemIcon('egg')); g.audio.sfx('pickup'); g.quests && g.quests.add('pet', 1); return; }
     if (a === 'milk') { this.milkT = 90; g.inv.add('milk', 1); g.ui.toast('+1 Milk', 'bonus', g.itemIcon('milk')); g.audio.sfx('drink'); return; }
     if (a === 'shear') { this.shorn = true; this.woolT = 180; this.build(); g.inv.add('b:' + B.CLOTH_WHITE, 2); g.ui.toast('+2 White Wool. It grows back in a few minutes!', 'bonus', g.itemIcon('b:' + B.CLOTH_WHITE)); g.vfx.burst('block', tv.set(this.pos.x - 0.5, this.pos.y + 0.3, this.pos.z - 0.5), 14, { color: [0.98, 0.98, 0.95] }); g.audio.sfx('swing'); return; }
-    if (a === 'ride') { this.h = this.yaw; this.followT = 0; g.vehicles.mount(this); return; }
+    if (a === 'ride') { this.h = this.yaw; this.followT = 0; this.graze = 0; this.goal = null; g.vehicles.mount(this); return; }
     g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 5); g.quests && g.quests.add('pet', 1);
   }
   cry(p = 1) { this.g.audio.sfx(this.def.cry, this.def.pitch * p * rand(0.92, 1.08), this.pos); }
@@ -191,7 +259,7 @@ export class Animal {
     this.t += dt; if (this.happyT > 0) this.happyT -= dt; if (this.cryT > 0) this.cryT -= dt; else { this.cryT = rand(10, 30); if (this.pos.distanceTo(g.player.pos) < 18) this.cry(); }
     if (this.type === 'chicken' && this.eggT > 0) this.eggT -= dt; if (this.milkT > 0) this.milkT -= dt;
     if (this.shorn) { this.woolT -= dt; if (this.woolT <= 0) { this.shorn = false; this.build(); } }
-    if (this.followT > 0) this.followT -= dt;
+    if (this.followT > 0) this.followT -= dt; if (this.parkT > 0) this.parkT -= dt;
     const P = g.player.pos, w = g.world; const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
     let want = 0, face = null; const D0 = this.def;
     if (this.dizzyT > 0) { this.dizzyT -= dt; if (Math.random() < dt * 6) g.vfx.burst('sparkle', tv.set(this.pos.x, this.pos.y + this.height + 0.2, this.pos.z), 1); }
@@ -203,7 +271,8 @@ export class Animal {
     } else if (g.state === 'play' && (D0.shy === 'fast' ? d < 5 && (g.player.sprinting || g.riding) : D0.shy && d < 6 && !g.player.crouch)) { face = Math.atan2(-dx, -dz); want = D0.flee * 0.8; }
     else {
       // wander about (tame ones stay near home), now and then stop for a nibble of grass
-      this.wanderT -= dt; const Hs = this.tame ? this.homeSpot() : null;
+      this.wanderT -= dt; const Hs = this.tame && !(this.parkT > 0) ? this.homeSpot() : null;
+      if (D0.park && this.wanderT < 0) { this.wanderT = rand(4, 9); this.graze = rand(1.5, 3.5); this.goal = null; }
       if (Hs && Math.hypot(Hs.x - this.pos.x, Hs.z - this.pos.z) > 40) { this.pos.set(Hs.x + rand(-1, 1), Hs.y, Hs.z + rand(-1, 1)); const fl = w.floorBelow(this.pos.x, Hs.y + 3, this.pos.z, 8); if (fl > 0) this.pos.y = fl; }
       if (this.goal) { const gx = this.goal.x - this.pos.x, gz = this.goal.z - this.pos.z; if (Math.hypot(gx, gz) < 0.6 || this.wanderT < -6) { this.goal = null; this.wanderT = rand(2, 7); this.graze = rand(1.5, 4); } else { face = Math.atan2(gx, gz); want = D0.speed; } }
       else if (this.wanderT < 0) { const r = Hs ? (Hs.r || 4) : 7; const cx = Hs ? Hs.x : this.pos.x, cz = Hs ? Hs.z : this.pos.z; const a = rand(0, Math.PI * 2), rr = rand(1, r); this.goal = { x: cx + Math.cos(a) * rr, z: cz + Math.sin(a) * rr }; }
@@ -245,11 +314,12 @@ export class Animal {
     if (c.jump && this.onGround) { this.vy = 6.5; this.onGround = false; this.cry(1.2); }
     const fl = w.floorBelow(this.pos.x, this.pos.y + 0.6, this.pos.z, 8); this.vy -= 22 * dt; this.pos.y += this.vy * dt; this.onGround = false; if (fl > 0 && this.pos.y <= fl) { this.pos.y = fl; this.vy = 0; this.onGround = true; }
     this.yaw = this.h; this.vel.set(fx * this.speed, this.vy, fz * this.speed); this.pitch = 0; this.roll = damp(this.roll, -turn * 0.15, 4, dt);
-    this.root.rotation.set(0, this.h, this.roll); if (Math.random() < dt * 0.25) this.cry(); this.animate(dt);
+    this.root.rotation.set(0, this.h, this.roll); if (Math.random() < dt * 0.07) this.cry(); this.animate(dt);
   }
   hurt() { /* animals never get hurt */ }
   animate(dt) {
-    const p = this.parts, t = this.t; const run = clamp(this.speed / 3, 0, 1); const ph = t * (6 + this.speed * 2.5);
+    const p = this.parts, t = this.t; const run = clamp(this.speed / 3, 0, 1); const ph = t * (6 + Math.min(this.speed, 7) * 2.5);
+    if (p.wheelL) { this.wheelA = ((this.wheelA || 0) + this.speed * dt / (0.45 * this.def.size)) % (Math.PI * 2); p.wheelL.rotation.x = this.wheelA; p.wheelR.rotation.x = this.wheelA; }
     for (const [n, o] of [['legFL', 0], ['legBR', 0], ['legFR', Math.PI], ['legBL', Math.PI], ['legL', 0], ['legR', Math.PI]]) if (p[n]) p[n].rotation.x = Math.sin(ph + o) * 0.7 * run;
     const nib = this.graze > 0 && this.speed < 0.2 ? 1 : 0;
     if (p.head) { p.head.rotation.x = nib * (0.7 + Math.sin(t * 9) * 0.12) + (this.type === 'chicken' && this.speed > 0.2 ? Math.sin(ph * 2) * 0.2 : 0); p.head.rotation.z = this.dizzyT > 0 ? Math.sin(t * 9) * 0.3 : 0; }
@@ -277,6 +347,7 @@ export class Animals {
   // wild animals wander into the grassy places near you (never inside gyms or towns)
   trySpawn() {
     const g = this.g, w = g.world, P = g.player.pos; if (w.lava) return;
+    if (this.chariotSpawn()) return;
     const a = rand(0, Math.PI * 2), d = rand(26, 54); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 4)) return; const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 14) return;
     const gy = w.groundAt(x, z); const top = w.get(x, gy, z);
@@ -286,15 +357,43 @@ export class Animals {
       const n = 1 + (Math.random() < 0.45 ? 1 : 0); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > SEA) this.list.push(new Animal(g, 'crab', new THREE.Vector3(px, f, pz))); } return;
     }
     if (gy <= SEA + 1) return;
-    if (w.egypt && (top === B.SAND || top === B.GRAVEL) && !IS_SOLID[w.get(x, gy + 1, z)] && !IS_SOLID[w.get(x, gy + 2, z)] && !IS_SOLID[w.get(x, gy + 3, z)]) {
-      if (this.list.filter((a) => a.type === 'camel' && !a.tame).length >= 3) return;
-      const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-2, 2), pz = z + 0.5 + rand(-2, 2); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > 0) this.list.push(new Animal(g, 'camel', new THREE.Vector3(px, f, pz))); } return;
+    const dry = (top === B.SAND || top === B.GRAVEL) && !IS_SOLID[w.get(x, gy + 1, z)] && !IS_SOLID[w.get(x, gy + 2, z)] && !IS_SOLID[w.get(x, gy + 3, z)];
+    if (dry && (w.egypt || w.biomeAt(x, z) === BIOME.DESERT)) {
+      // camels roam the deserts (Egypt and the sandy deserts of the other islands); horses gallop over the Egyptian sands too
+      const kind = w.egypt && Math.random() < 0.3 ? 'horse' : 'camel';
+      if (this.wild(kind) >= (kind === 'camel' ? 3 : 4)) return;
+      const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-2, 2), pz = z + 0.5 + rand(-2, 2); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > 0) this.list.push(new Animal(g, kind, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * 5) })); } return;
     }
     if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
     const b = w.biomeAt(x, z); if (!w.egypt && (b === BIOME.DESERT || b === BIOME.SNOWPEAK || b === BIOME.MOUNTAIN)) return;
-    const r = Math.random(); const type = w.egypt ? (r < 0.4 ? 'chicken' : r < 0.7 ? 'cow' : r < 0.85 ? 'sheep' : 'camel') : b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
+    const r = Math.random(); let type = w.egypt ? (r < 0.4 ? 'chicken' : r < 0.7 ? 'cow' : r < 0.85 ? 'sheep' : 'camel') : b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
+    // a little herd of horses grazes the open meadows (and the snowy ones too)
+    if (b !== BIOME.FOREST && b !== BIOME.AUTUMN && Math.random() < 0.3 && this.wild('horse') < 4) type = 'horse';
     const n = type === 'chicken' || type === 'rabbit' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
-    for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f <= 0) continue; this.list.push(new Animal(g, type, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * 3) })); }
+    for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f <= 0) continue; this.list.push(new Animal(g, type, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * (type === 'horse' ? 5 : 3)) })); }
+  }
+  wild(type) { let n = 0; for (const a of this.list) if (a.type === type && !a.tame) n++; return n; }
+  // two chariots wait on the road outside the Egyptian village, ready to ride
+  chariotSpots() {
+    const w = this.g.world; if (this._cs && this._cs.w === w) return this._cs.list; const list = [];
+    const A = w.egypt && w.egyptVillage ? w.arenas.find((q) => q.theme === 'village_e') : null;
+    if (A) for (const [u, v] of [[-21, 4], [-21, -4], [-25, 4], [-25, -4], [-19, 9], [-19, -9]]) {
+      const x = A.cx + u * A.ex - v * A.ez, z = A.cz + u * A.ez + v * A.ex; const ix = Math.floor(x), iz = Math.floor(z); if (ix < 4 || iz < 4 || ix >= W - 4 || iz >= D - 4) continue;
+      const gy = w.groundAt(ix, iz); if (gy <= SEA + 1 || IS_SOLID[w.get(ix, gy + 1, iz)] || IS_SOLID[w.get(ix, gy + 2, iz)] || w.get(ix, gy, iz) === B.WATER) continue;
+      list.push({ x: ix + 0.5, z: iz + 0.5, gy, yaw: Math.atan2(-A.ex, -A.ez) }); if (list.length >= 2) break;
+    }
+    this._cs = { w, list }; return list;
+  }
+  chariotSpawn() {
+    const g = this.g, P = g.player.pos; const spots = this.chariotSpots(); if (!spots.length) return false;
+    for (const s of spots) {
+      const d = Math.hypot(s.x - P.x, s.z - P.z); if (d > 84 || d < 18) continue;
+      if (this.list.some((a) => a.type === 'chariot' && Math.hypot(a.pos.x - s.x, a.pos.z - s.z) < 10)) continue;
+      if (this.wild('chariot') >= 2) return false;
+      const f = g.world.floorBelow(s.x, s.gy + 3, s.z, 6); if (f <= 0) continue;
+      this.list.push(new Animal(g, 'chariot', new THREE.Vector3(s.x, f, s.z), { yaw: s.yaw })); return true;
+    }
+    return false;
   }
   update(dt) {
     const g = this.g, P = g.player.pos; this.spawnT -= dt;

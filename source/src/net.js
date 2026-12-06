@@ -103,7 +103,7 @@ export class Net {
   snapshot(rec) {
     const g = this.g, P = g.player.pos;
     const players = [{ id: 0, name: this.myName(), color: this.myColor() }, ...[...this.conns.values()].filter((r) => r.ready && r !== rec).map((r) => ({ id: r.id, name: r.name, color: r.color }))];
-    return { t: 'welcome', v: 1, id: rec.id, seed: g.world.seed, theme: g.world.theme, edits: g.world.serializeEdits(), time: g.sky.time, day: g.dayCount, host: this.myName(), at: [r2(P.x), r2(P.y), r2(P.z)], players };
+    return { t: 'welcome', v: 1, id: rec.id, seed: g.world.seed, theme: g.world.theme, edits: g.world.serializeEdits(), extras: g.world.extras || null, time: g.sky.time, day: g.dayCount, host: this.myName(), at: [r2(P.x), r2(P.y), r2(P.z)], players };
   }
   onHostData(rec, m) {
     const g = this.g;
@@ -210,6 +210,7 @@ export class Net {
       if (m.k === 'boom') c.explodeFx(new THREE.Vector3(d.p[0], d.p[1], d.p[2]), d.big || 1);
       else if (m.k === 'proj') c.spawn(d.kind, new THREE.Vector3(d.f[0], d.f[1], d.f[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), { owner: 'ghost', tracer: d.tr, col: d.col });
       else if (m.k === 'tnt') c.prime(d.p[0], d.p[1], d.p[2], d.fuse, true);
+      else if (m.k === 'nuke') this.g.nuke && this.g.nuke.netStart(d);
     } finally { this.applying = false; }
   }
   say(text) { if (!this.role) return; const m = { t: 'say', id: this.myId, text }; this.send(m); this.showSay(m, true); }

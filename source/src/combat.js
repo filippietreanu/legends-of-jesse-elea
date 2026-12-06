@@ -6,6 +6,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { clamp, rand, hash3 } from './util.js';
 import { W, D, H, SEA } from './world.js';
 import { input } from './input.js';
+import { DRAGON_POWERS } from './dragon.js';
 
 export const WEAPONS = {
   sword_wood: { kind: 'melee', dmg: 3, reach: 3.3, rate: 0.42, power: 0.55 },
@@ -173,21 +174,27 @@ export class Combat {
       g.vfx.glow.add(from.x + dir.x * 0.3, from.y + dir.y * 0.3, from.z + dir.z * 0.3, dir.x * s + rand(-1, 1) * sp, dir.y * s + rand(-1, 1) * sp + 0.6, dir.z * s + rand(-1, 1) * sp, rand(0.4, 0.65), rand(0.2, 0.36) * (0.8 + power * 0.3), 3, 0.9 + k * 1.2, 0.15 + k * 0.2, -2.5, 1.6);
     }
   }
-  breath(from, dir, dt, range = 9, power = 1, by = 'player') {
-    const g = this.g;
+  breath(from, dir, dt, range = 9, power = 1, by = 'player', kind = 'ember', fx = null) {
+    const g = this.g; const PW = DRAGON_POWERS[kind] || DRAGON_POWERS.ember; const [r1, g1, b1] = PW.rgb, [r2, g2, b2] = PW.rgb2;
     for (let i = 0; i < 6 + power * 3; i++) {
       const s = rand(10, 15) * (0.8 + power * 0.2); const k = Math.random(); const sp = 1.1 + power * 0.4;
-      g.vfx.glow.add(from.x + dir.x * 0.3, from.y + dir.y * 0.3, from.z + dir.z * 0.3, dir.x * s + rand(-1, 1) * sp, dir.y * s + rand(-1, 1) * sp + 0.6, dir.z * s + rand(-1, 1) * sp, rand(0.4, 0.65), rand(0.2, 0.36) * (0.8 + power * 0.3), 3, 0.9 + k * 1.2, 0.15 + k * 0.2, -2.5, 1.6);
+      g.vfx.glow.add(from.x + dir.x * 0.3, from.y + dir.y * 0.3, from.z + dir.z * 0.3, dir.x * s + rand(-1, 1) * sp, dir.y * s + rand(-1, 1) * sp + 0.6, dir.z * s + rand(-1, 1) * sp, rand(0.4, 0.65), rand(0.2, 0.36) * (0.8 + power * 0.3), r1 + (r2 - r1) * k, g1 + (g2 - g1) * k, b1 + (b2 - b1) * k, -2.5, 1.6);
     }
     if (Math.random() < 0.25) g.vfx.burst('smoke', tv.copy(from).addScaledVector(dir, rand(3, 7)), 1);
-    if (g.lights) g.lights.setExtra('dragonfire', from.x + dir.x * 2.5, from.y + dir.y * 2.5, from.z + dir.z * 2.5, 0xff8a30, 3.6, 11);
+    if (g.lights) g.lights.setExtra('dragonfire', from.x + dir.x * 2.5, from.y + dir.y * 2.5, from.z + dir.z * 2.5, PW.light, 3.6, 11);
     this.breathTick = (this.breathTick || 0) - dt; if (this.breathTick > 0) return; this.breathTick = 0.12;
     const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < range + r && to.dot(dir) / (d || 1) > 0.88 - Math.min(0.25, r * 0.08); };
     if (by === 'player' && g.pvp) g.pvp.cone(from, dir, range);
-    if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) m.hurt(power >= 2 ? 2 : 1, { from: from, by, fire: true, soft: true });
+    const hit = Math.round((kind === 'gold' ? Math.ceil(power * 1.3) : power >= 2 ? Math.round(power) : 1) * (fx ? fx.mult : 1)); const cold = Math.max(kind === 'frost' ? 2.5 : kind === 'star' ? 2 : kind === 'gold' ? 0.6 : 0, fx ? fx.freeze : 0);
+    if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) {
+      m.hurt(hit, { from: from, by, fire: kind === 'ember' || !!(fx && fx.burn), freeze: cold, soft: true });
+      // a Storm Rune: the lightning jumps on to the next monster close by
+      if (fx && fx.zap && Math.random() < 0.35) { const c0 = m.center(tv2).clone(); for (const o of g.monsters.list) if (o !== m && o.alive && !o.leaving && o.center(tv3).distanceTo(c0) < 8) { o.hurt(1, { from: c0, by, soft: true, freeze: 0.5 }); g.vfx.burst('sparkle', tv3, 6, { speed: 1 }); g.audio.sfx('fx_volt', 1.2); break; } }
+    }
     for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, from);
     if (g.animals) g.animals.scare(from, dir, range);
-    // burn and melt whatever the flame touches: plants and wood go fast, stone takes a moment
+    // burn and melt whatever the flame touches: plants and wood go fast, stone takes a moment (only real fire burns things)
+    if (kind !== 'ember') return;
     for (let k = 0; k < (power >= 2 ? 3 : 1); k++) {
       const j = k ? 0.09 : 0; const dx = dir.x + rand(-j, j), dy = dir.y + rand(-j, j), dz = dir.z + rand(-j, j); const L = Math.hypot(dx, dy, dz) || 1;
       const h = g.world.raycast(from.x, from.y, from.z, dx / L, dy / L, dz / L, range, false);

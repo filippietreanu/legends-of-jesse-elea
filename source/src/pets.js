@@ -368,8 +368,21 @@ export class Pets {
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
     return [allyPos.clone().addScaledVector(dir, 1.2).addScaledVector(side, 1.6), allyPos.clone().addScaledVector(dir, 0.9).addScaledVector(side, -1.7), allyPos.clone().addScaledVector(dir, 2.1).addScaledVector(side, -0.4), allyPos.clone().addScaledVector(dir, 3.6).addScaledVector(side, 2.6)];
   }
-  toJSON() { return { hera: { mode: this.hera.mode, hp: this.hera.hp, runes: this.hera.runes, injured: this.hera.injured, home: !this.hera.with }, cats: this.cats.map((c) => ({ hp: c.hp, injured: c.injured })), met: this.metCats, dragon: this.dragon ? this.dragon.toJSON() : null }; }
-  addDragon(d) { d.owner = this; this.dragon = d; this.list.push(d); if (d.with) { if (d.pos.lengthSq() < 1) d.place(); } else d.goHomeNow(); this.g.ui.petsKey = ''; }
+  toJSON() { return { hera: { mode: this.hera.mode, hp: this.hera.hp, runes: this.hera.runes, injured: this.hera.injured, home: !this.hera.with }, cats: this.cats.map((c) => ({ hp: c.hp, injured: c.injured })), met: this.metCats, dragon: this.dragon ? this.dragon.toJSON() : null, roost: this.roost || [] }; }
+  // a new dragon comes out with you; the one you had goes to rest in the roost (swap them any time in Bag → Pets)
+  addDragon(d) {
+    if (this.dragon && this.dragon !== d) this.restDragon();
+    d.owner = this; this.dragon = d; this.list.push(d); if (d.with) { if (d.pos.lengthSq() < 1) d.place(); } else d.goHomeNow(); this.g.ui.petsKey = '';
+  }
+  restDragon() {
+    const g = this.g, d = this.dragon; if (!d) return; if (g.riding === d) g.vehicles.dismount(true); d.stopBreath && d.stopBreath();
+    (this.roost = this.roost || []).push(Object.assign(d.toJSON(), { home: false })); const i = this.list.indexOf(d); if (i >= 0) this.list.splice(i, 1); d.dispose(); this.dragon = null; g.ui.petsKey = '';
+  }
+  swapDragon(i) {
+    const g = this.g; const r = this.roost || []; const o = r[i]; if (!o) return; r.splice(i, 1);
+    if (this.dragon) this.restDragon(); const d = new Dragon(g, Object.assign({}, o, { home: false })); this.addDragon(d); d.place(); d.happyT = 3;
+    g.vfx.burst('sparkle', d.center(new THREE.Vector3()), 20); g.ui.toast(`${d.name} is coming with you!`, 'good'); g.save && g.save();
+  }
   load(o) {
     if (!o) return; const h = o.hera || {};
     this.hera.mode = MODES.includes(h.mode) && h.mode !== 'home' ? h.mode : 'follow'; this.hera.hp = clamp(h.hp ?? this.hera.maxHp, 0, this.hera.maxHp); this.hera.injured = !!h.injured; if (this.hera.injured) this.hera.hp = 0; else if (this.hera.hp <= 0) this.hera.hp = this.hera.maxHp;
@@ -377,6 +390,7 @@ export class Pets {
     if (Array.isArray(h.runes) && h.runes.length) this.hera.setRunes(h.runes.filter((r) => RUNES.includes(r)));
     (o.cats || []).forEach((c, i) => { const k = this.cats[i]; if (!k) return; k.injured = !!c.injured; k.hp = k.injured ? 0 : clamp(c.hp ?? 24, 1, 24); });
     if (o.dragon && !this.dragon) this.addDragon(new Dragon(this.g, o.dragon));
+    this.roost = Array.isArray(o.roost) ? o.roost.filter((d) => d && typeof d === 'object').slice(0, 12) : [];
     this.metCats = !!o.met;
   }
   dispose() { for (const p of this.list) p.dispose(); }

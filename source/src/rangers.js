@@ -3,7 +3,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { humanBuilder } from './player.js';
 import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
 import { mulberry32, angleDiff, clamp, rand } from './util.js';
-import { GODS, godTeam, EGODS, egodTeam, EGYPT_FOLK, egyptTeam, BEACH_FOLK, beachTeam } from './npcs.js';
+import { GODS, godTeam, EGODS, egodTeam, EGYPT_FOLK, egyptTeam, BEACH_FOLK, beachTeam, DINO_FOLK, dinoTeam } from './npcs.js';
 import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, LAVA_FOLK, lavaTeam, magmawBuilder, NORSE_FOLK, norseTeam, frostbeardBuilder, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
 const OUTFITS = [
@@ -26,7 +26,7 @@ export function rangerTeam(r, world) {
   const dist = Math.hypot(r.x - world.camp.x, r.z - world.camp.z);
   const base = clamp(Math.round(3 + dist / 19), 3, 36);
   const n = dist < 45 ? 2 : dist < 110 ? 3 : 4;
-  const pool = SPECIES.filter((sp) => !sp.legendary && !sp.evoFrom && (!sp.xmasOnly || world.xmas));
+  const pool = SPECIES.filter((sp) => !sp.legendary && !sp.evoFrom && (!sp.xmasOnly || world.xmas) && (world.dino ? !!(sp.dspawn && sp.dspawn.length) && (sp.rarity || 1) < 4 : !sp.dinoOnly && !sp.v14));
   const team = [];
   for (let i = 0; i < n; i++) { const sp = pool[Math.floor(rng() * pool.length)]; team.push({ species: sp.id, level: clamp(base + Math.floor(rng() * 3) - 1 + (i === n - 1 ? 1 : 0), 2, 40), radiant: rng() < 0.04 }); }
   return { team, level: base, reward: { orb: 3 + n, berry: 2, prism: dist > 70 ? 1 : 0, cobalt: 1 + Math.floor(rng() * 2), sunstone: dist > 100 ? 1 : 0, tonic: n >= 3 ? 1 : 0 } };
@@ -54,7 +54,7 @@ class NPC {
     const g = this.g, d = this.d, b = this.badges, xmas = g.world.xmas;
     if (this.kind === 'ranger') { const T = rangerTeam(d, g.world); this.team = T.team.map((m) => Object.assign(m, { species: formForLevel(m.species, m.level) })); this.level = T.level; this.reward = T.reward; return; }
     if (this.kind === 'friend') { this.team = friendTeam(d.key, b); this.reward = Object.assign({}, FRIENDS[d.key].reward); if (b >= 4) this.reward.prism = 1; }
-    if (this.kind === 'leader') { this.team = leaderTeam(this.type, b, xmas); this.reward = leaderReward(b); }
+    if (this.kind === 'leader') { this.team = leaderTeam(this.type, b, xmas, g.world.dino); this.reward = leaderReward(b); }
     else if (this.kind === 'friend') { /* set above */ }
     else if (this.kind === 'knight') { this.team = lavaTeam('knight', d.k, b); this.reward = { orb: 5, power_potion: 1, ruby: 1, berry: 2 }; }
     else if (this.kind === 'magmaw') { this.team = lavaTeam('magmaw', 0, b); this.reward = { prism: 4, evo_crystal: 1, golden_revive: 2, ruby: 3, star_snack: 2, orb: 10, hero_medal: 1 }; }
@@ -66,9 +66,11 @@ class NPC {
     else if (this.kind === 'queen') { this.team = egyptTeam('queen', 0, b); this.reward = { prism: 2, tonic: 2, dates: 3, orb: 6 }; }
     else if (this.kind === 'explorer') { this.team = egyptTeam('explorer', 0, b); this.reward = { orb: 5, health_potion: 2, golden_scarab: 1, berry: 2 }; }
     else if (this.kind === 'captain') { this.team = beachTeam(b).map((m) => Object.assign(m, { species: formForLevel(m.species, m.level) })); this.reward = { orb: 6, prism: 1, cooked_fish: 3, tropical_fish: 1 }; }
+    else if (this.kind === 'digby') { this.team = dinoTeam('digby', b); this.reward = { orb: 5, prism: 1, health_potion: 2, amber: 2 }; }
+    else if (this.kind === 'granny') { this.team = dinoTeam('granny', b); this.reward = { orb: 5, prism: 1, hot_cocoa: 3, berry: 2 }; }
     else if (this.kind === 'ekid') { this.team = egyptTeam('kid', d.k, b); this.reward = this.defeated ? { orb: 2 } : { orb: 4, dates: 2, berry: 2 }; }
     else if (this.kind === 'vkid') { this.team = norseTeam('kid', d.k, b); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 2, honey_cake: 1 }; }
-    else if (this.kind === 'apprentice') { this.team = apprenticeTeam(this.type, b, xmas); this.reward = { orb: 3, berry: 2, cobalt: 1 }; }
+    else if (this.kind === 'apprentice') { this.team = apprenticeTeam(this.type, b, xmas, g.world.dino); this.reward = { orb: 3, berry: 2, cobalt: 1 }; }
     else if (this.kind === 'kid') { this.team = kidTeam(d.who, b, xmas); this.reward = this.defeated ? { orb: 2 } : { orb: 4, berry: 3, tonic: 1 }; }
     else if (this.kind === 'tata') { this.team = championQueue(xmas); this.reward = { prism: 5, tonic: 3, revive: 3, orb: 10, sunstone: 2 }; }
     else if (this.kind === 'santa') { this.team = folkTeam('santa', b); this.reward = { prism: 2, tonic: 2, revive: 1, orb: 6 }; }
@@ -196,6 +198,9 @@ export class Rangers {
     if (PY) { const p = PY.explorer; this.list.push(new NPC(this.g, { id: 775, kind: 'explorer', name: 'Amira', display: EF.explorer.name, x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: PY.yaw, seed: 775, outfit: EF.explorer.outfit, scale: EF.explorer.scale, modelKey: 'explorer_amira', lines: EF.explorer.lines }, defeated.has(775))); }
     const BC = w.beach, BF = BEACH_FOLK.captain;
     if (BC) { const p = BC.captain; this.list.push(new NPC(this.g, { id: BF.id, kind: 'captain', name: 'Marina', display: BF.name, x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: p.yaw, seed: BF.id, outfit: BF.outfit, scale: BF.scale, modelKey: 'captain_marina', lines: BF.lines }, defeated.has(BF.id))); }
+    const DS = w.digSite, IV = w.iglooVillage, DF = DINO_FOLK;
+    if (DS && DS.digby) { const p = DS.digby; this.list.push(new NPC(this.g, { id: DF.digby.id, kind: 'digby', name: 'Digby', display: DF.digby.name, label: 'Digby', x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: DS.yaw, seed: DF.digby.id, outfit: DF.digby.outfit, scale: DF.digby.scale, modelKey: 'dino_digby', lines: DF.digby.lines }, defeated.has(DF.digby.id))); }
+    if (IV && IV.granny) { const p = IV.granny; this.list.push(new NPC(this.g, { id: DF.granny.id, kind: 'granny', name: 'Granny Tundra', display: DF.granny.name, label: 'Granny', x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: IV.yaw, seed: DF.granny.id, outfit: DF.granny.outfit, scale: DF.granny.scale, modelKey: 'dino_granny', lines: DF.granny.lines }, defeated.has(DF.granny.id))); }
     const Gb = w.goblin;
     if (Gb) this.list.push(new NPC(this.g, { id: 410, kind: 'goblin', name: 'Frostnip', display: 'Frostnip the Snow Goblin', x: Gb.goblin.x, y: Gb.goblin.y, z: Gb.goblin.z, yaw: Gb.yaw, seed: 410, outfit: XMAS_FOLK.goblin.outfit, scale: XMAS_FOLK.goblin.scale, modelKey: 'goblin', lines: XMAS_FOLK.goblin.lines }, defeated.has(410)));
   }

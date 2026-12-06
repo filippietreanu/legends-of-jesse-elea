@@ -67,6 +67,19 @@ export function dolphinBuilder(m) {
   t.box(-1, -1, -15, 0, 0, -9, top); t.box(-5, -1, -17, 4, -1, -15, side); t.carve((x, y, z) => z === -17 && Math.abs(x + 0.5) < 1.5);
 }
 
+// a humpback whale: dark blue-grey on top, a pale grooved throat, long white flippers and a great fluke
+export function whaleBuilder(m) {
+  const top = 0x34485e, side = 0x4a6078, belly = 0xdfe6ee, groove = 0xb4c0cc, bump = 0x283848;
+  const b = m.part('body', { pivot: [0, 0, 0] });
+  b.ell(0, 0, 0, 5.2, 4.6, 17, top); b.ell(0, 0.4, 10, 5, 4.2, 7, top);
+  b.paint((x, y, z) => (y <= -2 ? ((x + 20) % 2 === 0 && z > 0 ? groove : belly) : y <= -1 && Math.abs(x + 0.5) > 3 ? side : (y >= 3 && z > 8 && (x * 7 + z * 3 + 40) % 5 === 0) ? bump : null));
+  for (const s of [-1, 1]) { const x = s < 0 ? -5 : 4; b.set(x, 0, 11, 0x141a22).set(x, 1, 11, 0xf0f4f8, 0.2); }
+  for (let k = 0; k < 3; k++) b.set(-1, 4 + (k > 1 ? 0 : 1), -6 - k, top).set(0, 4 + (k > 1 ? 0 : 1), -6 - k, top);
+  for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 5, -2, 7], anim: { type: 'fin', side: s } }); for (let k = 0; k < 12; k++) { const x = s < 0 ? -6 - k : 5 + k; f.set(x, -2 - Math.floor(k / 3), 7 - Math.floor(k / 2), k > 8 ? 0xf4f6fa : belly).set(x, -2 - Math.floor(k / 3), 6 - Math.floor(k / 2), k > 9 ? 0xf4f6fa : side); } }
+  const t = m.part('tail', { parent: 'body', pivot: [0, 0, -15], anim: { type: 'tailV', amp: 0.25, speed: 1.6 } });
+  t.box(-2, -1, -26, 1, 1, -15, top); for (let x = -10; x <= 9; x++) { const d = Math.abs(x + 0.5); t.set(x, 0, -27 - Math.floor(d / 3), d > 7 ? side : top); t.set(x, -1, -27 - Math.floor(d / 3), belly); if (d < 8) t.set(x, 0, -28 - Math.floor(d / 3), top); }
+}
+
 // a seagull: white with soft grey wings tipped in black, a yellow beak and its feet tucked up while it glides
 export function gullBuilder(m) {
   const white = 0xf6f6f4, grey = 0xa8b2bc, black = 0x2c2c34, beak = 0xffc21a;
@@ -175,8 +188,79 @@ export class BeachClub {
 
 // ---------------------------------------------------------------- dolphins
 // Every so often, when you are near open water, a little pod of dolphins swims past and takes turns leaping.
+// v1.14: schools of little fish everywhere in the sea, and now and then a whale out in the deep that comes up to blow
+const FISH_COL = [[0xd8e4f0, 0x8aa8c8], [0xff9a3a, 0xffffff], [0xffe04a, 0x2a4a8a], [0x4ad8c8, 0x1a6a8a], [0xff8ab8, 0xffd8e8], [0x9a7aff, 0xffe04a]];
 export class SeaLife {
-  constructor(g) { this.g = g; this.pods = []; this.checkT = 4; this.mat = makeCreatureMaterial(); }
+  constructor(g) { this.g = g; this.pods = []; this.checkT = 4; this.mat = makeCreatureMaterial(); this.schools = []; this.schoolT = 1; this.whale = null; this.whaleT = rand(20, 50); this.fishGeo = null; }
+  // how deep the water is under (x, z)
+  depthAt(x, z) { const w = this.g.world; const xi = Math.floor(x), zi = Math.floor(z); if (xi < 3 || zi < 3 || xi > W - 4 || zi > D - 4) return 0; if (w.get(xi, SEA, zi) !== B.WATER || w.get(xi, SEA + 1, zi) !== B.AIR) return 0; let d = 0; for (let y = SEA; y > SEA - 16 && w.get(xi, y, zi) === B.WATER; y--) d++; return d; }
+  spawnSchool() {
+    const g = this.g, P = g.player.pos;
+    for (let t = 0; t < 12; t++) {
+      const a = rand(0, Math.PI * 2), d = rand(8, 34); const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; const dep = this.depthAt(x, z); if (dep < 3) continue;
+      if (!this.fishGeo) { this.fishGeo = new THREE.BoxGeometry(0.16, 0.22, 0.5); this.fishGeo.translate(0, 0, 0.05); }
+      const n = 9 + Math.floor(Math.random() * 9); const [c1, c2] = FISH_COL[Math.floor(Math.random() * FISH_COL.length)];
+      const mat = new THREE.MeshLambertMaterial({ color: 0xffffff }); const mesh = new THREE.InstancedMesh(this.fishGeo, mat, n); mesh.frustumCulled = false;
+      const col = new THREE.Color(); for (let i = 0; i < n; i++) mesh.setColorAt(i, col.setHex(i % 4 === 0 ? c2 : c1));
+      g.scene.add(mesh);
+      const fish = []; for (let i = 0; i < n; i++) fish.push({ ox: rand(-1.6, 1.6), oy: rand(-0.6, 0.6), oz: rand(-1.6, 1.6), ph: rand(0, 6.28), sp: rand(0.8, 1.2) });
+      this.schools.push({ x, z, y: SEA - Math.min(dep - 1.2, rand(1.1, 2.6)), h: rand(0, 6.28), t: 0, life: rand(40, 80), mesh, fish, scare: 0 });
+      return true;
+    }
+    return false;
+  }
+  updateSchools(dt) {
+    const g = this.g, P = g.player.pos; this.schoolT -= dt;
+    if (this.schoolT <= 0) { this.schoolT = rand(2, 5); if (this.schools.length < 4 && P.y < SEA + 24) this.spawnSchool(); }
+    for (let k = this.schools.length - 1; k >= 0; k--) {
+      const S = this.schools[k]; S.t += dt; const far = Math.hypot(S.x - P.x, S.z - P.z);
+      if (S.t > S.life || far > 60) { g.scene.remove(S.mesh); S.mesh.material.dispose(); S.mesh.dispose && S.mesh.dispose(); this.schools.splice(k, 1); continue; }
+      // swim along, turning away from shallow water and darting off if you come close
+      const near = Math.hypot(P.x - S.x, P.z - S.z) < 3.5 && Math.abs(P.y - S.y) < 3; if (near) S.scare = 1.2;
+      if (S.scare > 0) { S.scare -= dt; S.h = damp(S.h, S.h + angleDiff(S.h, Math.atan2(S.x - P.x, S.z - P.z)), 6, dt); }
+      const ax = S.x + Math.sin(S.h) * 4, az = S.z + Math.cos(S.h) * 4; if (this.depthAt(ax, az) < 2) S.h += dt * 2.2; else S.h += Math.sin(S.t * 0.4 + k) * dt * 0.5;
+      const v = S.scare > 0 ? 6 : 1.8; S.x += Math.sin(S.h) * v * dt; S.z += Math.cos(S.h) * v * dt;
+      S.mesh.visible = far < 46;
+      if (!S.mesh.visible) continue;
+      const cs = Math.cos(S.h), sn = Math.sin(S.h);
+      S.fish.forEach((f, i) => {
+        const wob = Math.sin(S.t * 3 * f.sp + f.ph); const lx = f.ox + wob * 0.25, lz = f.oz + Math.cos(S.t * 2 * f.sp + f.ph) * 0.3;
+        tv.set(S.x + lx * cs + lz * sn, S.y + f.oy + Math.sin(S.t * 1.7 + f.ph) * 0.15, S.z - lx * sn + lz * cs);
+        te.set(0, S.h + Math.sin(S.t * 9 * f.sp + f.ph) * 0.25, 0); tq.setFromEuler(te); ts.set(1, 1, 1); tm.compose(tv, tq, ts); S.mesh.setMatrixAt(i, tm);
+      });
+      S.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+  // a whale swims by out in the deep, surfacing now and then to blow a fountain of spray
+  updateWhale(dt) {
+    const g = this.g, P = g.player.pos;
+    if (!this.whale) {
+      this.whaleT -= dt; if (this.whaleT > 0 || P.y > SEA + 30) return; this.whaleT = rand(60, 120);
+      for (let t = 0; t < 20; t++) {
+        const a = rand(0, Math.PI * 2), d = rand(40, 70); const x = P.x + Math.cos(a) * d, z = P.z + Math.sin(a) * d; if (this.depthAt(x, z) < 5) continue;
+        const inst = instantiate('whale', whaleBuilder, this.mat); inst.root.rotation.order = 'YXZ'; inst.root.scale.setScalar(rand(1.9, 2.3)); g.scene.add(inst.root);
+        this.whale = { root: inst.root, parts: inst.parts, x, z, h: a + Math.PI / 2 * (Math.random() < 0.5 ? 1 : -1), t: 0, life: rand(70, 110), phase: 0, next: rand(4, 8), blow: 0 };
+        break;
+      }
+      return;
+    }
+    const Wh = this.whale; Wh.t += dt; const far = Math.hypot(Wh.x - P.x, Wh.z - P.z);
+    const ax = Wh.x + Math.sin(Wh.h) * 18, az = Wh.z + Math.cos(Wh.h) * 18; if (this.depthAt(ax, az) < 4) Wh.h += dt * 0.6;
+    Wh.x += Math.sin(Wh.h) * 2.6 * dt; Wh.z += Math.cos(Wh.h) * 2.6 * dt;
+    if (Wh.t > Wh.life || far > 120) { g.scene.remove(Wh.root); this.whale = null; return; }
+    // under water most of the time; every so often it rises, blows, and then dives with its tail in the air
+    Wh.next -= dt; if (Wh.next <= 0 && Wh.phase === 0) { Wh.phase = 1; Wh.pt = 0; }
+    let y = SEA - 3.5, pitch = 0;
+    if (Wh.phase === 1) {
+      Wh.pt += dt; const k = Wh.pt;
+      if (k < 3) y = SEA - 3.5 + (k / 3) * 3.3; else if (k < 7) { y = SEA - 0.2 + Math.sin(k * 1.4) * 0.15; if (!Wh.blew) { Wh.blew = true; Wh.blow = 1.4; } }
+      else if (k < 10) { const q = (k - 7) / 3; y = SEA - 0.2 - q * 3.5; pitch = Math.sin(q * Math.PI) * 0.55; }
+      else { Wh.phase = 0; Wh.blew = false; Wh.next = rand(10, 20); }
+    }
+    if (Wh.blow > 0) { Wh.blow -= dt; const bx = Wh.x + Math.sin(Wh.h) * 4.5, bz = Wh.z + Math.cos(Wh.h) * 4.5; if (far < 100) for (let i = 0; i < 3; i++) g.vfx.burst('splash', tv.set(bx + rand(-0.3, 0.3), SEA + 1.2 + Math.random() * 2.5, bz + rand(-0.3, 0.3)), 1); if (Wh.blow > 1.3 && far < 70) g.audio.sfx('splash', 0.5); }
+    Wh.root.position.set(Wh.x, y, Wh.z); Wh.root.rotation.set(pitch, Wh.h, 0); Wh.root.visible = far < 115;
+    const t = Wh.parts.tail; if (t) t.rotation.x = Math.sin(Wh.t * 1.6) * 0.25 - pitch * 0.6;
+  }
   deep(x, z) { const w = this.g.world; const xi = Math.floor(x), zi = Math.floor(z); if (xi < 3 || zi < 3 || xi > W - 4 || zi > D - 4) return false; return w.get(xi, SEA, zi) === B.WATER && w.get(xi, SEA + 1, zi) === B.AIR && w.get(xi, SEA - 2, zi) === B.WATER; }
   spawnPod() {
     const g = this.g, P = g.player.pos;
@@ -192,6 +276,7 @@ export class SeaLife {
   }
   update(dt) {
     const g = this.g, w = g.world; if (!w || w.lava || g.state === 'battle') return; const P = g.player.pos;
+    this.updateSchools(dt); this.updateWhale(dt);
     this.checkT -= dt;
     if (this.checkT <= 0) { this.checkT = rand(8, 16); if (!this.pods.length && P.y < SEA + 30 && Math.random() < 0.55) this.spawnPod(); }
     for (let k = this.pods.length - 1; k >= 0; k--) {
@@ -216,6 +301,6 @@ export class SeaLife {
       }
     }
   }
-  clear() { for (const pod of this.pods) for (const d of pod.list) this.g.scene.remove(d.root); this.pods = []; }
+  clear() { for (const pod of this.pods) for (const d of pod.list) this.g.scene.remove(d.root); this.pods = []; for (const S of this.schools) { this.g.scene.remove(S.mesh); S.mesh.material.dispose(); } this.schools = []; if (this.whale) { this.g.scene.remove(this.whale.root); this.whale = null; } }
 }
 void clamp; void damp; void angleDiff;

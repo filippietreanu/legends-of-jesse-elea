@@ -95,6 +95,8 @@ export class Audio {
       case 'reel': for (let i = 0; i < 10; i++) this.tone(1600 + (i % 2) * 300, t + i * 0.045, 0.025, { vol: 0.035, type: 'square' }); break;
       case 'catch': [72, 76, 79, 84].forEach((n, i) => this.tone(NOTE(n), t + i * 0.07, 0.16, { vol: 0.07, type: 'triangle', verb: 0.3 })); this.noise(t, 0.3, { f: 2000, ft: 'bandpass', vol: 0.06 }); break;
       case 'pop': this.noise(t, 0.45, { f: 2500, fTo: 300, vol: 0.22, verb: 0.4 }); this.tone(220, t, 0.25, { vol: 0.12, to: 60 }); for (let i = 0; i < 8; i++) this.noise(t + 0.15 + Math.random() * 0.6, 0.05, { f: 5000, ft: 'highpass', vol: 0.05 }); break;
+      case 'nuke': this.noise(t, 4.5, { f: 900, fTo: 40, vol: 0.62 * p, a: 0.01, verb: 0.6 }); this.tone(70, t, 3.2, { vol: 0.5 * p, to: 22, glide: 2.6 }); this.tone(40, t, 4.2, { vol: 0.4 * p, to: 18, type: 'triangle' }); this.noise(t + 0.08, 0.6, { f: 4000, fTo: 500, vol: 0.25 * p }); this.noise(t + 1.2, 3.5, { f: 300, fTo: 60, vol: 0.3 * p, a: 0.4, verb: 0.5 }); break;
+      case 'siren': for (let k = 0; k < 2; k++) { this.tone(520, t + k * 0.5, 0.48, { vol: 0.07 * p, type: 'square', lp: 1800, to: 880, glide: 0.45 }); } break;
       case 'boom': this.noise(t, 1.7, { f: 1400, fTo: 70, vol: 0.5 * p, a: 0.004, verb: 0.35 }); this.tone(95, t, 1.0, { vol: 0.42 * p, to: 30, glide: 0.7 }); this.tone(52, t, 1.3, { vol: 0.28 * p, to: 24, type: 'triangle' }); this.noise(t + 0.05, 0.25, { f: 3500, fTo: 600, vol: 0.18 * p }); break;
       case 'fuse': this.noise(t, 2.9, { f: 5200, ft: 'highpass', vol: 0.06, a: 0.05 }); this.noise(t, 2.9, { f: 2200, ft: 'bandpass', q: 2, vol: 0.035, a: 0.05 }); break;
       case 'hurt': this.tone(330, t, 0.16, { vol: 0.13, type: 'square', to: 180, lp: 1600 }); this.noise(t, 0.12, { f: 1200, vol: 0.12 }); break;
@@ -127,6 +129,15 @@ export class Audio {
       case 'crack': this.noise(t, 0.07, { f: 3800, ft: 'highpass', vol: 0.18 }); this.tone(950, t, 0.06, { vol: 0.05, type: 'square', to: 480, lp: 3000 }); this.noise(t + 0.07, 0.06, { f: 2600, vol: 0.12 }); break;
       case 'gull': [0, 0.24, 0.48].forEach((d, i) => this.tone((1650 - i * 120) * p, t + d, 0.2, { vol: 0.04, type: 'sawtooth', to: (1050 - i * 80) * p, lp: 2600, q: 3, vib: 11, vibAmt: 26, verb: 0.35 })); break;
       case 'snip': [0, 0.09].forEach((d) => { this.noise(t + d, 0.035, { f: 5200 * p, ft: 'bandpass', q: 3, vol: 0.08 }); this.tone(2400 * p, t + d, 0.03, { vol: 0.022, type: 'square', lp: 5000 }); }); break;
+      // farm animals (soft, so a field full of them is cosy rather than noisy)
+      case 'neigh': this.tone(700 * p, t, 0.18, { vol: 0.045, type: 'sawtooth', to: 1150 * p, lp: 2600 }); this.tone(1150 * p, t + 0.16, 0.7, { vol: 0.045, type: 'sawtooth', to: 520 * p, lp: 2200, vib: 13, vibAmt: 70, verb: 0.3 }); this.noise(t + 0.84, 0.2, { f: 600 * p, ft: 'bandpass', q: 0.8, vol: 0.07 }); break;
+      case 'moo': this.tone(180 * p, t, 0.9, { vol: 0.06, type: 'sawtooth', to: 135 * p, lp: 700, vib: 4, vibAmt: 4, verb: 0.3 }); break;
+      case 'baa': this.tone(420 * p, t, 0.55, { vol: 0.04, type: 'sawtooth', to: 380 * p, lp: 1800, vib: 16, vibAmt: 25 }); break;
+      case 'oink': [0, 0.16].forEach((d) => { this.tone(260 * p, t + d, 0.1, { vol: 0.05, type: 'square', to: 200 * p, lp: 900 }); this.noise(t + d, 0.1, { f: 500, ft: 'bandpass', q: 2, vol: 0.04 }); }); break;
+      case 'cluck': [0, 0.12, 0.2].forEach((d) => this.tone(900 * p, t + d, 0.05, { vol: 0.04, type: 'square', to: 600 * p, lp: 2400 })); break;
+      case 'moan': this.tone(150 * p, t, 1.0, { vol: 0.05, type: 'sawtooth', to: 110 * p, lp: 600, vib: 6, vibAmt: 8 }); break;
+      case 'squeak': this.tone(1800 * p, t, 0.08, { vol: 0.025, to: 2400 * p }); break;
+      case 'portal': this.noise(t, 0.9, { f: 300, fTo: 3200, ft: 'bandpass', q: 1.5, vol: 0.2, a: 0.1, verb: 0.6 }); [72, 79, 84, 91, 96].forEach((n, i) => this.tone(NOTE(n), t + 0.1 + i * 0.06, 0.7, { vol: 0.06, type: 'triangle', verb: 0.7 })); break;
       case 'hatch': [72, 76, 79, 84, 88, 91].forEach((n, i) => this.tone(NOTE(n), t + i * 0.09, 0.6, { vol: 0.08, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 3000, ft: 'bandpass', q: 0.7, vol: 0.14 }); break;
     }
   }
@@ -148,6 +159,9 @@ export class Audio {
       case 'song': this.tone(b, t, L, { vol: v, to: b * 1.9, glide: L, vib: 3, vibAmt: 12, verb: 0.7 }); this.tone(b * 1.9, t + L * 0.9, L * 0.8, { vol: v * 0.7, to: b * 1.3, verb: 0.7 }); break;
       case 'pop': this.tone(b, t, L, { vol: v, to: b * 2.5, glide: 0.06 }); this.tone(b * 1.5, t + 0.12, L, { vol: v * 0.7, to: b * 3, glide: 0.05 }); break;
       case 'hoot': this.tone(b, t, L * 0.4, { vol: v * 1.2, to: b * 1.1, verb: 0.7, a: 0.05 }); this.tone(b * 0.84, t + L * 0.5, L * 0.6, { vol: v * 1.2, to: b * 0.8, verb: 0.7, a: 0.05 }); break;
+      // dinosaurs: a rumbling roar that drops in pitch; mammoths trumpet
+      case 'roar': this.tone(b, t, L, { vol: v * 1.3, type: 'sawtooth', lp: 900, q: 2, to: b * 0.62, vib: 9, vibAmt: 14, verb: 0.5 }); this.tone(b * 0.5, t + 0.04, L, { vol: v * 0.9, type: 'square', lp: 500, to: b * 0.36, verb: 0.4 }); break;
+      case 'trumpet': this.tone(b, t, L * 0.35, { vol: v, type: 'sawtooth', lp: 2400, to: b * 1.5, glide: L * 0.3 }); this.tone(b * 1.5, t + L * 0.3, L * 0.7, { vol: v * 1.1, type: 'sawtooth', lp: 2600, vib: 6, vibAmt: 12, to: b * 1.35, verb: 0.4 }); break;
       default: this.tone(b, t, L, { vol: v });
     }
   }
@@ -209,6 +223,9 @@ export class Audio {
       // Sunsand Egypt: a hijaz-flavoured tune with a bouncy beat by day, a slow starry drone by night
       egypt: { bpm: 96, chords: [[50, 54, 57, 62], [51, 55, 58, 63], [48, 51, 55, 60], [50, 54, 57, 62]], bass: [38, 39, 36, 38], scale: [62, 63, 66, 67, 69, 70, 72, 74, 75], arp: 0.6, mel: 0.34, drums: 1 },
       egyptnight: { bpm: 66, chords: [[50, 54, 57, 62], [48, 51, 55, 60], [51, 55, 58, 63], [50, 57, 62, 66]], bass: [38, 36, 39, 38], scale: [62, 63, 66, 67, 69, 70, 74], arp: 0.4, mel: 0.18, drums: 0, bell: true },
+      // Dino Island: a stomping, adventurous tune by day; a slow, mysterious jungle night
+      dino: { bpm: 100, chords: [[48, 55, 60, 64], [46, 53, 58, 62], [44, 51, 56, 60], [46, 53, 58, 62]], bass: [36, 34, 32, 34], scale: [60, 62, 63, 65, 67, 68, 70, 72, 74], arp: 0.55, mel: 0.32, drums: 1 },
+      dinonight: { bpm: 70, chords: [[45, 52, 57, 60], [44, 51, 56, 60], [41, 48, 53, 57], [43, 50, 55, 59]], bass: [33, 32, 29, 31], scale: [57, 60, 62, 64, 65, 67, 69, 72], arp: 0.4, mel: 0.16, drums: 0, bell: true },
       xmasnight: { bpm: 72, chords: [[55, 59, 62, 67], [47, 50, 54, 59], [48, 52, 55, 60], [50, 54, 57, 62]], bass: [43, 35, 36, 38], scale: [71, 74, 76, 79, 81, 83, 86], arp: 0.5, mel: 0.2, drums: 0, bell: true },
       battle: { bpm: 136, chords: [[50, 53, 57, 62], [46, 50, 53, 58], [48, 52, 55, 60], [45, 49, 52, 57]], bass: [38, 34, 36, 33], scale: [62, 64, 65, 67, 69, 70, 72, 74], arp: 0.9, mel: 0.3, drums: 1 },
       gym: { bpm: 148, chords: [[52, 55, 59, 64], [48, 52, 55, 60], [50, 53, 57, 62], [47, 50, 55, 59]], bass: [40, 36, 38, 35], scale: [64, 66, 67, 69, 71, 72, 74, 76], arp: 0.95, mel: 0.38, drums: 1 },

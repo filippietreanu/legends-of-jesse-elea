@@ -60,6 +60,13 @@ export const MOVES = {
   quick_dash: { name: 'Quick Dash', type: 'neutral', power: 40, acc: 100, fx: 'lunge', priority: 1, desc: 'Always strikes first.' },
   body_slam: { name: 'Body Slam', type: 'neutral', power: 85, acc: 88, fx: 'lunge', status: { stun: 0.15 } },
   roar: { name: 'Mighty Roar', type: 'neutral', power: 0, acc: 100, fx: 'buff', foeStat: { atk: -1 }, desc: "Lowers the foe's Attack." },
+  // v1.14 dinosaurs and the ice age
+  jaw_crunch: { name: 'Jaw Crunch', type: 'shade', power: 75, acc: 92, fx: 'lunge', foe: { def: -1, chance: 0.2 } },
+  horn_charge: { name: 'Horn Charge', type: 'stone', power: 72, acc: 90, fx: 'lunge', status: { stun: 0.1 } },
+  tail_club: { name: 'Tail Club', type: 'stone', power: 68, acc: 95, fx: 'lunge' },
+  tusk_toss: { name: 'Tusk Toss', type: 'frost', power: 74, acc: 90, fx: 'lunge', status: { chill: 0.15 } },
+  primal_roar: { name: 'Primal Roar', type: 'neutral', power: 0, acc: 100, fx: 'buff', self: { atk: 2 }, desc: 'Sharply raises Attack.' },
+  meteor_stomp: { name: 'Meteor Stomp', type: 'stone', power: 110, acc: 85, fx: 'eruption' },
   seed_bomb: { name: 'Seed Bomb', type: 'bloom', power: 65, acc: 100, fx: 'leafstorm' },
   petal_dance: { name: 'Petal Dance', type: 'bloom', power: 100, acc: 85, fx: 'leafstorm' },
   spore_cloud: { name: 'Spore Cloud', type: 'bloom', power: 0, acc: 85, fx: 'roots', inflict: { stun: 1 }, desc: 'Holds the foe fast.' },
@@ -135,6 +142,15 @@ function spikes(p, cx, cy, cz, test, len, col, tipCol, glow = 0, seed = 1) {
   for (const v of p.vox.values()) { const [x, y, z] = v; if (!test(x, y, z) || !p.surface(x, y, z) || hsh(x, y, z, seed) > 0.32) continue; const dx = x + 0.5 - cx, dy = y + 0.5 - cy, dz = z + 0.5 - cz; const L = Math.hypot(dx, dy, dz) || 1; add.push([x, y, z, dx / L, dy / L, dz / L]); }
   for (const [x, y, z, nx, ny, nz] of add) for (let k = 1; k <= len; k++) { const X = Math.round(x + nx * k), Y = Math.round(y + ny * k), Z = Math.round(z + nz * k); if (!p.has(X, Y, Z)) p.set(X, Y, Z, k === len ? tipCol : col, k === len ? glow : 0); }
 }
+
+// a few tufts of fur poking sideways out of a part's surface
+function shag(p, cx, cz, prob, col, seed = 3, test = () => true) {
+  const add = [];
+  for (const v of p.vox.values()) { const [x, y, z] = v; if (!test(x, y, z) || !p.surface(x, y, z) || hsh(x, y, z, seed) > prob) continue; const dx = x + 0.5 - cx, dz = z + 0.5 - cz; const ax = Math.abs(dx) > Math.abs(dz); const X = x + (ax ? Math.sign(dx) : 0), Z = z + (ax ? 0 : Math.sign(dz)); if (!p.has(X, y, Z)) add.push([X, y, Z]); }
+  for (const [x, y, z] of add) p.set(x, y, z, col);
+}
+// mirrored box: authored for the left side (s = -1) and mirrored for the right
+function mbox(p, s, x0, y0, z0, x1, y1, z1, c, g = 0) { p.box(Math.min(M(x0, s), M(x1, s)), y0, z0, Math.max(M(x0, s), M(x1, s)), y1, z1, c, g); return p; }
 
 export const SPECIES = [
   {
@@ -1052,6 +1068,515 @@ export const SPECIES = [
       for (const [x, z] of [[-4, -21], [3, -21], [-7, -23], [6, -23]]) t.set(x, 1, z, star, 0.9);
     },
   },
+  // ---------------------------------------------------------------- more sea Voxlings (v1.14), on every island
+  {
+    id: 'leapfin', name: 'Leapfin', types: ['tide', 'gale'], rarity: 2, base: { hp: 58, atk: 62, def: 50, spd: 80 }, catchRate: 0.45, ability: 'swift_wings', fish: true, v14: true,
+    moves: [['spout_shot', 1], ['quick_dash', 1], ['bubble_beam', 8], ['wind_slice', 12], ['tailwind', 16], ['riptide_slam', 20], ['hurricane', 30]], temperament: 'curious', habitat: 'water', size: 1.1, speed: 2.6,
+    spawn: [[BI.OCEAN, 12]], xspawn: [[BI.OCEAN, 6]], nspawn: [[BI.OCEAN, 8]], espawn: [[BI.OCEAN, 12]], lspawn: [[BI.OCEAN, 5]], dspawn: [[BI.OCEAN, 10]], time: 'day', group: [2, 3],
+    cry: { base: 1600, mod: 14, len: 0.3, shape: 'chirp' },
+    desc: 'A cheerful dolphin that leaps right out of the waves to say hello. Leapfin can click and whistle more than a hundred different words.',
+    build(m) {
+      const top = 0x5a8ab8, side = 0x9ac8e8, belly = 0xf4f8fc;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 2.6, 2.7, 7, top); body.ell(0, 0.4, 4.6, 2.5, 2.5, 3, top);
+      body.paint((x, y) => (y <= -1 ? belly : y === 0 && Math.abs(x + 0.5) > 1.6 ? side : null));
+      body.box(-1, -1, 7, 0, 0, 10, side); body.box(-1, -1, 9, 0, -1, 10, belly);
+      eyes(m, 'body', body, [[-3, 1, 5], [-3, 2, 5]], 0x14141c, 0xffffff);
+      body.set(-3, 0, 6, 0xff9ab0).set(2, 0, 6, 0xff9ab0).set(-1, 3, 4, 0x3a6a98).set(0, 3, 4, 0x3a6a98);
+      for (let k = 0; k < 4; k++) for (let y = 3; y <= 3 + (3 - k); y++) body.set(-1, y, -1 - k - Math.round((y - 3) * 0.6), top).set(0, y, -1 - k - Math.round((y - 3) * 0.6), top);
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 2.5, -1.5, 3], anim: { type: 'fin', side: s } }); for (let k = 0; k < 4; k++) f.set(M(-3 - k, s), -2 - Math.floor(k / 2), 3 - k, side); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -6.5], anim: { type: 'tailV', amp: 0.4, speed: 5 } });
+      t.box(-1, -1, -11, 0, 0, -7, top); t.box(-4, -1, -13, 3, -1, -11, side); t.carve((x, y, z) => z === -13 && Math.abs(x + 0.5) < 1.5);
+    },
+  },
+  {
+    id: 'turtide', name: 'Turtide', types: ['tide', 'bloom'], rarity: 2, base: { hp: 76, atk: 50, def: 80, spd: 36 }, catchRate: 0.48, ability: 'thick_moss', fish: true, v14: true,
+    moves: [['spout_shot', 1], ['brace', 1], ['thorn_lash', 6], ['tidal_rest', 11], ['bubble_beam', 15], ['seed_bomb', 20], ['stone_wall', 24], ['hydro_cannon', 32]], temperament: 'calm', habitat: 'water', size: 1.0, speed: 1.0,
+    spawn: [[BI.OCEAN, 10]], xspawn: [[BI.OCEAN, 3]], nspawn: [[BI.OCEAN, 4]], espawn: [[BI.OCEAN, 12]], lspawn: [[BI.OCEAN, 4]], dspawn: [[BI.OCEAN, 10]], time: 'any', group: [1, 2],
+    cry: { base: 360, mod: 2, len: 0.45, shape: 'hum' },
+    desc: 'A gentle sea turtle with a little garden of seaweed and flowers growing on its shell. It has swum all the way round the world twice.',
+    build(m) {
+      const shell = 0x6a8a3a, shellD = 0x4a6a2a, rim = 0xc8b06a, skin = 0x8ab878, skinD = 0x6a9a5a, weed = 0x3aa860;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0.5, 0, 4.6, 2.6, 5.4, shell); body.carve((x, y) => y < -1);
+      body.paint((x, y, z) => (y <= -1 ? rim : ((Math.round((x + 0.5) / 2) + Math.round(z / 2)) % 2 === 0 && y >= 1) ? shellD : null));
+      for (const [x, z, c] of [[-2, 0, weed], [1, -2, weed], [0, 2, 0xff8ac0], [-1, -1, weed], [2, 1, 0xffd24a]]) { const y = topY(body, x, z); if (y !== null) { body.set(x, y + 1, z, c); if (c === weed) body.set(x, y + 2, z + (x % 2 ? 1 : 0), weed); } }
+      const head = m.part('head', { parent: 'body', pivot: [0, 0, 5], anim: { type: 'head' } });
+      head.ell(0, 0.5, 7, 1.8, 1.6, 2.2, skin); eyes(m, 'head', head, [[-2, 1, 8]], 0x141418, 0); head.set(-1, -0.4, 9, skinD).set(0, -0.4, 9, skinD);
+      for (const [n, s, z] of [['finFL', -1, 3], ['finFR', 1, 3], ['finBL', -1, -3], ['finBR', 1, -3]]) {
+        const f = m.part(n, { parent: 'body', pivot: [s * 4, -0.5, z], anim: { type: 'fin', side: s } }); const L = z > 0 ? 4 : 2;
+        for (let k = 0; k < L; k++) f.set(M(-5 - k, s), -1, z - (z > 0 ? Math.floor(k / 2) : 0), skin).set(M(-5 - k, s), -1, z + 1 - (z > 0 ? Math.floor(k / 2) : 0), skinD);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -5], anim: { type: 'tail', amp: 0.3, speed: 3 } }); t.set(-1, 0, -6, skin).set(0, 0, -6, skin).set(-1, 0, -7, skinD);
+    },
+  },
+  {
+    id: 'octopop', name: 'Octopop', types: ['tide', 'shade'], rarity: 2, base: { hp: 56, atk: 64, def: 52, spd: 58 }, catchRate: 0.45, ability: 'slick_skin', fish: true, v14: true,
+    moves: [['spout_shot', 1], ['gloom_pulse', 1], ['mist_veil', 7], ['bubble_beam', 11], ['shadow_bite', 15], ['fade_out', 19], ['phantom_grip', 24], ['nightmare_wave', 32]], temperament: 'shy', habitat: 'water', size: 0.9, speed: 1.3,
+    spawn: [[BI.OCEAN, 8]], xspawn: [[BI.OCEAN, 5]], nspawn: [[BI.OCEAN, 6]], espawn: [[BI.OCEAN, 8]], lspawn: [[BI.OCEAN, 4]], dspawn: [[BI.OCEAN, 8]], time: 'any', group: [1, 1],
+    cry: { base: 820, mod: 6, len: 0.2, shape: 'pop' },
+    desc: 'A purple octopus that squirts a puff of glittery ink when it feels shy, then pops up somewhere else giggling. It can open any jar.',
+    build(m) {
+      const p1 = 0xa86ad8, p2 = 0x8a4ab8, spot = 0xd8a8ff, suck = 0xffd8f0;
+      const body = m.part('body', { pivot: [0, 1, 0], anim: { type: 'wobble' } });
+      body.ell(0, 4, -0.5, 3.6, 3.8, 3.6, p1); body.paint((x, y, z) => (hsh(x, y, z, 4) < 0.12 ? spot : y >= 6 ? p2 : null));
+      eyesFront(m, 'body', body, -2, [3, 4], 0x14101c, 0xffffff); { const fz = frontZ(body, -1, 2); if (fz !== null) body.set(-1, 2, fz, 0xff8aa8).set(0, 2, fz, 0xff8aa8); }
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + 0.2; const x0 = Math.round(Math.cos(a) * 2.6 - 0.5), z0 = Math.round(Math.sin(a) * 2.6 - 0.5);
+        const t = m.part('arm' + i, { parent: 'body', pivot: [x0 + 0.5, 1, z0 + 0.5], anim: { type: 'dangle', phase: i * 0.8 } });
+        for (let k = 0; k < 6; k++) { const x = Math.round(Math.cos(a) * (2.6 + k * 0.55) - 0.5), z = Math.round(Math.sin(a) * (2.6 + k * 0.55) - 0.5); t.set(x, 1 - Math.floor(k * 0.4), z, k % 2 ? suck : p1); }
+      }
+    },
+  },
+  {
+    id: 'crabbit', name: 'Crabbit', types: ['tide', 'stone'], rarity: 1, base: { hp: 54, atk: 62, def: 70, spd: 46 }, catchRate: 0.6, ability: 'crystal_hide', v14: true,
+    moves: [['pounce', 1], ['spout_shot', 1], ['brace', 5], ['shard_volley', 9], ['bubble_beam', 13], ['rock_roll', 17], ['stone_wall', 21]], temperament: 'curious', habitat: 'amphibious', size: 0.8, speed: 1.6,
+    spawn: [[BI.BEACH, 18]], xspawn: [[BI.BEACH, 6]], nspawn: [[BI.BEACH, 10]], espawn: [[BI.BEACH, 16]], lspawn: [[BI.BEACH, 10]], dspawn: [[BI.BEACH, 14]], time: 'any', group: [1, 3],
+    cry: { base: 1100, mod: 5, len: 0.12, shape: 'squeak' },
+    desc: 'A red beach crab that scuttles sideways and waves its big claws at everyone, which is how crabs say hello.',
+    build(m) {
+      const r1 = 0xe8503a, r2 = 0xc0382a, belly = 0xffd8b0, claw = 0xff6a4a;
+      const body = m.part('body', { pivot: [0, 3, 0], anim: { type: 'breathe' } });
+      body.ell(0, 3.4, 0, 4.2, 1.8, 3.2, r1); body.paint((x, y) => (y < 3 ? belly : (x + 20) % 3 === 0 && y >= 4 ? r2 : null));
+      for (const s of [-1, 1]) { body.set(M(-2, s), 5, 2, r2).set(M(-2, s), 6, 2, r2); }
+      const eL = m.part('eyeL', { parent: 'body', pivot: [-1.5, 7.5, 2.5], anim: { type: 'blink' } }); eL.set(-2, 7, 2, 0xffffff).set(-2, 8, 2, 0x14101c);
+      const eR = m.part('eyeR', { parent: 'body', pivot: [1.5, 7.5, 2.5], anim: { type: 'blink' } }); eR.set(1, 7, 2, 0xffffff).set(1, 8, 2, 0x14101c);
+      for (const s of [-1, 1]) {
+        const c = m.part(s < 0 ? 'clawL' : 'clawR', { parent: 'body', pivot: [s * 3.5, 3.5, 2.5], anim: { type: 'ear', amp: 0.5 } });
+        c.set(M(-4, s), 3, 3, r1).set(M(-5, s), 4, 4, r1); mbox(c, s, -7, 4, 5, -5, 6, 6, claw); mbox(c, s, -7, 4, 7, -6, 4, 7, claw); c.set(M(-7, s), 6, 7, claw);
+        for (const [z, ph] of [[1, 0], [-1, 2], [-3, 4]]) { const l = m.part(`leg${s}${z}`, { parent: 'body', pivot: [s * 4, 3, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.5 } }); l.set(M(-5, s), 3, z, r2).set(M(-6, s), 2, z, r2).set(M(-6, s), 1, z, r2).set(M(-6, s), 0, z, r2); }
+      }
+    },
+  },
+  // ---------------------------------------------------------------- Dino Island Voxlings (v1.14)
+  {
+    id: 'raptorix', name: 'Raptorix', types: ['gale', 'shade'], rarity: 2, base: { hp: 52, atk: 72, def: 44, spd: 84 }, catchRate: 0.46, ability: 'quick_paws', dinoOnly: true,
+    moves: [['pounce', 1], ['quick_dash', 1], ['wind_slice', 6], ['shadow_bite', 11], ['tailwind', 15], ['jaw_crunch', 20], ['gust_wing', 25]], temperament: 'curious', habitat: 'land', size: 1.0, speed: 2.8,
+    spawn: [], dspawn: [[BI.FOREST, 30], [BI.MEADOW, 18], [BI.AUTUMN, 18], [BI.DESERT, 12]], time: 'any', group: [2, 3],
+    cry: { base: 900, mod: 7, len: 0.22, shape: 'chirp' },
+    desc: 'A clever little raptor with a bright feathery crest. Packs of Raptorix race through the jungle chirping to each other, and they always share their snacks.',
+    build(m) {
+      const c1 = 0x4f9a7a, c2 = 0x2f6650, belly = 0xf2e8c8, crest = 0xff8a3a, crest2 = 0xffd24a, claw = 0xf8f2e0;
+      const body = m.part('body', { pivot: [0, 9, 0], anim: { type: 'breathe' } });
+      body.ell(0, 9.5, -0.5, 2.6, 2.7, 4.4, c1); body.ell(0, 11.2, 3.4, 1.7, 2.2, 1.8, c1);
+      body.paint((x, y, z) => (y < 8.5 ? belly : y >= 10 && (z + 40) % 3 === 0 && z < 3 ? c2 : null));
+      for (let z = -4; z <= 2; z += 2) { const y = topY(body, -1, z); if (y !== null) body.set(-1, y + 1, z, z % 4 ? crest : crest2).set(0, y + 1, z, z % 4 ? crest : crest2); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 12.5, 4.5], anim: { type: 'head' } });
+      head.ell(0, 14, 6.5, 2.1, 1.9, 2.3, c1); head.box(-2, 12, 8, 1, 13, 11, c1); head.box(-1, 14, 8, 0, 14, 10, c1); head.box(-2, 12, 8, 1, 12, 11, belly);
+      for (let z = 9; z <= 11; z += 2) head.set(-2, 12, z, claw).set(1, 12, z, claw);
+      head.set(-2, 13, 11, c2).set(1, 13, 11, c2);
+      eyes(m, 'head', head, [[-3, 14, 7], [-3, 15, 7]], 0x1a1410, 0xffffff);
+      for (const [z, h] of [[3, 1], [4, 2], [5, 2], [6, 1]]) { const y = topY(head, -1, z) ?? 15; for (let k = 1; k <= h; k++) head.set(-1, y + k, z - (k > 1 ? 1 : 0), k > 1 ? crest2 : crest).set(0, y + k, z - (k > 1 ? 1 : 0), k > 1 ? crest2 : crest); }
+      for (const s of [-1, 1]) {
+        const a = m.part(s < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [s * 2, 9.5, 3.5], anim: { type: 'dangle', phase: s < 0 ? 0 : 1.6 } });
+        a.set(M(-3, s), 9, 4, c1).set(M(-3, s), 8, 4, c1).set(M(-3, s), 8, 5, c1).set(M(-3, s), 7, 5, claw).set(M(-3, s), 8, 6, claw).set(M(-4, s), 9, 4, crest);
+      }
+      for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 8, -1], anim: { type: 'leg', phase: ph, amp: 0.65 } });
+        l.box(x, 5, -2, x + 1, 8, 0, c1); l.box(x, 2, -3, x + 1, 4, -2, c2); l.box(x, 0, -2, x + 1, 1, 1, c2);
+        l.set(x, 0, 2, claw).set(x + 1, 0, 2, claw).set(x < 0 ? x + 1 : x, 2, 0, claw);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 9.5, -4.5], anim: { type: 'tail', amp: 0.35, speed: 3.2 } });
+      for (let k = 0; k < 12; k++) { const z = -5 - k, y = 10 - Math.floor(k / 5), w = k < 4 ? 1 : 0; for (let x = -1 - w; x <= w; x++) for (let yy = y - (k < 6 ? 1 : 0); yy <= y; yy++) t.set(x, yy, z, yy < y ? belly : (z + 40) % 3 === 0 ? c2 : c1); }
+      t.set(-1, 8, -17, crest).set(0, 8, -17, crest).set(-1, 9, -17, crest2).set(0, 9, -17, crest2).set(-2, 8, -16, crest).set(1, 8, -16, crest);
+    },
+  },
+  {
+    id: 'trikeet', name: 'Trikeet', types: ['stone', 'bloom'], rarity: 1, base: { hp: 64, atk: 58, def: 68, spd: 36 }, catchRate: 0.6, ability: 'thick_moss', dinoOnly: true,
+    moves: [['headbonk', 1], ['thorn_lash', 1], ['brace', 5], ['shard_volley', 9], ['horn_charge', 14], ['rootbind', 18], ['stone_wall', 22], ['body_slam', 26]], temperament: 'calm', habitat: 'land', size: 0.9, speed: 1.3,
+    spawn: [], dspawn: [[BI.MEADOW, 26], [BI.AUTUMN, 18], [BI.DESERT, 10], [BI.BEACH, 8]], time: 'any', group: [1, 3],
+    cry: { base: 420, mod: 3, len: 0.35, shape: 'roar' },
+    desc: 'A baby three-horned dino with a colourful frill. It shows off by flashing its frill, then trips over its own feet.',
+    build(m) {
+      const g1 = 0x7a9a52, g2 = 0x5c7c3e, belly = 0xe4dcae, frill = 0xe8963a, frill2 = 0xffd24a, spot = 0xc85a2a, horn = 0xfaf2dc, beak = 0x9a8a6a;
+      const body = m.part('body', { pivot: [0, 5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 6, -0.5, 3.6, 3.2, 5, g1);
+      body.paint((x, y, z) => (y < 4.5 ? belly : hsh(x, y, z, 6) < 0.14 && y > 6 ? g2 : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 6.5, 3.5], anim: { type: 'head' } });
+      head.ell(0, 7, 6.2, 2.8, 2.5, 2.6, g1); head.box(-2, 5, 8, 1, 7, 9, g1); head.box(-1, 5, 10, 0, 6, 10, beak); head.box(-2, 5, 8, 1, 5, 9, belly);
+      for (let x = -5; x <= 4; x++) for (let y = 6; y <= 12; y++) {
+        const d = Math.hypot((x + 0.5) / 4.7, (y - 6.5) / 5.6); if (d > 1) continue; const z = 4 - Math.floor((y - 6) / 3);
+        head.set(x, y, z, d > 0.78 ? ((x + y + 40) % 2 ? frill2 : frill) : hsh(x, y, 4, 3) < 0.18 ? spot : frill); head.set(x, y, z - 1, g2);
+      }
+      for (const s of [-1, 1]) head.set(M(-2, s), 9, 7, horn).set(M(-2, s), 10, 8, horn).set(M(-2, s), 10, 9, horn);
+      head.set(-1, 8, 9, horn).set(0, 8, 9, horn);
+      eyes(m, 'head', head, [[-3, 7, 7], [-3, 8, 7]], 0x1a1410, 0xffffff);
+      for (const [n, x, z, ph] of [['legFL', -4, 1, 0], ['legFR', 2, 1, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 3, z + 1], anim: { type: 'leg', phase: ph, amp: 0.5 } });
+        l.box(x, 0, z, x + 1, 3, z + 1, g2); l.set(x, 0, z + 2, horn).set(x + 1, 0, z + 2, horn);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 6, -5], anim: { type: 'tail', amp: 0.35, speed: 2.5 } });
+      for (let k = 0; k < 6; k++) { const w = k < 2 ? 1 : 0; for (let x = -1 - w; x <= w; x++) t.set(x, 6 - Math.floor(k / 3), -6 - k, k % 2 ? g2 : g1); }
+    },
+  },
+  {
+    id: 'stegobloom', name: 'Stegobloom', types: ['bloom', 'stone'], rarity: 2, base: { hp: 70, atk: 62, def: 78, spd: 32 }, catchRate: 0.48, ability: 'bramble_coat', dinoOnly: true,
+    moves: [['thorn_lash', 1], ['brace', 1], ['rootbind', 7], ['tail_club', 12], ['leafmend', 16], ['seed_bomb', 20], ['stone_wall', 24], ['petal_dance', 30]], temperament: 'calm', habitat: 'land', size: 1.1, speed: 1.1,
+    spawn: [], dspawn: [[BI.FOREST, 16], [BI.AUTUMN, 18], [BI.MEADOW, 12], [BI.CHERRY, 6]], time: 'day', group: [1, 2],
+    cry: { base: 300, mod: 2, len: 0.5, shape: 'moan' },
+    desc: 'The plates on its back are really giant leaves, and flowers bloom on their tips. It naps in sunny clearings so its leaves can soak up the light.',
+    build(m) {
+      const b1 = 0x5f8f9a, b2 = 0x46707a, belly = 0xdce6d4, leaf = 0x6fc04a, leafD = 0x4e9a38, flower = 0xff8ac0, spike = 0xfaf0d8;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'breathe' } });
+      body.ell(0, 7, -1, 3.4, 3.8, 6, b1);
+      body.paint((x, y, z) => (y < 5 ? belly : hsh(x, y, z, 2) < 0.12 ? b2 : null));
+      // two rows of leaf plates along the back
+      for (let z = -7; z <= 4; z++) for (const x of [-1, 0]) {
+        const ph = (((z + (x < 0 ? 0 : 2)) % 3) + 3) % 3; if (ph === 2) continue;
+        const H = Math.max(1, Math.round(4.8 - Math.abs(z + 1.5) * 0.55)) - ph; if (H < 1) continue;
+        const base = topY(body, x, z); if (base === null) continue;
+        for (let k = 1; k <= H; k++) body.set(x, base + k, z, ph === 0 && k === H ? flower : k === 1 ? leafD : leaf, ph === 0 && k === H ? 0.15 : 0);
+      }
+      const head = m.part('head', { parent: 'body', pivot: [0, 5, 4.5], anim: { type: 'head' } });
+      head.ell(0, 5, 7, 1.8, 1.7, 2.5, b1); head.box(-1, 4, 9, 0, 5, 10, b1); head.paint((x, y) => (y < 4 ? belly : null));
+      eyes(m, 'head', head, [[-2, 5, 8], [-2, 6, 8]], 0x1a1410, 0xffffff);
+      for (const [n, x, z, ph, h] of [['legFL', -3, 2, 0, 3], ['legFR', 1, 2, Math.PI, 3], ['legBL', -4, -5, Math.PI, 4], ['legBR', 2, -5, 0, 4]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, h, z + 1], anim: { type: 'leg', phase: ph, amp: 0.45 } });
+        l.box(x, 0, z, x + 1, h, z + 1, b2); l.set(x, 0, z + 2, spike).set(x + 1, 0, z + 2, spike);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 7, -6], anim: { type: 'tail', amp: 0.4, speed: 2.2 } });
+      for (let k = 0; k < 10; k++) {
+        const w = k < 3 ? 1 : 0; const y = 7 + Math.floor(k / 4); const z = -7 - k;
+        for (let x = -1 - w; x <= w; x++) t.set(x, y, z, k % 3 === 0 ? b2 : b1);
+        if (k < 3) t.set(-1, y + 1, z, b1).set(0, y + 1, z, b1);
+        if (k === 6 || k === 9) for (const s of [-1, 1]) t.set(M(-2, s), y, z, spike).set(M(-3, s), y + 1, z, spike).set(M(-4, s), y + 2, z, spike);
+      }
+    },
+  },
+  {
+    id: 'longneckle', name: 'Longneckle', types: ['tide', 'bloom'], rarity: 2, base: { hp: 86, atk: 54, def: 66, spd: 30 }, catchRate: 0.42, ability: 'thick_moss', dinoOnly: true,
+    moves: [['headbonk', 1], ['spout_shot', 1], ['leafmend', 8], ['bubble_beam', 13], ['seed_bomb', 18], ['body_slam', 23], ['riptide_slam', 28], ['petal_dance', 34]], temperament: 'calm', habitat: 'land', size: 1.6, speed: 1.0,
+    spawn: [], dspawn: [[BI.MEADOW, 18], [BI.CHERRY, 20], [BI.FOREST, 8], [BI.RIVER, 6]], time: 'day', group: [1, 2],
+    cry: { base: 180, mod: 1.2, len: 0.9, shape: 'song' },
+    desc: 'A gentle giant with a neck as tall as a tree. It nibbles the tops of the jungle trees and hums deep songs that you can feel in your tummy.',
+    build(m) {
+      const s1 = 0x7ab0c8, s2 = 0x5a90b0, belly = 0xe6f0ee, cheek = 0xffa0b0;
+      const body = m.part('body', { pivot: [0, 7, 0], anim: { type: 'breathe' } });
+      body.ell(0, 8, -1, 3.8, 3.8, 6, s1);
+      body.paint((x, y, z) => (y < 6 ? belly : y > 9 && hsh(x >> 1, y >> 1, z >> 1, 4) < 0.25 ? s2 : null));
+      const neck = m.part('neck', { parent: 'body', pivot: [0, 10, 4], anim: { type: 'head' } });
+      for (let k = 0; k <= 13; k++) neck.ell(0, 9.5 + k, 3.6 + k * 0.5, 1.9 - k * 0.03, 1.0, 1.9 - k * 0.03, s1);
+      neck.paint((x, y, z) => (z + 0.5 > 3.6 + (y + 0.5 - 9.5) * 0.5 + 0.7 ? belly : null));
+      const head = m.part('head', { parent: 'neck', pivot: [0, 23, 10.5], anim: { type: 'sway' } });
+      head.ell(0, 24, 11, 2.2, 1.9, 2.8, s1); head.box(-2, 23, 13, 1, 24, 14, s1);
+      eyes(m, 'head', head, [[-3, 24, 11], [-3, 25, 11]], 0x1a1420, 0xffffff);
+      head.set(-3, 23, 12, cheek).set(2, 23, 12, cheek).set(-1, 24, 15, s2).set(0, 24, 15, s2);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -5, Math.PI], ['legBR', 2, -5, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 5, z + 1], anim: { type: 'leg', phase: ph, amp: 0.4 } });
+        l.box(x, 0, z, x + 1, 5, z + 1, s2); l.box(x, 0, z + 2, x + 1, 0, z + 2, belly);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 8, -6.5], anim: { type: 'tail', amp: 0.3, speed: 1.6 } });
+      for (let k = 0; k < 13; k++) { const w = k < 4 ? 1 : 0; const y = 8 - Math.floor(k / 3); for (let x = -1 - w; x <= w; x++) t.set(x, y, -7 - k, s1); if (k < 6) t.set(-1, y - 1, -7 - k, s1).set(0, y - 1, -7 - k, s1); }
+    },
+  },
+  {
+    id: 'ankylock', name: 'Ankylock', types: ['stone'], rarity: 2, base: { hp: 62, atk: 60, def: 88, spd: 30 }, catchRate: 0.48, ability: 'crystal_hide', dinoOnly: true,
+    moves: [['headbonk', 1], ['shard_volley', 1], ['brace', 6], ['rock_roll', 11], ['tail_club', 15], ['stone_wall', 19], ['boulder_drop', 25], ['quake', 31]], temperament: 'calm', habitat: 'land', size: 1.0, speed: 1.0,
+    spawn: [], dspawn: [[BI.DESERT, 26], [BI.AUTUMN, 12], [BI.MOUNTAIN, 12]], time: 'any', group: [1, 1],
+    cry: { base: 240, mod: 2, len: 0.4, shape: 'roar' },
+    desc: 'Its back is covered in armour as hard as stone, and its tail ends in a heavy club. When it gets sleepy it just sits down and pretends to be a rock.',
+    build(m) {
+      const a1 = 0xb08a5a, a2 = 0x8a6a42, plate = 0x7a5a3a, belly = 0xe8d8b0, spike = 0xf4e8cc, club = 0x8a7a6a;
+      const body = m.part('body', { pivot: [0, 4, 0], anim: { type: 'breathe' } });
+      body.ell(0, 4.5, -0.5, 4.4, 2.8, 5.6, a1);
+      body.paint((x, y, z) => (y < 3 ? belly : y >= 5 && ((x + 40) % 3 === 0 || (z + 40) % 3 === 0) ? plate : null));
+      for (let x = -4; x <= 3; x += 2) for (let z = -5; z <= 4; z += 2) { const y = topY(body, x, z); if (y !== null && y >= 5) body.set(x, y + 1, z, (x + z + 40) % 4 ? a2 : spike); }
+      for (const s of [-1, 1]) for (let z = -4; z <= 2; z += 2) body.set(M(-5, s), 4, z, spike).set(M(-6, s), 4, z, spike);
+      const head = m.part('head', { parent: 'body', pivot: [0, 4, 4.5], anim: { type: 'head' } });
+      head.box(-3, 2, 5, 2, 5, 7, a1); head.box(-2, 2, 8, 1, 4, 9, a1); head.box(-3, 5, 5, 2, 5, 6, plate); head.box(-2, 2, 8, 1, 2, 9, belly);
+      head.set(-4, 5, 5, spike).set(3, 5, 5, spike).set(-4, 4, 6, spike).set(3, 4, 6, spike);
+      eyes(m, 'head', head, [[-3, 3, 7], [-3, 4, 7]], 0x1a1410, 0xffffff);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 2, z + 1], anim: { type: 'leg', phase: ph, amp: 0.45 } });
+        l.box(x, 0, z, x + 1, 2, z + 1, a2);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 4, -5.5], anim: { type: 'tail', amp: 0.5, speed: 2 } });
+      for (let k = 0; k < 7; k++) { const w = k < 2 ? 1 : 0; for (let x = -1 - w; x <= w; x++) t.set(x, 4, -6 - k, k % 2 ? plate : a1); t.set(-1, 5, -6 - k, a1).set(0, 5, -6 - k, a1); }
+      t.ell(0, 4.8, -14.5, 2.4, 1.6, 1.9, club); t.paint((x, y, z) => (z < -12 && hsh(x, y, z, 5) < 0.3 ? 0x6a5a4a : null));
+    },
+  },
+  {
+    id: 'pterowing', name: 'Pterowing', types: ['gale', 'stone'], rarity: 2, base: { hp: 54, atk: 64, def: 50, spd: 76 }, catchRate: 0.48, ability: 'swift_wings', dinoOnly: true,
+    moves: [['wind_slice', 1], ['pounce', 1], ['shard_volley', 7], ['gust_wing', 12], ['tailwind', 16], ['rock_roll', 20], ['hurricane', 28]], temperament: 'curious', habitat: 'air', size: 1.0, speed: 2.2, hover: 3.2,
+    spawn: [], dspawn: [[BI.MOUNTAIN, 26], [BI.BEACH, 14], [BI.DESERT, 16], [BI.MEADOW, 8]], time: 'day', group: [1, 2],
+    cry: { base: 1100, mod: 4, len: 0.35, shape: 'call' },
+    desc: 'It glides on warm winds high above the cliffs, steering with the crest on its head. Pterowing love to swoop down and borrow shiny things.',
+    build(m) {
+      const b1 = 0x5a7a9a, b2 = 0x40607e, mem = 0xffa04a, memD = 0xe07a2a, crest = 0xff5a5a, beak = 0xf0d8a0;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'hover' } });
+      body.ell(0, 0, 0, 1.8, 1.8, 3.4, b1); body.paint((x, y) => (y < -0.5 ? 0xdce4ec : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 1, 3], anim: { type: 'head' } });
+      head.ell(0, 1.5, 4.5, 1.7, 1.6, 1.9, b1); head.box(-1, 0, 6, 0, 2, 7, beak); head.box(-1, 1, 8, 0, 1, 11, beak); head.box(-1, 0, 8, 0, 0, 9, beak);
+      for (const [y, z] of [[3, 4], [3, 3], [4, 2], [4, 1], [5, 0], [5, -1]]) head.set(-1, y, z, crest).set(0, y, z, crest);
+      eyes(m, 'head', head, [[-2, 1, 4], [-2, 2, 4]], 0x141018, 0xffffff);
+      for (const s of [-1, 1]) {
+        const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 1.5, 1, 1], anim: { type: 'wing', side: s, amp: 0.55, speed: 4.5 } });
+        for (let x = -15; x <= -2; x++) { const t = (-x - 2) / 13; const front = Math.round(3 - t), back = Math.round(-4 + t * 5); for (let z = back; z <= front; z++) w.set(M(x, s), 1, z, z === front ? b2 : (x + 40) % 4 === 0 ? memD : mem); }
+        w.set(M(-15, s), 1, 3, beak).set(M(-16, s), 1, 3, beak);
+        const l = m.part(s < 0 ? 'legL' : 'legR', { parent: 'body', pivot: [s, -1.5, -2], anim: { type: 'dangle', phase: s } });
+        l.set(M(-2, s), -2, -2, b2).set(M(-2, s), -3, -2, b2).set(M(-2, s), -3, -1, beak);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -3], anim: { type: 'tail', amp: 0.4, speed: 3 } });
+      for (let z = -4; z >= -10; z--) t.set(-1, 0, z, b2).set(0, 0, z, b2);
+      for (const [x, z] of [[-2, -11], [1, -11], [-1, -11], [0, -11], [-1, -12], [0, -12]]) t.set(x, 0, z, crest);
+    },
+  },
+  {
+    id: 'frillzap', name: 'Frillzap', types: ['volt'], rarity: 2, base: { hp: 50, atk: 66, def: 46, spd: 72 }, catchRate: 0.5, ability: 'static_fuzz', dinoOnly: true,
+    moves: [['coil_zap', 1], ['pounce', 1], ['charge_up', 7], ['spark_fang', 12], ['dazzle', 16], ['static_storm', 21], ['thunder_crash', 30]], temperament: 'shy', habitat: 'land', size: 0.85, speed: 2.4,
+    spawn: [], dspawn: [[BI.FOREST, 16], [BI.MEADOW, 10], [BI.CHERRY, 10]], time: 'any', group: [1, 2],
+    cry: { base: 1250, mod: 10, len: 0.2, shape: 'buzz' },
+    desc: 'When it is surprised, the frill around its neck pops open and crackles with sparks. Frillzap is a bit of a scaredy-cat, so the sparks are mostly a bluff.',
+    build(m) {
+      const c1 = 0x3aa0a0, c2 = 0x2a7a7a, belly = 0xf0f0d0, stripe = 0xffd23a, frill = 0xffe04a, frillB = 0x6ae0ff, crest = 0xff6a6a, claw = 0xf8f2e0;
+      const body = m.part('body', { pivot: [0, 7, 0], anim: { type: 'breathe' } });
+      body.ell(0, 7.5, -0.5, 2.2, 2.3, 3.6, c1); body.ell(0, 9, 2.8, 1.4, 1.9, 1.5, c1);
+      body.paint((x, y, z) => (y < 6.5 ? belly : y >= 8 && (z + 40) % 3 === 0 ? stripe : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 10, 3.5], anim: { type: 'head' } });
+      head.ell(0, 11.2, 5, 1.8, 1.6, 2.0, c1); head.box(-1, 10, 6, 0, 11, 8, c1); head.box(-1, 10, 6, 0, 10, 8, belly);
+      for (const s of [-1, 1]) for (const [y, z] of [[13, 3], [13, 4], [14, 5], [13, 6], [14, 6]]) head.set(M(-2, s), y, z, crest);
+      eyes(m, 'head', head, [[-2, 11, 6], [-2, 12, 6]], 0x14101c, 0xffffff);
+      const fr = m.part('frill', { parent: 'body', pivot: [0, 9.5, 2.5], anim: { type: 'sway' } });
+      for (let x = -5; x <= 4; x++) for (let y = 6; y <= 13; y++) { const d = Math.hypot(x + 0.5, (y - 9.5) * 1.15); if (d < 2.0 || d > 4.4 || y < 7) continue; fr.set(x, y, 2, d > 3.6 ? frillB : frill, d > 3.6 ? 0.9 : 0.45); }
+      for (const s of [-1, 1]) {
+        const a = m.part(s < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [s * 1.5, 7.5, 3], anim: { type: 'dangle', phase: s < 0 ? 0 : 1.6 } });
+        a.set(M(-2, s), 7, 3, c1).set(M(-2, s), 6, 4, c1).set(M(-2, s), 5, 4, claw);
+      }
+      for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 6, -1], anim: { type: 'leg', phase: ph, amp: 0.7 } });
+        l.box(x, 4, -2, x + 1, 6, 0, c1); l.box(x, 2, -3, x + 1, 3, -2, c2); l.box(x, 0, -2, x + 1, 1, 0, c2); l.set(x, 0, 1, claw).set(x + 1, 0, 1, claw);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 7.5, -4], anim: { type: 'tail', amp: 0.4, speed: 3.5 } });
+      for (let k = 0; k < 9; k++) { const z = -4 - k, y = 8 - Math.floor(k / 4), w = k < 3 ? 1 : 0; for (let x = -1 - w; x <= w; x++) t.set(x, y, z, (z + 40) % 3 === 0 ? stripe : c1); }
+      t.set(-1, 6, -13, frillB, 0.8).set(0, 6, -13, frillB, 0.8);
+    },
+  },
+  {
+    id: 'plesiodon', name: 'Plesiodon', types: ['tide', 'stone'], rarity: 2, base: { hp: 70, atk: 64, def: 60, spd: 54 }, catchRate: 0.45, ability: 'slick_skin', dinoOnly: true, fish: true,
+    moves: [['spout_shot', 1], ['headbonk', 1], ['bubble_beam', 9], ['shard_volley', 13], ['riptide_slam', 18], ['jaw_crunch', 23], ['hydro_cannon', 30]], temperament: 'curious', habitat: 'water', size: 1.2, speed: 1.4,
+    spawn: [], dspawn: [[BI.OCEAN, 22], [BI.RIVER, 12]], time: 'any', group: [1, 1],
+    cry: { base: 380, mod: 2, len: 0.7, shape: 'song' },
+    desc: 'It paddles through the Primeval Sea with four big flippers, holding its long neck up like a periscope to look for fish.',
+    build(m) {
+      const t1 = 0x3a6a8a, t2 = 0x2a5470, belly = 0xdae8f0, spot = 0x6a9ab8;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, -1, 3.4, 2.4, 5.6, t1); body.paint((x, y, z) => (y < -0.5 ? belly : hsh(x, y, z, 9) < 0.12 ? spot : null));
+      const neck = m.part('neck', { parent: 'body', pivot: [0, 1, 4], anim: { type: 'head' } });
+      for (let k = 0; k <= 9; k++) neck.ell(0, 1 + k * 0.75, 4 + k * 0.7, 1.4, 1.1, 1.4, t1);
+      neck.paint((x, y, z) => (z + 0.5 > 4 + ((y + 0.5 - 1) / 0.75) * 0.7 + 0.6 ? belly : null));
+      const head = m.part('head', { parent: 'neck', pivot: [0, 8.5, 11], anim: { type: 'sway' } });
+      head.ell(0, 9, 12, 1.8, 1.5, 2.2, t1); head.box(-1, 8, 14, 0, 9, 15, t1); head.set(-2, 8, 14, 0xffffff).set(1, 8, 14, 0xffffff).set(-2, 8, 13, 0xffffff).set(1, 8, 13, 0xffffff);
+      eyes(m, 'head', head, [[-2, 9, 12], [-2, 10, 12]], 0x141020, 0xffffff);
+      for (const [n, s, z] of [['finFL', -1, 2], ['finFR', 1, 2], ['finBL', -1, -4], ['finBR', 1, -4]]) {
+        const f = m.part(n, { parent: 'body', pivot: [s * 3, -0.5, z], anim: { type: 'fin', side: s } });
+        for (let k = 0; k < 5; k++) { const zz = z - Math.floor(k / 2); f.set(M(-4 - k, s), -1, zz, t2).set(M(-4 - k, s), -1, zz + 1, k > 3 ? t2 : t1); }
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -6.5], anim: { type: 'tail', amp: 0.4, speed: 2.5 } });
+      for (let k = 0; k < 6; k++) { const w = k < 2 ? 1 : 0; for (let x = -1 - w; x <= w; x++) t.set(x, 0, -7 - k, t1); }
+      t.set(-1, 1, -12, t2).set(0, 1, -12, t2).set(-1, -1, -12, t2).set(0, -1, -12, t2);
+    },
+  },
+  {
+    id: 'mammoss', name: 'Mammoss', types: ['frost', 'stone'], rarity: 1, base: { hp: 72, atk: 60, def: 64, spd: 32 }, catchRate: 0.58, ability: 'snow_cloak', dinoOnly: true,
+    moves: [['headbonk', 1], ['rime_breath', 1], ['brace', 6], ['shard_volley', 10], ['tusk_toss', 15], ['hailshard', 20], ['body_slam', 25]], temperament: 'calm', habitat: 'land', size: 1.0, speed: 1.1,
+    spawn: [], dspawn: [[BI.TUNDRA, 36], [BI.SNOWPEAK, 10]], time: 'any', group: [1, 3],
+    cry: { base: 330, mod: 2, len: 0.6, shape: 'trumpet' },
+    desc: 'A baby woolly mammoth with a shaggy coat and a wiggly trunk. It trumpets when it is happy, and moss grows in its fur during the short summer.',
+    build(m) {
+      const f1 = 0x8a5a3a, f2 = 0xa8744a, f3 = 0x6a4028, moss = 0x7aa04a, snow = 0xf4f8ff, tusk = 0xfff4e0, skin = 0x5a3a28;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'breathe' } });
+      body.ell(0, 7, -0.5, 4.2, 4, 5, f1);
+      body.paint((x, y, z) => { const h = hsh(x, y, z, 3); if (y >= 10 && h < 0.18) return snow; if (y >= 9 && h > 0.86) return moss; return h < 0.3 ? f2 : h > 0.75 ? f3 : null; });
+      for (const v of [...body.vox.values()]) { const [x, y, z] = v; if (y <= 5 && !body.has(x, y - 1, z) && hsh(x, y, z, 8) < 0.55) body.set(x, y - 1, z, f3); }
+      const hc = 0x9a6842;
+      body.ell(0, 9.2, 2.2, 3.4, 2.8, 2.6, f1);
+      const head = m.part('head', { parent: 'body', pivot: [0, 8, 5], anim: { type: 'head' } });
+      head.ell(0, 8.5, 6.6, 3.0, 3.0, 2.5, hc); head.ell(0, 11, 6.2, 2.2, 1.5, 1.9, f2);
+      head.paint((x, y, z) => (hsh(x, y, z, 5) < 0.25 ? f2 : null));
+      eyesFront(m, 'head', head, -2, [9, 10], 0x1a1010, 0xffffff);
+      for (const s of [-1, 1]) {
+        for (const [x, y, z] of [[-2, 6, 8], [-2, 5, 9], [-2, 5, 10], [-2, 6, 11]]) head.set(M(x, s), y, z, tusk);
+        const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 3.5, 8.5, 6], anim: { type: 'ear', amp: 0.3 } });
+        mbox(e, s, -4, 7, 5, -4, 9, 6, f3); e.set(M(-4, s), 10, 6, f3);
+      }
+      const tr = m.part('trunk', { parent: 'head', pivot: [-0.5, 8, 9], anim: { type: 'dangle', phase: 0 } });
+      tr.box(-1, 7, 9, 0, 8, 9, hc); for (const [y, z] of [[6, 9], [5, 9], [4, 9], [3, 9], [2, 10], [2, 11]]) tr.set(-1, y, z, hc).set(0, y, z, hc); tr.set(-1, 3, 11, skin).set(0, 3, 11, skin);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 3, z + 1], anim: { type: 'leg', phase: ph, amp: 0.45 } });
+        l.box(x, 0, z, x + 1, 3, z + 1, f3); l.set(x, 0, z + 2, tusk).set(x + 1, 0, z + 2, tusk);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 8, -5], anim: { type: 'tail', amp: 0.5, speed: 3 } });
+      t.set(-1, 8, -6, f1).set(0, 8, -6, f1).set(-1, 7, -7, f1).set(0, 7, -7, f1).box(-1, 5, -8, 0, 6, -8, f3);
+    },
+  },
+  {
+    id: 'sabrekit', name: 'Sabrekit', types: ['frost', 'shade'], rarity: 2, base: { hp: 52, atk: 70, def: 46, spd: 74 }, catchRate: 0.48, ability: 'frost_touch', dinoOnly: true,
+    moves: [['pounce', 1], ['rime_breath', 1], ['quick_dash', 6], ['ice_fang', 11], ['shadow_bite', 15], ['fade_out', 19], ['jaw_crunch', 23]], temperament: 'shy', habitat: 'land', size: 0.9, speed: 2.4,
+    spawn: [], dspawn: [[BI.TUNDRA, 22], [BI.SNOWPEAK, 14], [BI.MOUNTAIN, 6]], time: 'any', group: [1, 2],
+    cry: { base: 760, mod: 5, len: 0.25, shape: 'squeak' },
+    desc: 'A fluffy sabre-tooth kitten whose two long fangs have only just grown in. It practises its scary face in icy puddles, but it still looks adorable.',
+    build(m) {
+      const f1 = 0xd2d6de, f2 = 0xb6bcc8, stripe = 0x5a6478, belly = 0xf4f6fa, nose = 0xff8aa0, fang = 0xffffff, eye = 0x4ab8ff, pink = 0xffb8c0;
+      const body = m.part('body', { pivot: [0, 5, 0], anim: { type: 'breathe' } });
+      body.ell(0, 5.5, -0.5, 2.9, 2.7, 4.6, f1);
+      body.paint((x, y, z) => (y < 4 ? belly : y >= 6 && (z + 40) % 3 === 0 ? stripe : null));
+      const head = m.part('head', { parent: 'body', pivot: [0, 7, 4], anim: { type: 'head' } });
+      head.ell(0, 8.4, 5.6, 3.0, 2.7, 2.6, f1); head.box(-2, 6, 7, 1, 7, 8, belly);
+      head.paint((x, y, z) => (y >= 9 && z <= 6 && (x + 40) % 3 === 0 ? stripe : null));
+      { const fz = frontZ(head, -1, 8); if (fz !== null) head.set(-1, 8, fz, nose).set(0, 8, fz, nose); }
+      eyesFront(m, 'head', head, -2, [9, 10], eye, 0xffffff);
+      for (const s of [-1, 1]) {
+        head.set(M(-2, s), 5, 8, fang, 0.25).set(M(-2, s), 4, 8, fang, 0.25);
+        const e = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 2, 10.5, 5], anim: { type: 'ear', amp: 0.3 } });
+        e.set(M(-3, s), 11, 5, f1).set(M(-2, s), 11, 5, pink).set(M(-1, s), 11, 5, f1).set(M(-3, s), 12, 5, f1).set(M(-2, s), 12, 5, f2).set(M(-3, s), 13, 5, f2);
+      }
+      for (const [n, x, z, ph] of [['legFL', -3, 2, 0], ['legFR', 1, 2, Math.PI], ['legBL', -3, -3, Math.PI], ['legBR', 1, -3, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 3, z + 0.5], anim: { type: 'leg', phase: ph, amp: 0.75 } });
+        l.box(x, 1, z, x + 1, 3, z, f2); l.box(x, 0, z, x + 1, 0, z + 1, belly);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 6, -4.5], anim: { type: 'tail', amp: 0.55, speed: 3.5 } });
+      for (let k = 0; k < 8; k++) t.set(-1, 6 + Math.floor(k / 3), -5 - k, k % 2 ? stripe : f1).set(0, 6 + Math.floor(k / 3), -5 - k, k % 2 ? stripe : f1);
+      t.box(-2, 8, -14, 1, 9, -12, f1);
+    },
+  },
+  {
+    id: 'cavebruin', name: 'Cavebruin', types: ['stone', 'frost'], rarity: 2, base: { hp: 84, atk: 74, def: 66, spd: 34 }, catchRate: 0.42, ability: 'last_stand', dinoOnly: true,
+    moves: [['pounce', 1], ['headbonk', 1], ['brace', 6], ['rock_roll', 11], ['ice_fang', 15], ['body_slam', 20], ['hailshard', 25], ['quake', 31]], temperament: 'calm', habitat: 'land', size: 1.3, speed: 1.1,
+    spawn: [], dspawn: [[BI.SNOWPEAK, 16], [BI.TUNDRA, 14], [BI.MOUNTAIN, 8]], time: 'any', group: [1, 1],
+    cry: { base: 210, mod: 2, len: 0.55, shape: 'roar' },
+    desc: 'A big sleepy bear that naps in icy caves all winter. Frost crystals grow on its back while it snores, and it wakes up very, very hungry.',
+    build(m) {
+      const f1 = 0x6a5040, f2 = 0x5a4234, f3 = 0x82644e, muz = 0xc8a880, nose = 0x2a1e18, ice = 0x9ad8ff, iceL = 0xe0f6ff;
+      const body = m.part('body', { pivot: [0, 6, 0], anim: { type: 'breathe' } });
+      body.ell(0, 7, -0.5, 4, 3.8, 5.4, f1); body.ell(0, 8.5, 2.5, 3.4, 3, 2.4, f1);
+      body.paint((x, y, z) => (hsh(x, y, z, 6) < 0.25 ? f3 : hsh(x, y, z, 7) > 0.8 ? f2 : null));
+      for (const [x, z, h] of [[-2, 1, 2], [1, -1, 3], [-1, -3, 2], [0, 3, 1], [-3, -1, 1], [2, 2, 2]]) { const y = topY(body, x, z); if (y === null) continue; for (let k = 1; k <= h; k++) body.set(x, y + k, z, k === h ? iceL : ice, 0.35); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 8, 5], anim: { type: 'head' } });
+      head.ell(0, 8.5, 6.5, 2.8, 2.6, 2.4, f1); head.box(-1, 6, 8, 0, 7, 10, muz); head.box(-2, 6, 8, 1, 6, 9, muz); head.set(-1, 7, 10, nose).set(0, 7, 10, nose);
+      for (const s of [-1, 1]) mbox(head, s, -3, 11, 6, -2, 12, 6, f2);
+      eyesFront(m, 'head', head, -2, [9, 10], 0x1a1010, 0xffffff);
+      for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 4, z + 1], anim: { type: 'leg', phase: ph, amp: 0.45 } });
+        l.box(x, 0, z, x + 1, 4, z + 1, f2); l.set(x, 0, z + 2, muz).set(x + 1, 0, z + 2, muz);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 7, -5.5], anim: { type: 'tail', amp: 0.4, speed: 3 } }); t.box(-1, 7, -7, 0, 8, -6, f2);
+    },
+  },
+  {
+    id: 'bigfoot', name: 'Bigfoot', types: ['bloom', 'frost'], rarity: 4, base: { hp: 92, atk: 82, def: 72, spd: 60 }, catchRate: 0.12, ability: 'snow_cloak', dinoOnly: true,
+    moves: [['pounce', 1], ['rime_breath', 1], ['rootbind', 1], ['body_slam', 12], ['ice_fang', 16], ['seed_bomb', 20], ['fade_out', 24], ['blizzard_burst', 30], ['petal_dance', 36]], temperament: 'shy', habitat: 'land', size: 1.4, speed: 2.0,
+    spawn: [], dspawn: [[BI.SNOWPEAK, 3], [BI.TUNDRA, 2]], time: 'dusk', group: [1, 1],
+    cry: { base: 150, mod: 1.5, len: 0.9, shape: 'hoot' },
+    desc: 'Everyone has heard of Bigfoot, but hardly anyone has seen it. It only comes out at dusk in the high snow, and it leaves giant footprints that suddenly stop.',
+    build(m) {
+      const f1 = 0x7a6a5a, f2 = 0x665646, f3 = 0x8e7e6c, skin = 0x4a3a30, chest = 0x958470, moss = 0x6a9a44, snow = 0xf4f8ff;
+      const body = m.part('body', { pivot: [0, 10, 0], anim: { type: 'breathe' } });
+      body.ell(0, 13, 0, 4.2, 5.2, 3.2, f1);
+      body.paint((x, y, z) => { const h = hsh(x, y, z, 4); return y >= 16 && h < 0.3 ? moss : y >= 15 && h > 0.85 ? snow : z >= 2 && y < 16 && y > 9 && Math.abs(x + 0.5) < 2.6 ? chest : h < 0.25 ? f3 : h > 0.78 ? f2 : null; });
+      shag(body, 0, 0, 0.16, f2, 3, (x, y, z) => z < 2 && y > 8);
+      const face = 0x9a7a64, faceD = 0x6a5040;
+      const head = m.part('head', { parent: 'body', pivot: [0, 17.5, 0.5], anim: { type: 'head' } });
+      head.ell(0, 20.2, 0.8, 3.1, 3.1, 2.8, f1); head.box(-2, 18, 3, 1, 20, 3, face); head.box(-3, 21, 3, 2, 21, 3, f2);
+      head.paint((x, y, z) => (z < 3 && hsh(x, y, z, 9) < 0.25 ? f3 : null));
+      shag(head, 0, 0.8, 0.22, f2, 6, (x, y, z) => z < 1 && y > 19);
+      eyes(m, 'head', head, [[-2, 19, 3], [-2, 20, 3]], 0x1a1410, 0xffffff);
+      head.set(-1, 19, 4, faceD).set(0, 19, 4, faceD).set(-1, 18, 3, faceD).set(0, 18, 3, faceD);
+      for (const [n, s, ph] of [['armL', -1, Math.PI], ['armR', 1, 0]]) {
+        const a = m.part(n, { parent: 'body', pivot: [s * 4.5, 16, 0], anim: { type: 'leg', phase: ph, amp: 0.5 } });
+        mbox(a, s, -6, 9, -1, -5, 16, 0, f1); mbox(a, s, -6, 7, -1, -5, 8, 0, face); shag(a, s * 5.5, -0.5, 0.12, f2, 7, (x, y) => y > 9);
+      }
+      for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 8, 0], anim: { type: 'leg', phase: ph, amp: 0.45 } });
+        l.box(x, 2, -1, x + 1, 8, 1, f1); l.box(x < 0 ? x - 1 : x, 0, -2, x < 0 ? x + 1 : x + 2, 1, 3, face); l.set(x < 0 ? x - 1 : x + 2, 2, 0, f2).set(x < 0 ? x - 1 : x + 2, 4, 1, f3);
+      }
+    },
+  },
+  {
+    id: 'rexlet', name: 'Rexlet', types: ['stone', 'ember'], rarity: 3, base: { hp: 60, atk: 76, def: 56, spd: 54 }, catchRate: 0.32, ability: 'hot_coals', dinoOnly: true,
+    moves: [['pounce', 1], ['cinder_spit', 1], ['roar', 6], ['jaw_crunch', 12], ['flame_wheel', 16], ['rock_roll', 20], ['primal_roar', 25], ['inferno_blast', 30]], temperament: 'bold', habitat: 'land', size: 0.9, speed: 1.6,
+    spawn: [], dspawn: [[BI.FOREST, 3], [BI.DESERT, 4], [BI.MOUNTAIN, 5], [BI.AUTUMN, 2]], time: 'any', group: [1, 1],
+    cry: { base: 520, mod: 3, len: 0.4, shape: 'roar' },
+    desc: 'A baby T-rex with a big head, a bigger roar and the tiniest arms. It tries very hard to be scary, and then it wants a cuddle.',
+    build(m) {
+      const r1 = 0xe8743a, r2 = 0xc0562a, belly = 0xffe2b4, spot = 0xa8441e, tooth = 0xffffff, claw = 0x4a2a1a;
+      const body = m.part('body', { pivot: [0, 7, 0], anim: { type: 'breathe' } });
+      body.ell(0, 7.5, -0.5, 2.8, 3, 4, r1); body.ell(0, 9, 2.5, 2.2, 2.4, 2, r1);
+      body.paint((x, y, z) => (y < 6.5 ? belly : hsh(x, y, z, 5) < 0.15 ? spot : null));
+      for (let z = -3; z <= 2; z += 2) { const y = topY(body, -1, z); if (y !== null) body.set(-1, y + 1, z, r2).set(0, y + 1, z, r2); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 10, 3.5], anim: { type: 'head' } });
+      head.box(-3, 10, 4, 2, 14, 8, r1); head.box(-2, 10, 9, 1, 13, 10, r1); head.box(-2, 8, 5, 1, 9, 9, belly);
+      head.carve((x, y, z) => y === 14 && (x === -3 || x === 2 || z === 8));
+      for (const z of [6, 8]) head.set(-2, 9, z, tooth).set(1, 9, z, tooth);
+      for (const z of [7, 9]) head.set(-2, 10, z, tooth).set(1, 10, z, tooth);
+      head.set(-2, 13, 10, r2).set(1, 13, 10, r2);
+      eyes(m, 'head', head, [[-4, 12, 6], [-4, 13, 6]], 0x1a1010, 0xffffff);
+      for (const s of [-1, 1]) {
+        const a = m.part(s < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [s * 2, 7.5, 4], anim: { type: 'dangle', phase: s < 0 ? 0 : 1.7 } });
+        a.set(M(-3, s), 7, 4, r1).set(M(-3, s), 6, 5, r1).set(M(-3, s), 5, 5, claw);
+      }
+      for (const [n, x, ph] of [['legL', -3, 0], ['legR', 1, Math.PI]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1, 6, -0.5], anim: { type: 'leg', phase: ph, amp: 0.6 } });
+        l.box(x, 3, -2, x + 1, 6, 0, r1); l.box(x, 1, -2, x + 1, 2, -1, r2); l.box(x, 0, -2, x + 1, 0, 1, r2); l.set(x, 0, 2, claw).set(x + 1, 0, 2, claw);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 7.5, -4], anim: { type: 'tail', amp: 0.35, speed: 2.6 } });
+      for (let k = 0; k < 9; k++) { const z = -4 - k, y = 8 - Math.floor(k / 3), w = k < 3 ? 1 : 0; for (let x = -1 - w; x <= w; x++) t.set(x, y, z, r1); if (k < 4) t.set(-1, y - 1, z, belly).set(0, y - 1, z, belly); if (k % 2 === 0) t.set(-1, y + 1, z, r2).set(0, y + 1, z, r2); }
+    },
+  },
+  {
+    id: 'tyrannox', name: 'Tyrannox', types: ['stone', 'shade'], rarity: 5, base: { hp: 104, atk: 110, def: 86, spd: 70 }, catchRate: 0.06, ability: 'last_stand', dinoOnly: true, rexOnly: true,
+    moves: [['jaw_crunch', 1], ['meteor_stomp', 1], ['primal_roar', 1], ['quake', 1]], temperament: 'bold', habitat: 'land', size: 2.2, speed: 1.3, legendary: true,
+    spawn: [], dspawn: [], time: 'any', group: [1, 1],
+    cry: { base: 120, mod: 1, len: 1.3, shape: 'roar' },
+    desc: 'The king of Dino Island. Its roar shakes the leaves off the jungle trees, but they say it is gentle with anyone who brings the old bones back to Dr. Digby.',
+    build(m) {
+      const g1 = 0x3a5a3e, g2 = 0x2a4230, g3 = 0x4a6e4a, belly = 0xd8c89a, stripe = 0x1e2e24, amber = 0xffb43a, tooth = 0xfffaf0, claw = 0x2a2420;
+      const body = m.part('body', { pivot: [0, 13, 0], anim: { type: 'breathe' } });
+      body.ell(0, 14, -1, 4.6, 4.8, 7.2, g1); body.ell(0, 16, 5, 3.4, 3.8, 3.2, g1);
+      body.paint((x, y, z) => (y < 12 && z > -6 ? belly : y >= 15 && (z + 40) % 4 === 0 ? stripe : hsh(x, y, z, 3) < 0.15 ? g3 : null));
+      for (let z = -7; z <= 5; z += 2) { const y = topY(body, -1, z); if (y === null) continue; body.set(-1, y + 1, z, amber, 0.5).set(0, y + 1, z, amber, 0.5); if (z > -5 && z < 4) body.set(-1, y + 2, z, amber, 0.7).set(0, y + 2, z, amber, 0.7); }
+      const head = m.part('head', { parent: 'body', pivot: [0, 17, 6], anim: { type: 'head' } });
+      head.box(-4, 16, 6, 3, 21, 12, g1); head.box(-3, 16, 13, 2, 20, 15, g1); head.box(-3, 13, 7, 2, 15, 14, belly);
+      head.carve((x, y, z) => (y === 21 && (x === -4 || x === 3)) || (z === 15 && y === 20 && (x === -3 || x === 2)) || (z === 12 && y === 21 && (x <= -3 || x >= 2)));
+      head.paint((x, y, z) => (y >= 18 && z <= 10 && (z + 40) % 3 === 0 && (x === -4 || x === 3) ? stripe : null));
+      for (let z = 8; z <= 14; z += 2) { head.set(-3, 15, z, tooth).set(2, 15, z, tooth); head.set(-3, 16, z + 1, tooth).set(2, 16, z + 1, tooth); }
+      head.box(-5, 21, 8, -4, 21, 10, g2).box(3, 21, 8, 4, 21, 10, g2);
+      eyes(m, 'head', head, [[-5, 19, 9], [-5, 20, 9]], amber, 0xfff2c0, 0.8, 1.0);
+      head.set(-2, 20, 15, g2).set(1, 20, 15, g2);
+      for (const s of [-1, 1]) {
+        const a = m.part(s < 0 ? 'armL' : 'armR', { parent: 'body', pivot: [s * 3.5, 13, 6], anim: { type: 'dangle', phase: s < 0 ? 0 : 1.7 } });
+        a.set(M(-4, s), 13, 7, g1).set(M(-4, s), 12, 7, g1).set(M(-4, s), 12, 8, g1).set(M(-4, s), 11, 8, claw).set(M(-4, s), 12, 9, claw);
+      }
+      for (const [n, x, ph] of [['legL', -5, 0], ['legR', 2, Math.PI]]) {
+        const l = m.part(n, { parent: 'body', pivot: [x + 1.5, 12, -1], anim: { type: 'leg', phase: ph, amp: 0.4 } });
+        l.ell(x + 1.5, 10, -1, 2, 3.4, 2.6, g1); l.box(x + 1, 3, -3, x + 2, 7, -1, g2); l.box(x, 0, -3, x + 2, 2, 2, g2);
+        for (const dx of [0, 1, 2]) l.set(x + dx, 0, 3, claw);
+      }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 14, -7.5], anim: { type: 'tail', amp: 0.25, speed: 1.8 } });
+      for (let k = 0; k < 18; k++) { const r = Math.max(0.8, 3 - k * 0.15); t.ell(0, 14 - k * 0.25, -8.5 - k, r, r * 0.9, 1.0, g1); }
+      t.paint((x, y, z) => ((z + 40) % 4 === 0 && y >= 13 - (-8 - z) * 0.25 ? stripe : null));
+      for (let z = -10; z >= -22; z -= 3) { const y = topY(t, -1, z); if (y !== null) t.set(-1, y + 1, z, amber, 0.5).set(0, y + 1, z, amber, 0.5); }
+    },
+  },
+  {
+    id: 'orcalot', name: 'Orcalot', types: ['tide', 'frost'], rarity: 3, base: { hp: 80, atk: 76, def: 62, spd: 66 }, catchRate: 0.3, ability: 'slick_skin', fish: true, v14: true,
+    moves: [['spout_shot', 1], ['pounce', 1], ['rime_breath', 8], ['bubble_beam', 12], ['ice_fang', 16], ['riptide_slam', 21], ['jaw_crunch', 26], ['hydro_cannon', 32]], temperament: 'curious', habitat: 'water', size: 1.4, speed: 2.0,
+    spawn: [[BI.OCEAN, 8]], xspawn: [[BI.OCEAN, 8]], nspawn: [[BI.OCEAN, 10]], espawn: [[BI.OCEAN, 5]], lspawn: [[BI.OCEAN, 5]], dspawn: [[BI.OCEAN, 10]], time: 'any', group: [1, 3],
+    cry: { base: 640, mod: 3, len: 0.6, shape: 'song' },
+    desc: 'A playful orca that loves to race boats and splash anyone standing on the shore. A pod of Orcalot sings to each other in squeaks and whistles.',
+    build(m) {
+      const blk = 0x1a1c26, wht = 0xf4f6fa, grey = 0x9aa0ae;
+      const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'swim' } });
+      body.ell(0, 0, 0, 3.2, 3.0, 8, blk); body.ell(0, 0.2, 6, 3.0, 2.8, 3.2, blk);
+      body.paint((x, y, z) => (y <= -1 && z > -6 ? wht : Math.abs(x + 0.5) >= 1.6 && y >= 0 && y <= 2 && z >= 2 && z <= 4 && !(y === 2 && (z === 2 || z === 4)) ? wht : y >= 2 && z <= -1 && z >= -4 ? grey : null));
+      eyes(m, 'body', body, [[-3, 0, 6], [-3, 1, 6]], 0x05060a, 0x8a90a0);
+      const df = m.part('dfin', { parent: 'body', pivot: [0, 3, 0], anim: { type: 'sway' } });
+      for (const [y, z0, z1] of [[3, -2, 1], [4, -2, 1], [5, -2, 0], [6, -2, 0], [7, -3, -1], [8, -3, -2], [9, -3, -3]]) for (let z = z0; z <= z1; z++) df.set(-1, y, z, blk).set(0, y, z, blk);
+      for (const s of [-1, 1]) { const f = m.part(s < 0 ? 'finL' : 'finR', { parent: 'body', pivot: [s * 3, -1.5, 3], anim: { type: 'fin', side: s } }); for (let k = 0; k < 4; k++) mbox(f, s, -4 - k, -2 - (k > 1 ? 1 : 0), 2 - k, -4 - k, -2 - (k > 1 ? 1 : 0), 4 - k, blk); }
+      const t = m.part('tail', { parent: 'body', pivot: [0, 0, -7.5], anim: { type: 'tailV', amp: 0.35, speed: 2.4 } });
+      t.box(-1, -1, -12, 0, 1, -8, blk);
+      for (let x = -7; x <= 6; x++) { const d = Math.abs(x + 0.5); t.set(x, 0, -13 - Math.floor(d / 2.5), blk); if (d < 6) t.set(x, 0, -14 - Math.floor(d / 2.5), d < 2 ? blk : 0x2a2c36); }
+    },
+  },
 ];
 
 // ---------------------------------------------------------------- evolutions
@@ -1071,6 +1596,15 @@ const EGYPT_SPAWNS = {
   thornhog: [[BI.AUTUMN, 16], [BI.FOREST, 6]], hollowisp: [[BI.DESERT, 6], [BI.TUNDRA, 8], [BI.MOUNTAIN, 6]], prismite: [[BI.SNOWPEAK, 10], [BI.MOUNTAIN, 6]], shardstag: [[BI.MOUNTAIN, 10], [BI.AUTUMN, 6]], coilmoth: [[BI.FOREST, 8], [BI.MEADOW, 6]],
 };
 SPECIES.forEach((sp) => { if (EGYPT_SPAWNS[sp.id]) sp.espawn = EGYPT_SPAWNS[sp.id]; });
+// the classic and sea Voxlings that also live on Dino Island (alongside the dinosaurs)
+const DINO_SPAWNS = {
+  mossybara: [[BI.CHERRY, 10], [BI.MEADOW, 5]], splatypus: [[BI.RIVER, 22], [BI.CHERRY, 10], [BI.BEACH, 6]], mudsnout: [[BI.CHERRY, 14], [BI.RIVER, 8]],
+  glimmerfly: [[BI.FOREST, 10], [BI.CHERRY, 8]], capling: [[BI.FOREST, 8], [BI.CHERRY, 8]], thornhog: [[BI.AUTUMN, 10]], cindermole: [[BI.DESERT, 8], [BI.MOUNTAIN, 10]],
+  propellid: [[BI.BEACH, 6], [BI.MOUNTAIN, 6]], coilmoth: [[BI.FOREST, 6], [BI.MEADOW, 5]], prismite: [[BI.SNOWPEAK, 8], [BI.MOUNTAIN, 5]], frostlop: [[BI.TUNDRA, 10], [BI.SNOWPEAK, 8]],
+  hollowisp: [[BI.FOREST, 6]], sparkit: [[BI.MEADOW, 6], [BI.DESERT, 6]], shardstag: [[BI.MOUNTAIN, 6]], narwhisk: [[BI.OCEAN, 12]],
+  finnick: [[BI.OCEAN, 20], [BI.RIVER, 18]], puffbub: [[BI.OCEAN, 12], [BI.BEACH, 6]], jellybell: [[BI.OCEAN, 10]], rayglide: [[BI.OCEAN, 6]], glimmangler: [[BI.OCEAN, 6]],
+};
+SPECIES.forEach((sp) => { if (DINO_SPAWNS[sp.id]) sp.dspawn = DINO_SPAWNS[sp.id]; });
 const EVOLUTIONS = [
   { from: 'finnick', id: 'finblade', name: 'Finblade', level: 20, types: ['tide', 'gale'],
     moves: [['spout_shot', 1], ['quick_dash', 1], ['bubble_beam', 9], ['mist_veil', 13], ['riptide_slam', 17], ['wind_slice', 20], ['hydro_cannon', 26], ['hurricane', 32]],
@@ -1370,6 +1904,48 @@ const EVOLUTIONS = [
       const t = m.part('streamer', { parent: 'body', pivot: [0, -1, -4], anim: { type: 'tail', amp: 0.4, speed: 3 } });
       for (let k = 0; k < 7; k++) { const y = -1 - Math.floor(k * 0.4); t.set(-1, y, -5 - k, k % 2 ? 0xfff2c8 : 0xffd24a, 0.8); t.set(0, y, -5 - k, k % 2 ? 0x7ae8ff : 0xffd24a, 0.8); }
     } },
+  // ---- Dino Island
+  { from: 'trikeet', id: 'triceroar', name: 'Triceroar', level: 28, grow: 1.35,
+    moves: [['headbonk', 1], ['thorn_lash', 1], ['brace', 5], ['shard_volley', 9], ['horn_charge', 14], ['rootbind', 18], ['stone_wall', 22], ['body_slam', 26], ['seed_bomb', 28], ['quake', 34]],
+    desc: 'Its three great horns can push over a tree, but it only uses them to protect its herd. The flowers on its frill bloom every spring.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x7a9a52 ? 0x5f8a44 : c === 0x5c7c3e ? 0x46683a : c === 0xe8963a ? 0xd8602a : null));
+      const H = m.byName.head;
+      for (const s of [-1, 1]) for (const [x, y, z] of [[-2, 11, 10], [-2, 11, 11], [-2, 12, 12], [-2, 13, 13]]) H.set(M(x, s), y, z, 0xfaf2dc);
+      H.set(-1, 9, 9, 0xfaf2dc).set(0, 9, 9, 0xfaf2dc).set(-1, 10, 10, 0xfaf2dc).set(0, 10, 10, 0xfaf2dc);
+      for (let x = -6; x <= 5; x++) for (let y = 6; y <= 13; y++) { const d = Math.hypot((x + 0.5) / 5.7, (y - 6.5) / 6.6); if (d > 1 || d < 0.8) continue; const z = 4 - Math.floor((y - 6) / 3); const fl = (x + y + 40) % 3 === 0; H.set(x, y, z, fl ? 0xff8ac0 : 0xffd24a, fl ? 0.2 : 0); H.set(x, y, z - 1, 0x46683a); }
+    } },
+  { from: 'mammoss', id: 'mammothor', name: 'Mammothor', level: 30, grow: 1.5,
+    moves: [['headbonk', 1], ['rime_breath', 1], ['brace', 6], ['shard_volley', 10], ['tusk_toss', 15], ['hailshard', 20], ['body_slam', 25], ['blizzard_burst', 30], ['quake', 36]],
+    desc: 'The king of the ice age. Its giant curling tusks plough through snowdrifts, and the whole herd follows its trumpet call home.',
+    deco(m) {
+      recolor(m, (c) => (c === 0x8a5a3a ? 0x6a4430 : c === 0xa8744a ? 0x8a5a3a : c === 0x9a6842 ? 0x7a5236 : null));
+      const H = m.byName.head;
+      for (const s of [-1, 1]) {
+        for (const [x, y, z] of [[-2, 5, 9], [-2, 5, 10], [-2, 6, 11]]) H.del(M(x, s), y, z);
+        for (const [x, y, z] of [[-2, 6, 8], [-3, 5, 9], [-3, 4, 10], [-3, 4, 11], [-3, 5, 12], [-3, 6, 13], [-2, 7, 14], [-2, 8, 14]]) H.set(M(x, s), y, z, 0xfff4e0);
+      }
+      const B = m.byName.body; for (const v of [...B.vox.values()]) { const [x, y, z] = v; if (y >= 9 && !B.has(x, y + 1, z) && hsh(x, y, z, 12) < 0.5) B.set(x, y + 1, z, 0xf4f8ff); }
+      for (const [x, z] of [[-1, -1], [0, 1], [-2, 2]]) { const y = topY(B, x, z); if (y !== null) B.set(x, y + 1, z, 0x9ad8ff, 0.5).set(x, y + 2, z, 0xe0f6ff, 0.6); }
+    } },
+  { from: 'sabrekit', id: 'sabrefang', name: 'Sabrefang', level: 26, grow: 1.3,
+    moves: [['pounce', 1], ['rime_breath', 1], ['quick_dash', 6], ['ice_fang', 11], ['shadow_bite', 15], ['fade_out', 19], ['jaw_crunch', 23], ['blizzard_burst', 29], ['nightmare_wave', 34]],
+    desc: 'A silver sabre-tooth cat with fangs like icicles. It creeps through the blizzard without a sound, and its frosty mane sparkles in the moonlight.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xd2d6de ? 0xc4d0e2 : c === 0xb6bcc8 ? 0x9cabc4 : c === 0x5a6478 ? 0x2e3c5c : null));
+      const H = m.byName.head;
+      for (const s of [-1, 1]) H.set(M(-2, s), 3, 8, 0xe8f6ff, 0.3);
+      spikes(H, 0, 8.4, 5.6, (x, y, z) => z <= 4 && y >= 7, 2, 0xb8e8ff, 0xe8faff, 0.5, 4);
+    } },
+  { from: 'rexlet', id: 'rexorus', name: 'Rexorus', level: 32, grow: 1.6,
+    moves: [['pounce', 1], ['cinder_spit', 1], ['roar', 6], ['jaw_crunch', 12], ['flame_wheel', 16], ['rock_roll', 20], ['primal_roar', 25], ['inferno_blast', 30], ['meteor_stomp', 36]],
+    desc: 'All grown up, with magma glowing between its scales. When it stomps, little rocks bounce off the ground, and its roar can be heard across the whole island.',
+    deco(m) {
+      recolor(m, (c) => (c === 0xe8743a ? 0x8a2e1e : c === 0xc0562a ? 0x5a1e14 : c === 0xa8441e ? [0xffb43a, 0.8] : null));
+      recolor(m, (c) => (c === 0x5a1e14 ? [0xff8a2a, 0.6] : null), ['tail']);
+      const B = m.byName.body; for (let z = -3; z <= 2; z += 2) { const y = topY(B, -1, z); if (y !== null) B.set(-1, y + 1, z, 0xffb43a, 0.7).set(0, y + 1, z, 0xffb43a, 0.7); }
+      const H = m.byName.head; H.box(-3, 14, 5, -3, 14, 7, 0x5a1e14).box(2, 14, 5, 2, 14, 7, 0x5a1e14);
+    } },
 ];
 function makeEvolution(b, e) {
   const k = e.boost || 1.3, st = b.base; const thin = (list) => (list ? list.map(([bi, w]) => [bi, Math.max(1, Math.round(w * 0.15))]) : list);
@@ -1377,7 +1953,7 @@ function makeEvolution(b, e) {
     id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
     base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
     catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
-    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), espawn: thin(b.espawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), espawn: thin(b.espawn), dspawn: thin(b.dspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
     cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
     desc: e.desc, build(m) { b.build(m); e.deco(m); },
   });

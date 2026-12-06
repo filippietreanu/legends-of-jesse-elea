@@ -7,7 +7,7 @@
 // Also here: Dragonfang, the wild dragons' sword, which sits in a stone at their lair (see monsters.js for the dragons).
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
-import { B, IS_SOLID, ITEMS, isLeaves } from './blocks.js';
+import { B, IS_SOLID, ITEMS, isLeaves, RUNES, RUNE_COLOR } from './blocks.js';
 import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
 import { W, D, H, SEA } from './world.js';
 
@@ -19,6 +19,34 @@ export const DRAGON_COLORS = {
   star: { name: 'Starry Purple', body: 0x7040b8, dark: 0x3a1e70, belly: 0xe0c0ff, belly2: 0xc8a0f0, wing: 0xb080ff, wing2: 0x8050d8, spike: 0xfff0ff, horn: 0xfff0ff, eye: 0x7fffd0, css: '#7040b8' },
 };
 // the wild dragons that guard Dragonfang: stormy grey-green with fiery eyes
+// v1.14: every colour of dragon has its own power (eggs on each island hatch into one kind; the World Tree egg lets you choose)
+export const DRAGON_POWERS = {
+  ember: { name: 'Fire', icon: '🔥', desc: 'Fire breath that burns night monsters.', rgb: [3, 0.9, 0.15], rgb2: [3, 2.1, 0.35], light: 0xff8a30 },
+  frost: { name: 'Ice', icon: '❄️', desc: 'Icy breath that freezes night monsters so they can hardly move.', rgb: [0.6, 1.6, 3], rgb2: [1.6, 2.6, 3], light: 0x8ad8ff },
+  forest: { name: 'Healing', icon: '🌿', desc: 'Leafy breath, and while it is close by it slowly heals you and your pets.', rgb: [0.6, 2.4, 0.6], rgb2: [1.8, 2.8, 0.8], light: 0x8aff8a },
+  gold: { name: 'Lightning', icon: '⚡', desc: 'Crackling lightning breath that hits extra hard and stuns monsters.', rgb: [2.6, 2.4, 0.6], rgb2: [3, 3, 1.6], light: 0xffe86a },
+  star: { name: 'Stardust', icon: '✨', desc: 'Sparkly stardust breath that sends night monsters to sleep.', rgb: [1.6, 0.8, 3], rgb2: [2.6, 2, 3], light: 0xc89aff },
+};
+// runes a dragon can wear (Bag → Pets): two slots. Each one tints its colours and gives it a new power
+export const DRAGON_RUNES = {
+  rune_fire: 'Hotter breath that sets monsters on fire', rune_frost: 'Its breath and fireballs freeze foes', rune_storm: 'Lightning jumps from foe to foe',
+  rune_heal: 'Heals itself and you, even while flying', rune_swift: 'Flies much faster', rune_shield: 'Takes only half the damage',
+  rune_light: 'Glows like a lantern after dark', rune_treasure: 'Monsters it beats drop extra coins and gems', rune_calm: 'Ptero Raiders and wild dragons leave it alone unless you attack',
+};
+const mixHex = (a, b, t) => { const ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255, br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255; return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t); };
+// a dragon's colours with its runes mixed in: the first rune tints the wings and body, the second the spikes, horns and eyes
+export function runeColors(C, runes) {
+  if (!runes || !runes.length) return C; const r1 = RUNE_COLOR[runes[0]] || 0xffffff, r2 = RUNE_COLOR[runes[1] || runes[0]] || r1;
+  return Object.assign({}, C, { body: mixHex(C.body, r1, 0.22), dark: mixHex(C.dark, r1, 0.2), wing: mixHex(C.wing, r1, 0.62), wing2: mixHex(C.wing2, r1, 0.55), belly: mixHex(C.belly, r2, 0.25), belly2: mixHex(C.belly2, r2, 0.25), spike: mixHex(C.spike, r2, 0.7), horn: mixHex(C.horn, r2, 0.55), eye: mixHex(C.eye, r2, 0.75) });
+}
+// which egg waits on top of each island's castle
+export const ISLE_EGG = { classic: 'forest', xmas: 'frost', lava: 'ember', norse: 'star', egypt: 'gold', dino: 'ember' };
+// upgrades you can buy for a dragon (Bag → Pets): three levels each
+export const DRAGON_UPS = {
+  power: { name: 'Power', icon: '💥', desc: 'stronger breath and fireballs', cost: [[['ruby', 2], ['crystal', 2]], [['ruby', 3], ['sunstone', 3]]] },
+  wings: { name: 'Wings', icon: '🪽', desc: 'flies faster when you ride it', cost: [[['copper', 6], ['crystal', 1]], [['iron', 6], ['sunstone', 2]]] },
+  scales: { name: 'Scales', icon: '🛡️', desc: 'more health', cost: [[['iron', 5], ['amethyst', 2]], [['iron', 8], ['ruby', 2]]] },
+};
 export const WILD_COLORS = { body: 0x4e6c76, dark: 0x24363e, belly: 0xa8c0b4, belly2: 0x90aa9e, wing: 0x6e8e8c, wing2: 0x4a6a6e, spike: 0xd0e4e0, horn: 0xe8eee4, eye: 0xff7a3a };
 export const NAME_IDEAS = ['Sparky', 'Blaze', 'Ember', 'Frosty', 'Comet', 'Pebble', 'Ziggy', 'Toast'];
 // sizes are in voxels (14 to a block); each stage is drawn from its own hand-tuned numbers so the baby looks like a baby
@@ -209,11 +237,12 @@ export function dragonBuilder(C, st, o = {}) {
   };
 }
 // the dragon egg: cream with colourful speckles; cracks spread with every tap
-function eggBuilder(crack) {
+function eggBuilder(crack, kind) {
   return (m) => {
-    const e = m.part('egg', { pivot: [0, 0, 0] });
-    e.ell(0, 6.5, 0, 4.6, 6.5, 4.6, 0xf2e6cc);
-    e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.1 ? 0xe0603a : h < 0.17 ? 0x3a90e0 : h < 0.23 ? 0x50b050 : h < 0.27 ? 0xb070e0 : null; });
+    const e = m.part('egg', { pivot: [0, 0, 0] }); const C = kind && DRAGON_COLORS[kind];
+    e.ell(0, 6.5, 0, 4.6, 6.5, 4.6, C ? C.belly : 0xf2e6cc);
+    if (C) e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.16 ? C.body : h < 0.24 ? C.wing : h < 0.27 ? [C.eye, 0.6] : null; });
+    else e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.1 ? 0xe0603a : h < 0.17 ? 0x3a90e0 : h < 0.23 ? 0x50b050 : h < 0.27 ? 0xb070e0 : null; });
     if (crack > 0) {
       const reach = [0, 0.9, 2.1, 3.3][crack];
       e.paint((x, y, z) => {
@@ -250,15 +279,26 @@ export class Dragon {
     this.name = String(o.name || 'Sparky').slice(0, 14); this.color = DRAGON_COLORS[o.color] ? o.color : 'ember';
     this.xp = o.xp || 0; this.stage = clamp(o.stage ?? stageOf(this.xp), 0, 2);
     this.mode = ['follow', 'attack', 'stay'].includes(o.mode) ? o.mode : 'follow'; this.with = !o.home; this.injured = !!o.injured;
-    this.runes = []; this.summonT = 0; this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(); this.yaw = 0; this.h = 0; this.pitch = 0; this.roll = 0; this.t = rand(0, 10);
+    this.runes = Array.isArray(o.runes) ? o.runes.filter((r) => RUNES.includes(r)).slice(0, 2) : []; this.summonT = 0; this.sparkT = 0; this.runeHealT = 2; this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(); this.yaw = 0; this.h = 0; this.pitch = 0; this.roll = 0; this.t = rand(0, 10);
     this.speed = 0; this.vy = 0; this.vel = new THREE.Vector3(); this.onGround = true; this.air = false; this.flapT = 0; this.flapAmp = 0; this.climbT = 0;
     this.happyT = 0; this.sitT = 0; this.napT = 0; this.regenT = 0; this.xpT = 0; this.atkT = 1.5; this.breathT = 0; this.breathing = false; this.target = null; this.retargetT = 0;
     this.wanderT = 0; this.wanderTo = null; this.leaveT = 0; this.stuckT = 0; this.lunge = false; this.fire = 1; this.fireCool = 0; this.growT = 0; this.pendingGrow = false; this.rider = false;
     this.thr = 0; this.spin = 0; this.jaw = 0; this.idleT = 0; this.lastP = new THREE.Vector3(); this.flapSnd = 0; this.ownFire = 0;
+    const up = o.up || {}; this.up = { power: clamp(up.power | 0, 0, 2), wings: clamp(up.wings | 0, 0, 2), scales: clamp(up.scales | 0, 0, 2) }; this.healT = 4;
     this.buildModel();
-    this.maxHp = STAGES[this.stage].hp; this.hp = this.injured ? 0 : clamp(o.hp ?? this.maxHp, 1, this.maxHp);
+    this.maxHp = this.hpFor(this.stage); this.hp = this.injured ? 0 : clamp(o.hp ?? this.maxHp, 1, this.maxHp);
   }
   get C() { return DRAGON_COLORS[this.color]; }
+  get power() { return DRAGON_POWERS[this.color] || DRAGON_POWERS.ember; }
+  hpFor(st) { return Math.round(STAGES[st].hp * (1 + 0.3 * (this.up ? this.up.scales : 0))); }
+  // buy the next level of an upgrade with gems from your bag
+  upgrade(k) {
+    const g = this.g, U = DRAGON_UPS[k]; if (!U) return false; const lv = this.up[k]; if (lv >= 2) return false; const need = U.cost[lv];
+    if (!need.every(([it, n]) => g.inv.count(it) >= n)) { g.ui.toast(`You need ${need.map(([it, n]) => `${n} ${ITEMS[it].name}`).join(' and ')}`, 'fail'); return false; }
+    for (const [it, n] of need) g.inv.take(it, n); this.up[k] = lv + 1;
+    if (k === 'scales') { const f = this.hp / this.maxHp; this.maxHp = this.hpFor(this.stage); if (!this.injured) this.hp = Math.max(1, Math.round(this.maxHp * f)); }
+    g.audio.sfx('evolve'); g.vfx.burst('success', this.center(tv), 40, { speed: 1 }); g.ui.toast(`${this.name}'s ${U.name} is now level ${lv + 2}!`, 'bonus'); g.ui.petsKey = ''; g.save && g.save(); return true;
+  }
   get def() { return MOUNT; }
   get tired() { return this.injured; }
   get stageName() { return STAGES[this.stage].name; }
@@ -268,7 +308,7 @@ export class Dragon {
   buildModel() {
     const g = this.g; const keep = this.root ? this.pos.clone() : null; const vis = this.root ? this.root.visible : true;
     if (this.root) g.scene.remove(this.root);
-    const inst = instantiate(`dragon_${this.color}_${this.stage}`, dragonBuilder(this.C, this.stage), this.mat);
+    const inst = instantiate(`dragon_${this.color}_${this.stage}${this.runes.length ? '_' + this.runes.join('-') : ''}`, dragonBuilder(runeColors(this.C, this.runes), this.stage), this.mat);
     const sc = STAGES[this.stage].scale; this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.root.scale.setScalar(sc); this.root.rotation.order = 'YXZ';
     this.height = inst.height * sc; this.radius = [0.55, 0.95, 1.8][this.stage];
     if (keep) this.root.position.copy(keep); this.pos = this.root.position; this.root.rotation.y = this.yaw; this.root.visible = vis;
@@ -276,6 +316,17 @@ export class Dragon {
     g.scene.add(this.root);
   }
   setColor(c) { if (!DRAGON_COLORS[c] || c === this.color) return; this.color = c; this.buildModel(); this.g.ui.petsKey = ''; }
+  hasRune(r) { return this.runes.includes(r); }
+  setRunes(list) { this.runes = list.filter((r) => RUNES.includes(r)).slice(0, 2); this.buildModel(); this.g.ui.petsKey = ''; this.g.vfx.burst('success', this.center(tv), 30, { speed: 0.8 }); }
+  // rune magic that works whether it is following you or carrying you: sparkles, healing and a lantern glow at night
+  runeTick(dt) {
+    const g = this.g; if (!this.runes.length) return;
+    this.sparkT -= dt; if (this.sparkT < 0) { this.sparkT = 0.25; const r = this.runes[Math.floor(Math.random() * this.runes.length)]; const c = RUNE_COLOR[r] || 0xffffff; const k = [0.4, 0.8, 1.6][this.stage]; g.vfx.glow.add(this.pos.x + rand(-k, k), this.pos.y + rand(0.3, 1.4) * (1 + this.stage * 0.6), this.pos.z + rand(-k, k), 0, rand(0.3, 0.8), 0, rand(0.8, 1.4), rand(0.06, 0.12), ((c >> 16) & 255) / 110, ((c >> 8) & 255) / 110, (c & 255) / 110, -0.2, 1.2); }
+    if (this.hasRune('rune_heal') && !this.injured) { this.runeHealT -= dt; if (this.runeHealT <= 0) { this.runeHealT = 4; if (this.hp < this.maxHp) this.hp = Math.min(this.maxHp, this.hp + Math.max(1, Math.round(this.maxHp * 0.04))); const P = g.player.pos; if (g.health && !g.health.full && g.health.down <= 0 && (g.riding === this || this.pos.distanceTo(P) < 9)) { g.health.heal(1); g.vfx.burst('heal', tv.set(P.x, P.y + 1, P.z), 6); } } }
+    if (g.lights) { if (this.hasRune('rune_light') && g.sky && g.sky.isNight && (this.with || g.riding === this) && this.root.visible) g.lights.setExtra('dragonglow', this.pos.x, this.pos.y + 1.5 + this.stage * 0.6, this.pos.z, 0xfff0c8, 2.6, 15); else g.lights.clearExtra('dragonglow'); }
+  }
+  // what the runes add to its breath and fireballs
+  runeFx() { return { burn: this.hasRune('rune_fire'), mult: this.hasRune('rune_fire') ? 1.35 : 1, freeze: this.hasRune('rune_frost') ? 2 : 0, zap: this.hasRune('rune_storm') }; }
   center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
   hitTest(p) { return this.root.visible && this.center(tv3).distanceTo(p) < this.radius + 0.3; }
   mouth(out) {
@@ -310,7 +361,7 @@ export class Dragon {
   }
   // ---- health
   hurt(n) {
-    const g = this.g; if (this.injured || this.growT > 0) return; this.hp = Math.max(0, this.hp - n);
+    const g = this.g; if (this.injured || this.growT > 0) return; if (this.hasRune('rune_shield')) n = Math.ceil(n / 2); this.hp = Math.max(0, this.hp - n);
     const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2, 0.4, 0.4); u.uFlash.value = 1.2;
     if (this.hp <= 0) {
       this.injured = true; this.target = null; this.stopBreath(); g.audio.sfx('whimper'); g.ui.petsKey = '';
@@ -337,7 +388,7 @@ export class Dragon {
     this.yaw += dt * (4 - this.growT) * 1.4; this.root.rotation.set(0, this.yaw, 0);
     if (Math.random() < dt * 30) g.vfx.burst('sparkle', this.center(tv), 1, { speed: 0.6 });
     if (!this.grew && this.growT < 1) {
-      this.grew = true; this.stage = Math.min(2, stageOf(this.xp)); const f = this.hp / this.maxHp; this.buildModel(); this.maxHp = STAGES[this.stage].hp; this.hp = Math.max(1, Math.round(this.maxHp * Math.max(f, 0.6)));
+      this.grew = true; this.stage = Math.min(2, stageOf(this.xp)); const f = this.hp / this.maxHp; this.buildModel(); this.maxHp = this.hpFor(this.stage); this.hp = Math.max(1, Math.round(this.maxHp * Math.max(f, 0.6)));
       g.vfx.burst('success', this.center(tv), 60, { speed: 1 }); g.vfx.burst('ember', this.center(tv), 30, { speed: 1.4 }); g.audio.sfx('roar', this.stage === 2 ? 0.9 : 1.4); g.audio.sfx('fanfare'); g.shake = Math.max(g.shake || 0, 0.4);
       g.ui.banner(`${this.name} grew into a ${this.stageName}!`, this.stage === 2 ? `Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} next to ${this.name} to climb on and fly!` : 'It can fly a little now, and its fireballs are bigger!', 4200);
       g.save && g.save(); g.ui.petsKey = '';
@@ -353,7 +404,7 @@ export class Dragon {
     if (!this.breathing) { this.breathing = true; g.audio.flame(true); g.audio.sfx('roar', this.stage === 2 ? 1 : 1.4); }
     this.fire = Math.max(0, this.fire - dt * 0.2); this.jaw = 1; this.ownFire = 0.2;
     const from = this.mouth(tv).clone(); const dir = aim ? tv2.copy(aim).sub(from).normalize() : tv2.set(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch) - 0.2, Math.cos(this.yaw) * Math.cos(this.pitch)).normalize();
-    g.combat.breath(from, dir, dt, this.stage === 2 ? 11 : 6.5, this.stage === 2 ? 2 : 1, 'dragon');
+    g.combat.breath(from, dir, dt, (this.stage === 2 ? 11 : 6.5) * (1 + 0.15 * this.up.power), (this.stage === 2 ? 2 : 1) + this.up.power * 0.5, 'dragon', this.color, this.runeFx());
     return true;
   }
   outOfFire() { const g = this.g; if (performance.now() - (this._oofT || 0) > 3000) { this._oofT = performance.now(); g.ui.toast(`${this.name} is out of puff! Its fire comes back in a moment.`, 'fail'); } }
@@ -362,7 +413,8 @@ export class Dragon {
     if (this.fire < cost) { if (riding) this.outOfFire(); return false; }
     const st = this.stage; this.fire -= cost; this.fireCool = riding ? 0.5 : [1.5, 1.2, 0.9][st];
     const from = this.mouth(tv).clone(); const dir = tv2.copy(at).sub(from).normalize();
-    g.combat.spawn('fireball', from, dir.multiplyScalar([16, 22, 32][st]), { owner: 'player', by: 'dragon', dmg: [2, 4, 8][st], blast: st ? [0, 1.1, 2.0][st] : undefined });
+    const fx = this.runeFx();
+    g.combat.spawn('fireball', from, dir.multiplyScalar([16, 22, 32][st]), { owner: 'player', by: 'dragon', dmg: Math.round([2, 4, 8][st] * (1 + 0.4 * this.up.power) * (this.color === 'gold' ? 1.25 : 1) * fx.mult * (fx.zap ? 1.15 : 1)), blast: st ? [0, 1.1, 2.0][st] : undefined, freeze: Math.max(this.color === 'frost' ? 2 : this.color === 'star' ? 1.5 : 0, fx.freeze) });
     g.audio.sfx('fx_ember', 0.9); if (st && Math.random() < 0.5) g.audio.sfx('roar', st === 2 ? 1.1 : 1.5); this.jaw = 1;
     return true;
   }
@@ -370,7 +422,7 @@ export class Dragon {
   pickTarget() {
     const g = this.g, P = g.player.pos; if (!g.monsters) return null; let best = null, bd = 1e9;
     for (const m of g.monsters.list) {
-      if (!m.alive || m.leaving) continue; const wild = m.type === 'wilddragon'; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
+      if (!m.alive || m.leaving) continue; const wild = !!m.def.dragon; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z);
       if (wild ? !(m.angry > 0) || d > 40 : d > 18 || Math.abs(m.pos.y - P.y) > 8) continue;
       if (d < bd) { bd = d; best = m; }
     }
@@ -382,13 +434,16 @@ export class Dragon {
     this.t += dt; if (this.happyT > 0) this.happyT -= dt; if (this.fireCool > 0) this.fireCool -= dt; if (this.atkT > 0) this.atkT -= dt; this.jaw = Math.max(0, this.jaw - dt * 2);
     if (this.growT > 0) return this.growing(dt);
     if (this.lunge) { this.animate(dt); return; }
-    const riding = !!g.riding && this.with; this.root.visible = !riding; if (riding) { this.stopBreath(); return; }
+    const riding = !!g.riding && this.with; this.root.visible = !riding; if (riding) { this.stopBreath(); if (g.lights) g.lights.clearExtra('dragonglow'); return; }
+    this.runeTick(dt);
     const w = g.world, P = g.player.pos; const busy = g.state === 'battle';
     if (this.pendingGrow && g.state === 'play' && !busy) this.startGrow();
     this.regenT += dt; if (this.regenT > 3) { this.regenT = 0; if (!this.injured && this.hp < this.maxHp) this.hp++; }
     if (this.with && !this.injured && g.state === 'play') { this.xpT += dt; if (this.xpT > 15) { this.xpT = 0; this.gainXP(1); } }
     if (!this.breathing) this.fire = Math.min(1, this.fire + dt * 0.15);
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
+    // a forest dragon close by slowly heals you and your pets
+    if (this.color === 'forest' && this.with && !this.injured && g.state === 'play') { this.healT -= dt; if (this.healT <= 0) { this.healT = 5; if (d < 8 && g.health && !g.health.full && g.health.down <= 0) { g.health.heal(1 + this.up.power); g.vfx.burst('heal', tv.set(P.x, P.y + 1, P.z), 8); } if (g.pets) for (const p of g.pets.list) if (p !== this && p.with && !p.injured && p.hp < p.maxHp && p.pos.distanceTo(this.pos) < 8) p.heal(0.08); } }
     const moved = this.lastP.distanceTo(P); this.lastP.copy(P); this.idleT = moved < dt * 0.6 ? this.idleT + dt : 0;
     if (this.with && this.mode !== 'stay' && (d > 44 || Math.abs(P.y - this.pos.y) > 22) && !busy && this.leaveT <= 0) { this.place(); return; }
     const canFly = this.stage > 0 && !this.injured; let goal = null, want = 0, fly = false, ty = null, face = null; let breath = false;
@@ -473,11 +528,11 @@ export class Dragon {
   // ---------------------------------------------------------------- riding a grown dragon
   fly(dt, c) {
     const g = this.g, w = g.world; this.t += dt; if (this.fireCool > 0) this.fireCool -= dt; this.jaw = Math.max(0, this.jaw - dt * 2);
-    this.root.visible = true; const hurt = this.injured;
+    this.root.visible = true; const hurt = this.injured; this.runeTick(dt);
     if (!this.breathing) this.fire = Math.min(1, this.fire + dt * 0.12);
     const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -Math.cos(this.h), rz = Math.sin(this.h);
     const turn = angleDiff(this.h, c.yaw); this.h += turn * Math.min(1, dt * 2.6);
-    const ground = this.onGround && !c.up; const top = hurt ? 5 : ground ? 7 : c.boost ? 27 : 17;
+    const ground = this.onGround && !c.up; const top = (hurt ? 5 : ground ? 7 : c.boost ? 27 : 17) * (hurt || ground ? 1 : (1 + 0.22 * this.up.wings) * (this.hasRune('rune_swift') ? 1.3 : 1));
     const wantX = (fx * c.fwd * top + rx * c.strafe * (ground ? 3 : 9)), wantZ = (fz * c.fwd * top + rz * c.strafe * (ground ? 3 : 9));
     this.vel.x = damp(this.vel.x, wantX, ground ? 4 : 1.5, dt); this.vel.z = damp(this.vel.z, wantZ, ground ? 4 : 1.5, dt);
     let vyWant = hurt ? -2.6 : (c.up ? 8.5 : 0) - (c.down ? 8 : 0); if (!hurt && !c.up && !c.down && !this.onGround) vyWant = Math.sin(this.t * 1.6) * 0.5;
@@ -546,13 +601,13 @@ export class Dragon {
     p.jaw.rotation.x = Math.max(this.jaw, fire ? 1 : 0) * 0.5 + (this.happyT > 0 && this.stage === 0 ? Math.max(0, Math.sin(t * 8)) * 0.2 : 0);
     const fu = this.mat.userData.u; if (fu.uFlash.value > 0 && this.growT <= 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
   }
-  toJSON() { return { name: this.name, color: this.color, xp: Math.round(this.xp), stage: this.stage, mode: this.mode, home: !this.with, hp: this.hp, injured: this.injured }; }
-  dispose() { this.stopBreath(); this.g.scene.remove(this.root); this.mat.dispose(); }
+  toJSON() { return { name: this.name, color: this.color, xp: Math.round(this.xp), stage: this.stage, mode: this.mode, home: !this.with, hp: this.hp, injured: this.injured, up: Object.assign({}, this.up), runes: this.runes.slice() }; }
+  dispose() { this.stopBreath(); if (this.g.lights) this.g.lights.clearExtra('dragonglow'); this.g.scene.remove(this.root); this.mat.dispose(); }
 }
 
 // ---------------------------------------------------------------- the egg, the nest, Dragonfang in its stone, and hatching
 export class DragonKeeper {
-  constructor(g) { this.g = g; this.nestEgg = null; this.sword = null; this.egg = null; this.t = 0; this.build(); }
+  constructor(g) { this.g = g; this.nestEgg = null; this.isleEgg = null; this.sword = null; this.egg = null; this.t = 0; this.build(); }
   build() {
     const g = this.g, w = g.world; this.clear();
     const N = w.worldTree && w.worldTree.nest;
@@ -561,18 +616,22 @@ export class DragonKeeper {
       const mat = makeCreatureMaterial(); const inst = instantiate('dragonfang_stone', fangBuilder, mat); inst.root.position.set(L.sword.x, L.sword.y - 0.05, L.sword.z); inst.root.rotation.y = 0.6;
       inst.root.scale.setScalar(0.75); g.scene.add(inst.root); this.sword = { root: inst.root, mat, pos: inst.root.position };
     }
-    if (g.eggPlaced) { const e = g.eggPlaced; this.egg = this.makeEgg(e.x, e.y, e.z, e.cracks || 0); }
+    if (g.eggPlaced) { const e = g.eggPlaced; this.egg = this.makeEgg(e.x, e.y, e.z, e.cracks || 0, e.kind); }
+    // v1.14: every island's castle has a dragon egg of its own kind waiting in a nest on the roof
+    const K = (w.sites || []).find((A) => A.site && A.site.k === 'castle' && A.eggSpot); const kind = ISLE_EGG[w.theme];
+    if (K && kind && !(g.dragonEggs && g.dragonEggs[w.theme])) { const p = K.eggSpot; this.isleEgg = this.makeEgg(p.x, p.y, p.z, 0, kind); }
   }
-  makeEgg(x, y, z, cracks) {
-    const g = this.g; const mat = makeCreatureMaterial(); const inst = instantiate('dragon_egg_' + cracks, eggBuilder(cracks), mat); inst.root.position.set(x, y, z); inst.root.scale.setScalar(0.9);
-    g.scene.add(inst.root); return { root: inst.root, mat, pos: inst.root.position, cracks, wob: 0 };
+  makeEgg(x, y, z, cracks, kind = null) {
+    const g = this.g; const mat = makeCreatureMaterial(); const inst = instantiate('dragon_egg_' + cracks + (kind ? '_' + kind : ''), eggBuilder(cracks, kind), mat); inst.root.position.set(x, y, z); inst.root.scale.setScalar(0.9);
+    g.scene.add(inst.root); return { root: inst.root, mat, pos: inst.root.position, cracks, wob: 0, kind };
   }
   dropEgg(e) { if (!e) return; this.g.scene.remove(e.root); e.mat.dispose(); }
-  clear() { this.dropEgg(this.nestEgg); this.dropEgg(this.egg); this.nestEgg = null; this.egg = null; if (this.sword) { this.g.scene.remove(this.sword.root); this.sword.mat.dispose(); this.sword = null; } }
+  clear() { this.dropEgg(this.nestEgg); this.dropEgg(this.egg); this.dropEgg(this.isleEgg); this.nestEgg = null; this.egg = null; this.isleEgg = null; if (this.sword) { this.g.scene.remove(this.sword.root); this.sword.mat.dispose(); this.sword = null; } }
   near(o, P, r) { return o && Math.hypot(o.pos.x - P.x, o.pos.z - P.z) < r && Math.abs(o.pos.y - P.y) < 3; }
   prompt(P) {
     const g = this.g, items = []; const tap = g.touchUI && g.touchUI.on ? 'Tap ✋' : 'Press E';
     if (this.near(this.nestEgg, P, 3)) items.push(['E', 'Take the dragon egg']);
+    if (this.near(this.isleEgg, P, 3)) items.push(['E', `Take the ${DRAGON_POWERS[this.isleEgg.kind].name} dragon egg`]);
     if (this.near(this.sword, P, 3.6)) items.push(['E', 'Pull out Dragonfang']);
     if (this.near(this.egg, P, 3)) items.push(['E', this.egg.cracks >= 2 ? 'Tap the egg: it\'s hatching!' : 'Tap the egg']);
     const d = g.pets && g.pets.dragon; if (d && this.rideable(P)) items.push(['E', `Ride ${d.name}`]);
@@ -583,6 +642,7 @@ export class DragonKeeper {
   interact(P) {
     const g = this.g;
     if (this.near(this.nestEgg, P, 3)) return this.takeEgg();
+    if (this.near(this.isleEgg, P, 3)) return this.takeIsleEgg();
     if (this.near(this.sword, P, 3.6)) return this.pullSword();
     if (this.near(this.egg, P, 3)) return this.tapEgg();
     if (this.rideable(P)) { const d = g.pets.dragon; d.stopBreath(); d.target = null; d.h = d.yaw; d.vel.set(0, 0, 0); g.vehicles.mount(d); return true; }
@@ -594,27 +654,36 @@ export class DragonKeeper {
     g.ui.banner('You found a dragon egg!', 'It feels warm… something is moving inside!', 3600);
     g.ui.hint(`Put it down somewhere safe (select it and ${g.touchUI && g.touchUI.on ? 'tap Place' : 'right-click the ground'}), then tap it to help it hatch!`, 10000); g.save && g.save(); return true;
   }
-  placeEgg(bt) {
-    const g = this.g; if (this.egg) { g.ui.toast('Your egg is already waiting to hatch!', 'fail'); return false; } if (g.pets && g.pets.dragon) { g.ui.toast('You already have a dragon!', 'fail'); return false; }
+  takeIsleEgg() {
+    const g = this.g; const e = this.isleEgg; const kind = e.kind; g.vfx.burst('sparkle', tv.set(e.pos.x, e.pos.y + 0.6, e.pos.z), 30); this.dropEgg(e); this.isleEgg = null;
+    g.dragonEggs = g.dragonEggs || {}; g.dragonEggs[g.world.theme] = true; const item = 'egg_' + kind;
+    g.inv.add(item, 1); g.inv.assign && g.inv.assign(item); g.audio.sfx('shrine'); g.audio.sfx('pickup');
+    g.ui.banner(`You found a ${DRAGON_POWERS[kind].name} dragon egg! ${DRAGON_POWERS[kind].icon}`, DRAGON_POWERS[kind].desc, 4200);
+    g.ui.hint(`Put it down somewhere safe (select it and ${g.touchUI && g.touchUI.on ? 'tap Place' : 'right-click the ground'}), then tap it to help it hatch! Every island's castle has its own kind of egg.`, 10000); g.save && g.save(); return true;
+  }
+  placeEgg(bt, item = 'dragon_egg') {
+    const g = this.g; if (this.egg) { g.ui.toast('One egg at a time: tap the one that is waiting to hatch!', 'fail'); return false; }
+    const kind = item.startsWith('egg_') && DRAGON_COLORS[item.slice(4)] ? item.slice(4) : null;
     if (!bt || bt.ny !== 1) { g.ui.toast('Aim at the top of a block to put the egg down', 'fail'); return false; }
     const x = bt.x + 0.5, y = bt.y + 1, z = bt.z + 0.5; const w = g.world;
     if (IS_SOLID[w.get(bt.x, bt.y + 1, bt.z)] || IS_SOLID[w.get(bt.x, bt.y + 2, bt.z)]) { g.ui.toast('Not enough room there', 'fail'); return false; }
     if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1) { g.ui.toast('Step back a little first', 'fail'); return false; }
-    if (!g.inv.take('dragon_egg')) return false;
-    this.egg = this.makeEgg(x, y, z, 0); g.eggPlaced = { x, y, z, cracks: 0 }; g.audio.sfx('place'); g.vfx.burst('sparkle', tv.set(x, y + 0.6, z), 16);
+    if (!g.inv.take(item)) return false;
+    this.egg = this.makeEgg(x, y, z, 0, kind); g.eggPlaced = { x, y, z, cracks: 0, kind }; g.audio.sfx('place'); g.vfx.burst('sparkle', tv.set(x, y + 0.6, z), 16);
     g.ui.toast(`Now tap the egg (${g.touchUI && g.touchUI.on ? '✋' : 'E'}) to help your dragon hatch!`, 'bonus'); g.save && g.save(); return true;
   }
   tapEgg() {
     const g = this.g; const e = this.egg; const n = e.cracks + 1; const at = tv.set(e.pos.x, e.pos.y + 0.6, e.pos.z).clone();
     g.audio.sfx('crack'); g.vfx.burst('block', tv2.set(e.pos.x - 0.5, e.pos.y + 0.2, e.pos.z - 0.5), 6, { color: [0.95, 0.9, 0.8] });
-    if (n < 3 || (n === 3 && false)) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, n); this.egg.wob = 1; g.eggPlaced.cracks = n; g.ui.toast(['', 'Crack! The egg wobbles…', 'Crack, crack! A tiny claw pokes out!'][n], 'bonus'); return true; }
-    if (n === 3 && e.cracks < 3) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, 3); this.egg.wob = 1.5; this.egg.hatchT = 1.4; g.eggPlaced.cracks = 3; g.ui.toast('It\'s hatching!!', 'bonus'); g.audio.sfx('roar', 2.2); return true; }
+    if (n < 3 || (n === 3 && false)) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, n, e.kind); this.egg.wob = 1; g.eggPlaced.cracks = n; g.ui.toast(['', 'Crack! The egg wobbles…', 'Crack, crack! A tiny claw pokes out!'][n], 'bonus'); return true; }
+    if (n === 3 && e.cracks < 3) { const p = e.pos.clone(); this.dropEgg(e); this.egg = this.makeEgg(p.x, p.y, p.z, 3, e.kind); this.egg.wob = 1.5; this.egg.hatchT = 1.4; g.eggPlaced.cracks = 3; g.ui.toast('It\'s hatching!!', 'bonus'); g.audio.sfx('roar', 2.2); return true; }
     void at; return true;
   }
   hatch() {
     const g = this.g; const e = this.egg; const p = e.pos.clone(); this.dropEgg(e); this.egg = null; g.eggPlaced = null;
     g.audio.sfx('hatch'); g.audio.sfx('pop'); g.vfx.burst('success', tv.set(p.x, p.y + 0.6, p.z), 60, { speed: 1 }); g.vfx.burst('block', tv.set(p.x - 0.5, p.y, p.z - 0.5), 18, { color: [0.95, 0.9, 0.8] }); g.vfx.burst('hearts', tv.set(p.x, p.y + 1.2, p.z), 12);
-    const d = new Dragon(g, { name: 'Sparky', color: 'ember' }); d.pos.set(p.x, p.y, p.z); d.yaw = Math.atan2(g.player.pos.x - p.x, g.player.pos.z - p.z); d.happyT = 4;
+    const kind = e.kind && DRAGON_COLORS[e.kind] ? e.kind : null; const names = { ember: 'Blaze', frost: 'Frosty', forest: 'Leafy', gold: 'Zappy', star: 'Twinkle' };
+    const d = new Dragon(g, { name: kind ? names[kind] : 'Sparky', color: kind || 'ember' }); d.pos.set(p.x, p.y, p.z); d.pickColour = !kind; d.yaw = Math.atan2(g.player.pos.x - p.x, g.player.pos.z - p.z); d.happyT = 4;
     g.pets.addDragon(d); g.quests && g.quests.add('pet', 1); g.save && g.save();
     setTimeout(() => this.namePanel(d), 900);
   }
@@ -638,8 +707,8 @@ export class DragonKeeper {
         <div style="flex:1;min-width:220px"><div style="font-weight:800;color:#c8d4ec;margin-bottom:6px">What will you call your dragon?</div>
         <input id="dh-name" maxlength="14" value="${d.name}" autocomplete="off" style="width:100%;font-size:20px;font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${NAME_IDEAS.map((n) => `<button class="btn small" data-nm="${n}">${n}</button>`).join('')}</div></div></div>
-        <div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">Pick a colour</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>
+${d.pickColour ? `        <div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">Pick a colour</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>` : `<div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">${d.power.icon} ${d.power.name} dragon</div><div style="font-size:13px;color:#ffd0a0;font-weight:800">${d.power.desc}</div>`}
         <div style="margin-top:16px;color:#9fb0cc;font-weight:700;font-size:13px;line-height:1.5">Baby dragons follow you like Hera and puff little fireballs at night monsters. Feed yours (Bag → Pets) and take it on adventures, and it grows into a young dragon and then a big grown dragon you can fly on!</div>
         <div style="text-align:center;margin-top:16px"><button class="btn primary" id="dh-ok">Hello, ${d.name}!</button></div>`;
       const inp = el.querySelector('#dh-name'); inp.oninput = () => { el.querySelector('#dh-ok').textContent = `Hello, ${inp.value.trim() || 'Sparky'}!`; };
@@ -654,9 +723,9 @@ export class DragonKeeper {
   }
   update(dt) {
     const g = this.g; this.t += dt;
-    for (const e of [this.nestEgg, this.egg]) {
+    for (const e of [this.nestEgg, this.egg, this.isleEgg]) {
       if (!e) continue; e.wob = Math.max(0, e.wob - dt * 1.5); const k = e.cracks >= 3 ? 1 : e.wob;
-      e.root.rotation.z = Math.sin(this.t * (e.cracks >= 3 ? 24 : 14)) * 0.18 * k + (e === this.nestEgg ? Math.sin(this.t * 0.9) * 0.03 : 0);
+      e.root.rotation.z = Math.sin(this.t * (e.cracks >= 3 ? 24 : 14)) * 0.18 * k + (e === this.nestEgg || e === this.isleEgg ? Math.sin(this.t * 0.9) * 0.03 : 0);
       if (Math.random() < dt * (e.cracks >= 2 ? 6 : 1.2)) g.vfx.burst('sparkle', tv.set(e.pos.x + rand(-0.4, 0.4), e.pos.y + rand(0.3, 1.1), e.pos.z + rand(-0.4, 0.4)), 1);
       if (e.hatchT > 0) { e.hatchT -= dt; if (e.hatchT <= 0) { this.hatch(); break; } }
     }

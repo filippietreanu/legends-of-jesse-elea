@@ -98,8 +98,8 @@ export const VDEF = {
   boat: { build: speedboat, seat: [-0.2, 0.42, -0.04], cam: 8.6, half: [0.62, 1.72], scale: 1.25, draft: 0.24, water: true },
   jetski: { build: jetski, seat: [-0.04, 0.66, -0.25], cam: 6.6, half: [0.34, 1.0], scale: 1.05, draft: 0.14, water: true },
 };
-const HELP = { boat: 'W/S drive · A/D steer · Shift full speed · Space honks the horn', jetski: 'W/S zoom · A/D steer · Shift boost · Space jumps the waves', kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off' };
-const HELP_TOUCH = { boat: 'Stick to drive and steer · Horn to honk', jetski: 'Stick to zoom and steer · Jump to hop the waves', kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot' };
+const HELP = { boat: 'W/S drive · A/D steer · Shift full speed · Space honks the horn', jetski: 'W/S zoom · A/D steer · Shift boost · Space jumps the waves', kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off', horse: 'W/A/S/D to trot · Shift to gallop · Space to jump · E to hop off', chariot: 'W/A/S/D to drive · Shift to race · E to hop out', camel: 'W/A/S/D to plod along · Shift to run · Space to hop · E to hop off' };
+const HELP_TOUCH = { boat: 'Stick to drive and steer · Horn to honk', jetski: 'Stick to zoom and steer · Jump to hop the waves', kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot', horse: 'Stick to trot · push it all the way to gallop · Jump to leap · ✋ to hop off', chariot: 'Stick to drive · push it all the way to race · ✋ to hop out' };
 // fuel: a full tank is 100; every Fire Fuel in your bag tops it up by 10 (they are used up automatically)
 export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1, boat: 0.8, jetski: 0.75 };
 
@@ -307,6 +307,7 @@ export class Vehicles {
     if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Bag → Crafting → Repair`, 'fail');
     g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type] || (g.touchUI && g.touchUI.on ? 'Stick to trot · Hop to jump · ✋ to hop off' : 'W/A/S/D to trot · Space to hop · Shift to run · E to hop off'), 7000);
     document.body.classList.add('riding'); g.touchUI && g.touchUI.ridingMode(v.type);
+    if (v.type === 'dragon' && g.portals && g.portals.usable && !g._portalTip) { g._portalTip = true; setTimeout(() => { if (g.riding === v) g.ui.hint('See the glowing rings high in the sky near camp? They are dragon portals: fly through one to zoom to another island!', 9000); }, 8000); }
   }
   dismount(force) {
     const g = this.g, v = g.riding, P = g.player; if (!v) return;
@@ -323,8 +324,8 @@ export class Vehicles {
       if (placed) break;
     }
     if (!placed) P.pos.set(v.pos.x, v.pos.y + 2.2, v.pos.z);
-    P.vel.set(0, 0, 0); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h;
-    if (v.type === 'dragon') { v.stopBreath(); v.air = !v.onGround; v.speed = 0; } else if (v.isAnimal) { v.speed = 0; v.happyT = 2; } else { g.audio.engine(v.type, false); g.audio.sfx('door'); }
+    P.vel.set(0, 0, 0); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h; if (P.parts) { P.parts.legL.rotation.z = 0; P.parts.legR.rotation.z = 0; P.parts.legL.rotation.y = 0; P.parts.legR.rotation.y = 0; }
+    if (v.type === 'dragon') { v.stopBreath(); v.air = !v.onGround; v.speed = 0; } else if (v.isAnimal) { v.speed = 0; v.happyT = 2; v.parkT = 90; } else { g.audio.engine(v.type, false); g.audio.sfx('door'); }
     if (g.pets) for (const p of g.pets.list) if (p.with && p !== v) p.place();
     if (g.companionOut && !g.companion) g.respawnCompanion && g.respawnCompanion();
     document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
@@ -375,7 +376,11 @@ export class Vehicles {
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
     const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h;
-    const pp = P.parts; pp.legL.rotation.x = -1.45; pp.legR.rotation.x = -1.45; pp.armL.rotation.x = -1.0; pp.armR.rotation.x = -1.0; pp.torso.rotation.x = 0; pp.torso.position.y = pp.torso.userData.base.y;
+    const pp = P.parts; const vd = v.def || {};
+    if (vd.stand) { pp.legL.rotation.set(0, 0, 0); pp.legR.rotation.set(0, 0, 0); pp.armL.rotation.x = -0.9; pp.armR.rotation.x = -0.9; } // standing up in a chariot, holding the reins
+    else if (vd.legsDown) { pp.legL.rotation.set(-0.55, 0, -0.32); pp.legR.rotation.set(-0.55, 0, 0.32); pp.armL.rotation.x = -0.75; pp.armR.rotation.x = -0.75; } // astride a horse
+    else { pp.legL.rotation.x = -1.45; pp.legR.rotation.x = -1.45; pp.armL.rotation.x = -1.0; pp.armR.rotation.x = -1.0; }
+    pp.torso.rotation.x = 0; pp.torso.position.y = pp.torso.userData.base.y;
     pp.head.rotation.y = clamp(angleDiff(v.h, P.yaw + Math.PI), -1, 1); pp.head.rotation.x = clamp(-P.pitch * 0.6, -0.5, 0.5);
     m.visible = P.camMode === 'third';
     if (hit('KeyE')) { this.dismount(); return; }

@@ -22,6 +22,11 @@ export const KITS = {
   kit_lighthouse: { k: 'lighthouse', name: 'Lighthouse', fun: true, w: 7, d: 7, h: 19, done: 'Climb the spiral stairs up to the light!' },
   kit_bouncy: { k: 'bouncy', name: 'Bouncy Castle', fun: true, w: 7, d: 7, h: 6, done: 'Jump in and bounce sky high!' },
   kit_pool: { k: 'pool', name: 'Swimming Pool', fun: true, w: 11, d: 9, h: 4, dig: 2, done: 'Jump in for a swim, or try the bouncy diving board!' },
+  // Dino Island: a snow-brick igloo (Granny Tundra teaches you how)
+  kit_igloo: { k: 'igloo', name: 'Igloo', house: true, w: 9, d: 11, h: 6, done: 'Crawl in through the tunnel. Snug as a bug!' },
+  // v1.14: your own castle, and a steel bunker deep underground (safe from the Mega Nuke!)
+  kit_castle: { k: 'castle', name: 'Castle', house: true, w: 11, d: 11, h: 9, done: 'Climb the steps up to the battlements!' },
+  kit_bunker: { k: 'bunker', name: 'Bunker', fun: true, w: 7, d: 11, h: 3, dig: 7, done: 'Go down the steps. Nothing can hurt you in a bunker, not even a Mega Nuke!' },
 };
 const BY_K = Object.fromEntries(Object.entries(KITS).map(([item, v]) => [v.k, Object.assign({ item }, v)]));
 const tv = new THREE.Vector3();
@@ -104,6 +109,53 @@ const DESIGNS = {
     for (let u = -2; u <= 2; u++) for (let v = 1; v <= 5; v++) { const r = Math.hypot(u, v - 3); if (r > 1.6 && r < 2.6) put(u, v, 1, B.THATCH); }
     for (const [u, v] of [[0, 3], [-1, 3], [1, 3], [0, 2], [0, 4]]) put(u, v, 0, B.CLOTH_YELLOW);
     put(-hw, -1, 1, B.TORCH); put(hw, -1, 1, B.TORCH);
+  },
+  // a dome of snow bricks with a crawl tunnel at the front, ice windows and a cosy inside
+  igloo(put) {
+    const R = 4.5, cv = 6;
+    for (let u = -4; u <= 4; u++) for (let v = 1; v <= 11; v++) {
+      if (Math.hypot(u, v - cv) > R) continue; put(u, v, 0, B.SNOW_BRICK);
+      for (let y = 1; y <= 4; y++) { const r = Math.hypot(u, v - cv, y * 1.1); if (r > R) continue; put(u, v, y, r > R - 1.15 ? B.SNOW_BRICK : B.AIR); }
+    }
+    for (let v = 0; v <= 2; v++) for (const u of [-1, 0, 1]) { put(u, v, 0, B.SNOW_BRICK); for (let y = 1; y <= 3; y++) put(u, v, y, Math.abs(u) === 1 || y === 3 ? B.SNOW_BRICK : B.AIR); }
+    put(0, 2, 1, B.AIR); put(0, 2, 2, B.AIR);
+    for (const u of [-3, 3]) put(u, cv, 2, B.ICE); put(0, 10, 2, B.ICE);
+    for (const [u, v] of [[-1, 5], [0, 5], [1, 5], [-1, 6], [0, 6], [1, 6], [-1, 7], [0, 7], [1, 7]]) put(u, v, 0, B.CLOTH_WHITE);
+    put(-2, 7, 1, B.CLOTH_RED); put(-2, 8, 1, B.CLOTH_WHITE); put(2, 8, 1, B.BOOKSHELF); put(0, cv, 3, B.LANTERN);
+    for (const u of [-2, 2]) put(u, -1, 1, B.LANTERN);
+  },
+  // a little stone castle: walls with battlements, four corner towers, a courtyard and a great hall with a flat roof
+  castle(put) {
+    const S = B.STONE_BRICKS, C = B.COBBLE;
+    for (let u = -5; u <= 5; u++) for (let v = 0; v <= 10; v++) {
+      const wall = Math.abs(u) === 5 || v === 0 || v === 10; put(u, v, 0, wall ? C : v >= 5 ? B.PLANKS : B.GRAVEL);
+      if (wall) { for (let y = 1; y <= 5; y++) put(u, v, y, y === 1 ? C : S); if ((u + v + 20) % 2 === 0) put(u, v, 6, S); }
+    }
+    for (const su of [-1, 1]) for (const v0 of [0, 9]) for (const du of [4, 5]) for (const dv of [0, 1]) { const u = su * du, v = v0 + dv; for (let y = 1; y <= 7; y++) put(u, v, y, y === 1 ? C : S); if ((du + dv) % 2 === 0) put(u, v, 8, S); }
+    for (const v of [1, 2, 3, 4, 5, 6, 7, 8]) for (const su of [-1, 1]) put(su * 4, v, 4, B.PLANKS);
+    for (let u = -3; u <= 3; u++) { put(u, 1, 4, B.PLANKS); put(u, 9, 4, B.PLANKS); }
+    for (const u of [-1, 0, 1]) for (let y = 1; y <= 3; y++) put(u, 0, y, B.AIR);
+    for (let k = 0; k <= 3; k++) for (let y = 1; y <= k + 1; y++) put(-3, 1 + k, y, C);
+    // the great hall
+    for (let u = -3; u <= 3; u++) for (let v = 5; v <= 9; v++) { const edge = Math.abs(u) === 3 || v === 5 || v === 9; for (let y = 1; y <= 4; y++) put(u, v, y, edge ? S : B.AIR); put(u, v, 5, S); }
+    for (let y = 1; y <= 2; y++) put(0, 5, y, B.AIR); for (const u of [-2, 2]) put(u, 5, 2, B.GLASS); put(-3, 7, 2, B.GLASS); put(3, 7, 2, B.GLASS);
+    put(-2, 8, 1, B.CLOTH_RED); put(-2, 7, 1, B.CLOTH_WHITE); put(2, 8, 1, B.BOOKSHELF); put(1, 8, 1, B.PLANKS); put(1, 8, 2, B.LANTERN); put(0, 7, 4, B.LANTERN);
+    for (const u of [-1, 1]) for (let y = 2; y <= 3; y++) put(u, 9, y, y === 3 ? B.CLOTH_BLUE : B.CLOTH_RED);
+    for (let y = 6; y <= 10; y++) put(0, 7, y, B.OAK_LOG); for (let y = 9; y <= 10; y++) { put(1, 7, y, B.CLOTH_RED); put(2, 7, y, B.CLOTH_YELLOW); }
+    for (const u of [-2, 2]) put(u, -1, 1, B.TORCH);
+  },
+  // a steel room deep underground: steps go down from a little hatch hut at the front
+  bunker(put) {
+    const S = B.BUNKER_STEEL;
+    for (let u = -3; u <= 3; u++) for (let v = 4; v <= 10; v++) for (let y = -6; y <= -2; y++) { const inner = Math.abs(u) <= 2 && v >= 5 && v <= 9 && y >= -5 && y <= -3; put(u, v, y, inner ? B.AIR : S); }
+    for (let k = 0; k <= 3; k++) { const top = -(k + 1); for (let y = -6; y <= 0; y++) { put(0, k, y, y <= top ? S : B.AIR); for (const su of [-1, 1]) put(su, k, y, S); } }
+    put(0, 4, -5, S); put(0, 4, -4, B.AIR); put(0, 4, -3, B.AIR);
+    for (let v = 0; v <= 3; v++) for (const su of [-1, 1]) for (let y = 1; y <= 2; y++) put(su, v, y, (v + y) % 2 ? S : B.CLOTH_YELLOW);
+    for (let y = 1; y <= 2; y++) for (const u of [-1, 0, 1]) put(u, 4, y, S);
+    for (let v = 0; v <= 4; v++) for (const u of [-1, 0, 1]) put(u, v, 3, S); put(0, 2, 3, B.LAMP_GOLD);
+    for (const su of [-1, 1]) { put(su * 2, 8, -5, B.CLOTH_BLUE); put(su * 2, 9, -5, B.CLOTH_WHITE); put(su * 2, 8, -3, B.CLOTH_GREEN); put(su * 2, 9, -3, B.CLOTH_WHITE); }
+    put(0, 8, -5, B.PLANKS); put(0, 8, -4, B.LANTERN); put(-2, 5, -5, B.BOOKSHELF); put(0, 7, -3, B.LANTERN);
+    for (const su of [-1, 1]) put(su * 2, -1, 1, B.TORCH);
   },
   // a hut up in a big tree: walk under it, climb the steps that go round the trunk, and come out on the deck
   treehouse(put) {

@@ -22,6 +22,7 @@ export const B = {
   FARMLAND: 134, WHEAT_1: 135, WHEAT_2: 136, WHEAT_3: 137, CARROT_1: 138, CARROT_2: 139, CARROT_3: 140, PUMPKIN_1: 141, PUMPKIN_2: 142, PUMPKIN_3: 143, SAPLING: 144, MARBLE_COLUMN: 145, GOLD_TRIM: 146,
   SANDSTONE_BRICK: 147, HIEROGLYPH: 148, LAPIS_TILE: 149, PALM_LOG: 150, PALM_LEAVES: 151, PAPYRUS: 152, MUD_BRICK: 153, TREASURE: 154, OBELISK: 155, PYRAMID_STONE: 156, TOMB_SEAL: 157, LOTUS: 158, TOMB_GLYPH: 159,
   SEASHELL: 160, DOCK_PLANK: 161,
+  JUNGLE_LOG: 162, JUNGLE_LEAVES: 163, VINES: 164, MUD: 165, FOSSIL_ORE: 166, AMBER_ORE: 167, GIANT_FERN: 168, BONE_BLOCK: 169, FERN_LEAVES: 170, SNOW_BRICK: 171, BUNKER_STEEL: 172, HORSETAIL: 173, DINO_EGG: 174,
 };
 
 const defs = [];
@@ -174,6 +175,20 @@ def(B.TOMB_GLYPH, { name: 'Ancient Carvings', tex: { top: 'pyramid_stone', side:
 // the beach: seashells to pick up and the weathered planks of the dock
 def(B.SEASHELL, plant('Seashell', 'seashell', { drop: 'seashell', sway: 0, sound: 'glass', placeable: false }));
 def(B.DOCK_PLANK, { name: 'Dock Planks', tex: { all: 'dock_plank' }, hardness: 0.8, sound: 'wood' });
+// v1.14: Dino Island (jungle wood, vines, swamp mud, fossils, amber, bones, igloo snow bricks, dino eggs) and bunkers
+def(B.JUNGLE_LOG, { name: 'Jungle Log', tex: { top: 'jungle_log_top', side: 'jungle_log', bottom: 'jungle_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.JUNGLE_LEAVES, { name: 'Jungle Leaves', opaque: false, cutout: true, tex: { all: 'jungle_leaves' }, tint: 'foliage', hardness: 0.2, sound: 'leaves', sway: 0.3, drop: 'leafdrop' });
+def(B.VINES, plant('Vines', 'vines', { tint: 'foliage', placeable: false, drop: 'grassdrop', sway: 0.45 }));
+def(B.MUD, { name: 'Mud', tex: { all: 'mud' }, hardness: 0.45, sound: 'grass' });
+def(B.FOSSIL_ORE, { name: 'Fossil Rock', tex: { all: 'fossil_ore' }, hardness: 1.4, drop: 'fossil' });
+def(B.AMBER_ORE, { name: 'Amber Rock', tex: { all: 'amber_ore' }, emissive: 0.4, hardness: 1.3, drop: 'amber' });
+def(B.GIANT_FERN, plant('Giant Fern', 'giant_fern', { tint: 'grass', placeable: false, drop: 'grassdrop', sway: 0.7 }));
+def(B.BONE_BLOCK, { name: 'Bone Block', tex: { top: 'bone_top', side: 'bone_side', bottom: 'bone_top' }, hardness: 1.0 });
+def(B.FERN_LEAVES, { name: 'Fern Fronds', opaque: false, cutout: true, tex: { all: 'fern_leaves' }, tint: 'foliage', hardness: 0.2, sound: 'leaves', sway: 0.4, drop: 'leafdrop' });
+def(B.SNOW_BRICK, { name: 'Snow Bricks', tex: { all: 'snow_brick' }, hardness: 0.6, sound: 'snow' });
+def(B.BUNKER_STEEL, { name: 'Bunker Steel', tex: { all: 'bunker_steel' }, hardness: 2.6, needTier: 2 });
+def(B.HORSETAIL, plant('Horsetail', 'horsetail', { drop: 'self', sway: 0.6 }));
+def(B.DINO_EGG, plant('Dino Egg', 'dino_egg', { drop: 'dino_egg', sway: 0, sound: 'glass', placeable: false, hardness: 0.15 }));
 
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
@@ -191,9 +206,9 @@ for (const d of defs) {
   IS_AO[d.id] = d.kind === 'cube' && d.ao ? 1 : 0;
   IS_CROSS[d.id] = d.kind === 'cross' ? 1 : 0;
 }
-export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES || b === B.PALM_LEAVES;
+export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES || b === B.PALM_LEAVES || b === B.JUNGLE_LEAVES || b === B.FERN_LEAVES;
 export const isCrate = (b) => b === B.CRATE || b === B.GIFT || b === B.TREASURE;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG || b === B.JUNGLE_LOG;
 export const isRainbow = (b) => b >= B.RB_RED && b <= B.RB_VIOLET;
 // Items that are not blocks
 export const ITEMS = {
@@ -251,7 +266,7 @@ export const ITEMS = {
   laurel: { name: 'Laurel Crown', desc: 'Proof that you beat the gods of Olympus. Hero of Olympus!' },
   // ---- farming
   wheat_seeds: { name: 'Wheat Seeds', desc: 'Plant them on grass or dirt (right-click). Found in tall grass.', seed: 'wheat' },
-  carrot: { name: 'Carrot', desc: 'Crunchy! Plant it on grass or dirt to grow more, eat it for a heart, or feed pigs and rabbits.', seed: 'carrot' },
+  carrot: { name: 'Carrot', desc: 'Crunchy! Plant it on grass or dirt to grow more, eat it for a heart, or feed pigs, rabbits and horses.', seed: 'carrot' },
   pumpkin_seeds: { name: 'Pumpkin Seeds', desc: 'Plant them on grass or dirt to grow pumpkins.', seed: 'pumpkin' },
   sapling: { name: 'Sapling', desc: 'A baby tree. Plant it on grass or dirt and it grows into a real tree!', seed: 'tree' },
   wheat: { name: 'Wheat', desc: 'Bake it into bread, or feed it to cows and sheep.' },
@@ -334,6 +349,8 @@ export const ITEMS = {
   golden_fish: { name: 'Golden Fish', desc: 'A rare fish that shines like real gold. Tata pays 60 coins for one!' },
   cooked_fish: { name: 'Grilled Fish', desc: 'Hot and tasty. Restores 3 hearts, and your pets get a nibble too.' },
   old_boot: { name: 'Soggy Boot', desc: 'Someone lost a boot in the water. It is full of seaweed! Tata will take it off your hands.' },
+  starfish: { name: 'Starfish', desc: 'A pink five-armed starfish from the sea. Tata collects them for his aquarium and pays 8 coins each.' },
+  pearl: { name: 'Pearl', desc: 'A shiny round pearl from a sleepy oyster. Super rare! Tata pays 50 coins for one.' },
   message_bottle: { name: 'Message in a Bottle', desc: 'A bottle with a rolled-up note inside. Use it to read the message!' },
   seashell: { name: 'Seashell', desc: 'A pretty shell from the beach. Hold it to your ear and you can hear the sea! Tata buys shells.' },
   treasure_map: { name: 'Noah\'s Treasure Map', desc: 'Cousin Noah drew this map. Use it to see which way the treasure is, follow the red X on your map, then dig the chest up!' },
@@ -344,6 +361,21 @@ export const ITEMS = {
   pizza: { name: 'Pizza', desc: 'A hot cheesy pizza. Restores 5 hearts, and your pets get a slice too.' },
   ice_pop: { name: 'Ice Pop', desc: 'A frozen berry ice pop on a stick. Restores 2 hearts. Brrr, brain freeze!' },
   cupcake: { name: 'Cupcake', desc: 'One of Auntie Harriet\'s cupcakes, with pink icing and a cherry on top. Restores 3 hearts, and your pets each get a lick of icing.' },
+  // ---- v1.14: the Mega Nuke and new building kits
+  egg_ember: { name: 'Fire Dragon Egg', desc: 'A warm red dragon egg from the top of a castle. It hatches into a Fire dragon! Put it down and tap it to help it hatch.', place: true },
+  egg_frost: { name: 'Ice Dragon Egg', desc: 'A cool blue dragon egg from the top of a castle. It hatches into an Ice dragon whose breath freezes monsters! Put it down and tap it to help it hatch.', place: true },
+  egg_forest: { name: 'Forest Dragon Egg', desc: 'A green dragon egg from the top of a castle. It hatches into a Forest dragon that heals you when it is close by! Put it down and tap it to help it hatch.', place: true },
+  egg_gold: { name: 'Lightning Dragon Egg', desc: 'A golden dragon egg from the top of a castle. It hatches into a Lightning dragon with crackling breath! Put it down and tap it to help it hatch.', place: true },
+  egg_star: { name: 'Stardust Dragon Egg', desc: 'A purple dragon egg from the top of a castle. It hatches into a Stardust dragon whose sparkly breath sends monsters to sleep! Put it down and tap it to help it hatch.', place: true },
+  mega_nuke: { name: 'Mega Nuke', desc: 'The biggest boom there is! Aim far away and use it: a missile flies up, and ten seconds later it blasts a giant crater under a mushroom cloud. Anyone close by gets blown away, unless they hide in a bunker!' },
+  kit_bunker: { name: 'Bunker Kit', desc: 'A steel bunker deep underground, with bunk beds, supplies and lamps. Nothing can hurt you down there, not even a Mega Nuke!', place: true, kit: true },
+  kit_castle: { name: 'Castle Kit', desc: 'Your very own little castle with four towers, battlements to walk along, a great hall and a flag on top. It can be your base!', place: true, kit: true },
+  // ---- Dino Island
+  fossil: { name: 'Fossil', desc: 'A piece of dinosaur bone that turned to stone millions of years ago. Bring fossils to Dr. Digby at the dig site!' },
+  amber: { name: 'Amber', desc: 'Golden tree sap from long, long ago, as hard as glass. It glows when you hold it up to the light. Dr. Digby swaps 3 pieces for a Dino Egg, and Tata pays 12 coins each.' },
+  dino_egg: { name: 'Dino Egg', desc: 'A big speckled egg from a dino nest, and it feels warm! Use it and it will hatch into a baby dino Voxling.' },
+  hot_cocoa: { name: 'Hot Cocoa', desc: 'Granny Tundra\'s famous hot cocoa with marshmallows on top. Restores 3 hearts and warms up your whole team.' },
+  kit_igloo: { name: 'Igloo Kit', desc: 'A snug snow-brick igloo with a crawl tunnel, a fur rug, a bed and a lantern. Your first house becomes your base!', place: true, kit: true },
   sushi: { name: 'Sushi Roll', desc: 'Fish and wheat rolled up in a leaf. Restores 4 hearts, and your pets love the fishy smell.' },
 };
 export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];

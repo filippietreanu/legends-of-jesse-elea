@@ -4,6 +4,7 @@ import { B, IS_SOLID, IS_CROSS, CREST_TYPES, isCrate } from './blocks.js';
 import { mulberry32, clamp } from './util.js';
 import { buildNorseVillage, buildSkyHall, buildDragonLair, buildOlympus } from './norse.js';
 import { buildGreatPyramid, buildTemple, buildEgyptVillage, placeDesertTreasure } from './egypt.js';
+import { buildDinoLandmarks } from './dino.js';
 
 export const GYM_ORDER = ['bloom', 'tide', 'ember', 'volt', 'stone', 'gale', 'frost', 'shade'];
 const crestOf = (t) => B.CREST_BLOOM + CREST_TYPES.indexOf(t);
@@ -130,12 +131,13 @@ export function placeStructures(w) {
   w.gyms = []; w.grand = null; w.village = null; w.goblin = null; const footprints = [];
   const far = (x, z, list, d) => list.every((q) => Math.hypot(q.cx - x, q.cz - z) >= d) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 40);
   const okLand = (x, z) => { const b = w.biome[x * D + z]; return b !== BIOME.OCEAN && b !== BIOME.RIVER && w.ground[x * D + z] > SEA; };
-  const clearOf = (x, z) => w.ruins.every((q) => Math.hypot(q.x - x, q.z - z) > 26) && (!w.giant || Math.hypot(w.giant.x - x, w.giant.z - z) > 30) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 40);
+  const clearOf = (x, z) => w.ruins.every((q) => Math.hypot(q.x - x, q.z - z) > 26) && (!w.giant || Math.hypot(w.giant.x - x, w.giant.z - z) > 30) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 40) && !(w.dino && w.volcano && Math.hypot(w.volcano.x - x, w.volcano.z - z) < w.volcano.R + 8);
   // the Grand Arena, a short walk from camp
   {
     const HU = 14, HV = 10;
     const s = findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 40 && d < 78 && okLand(x, z) && clearOf(x, z); }, null, 6, 900)
-      || findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 36 && d < 120 && okLand(x, z) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 42); }, null, 10, 900);
+      || findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 36 && d < 120 && okLand(x, z) && (!w.worldTree || Math.hypot(w.worldTree.x - x, w.worldTree.z - z) > 42); }, null, 10, 900)
+      || (w.dino ? findSite(w, r, HU, HV, (x, z) => { const d = Math.hypot(x - w.camp.x, z - w.camp.z); return d > 30 && d < 175 && okLand(x, z) && clearOf(x, z); }, null, 16, 3000, 12) : null);
     if (s) {
       const A = Object.assign(s, { HU, HV, theme: 'grand' }); prepGround(w, A); buildArena(w, A, 'grand'); const P = frame(A);
       A.leader = spot(P, -HU + 1, 0, A.fy + 1); A.side = [spot(P, -HU + 1, -2.2, A.fy + 1), spot(P, -HU + 1, 2.2, A.fy + 1)];
@@ -151,13 +153,14 @@ export function placeStructures(w) {
     try { buildEgyptVillage(w, r, footprints, okLand, clearOf, w.nile); } catch (e) { w.egyptVillage = null; console.warn('egypt village', e); }
   }
   if (w.norse) { buildSkyHall(w, r, footprints); buildNorseVillage(w, r, footprints, okLand, far, clearOf); try { buildDragonLair(w, r, footprints); } catch (e) { w.dragonLair = null; console.warn('lair', e); } try { buildOlympus(w, r, footprints); } catch (e) { w.olympus = null; console.warn('olympus', e); } }
+  if (w.dino) buildDinoLandmarks(w, r, footprints, okLand, far, clearOf);
   // eight gyms spread around the island, each in a fitting biome where possible
   for (const type of GYM_ORDER) {
     const HU = 12, HV = 9;
     const test = (minD, campD = 55) => (x, z) => okLand(x, z) && clearOf(x, z) && Math.hypot(x - w.camp.x, z - w.camp.z) > campD && far(x, z, footprints, minD);
     const pref = (b) => (BIO_PREF[type].includes(b) ? 3 : 0);
     const s = findSite(w, r, HU, HV, test(62), pref, 6) || findSite(w, r, HU, HV, test(48), pref, 9) || findSite(w, r, HU, HV, test(40), pref, 13, 1400, 8)
-      || findSite(w, r, HU, HV, test(34, 44), pref, 18, 2500, 14) || findSite(w, r, HU, HV, (x, z) => far(x, z, footprints, 32) && Math.hypot(x - w.camp.x, z - w.camp.z) > 40, pref, 30, 3000, 40);
+      || findSite(w, r, HU, HV, test(34, 44), pref, 18, 2500, 14) || findSite(w, r, HU, HV, (x, z) => far(x, z, footprints, 32) && Math.hypot(x - w.camp.x, z - w.camp.z) > 40 && !(w.dino && w.volcano && Math.hypot(w.volcano.x - x, w.volcano.z - z) < w.volcano.R + 8), pref, 30, 3000, 40);
     if (!s) continue;
     const A = Object.assign(s, { HU, HV, theme: type, type, id: w.gyms.length }); prepGround(w, A); buildArena(w, A, type); const P = frame(A);
     A.leader = spot(P, -HU + 1, 0, A.fy + 1); A.apprentice = spot(P, HU - 2, HV - 2, A.fy + 1);

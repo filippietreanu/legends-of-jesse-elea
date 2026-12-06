@@ -9,7 +9,7 @@ import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 let NID = 1;
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain'];
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider'];
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
@@ -77,6 +77,33 @@ function mummyBuilder(captain) {
     }
   };
 }
+// Dino Island's Ptero Raiders: big crested flying reptiles that nest on the volcano and the high cliffs. They leave
+// people on foot alone, but fly a dragon near one and it screeches and wants a sky battle!
+function pteroRaider(m) {
+  const b1 = 0x2e5a4a, b2 = 0x1e3e34, belly = 0x9ab8a0, mem = 0xb83a3a, memD = 0x8a2a2a, bone = 0xe8d8a8, crest = 0xe8542a;
+  const body = m.part('body', { pivot: [0, 0, 0] });
+  body.ell(0, 0, 0, 2.4, 2.2, 4.5, b1); body.paint((x, y) => (y < -0.8 ? belly : null));
+  const head = m.part('head', { parent: 'body', pivot: [0, 1, 4] });
+  head.ell(0, 1.5, 5.6, 1.4, 1.4, 2.1, b1); head.ell(0, 2.6, 8, 1.9, 1.8, 2.2, b1);
+  head.box(-1, 2, 10, 0, 3, 13, bone); head.box(-1, 2, 14, 0, 2, 16, bone); head.set(-1, 3, 14, bone).set(0, 3, 14, bone);
+  for (let k = 0; k <= 7; k++) { const y = 4 + Math.round(k * 0.55), z = 7 - k; head.set(-1, y, z, k >= 6 ? bone : crest).set(0, y, z, k >= 6 ? bone : crest); if (k < 5) head.set(-1, y - 1, z, crest).set(0, y - 1, z, crest); }
+  for (const x of [-2, 1]) { head.set(x, 3, 8, 0xffd24a).set(x, 3, 9, 0x141018); }
+  const jaw = m.part('jaw', { parent: 'head', pivot: [0, 1.5, 10] });
+  jaw.box(-1, 1, 10, 0, 1, 14, 0xd8c890); jaw.set(-1, 2, 12, 0xffffff).set(0, 2, 13, 0xffffff);
+  for (const s of [-1, 1]) {
+    const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 2, 1, 1] });
+    for (let i = 3; i <= 20; i++) {
+      const t = (i - 3) / 17; const front = Math.round(3 - t * 1.5), back = Math.round(-5 + t * 6.5); const x = s * i;
+      for (let z = back; z <= front; z++) w.set(x, 1, z, z === front ? b2 : (i % 4 === 0 ? memD : mem));
+    }
+    w.set(s * 9, 2, 3, bone).set(s * 9, 2, 4, bone); w.set(s * 20, 1, 2, bone).set(s * 21, 1, 2, bone);
+    const l = m.part(s < 0 ? 'legL' : 'legR', { parent: 'body', pivot: [s * 1.2, -1.5, -2] });
+    l.set(s < 0 ? -2 : 1, -2, -2, b2).set(s < 0 ? -2 : 1, -3, -2, b2).set(s < 0 ? -2 : 1, -4, -1, bone);
+  }
+  const t = m.part('tail', { parent: 'body', pivot: [0, 0, -4] });
+  for (let z = -5; z >= -12; z--) t.set(-1, 0, z, b2).set(0, 0, z, b2);
+  for (const [x, z] of [[-2, -13], [1, -13], [-1, -13], [0, -13], [-1, -14], [0, -14]]) t.set(x, 0, z, crest);
+}
 export const MONSTERS = {
   gloomlet: { name: 'Gloomlet', build: gloomlet, hp: 6, touch: 2, speed: 4.4, hop: true, size: 0.85, drops: [['gloom_shard', 0.6, 1], ['energy_cell', 0.3, 4], ['coal', 0.25, 1], ['health_potion', 0.07, 1]], rune: 0.03 },
   grumblestone: { name: 'Grumblestone', build: grumblestone, hp: 18, touch: 3, speed: 2.1, size: 0.95, throws: 'pebble', range: [5, 13], rate: 2.8, drops: [['iron', 0.45, 2], ['copper', 0.5, 2], ['coal', 0.4, 2], ['gloom_shard', 0.4, 1], ['health_potion', 0.1, 1]], rune: 0.07 },
@@ -85,6 +112,7 @@ export const MONSTERS = {
   // Runeheim's wild dragons: they guard Dragonfang and only fight if you (or your dragon) pick a fight first
   mummy: { name: 'Mummy', build: mummyBuilder(false), hp: 14, touch: 2, speed: 2.2, size: 0.95, sand: true, drops: [['golden_scarab', 0.3, 1], ['lapis', 0.25, 1], ['gloom_shard', 0.35, 1], ['dates', 0.15, 2], ['health_potion', 0.08, 1]], rune: 0.04 },
   mummycaptain: { name: 'Mummy Captain', build: mummyBuilder(true), hp: 34, touch: 3, speed: 2.5, size: 1.25, sand: true, drops: [['gold_bar', 1, 1], ['golden_scarab', 1, 2], ['health_potion', 0.5, 1]], rune: 0.3 },
+  pteroraider: { name: 'Ptero Raider', build: pteroRaider, hp: 48, touch: 2, speed: 10, size: 1.55, fly: 8, drops: [['amber', 0.6, 1], ['fossil', 0.45, 1], ['golden_apple', 0.12, 1]], rune: 0.12, persist: true, dragon: true },
   wilddragon: { name: 'Wild Dragon', build: dragonBuilder(WILD_COLORS, 2, { fold: false }), hp: 70, touch: 3, speed: 9, size: 0.92, fly: 8, drops: [['dragon_scale', 1, 1], ['dragon_scale', 0.5, 1], ['ember_core', 0.5, 2], ['golden_apple', 0.25, 1]], rune: 0.1, persist: true, dragon: true },
 };
 
@@ -119,6 +147,7 @@ export class Monster {
     else { g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); g.vfx.burst('success', c, 26, { speed: 0.7 }); }
     if (this.guard && g.tomb) g.tomb.guardDown(this, by);
     if (by === 'dragon' && g.pets && g.pets.dragon) g.pets.dragon.gainXP(this.def.dragon ? 40 : 10);
+    if (by === 'dragon' && g.pets && g.pets.dragon && g.pets.dragon.hasRune && g.pets.dragon.hasRune('rune_treasure')) { g.addCoins && g.addCoins(6, true); if (Math.random() < 0.3) { const gem = ['ruby', 'crystal', 'amethyst', 'sunstone'][Math.floor(Math.random() * 4)]; g.inv.add(gem, 1); g.ui.toast(`Treasure Rune: +1 ${ITEMS[gem].name}!`, 'bonus', g.itemIcon(gem)); } }
     if (by === 'player' || by === 'pet' || by === 'dragon') {
       const P = g.player.pos; if (Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 60) {
         for (const [k, p, n] of this.def.drops) if (Math.random() < p) { g.inv.add(k, n); g.ui.toast(`+${n} ${ITEMS[k].name}`, 'bonus', g.itemIcon(k)); }
@@ -217,7 +246,7 @@ export class Monster {
 }
 
 export class Monsters {
-  constructor(g) { this.g = g; this.list = []; this.spawnT = 5; this.dawnMsg = false; this.WildDragon = WildDragon; }
+  constructor(g) { this.g = g; this.list = []; this.spawnT = 5; this.dawnMsg = false; this.WildDragon = WildDragon; this.SkyRaider = SkyRaider; }
   get max() { return this.g.touchCapable && this.g.settings.quality !== 'ultra' ? 3 : 5; }
   enabled() { return this.g.settings.monsters !== false; }
   nearest(P, r, from) { let best = null, bd = r; for (const m of this.list) { if (!m.alive || m.def.dragon) continue; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z); if (d < bd && Math.abs(m.pos.y - P.y) < 6) { bd = d; best = m; } } return best; }
@@ -249,7 +278,7 @@ export class Monsters {
     if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
     const night = g.sky.isNight && this.enabled() && g.state === 'play';
     if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive && !m.def.persist && !m.persist).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
-    if (g.started) this.dragonsUpdate(dt);
+    if (g.started) { this.dragonsUpdate(dt); this.raidersUpdate(dt); }
     if (!g.sky.isNight || !this.enabled()) {
       // sunrise (or monsters switched off): they fade away
       for (const m of this.list) if (m.alive && !m.def.persist && !m.persist && Math.random() < dt * 0.8) { m.alive = false; m.leaving = 0.35; g.vfx.burst('smoke', m.center(tv), 8, { color: [0.55, 0.5, 0.6] }); }
@@ -278,6 +307,27 @@ export class Monsters {
     }
   }
   dragonGone() { (this.wdRespawn = this.wdRespawn || []).push({ t: 150 }); }
+  // ---- Dino Island's Ptero Raiders circle the volcano and the high cliff nests
+  raiderAnchors() {
+    const w = this.g.world; if (this._ra && this._ra.w === w) return this._ra.list; const list = [];
+    if (w.dino) {
+      const V = w.volcano; if (V) list.push({ x: V.x + 0.5, y: V.top, z: V.z + 0.5, guard: true });
+      for (const n of (w.nests || []).filter((q) => q.high).slice(0, 4)) list.push({ x: n.x + 0.5, y: n.y, z: n.z + 0.5, guard: false });
+    }
+    this._ra = { w, list }; return list;
+  }
+  raidersUpdate(dt) {
+    const g = this.g; if (!g.world.dino) return; this.rdT = (this.rdT || 0) - dt; if (this.rdT > 0) return; this.rdT = 1; this.rdRespawn = (this.rdRespawn || []).filter((r) => (r.t -= 1) > 0);
+    const anchors = this.raiderAnchors(); if (!anchors.length) return; const P = g.player.pos;
+    let best = null, bd = 1e9; for (const A of anchors) { const d = Math.min(Math.hypot(P.x - A.x, P.z - A.z), g.net && g.net.isHost && g.net.nearest(tv.set(A.x, A.y, A.z), 160) ? 0 : 1e9); if (d < bd) { bd = d; best = A; } }
+    const mine = this.list.filter((m) => m.type === 'pteroraider' && m.alive);
+    if (bd > 160) { for (const m of mine) { m.alive = false; m.leaving = 0.35; } return; }
+    if (mine.length + this.rdRespawn.length < 4) {
+      const A = Math.random() < 0.6 ? best : anchors[Math.floor(Math.random() * anchors.length)]; const a = rand(0, Math.PI * 2); const r = A.guard ? rand(10, 18) : rand(8, 16);
+      this.list.push(new SkyRaider(g, new THREE.Vector3(A.x + Math.cos(a) * r, A.y + rand(10, 16), A.z + Math.sin(a) * r), { anchor: new THREE.Vector3(A.x, A.y, A.z), guard: A.guard, r, alt: rand(9, 17) }));
+    }
+  }
+  raiderGone() { (this.rdRespawn = this.rdRespawn || []).push({ t: 120 }); }
   provokeGuards() { const g = this.g, L = g.world.dragonLair; if (g.settings.peaceful || !L) return 0; let n = 0; for (const m of this.list) if (m.type === 'wilddragon' && m.alive && !m.proxy && Math.hypot(m.pos.x - L.x, m.pos.z - L.z) < 90) { m.provoke('player', true); n++; } return n; }
   calmDragons() { for (const m of this.list) if (m.type === 'wilddragon') m.angry = 0; }
   clearNear(pos, r) { for (const m of this.list) if (m.alive && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
@@ -288,7 +338,7 @@ export class Monsters {
     const g = this.g; const seen = new Set();
     for (const [nid, ti, x, y, z, yaw, hp, fl] of l) {
       seen.add(nid); let m = this.list.find((q) => q.nid === nid);
-      if (!m) { const tp = TYPES[ti] || 'gloomlet'; m = tp === 'wilddragon' ? new WildDragon(g, new THREE.Vector3(x, y, z)) : new Monster(g, tp, new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
+      if (!m) { const tp = TYPES[ti] || 'gloomlet'; m = tp === 'wilddragon' ? new WildDragon(g, new THREE.Vector3(x, y, z)) : tp === 'pteroraider' ? new SkyRaider(g, new THREE.Vector3(x, y, z)) : new Monster(g, tp, new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
       if (!m.alive) continue; m.netPos = (m.netPos || new THREE.Vector3()).set(x, y, z); m.netYaw = yaw; m.hp = hp; m.burnT = fl & 1 ? 1 : 0; m.freezeT = fl & 2 ? 1 : 0;
     }
     for (const m of this.list) if (m.alive && !seen.has(m.nid)) { m.alive = false; m.leaving = 0.35; }
@@ -309,8 +359,8 @@ export class Monsters {
 // they calm down (or you fly far enough away). Beaten ones are worn out and fly off home, dropping Dragon Scales.
 const tw = new THREE.Vector3();
 export class WildDragon extends Monster {
-  constructor(g, pos, o = {}) {
-    super(g, 'wilddragon', pos); this.root.rotation.order = 'YXZ';
+  constructor(g, pos, o = {}, type = 'wilddragon') {
+    super(g, type, pos); this.root.rotation.order = 'YXZ'; this.callName = 'wild dragon';
     this.anchor = o.anchor || pos.clone(); this.guard = !!o.guard; this.orbR = o.r || rand(9, 16); this.orbA = Math.atan2(pos.z - this.anchor.z, pos.x - this.anchor.x); this.orbDir = Math.random() < 0.5 ? 1 : -1; this.alt = o.alt || rand(7, 12);
     this.angry = 0; this.foe = null; this.fireT = rand(1.5, 3); this.flapT = rand(0, 6); this.pitch = 0; this.roll = 0; this.jaw = 0; this.swoopCd = 0; this.flee = 0;
     this.mouthL = snout(STAGES[2], 2).mouth; this.headPivot = STAGES[2].n1;
@@ -321,11 +371,13 @@ export class WildDragon extends Monster {
     if (this.g.settings.peaceful) { this.flee = 4; return; }
     const foe = o.by === 'dragon' ? 'dragon' : o.by === 'remote' ? { remote: o.who } : 'player';
     this.provoke(foe);
-    for (const m of this.g.monsters.list) if (m !== this && m.type === 'wilddragon' && m.alive && !(m.angry > 0) && m.pos.distanceTo(this.pos) < 32) m.provoke(foe, true);
+    for (const m of this.g.monsters.list) if (m !== this && m.type === this.type && m.alive && !(m.angry > 0) && m.pos.distanceTo(this.pos) < 32) m.provoke(foe, true);
   }
   provoke(foe, quiet) {
     const g = this.g; if (g.settings.peaceful || !this.alive || this.proxy) return; const first = !(this.angry > 0); this.angry = 30; this.foe = foe;
-    if (first) { g.audio.sfx('roar', 0.85); if (!quiet && performance.now() - (g._wdMsg || 0) > 8000) { g._wdMsg = performance.now(); g.ui.toast(foe === 'dragon' ? `A wild dragon is cross with ${g.pets && g.pets.dragon ? g.pets.dragon.name : 'your dragon'}! Watch out!` : 'You made a wild dragon cross! Watch out for fireballs!', 'fail'); } }
+    if (first) { this.cryOut(); if (!quiet && performance.now() - (g._wdMsg || 0) > 8000) { g._wdMsg = performance.now(); g.ui.toast(foe === 'dragon' ? `A ${this.callName} is cross with ${g.pets && g.pets.dragon ? g.pets.dragon.name : 'your dragon'}! Watch out!` : `You made a ${this.callName} cross! Watch out!`, 'fail'); } }
+  }
+  cryOut() { this.g.audio.sfx('roar', 0.85);
   }
   foePos(out) {
     const g = this.g;
@@ -352,7 +404,7 @@ export class WildDragon extends Monster {
     let slow = 1; if (this.freezeT > 0) { this.freezeT -= dt; slow = 0.3; u.uFlashColor.value.setRGB(1.0, 1.8, 2.4); u.uFlash.value = Math.max(u.uFlash.value, 0.55); if (Math.random() < dt * 6) g.vfx.burst('ice', this.center(tw), 1, { speed: 0.3 }); }
     if (g.settings.peaceful) this.angry = 0; if (this.angry > 0) this.angry -= dt; if (this.flee > 0) this.flee -= dt;
     const foe = this.angry > 0 ? this.foePos(tw) : null; if (this.angry > 0 && !foe) this.angry = Math.max(0, this.angry - dt * 5);
-    if (this.angry > 0 && Math.hypot(this.pos.x - this.anchor.x, this.pos.z - this.anchor.z) > 120) { this.angry = 0; if (Math.random() < 0.5) g.ui.toast('The wild dragon gives up and flies back to its lair.', 'good'); }
+    if (this.angry > 0 && Math.hypot(this.pos.x - this.anchor.x, this.pos.z - this.anchor.z) > 120) { this.angry = 0; if (Math.random() < 0.5) g.ui.toast(`The ${this.callName} gives up and flies back home.`, 'good'); }
     let tx, ty, tz, spd;
     if (foe) {
       // circle whoever made it cross, spitting fireballs, and now and then swoop past
@@ -386,5 +438,34 @@ export class WildDragon extends Monster {
     p.tail1.rotation.y = Math.sin(t * 1.4) * 0.15; p.tail2.rotation.y = Math.sin(t * 1.4 - 1) * 0.2; p.tail1.rotation.x = 0.1;
     p.neck.rotation.x = this.angry > 0 ? 0.2 : -0.1 + Math.sin(t * 0.9) * 0.05; p.jaw.rotation.x = this.jaw * 0.5 + (this.angry > 0 ? 0.1 : 0);
     const P = this.g.player.pos; if (Math.sin(this.flapT) > 0.98 && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 30 && Math.random() < 0.3) this.g.audio.sfx('flap', 0.7, this.pos);
+  }
+}
+
+// ---------------------------------------------------------------- Dino Island's Ptero Raiders
+// They glide around the volcano and the cliff-top nests and leave walkers alone. Fly your dragon close, or hit one,
+// and it screeches for a sky battle: it circles your dragon, dives past and drops rocks. Beaten ones flap off home.
+export class SkyRaider extends WildDragon {
+  constructor(g, pos, o = {}) { super(g, pos, o, 'pteroraider'); this.callName = 'Ptero Raider'; this.fireT = rand(1.2, 2.2); }
+  cryOut() { this.g.audio.sfx('gull', 0.55); this.g.audio.sfx('roar', 1.7); }
+  mouth(out) { this.root.updateMatrixWorld(); const s = 1 / 14; return this.parts.head.localToWorld(out.set(0, 1 * s, 11 * s)); }
+  spit(at) {
+    const g = this.g; const from = this.mouth(new THREE.Vector3()); const aim = at.clone(); if (this.foe === 'player' && !g.riding) aim.addScaledVector(g.player.vel, 0.3);
+    g.combat.spawn('pebble', from, aim.sub(from).normalize().multiplyScalar(18), { owner: 'monster', dmg: 2 }); g.audio.sfx('gull', 0.7); this.jaw = 1;
+  }
+  die(by) {
+    Monster.prototype.die.call(this, by); this.g.monsters.raiderGone(this);
+    if (by === 'player' || by === 'dragon' || by === 'pet') this.g.ui.toast('The Ptero Raider has had enough and flaps off to its nest!', 'bonus');
+  }
+  update(dt) {
+    const g = this.g, R = g.riding;
+    if (!this.proxy && this.alive && !this.leaving && !(this.angry > 0) && !g.settings.peaceful && R && R.isDragon && !(R.hasRune && R.hasRune('rune_calm')) && this.pos.distanceTo(R.pos) < 15) this.provoke('dragon');
+    return super.update(dt);
+  }
+  animate(dt) {
+    const p = this.parts, t = this.t; this.flapT += dt * (this.vy > 1 ? 8 : 4.6); const flap = Math.sin(this.flapT) * 0.7 + 0.08;
+    p.wingR.rotation.set(0, 0, flap); p.wingL.rotation.set(0, 0, -flap);
+    p.legL.rotation.x = 0.8; p.legR.rotation.x = 0.8; p.tail.rotation.y = Math.sin(t * 1.6) * 0.18;
+    p.head.rotation.x = this.angry > 0 ? 0.12 : Math.sin(t * 0.9) * 0.06; p.head.rotation.y = Math.sin(t * 0.5) * 0.2; p.jaw.rotation.x = this.jaw * 0.6 + (this.angry > 0 ? 0.15 : 0);
+    const P = this.g.player.pos; if (Math.random() < dt * 0.06 && Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 40) this.g.audio.sfx('gull', 0.6);
   }
 }

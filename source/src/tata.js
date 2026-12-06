@@ -26,7 +26,7 @@ const SELL = {
   ['b:' + B.COBBLE]: [10, 4], ['b:' + B.DIRT]: [10, 2], ['b:' + B.SAND]: [10, 3], ['b:' + B.GRAVEL]: [10, 3], ['b:' + B.PLANKS]: [10, 4], ['b:' + B.GRANITE]: [10, 5], ['b:' + B.MARBLE]: [10, 5], ['b:' + B.BASALT]: [10, 5],
   ['b:' + B.SNOW]: [10, 2], ['b:' + B.ASH]: [10, 2], ['b:' + B.SANDSTONE]: [10, 4], ['b:' + B.CLAY]: [10, 4], ['b:' + B.MAGMA_ROCK]: [5, 6], ['b:' + B.OBSIDIAN]: [3, 8],
   ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
-  golden_scarab: [1, 25], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], fish: [2, 3], salmon: [1, 3], tropical_fish: [1, 12], pufferfish: [1, 15], golden_fish: [1, 60], seashell: [2, 3], old_boot: [1, 1], cooked_fish: [2, 4], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
+  golden_scarab: [1, 25], fossil: [1, 10], amber: [1, 12], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], fish: [2, 3], salmon: [1, 3], tropical_fish: [1, 12], pufferfish: [1, 15], golden_fish: [1, 60], seashell: [2, 3], starfish: [1, 8], pearl: [1, 50], old_boot: [1, 1], cooked_fish: [2, 4], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
   coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
   fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],
   wheat: [3, 3], carrot: [3, 3], pumpkin: [1, 4], egg: [2, 3], milk: [1, 3], dragon_scale: [1, 12],
@@ -57,7 +57,13 @@ export class Tata {
     if (g.homes && !g.homes.base) tips.push('Why not build your own base? Craft a house kit in Crafting → Houses, then point at flat ground. Your pets can live there too!');
     else if (g.homes && g.homes.base && !g.homes.has('kennel')) tips.push('Hera would love a kennel at your base! Craft a Dog Kennel kit in Crafting → Houses.');
     if (g.farm && !g.farm.list.length && inv.count('wheat_seeds') > 0) tips.push('You have Wheat Seeds! Plant them on grass or dirt and they grow into wheat. Plant them next to water and they grow even faster.');
-    if (g.pets && !g.pets.dragon && !g.eggTaken) tips.push(g.world.norse ? 'Have you climbed to the top of the World Tree? I heard there is a dragon egg up there!' : 'Sail to Runeheim (Pause → Sail to another island). People say a dragon egg waits at the top of its World Tree!');
+    { const E = g.dragons && g.dragons.isleEgg; if (E && (!g.pets || !g.pets.dragon || Math.random() < 0.35)) tips.push(`There's a dragon egg in a nest on the roof of the castle, ${Math.round(Math.hypot(E.pos.x - P.x, E.pos.z - P.z))} blocks ${dirName(E.pos.x - P.x, E.pos.z - P.z)} of here! Every island's egg hatches into a different kind of dragon.`);
+      else if (g.pets && !g.pets.dragon && !g.eggTaken && !E) tips.push(g.world.norse ? 'Have you climbed to the top of the World Tree? I heard there is a dragon egg up there!' : 'Sail to Runeheim (Pause → Sail to another island). People say a dragon egg waits at the top of its World Tree!'); }
+    { const d = g.pets && g.pets.dragon; if (d && d.stage === 2 && g.portals && g.portals.usable) tips.push(`See the glowing rings high in the sky near camp? They are dragon portals! Fly ${d.name} through one and you zoom straight to another island. Fly back through it to come home.`);
+      if (d && d.runes && d.runes.length < 2 && RUNES.some((r) => inv.count(r) > 0)) tips.push(`Dragons can wear runes too! Open your Bag → Pets and put one in ${d.name}'s rune slots: it changes colour and gets a new power.`); }
+    if (Math.random() < 0.3) tips.push('Horses love carrots! Feed one and lead it home, or hop on and press Shift (or push the stick all the way) to gallop.');
+    if (g.world.egypt && g.world.egyptVillage) tips.push('Chariots wait on the road just outside Queen Nefera\'s village. Hop in and race across the sand!');
+    if (g.world.dino && g.world.volcano) tips.push('Ptero Raiders circle the volcano. Fly your dragon close and they want a sky battle! A Calm Rune lets you fly past in peace.');
     if (g.pets && g.pets.dragon && g.pets.dragon.stage < 2) tips.push(`${g.pets.dragon.name} grows by eating treats (Bag → Pets → Feed) and by winning battles with you. Soon you will be able to fly on it!`);
     if (g.world.norse && !g.swordTaken && g.world.dragonLair) { const L = g.world.dragonLair; tips.push(`The wild dragons guard a legendary sword called Dragonfang on the peak ${Math.round(Math.hypot(L.x - P.x, L.z - P.z))} blocks ${dirName(L.x - P.x, L.z - P.z)} of here. Pull it out and they get cross!`); }
     const Pm = g.world.pyramid;
