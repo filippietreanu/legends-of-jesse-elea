@@ -106,20 +106,27 @@ export class UI {
       el.appendChild(d);
     });
   }
-  showItemName() { const s = this.g.inv.slots[this.g.inv.sel]; const el = $('item-name'); el.textContent = s ? this.g.inv.name(s) : 'Empty hand'; el.style.opacity = 1; clearTimeout(this._inT); this._inT = setTimeout(() => (el.style.opacity = 0), 1500); }
+  showItemName() { const s = this.g.inv.slots[this.g.inv.sel]; const el = $('item-name'); el.textContent = s ? this.g.inv.name(s) : 'Empty hand'; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(this._inT); this._inT = setTimeout(() => el.classList.remove('show'), 1600); }
   team() {
     const t = this.g.team; const key = t.map((m) => `${m.uid}:${m.hp}:${m.level}:${m.xp}`).join('|') + (this.g.companionOut ? 'c' : '');
     if (key === this.teamKey) return; this.teamKey = key;
     const el = $('team'); el.innerHTML = '';
-    t.forEach((m, i) => {
+    // the lead Voxling gets the full card; the rest of the team sits underneath as small portraits with their health
+    const m = t[0];
+    if (m) {
       const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); const f = m.hp / st.hp;
-      const d = document.createElement('div'); d.className = 'mon' + (i === 0 ? ' lead' : '');
+      const d = document.createElement('div'); d.className = 'mon lead';
       d.innerHTML = `<div class="pic"><img src="${this.portraits.get(m.species, m.radiant)}"></div><div class="info"><div class="nm">${m.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${sp.name} ${sp.types.map(typeDot).join('')}<span class="lv">Lv ${m.level}</span></div><div class="${hpClass(f)}"><div style="width:${clamp(f, 0, 1) * 100}%"></div></div><div class="xp"><div style="width:${clamp(m.xp / xpToNext(m.level), 0, 1) * 100}%"></div></div></div>`;
       el.appendChild(d);
-    });
+    }
+    if (t.length > 1) {
+      const mini = document.createElement('div'); mini.className = 'mini';
+      mini.innerHTML = t.slice(1).map((o) => { const f = clamp(o.hp / monStats(o).hp, 0, 1); return `<div class="mm${o.hp <= 0 ? ' ko' : ''}"><div class="mp"><img src="${this.portraits.get(o.species, o.radiant)}" alt=""></div><div class="${hpClass(f)}"><div style="width:${f * 100}%"></div></div></div>`; }).join('');
+      el.appendChild(mini);
+    }
   }
   prompt(items) {
-    const k = items.map((i) => i.join(':')).join('|') + (input.touch ? 't' : ''); if (k === this._pk) return; this._pk = k;
+    const k = items.map((i) => i.join(':')).join('|') + (input.touch ? 't' : ''); if (k === this._pk) return; this._pk = k; document.body.classList.toggle('has-prompt', items.length > 0);
     const code = { F: 'KeyF', E: 'KeyE', 1: 'Digit1', G: 'KeyG', H: 'KeyH', R: 'KeyR' };
     const icon = { F: '⚔', E: '✋', 1: '◉', G: '🎒', H: '🐕' };
     $('prompt').innerHTML = items.map(([key, label]) => `<span class="key${key === 'RMB' ? ' rmb' : ''}" data-k="${key}"><b>${input.touch ? (icon[key] || key) : key}</b>${label}</span>`).join('');
@@ -132,6 +139,7 @@ export class UI {
     const label = (p) => (p.injured ? 'INJURED' : p.ownMode ? p.mode.toUpperCase() + (input.touch ? '' : ' · ' + (p.key || 'H')) : (input.touch ? '' : 'HELPING · ') + Math.max(0, Math.ceil(p.summonT)) + 's');
     el.innerHTML = ps.map((p) => `<div class="pcard${p.injured ? ' hurt' : ''}" data-pet="${p.id}" title="${p.ownMode ? `Tap (or press ${p.key || 'H'}) to change what ${p.name} does` : ''}"><img src="${icon(p)}"><div class="pi"><div class="pn">${p.name}${p.runes.map((r) => `<span class="rd" style="background:#${RUNE_COLOR[r].toString(16).padStart(6, '0')}"></span>`).join('')}</div><div class="${p.hp < p.maxHp * 0.3 ? 'hp low' : 'hp'}"><div style="width:${p.hp / p.maxHp * 100}%"></div></div><div class="pm" style="color:${p.injured ? '#ff8a8a' : mc[p.mode] || '#ffd24a'}">${label(p)}</div></div></div>`).join('')
       + (away.length ? `<div class="phome">${away.map((p) => `<div class="pchip" data-call="${p.id}" title="${p.name} is at home. Tap to call ${p.name} back"><img src="${icon(p)}"><span>🏠</span></div>`).join('')}</div>` : '');
+    if (input.touch) document.documentElement.style.setProperty('--petsw', Math.ceil(el.offsetWidth + 22) + 'px');
     el.querySelectorAll('[data-pet]').forEach((d) => d.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const p = g.pets.list.find((x) => x.id === d.dataset.pet); if (p && p.ownMode) { g.pets.cycleMode(p); g.audio.sfx('click'); } });
     el.querySelectorAll('[data-call]').forEach((d) => d.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); const p = g.pets.list.find((x) => x.id === d.dataset.call); if (p) { g.pets.setMode(p, 'follow'); g.audio.sfx('click'); } });
   }
@@ -140,7 +148,7 @@ export class UI {
     const key = g.quests.list.map((q) => `${q.id}:${q.have}:${q.done}`).join('|'); if (key === this.questsKey) return; this.questsKey = key;
     $('quests-hud').innerHTML = `<div class="qh">TODAY'S QUESTS</div>` + g.quests.list.map((q) => `<div class="qi ${q.done ? 'done' : ''}"><span>${q.done ? '✓' : '○'}</span>${g.quests.text(q)}<b>${q.done ? '' : `${q.have}/${q.need}`}</b></div>`).join('');
   }
-  coinsHud() { const c = this.g.coins | 0; if (c === this._coins && this.coinsKey) return; this._coins = c; this.coinsKey = 'x'; $('coins').innerHTML = `<i class="coin"></i>${c}`; }
+  coinsHud() { /* coins now live in the clock pill (see clock()) */ }
   vehHud() {
     const info = (this.g.vehicles && this.g.vehicles.hudInfo()) || (this.g.armor && this.g.armor.hudInfo()); const el = $('veh-hud');
     if (!info) { if (this._vk) { this._vk = ''; el.classList.add('hidden'); } return; }
@@ -155,7 +163,7 @@ export class UI {
     const g = this.g; const total = g.world.gyms.length; const key = [...g.badges].join(',') + '/' + total + (g.champion ? 'c' : '');
     if (key === this._bk) return; this._bk = key; const el = $('badges-hud');
     if (!total) { el.style.display = 'none'; return; } el.style.display = '';
-    el.innerHTML = `${g.champion ? `<img src="${itemIcon('crown')}">` : ''}${GYM_ORDER.filter((t) => g.world.gyms.some((A) => A.type === t)).map((t) => (g.badges.has(t) ? `<img src="${itemIcon('badge_' + t)}" title="${GYMS[t].badge}">` : '<span class="e"></span>')).join('')}<span style="margin-left:4px">${g.badges.size}/${total}</span>`;
+    el.innerHTML = `<svg class="medal" viewBox="0 0 24 24" aria-label="Badges"><path fill="#4f8cff" d="M6 1h5l2 6-4 2z"/><path fill="#ff5a6a" d="M18 1h-5l-2 6 4 2z"/><circle cx="12" cy="15" r="7" fill="#ffcf4a" stroke="#a87410" stroke-width="1.6"/><path fill="#fff6c8" d="M12 10.6l1.3 2.7 2.9.4-2.1 2 .5 2.9-2.6-1.4-2.6 1.4.5-2.9-2.1-2 2.9-.4z"/></svg>${g.champion ? `<img class="cr" src="${itemIcon('crown')}">` : ''}${GYM_ORDER.filter((t) => g.world.gyms.some((A) => A.type === t)).map((t) => (g.badges.has(t) ? `<img class="bd" src="${itemIcon('badge_' + t)}" title="${GYMS[t].badge}">` : '<span class="e"></span>')).join('')}<span class="bn">${g.badges.size}/${total}</span>`;
   }
   badgeCard(type, title, sub, foot) {
     const el = $('badgecard'); const isItem = type !== 'crown' && !!ITEMS[type]; const icon = type === 'crown' ? itemIcon('crown') : isItem ? itemIcon(type) : itemIcon('badge_' + type);
@@ -170,8 +178,8 @@ export class UI {
     setTimeout(() => d.classList.add('out'), 3200); setTimeout(() => d.remove(), 3700);
   }
   banner(a, b = '', ms = 2800) {
-    const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b; el.classList.add('show');
-    clearTimeout(this.bannerT); this.bannerT = setTimeout(() => el.classList.remove('show'), ms);
+    const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b; el.classList.add('show'); document.body.classList.add('has-banner');
+    clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { el.classList.remove('show'); document.body.classList.remove('has-banner'); }, ms);
   }
   hint(text, ms = 6000) { if (this.g.settings && this.g.settings.hints === false) return; const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.hintT); this.hintT = setTimeout(() => (h.style.opacity = 0), ms); }
   capCard(sp, mon) {
@@ -195,7 +203,7 @@ export class UI {
     const s = this.g.sky; const h = s.hour; const hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10;
     const night = s.isNight; const day = this.g.dayCount;
     const icon = night ? `<svg width="15" height="15" viewBox="0 0 24 24"><path fill="#cfd8ff" d="${GLYPH.moon}"/></svg>` : `<svg width="15" height="15" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="#ffd46a"/><g stroke="#ffd46a" stroke-width="2"><path d="M12 1v3M12 20v3M1 12h3M20 12h3M4 4l2 2M18 18l2 2M4 20l2-2M18 6l2-2"/></g></svg>`;
-    const txt = `${icon}<span>Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>${input.touch ? `<span style="color:#ffe39a;display:inline-flex;gap:4px;align-items:center"><i class="coin"></i>${this.g.coins | 0}</span>` : ''}${this.g.net && this.g.net.active ? `<span style="color:#9fffe8">👥${this.g.net.count}</span>` : ''}`;
+    const txt = `${icon}<span>Day ${day} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span><i class="sep"></i><span class="cn"><i class="coin"></i>${this.g.coins | 0}</span>${this.g.net && this.g.net.active ? `<i class="sep"></i><span style="color:#9fffe8">👥${this.g.net.count}</span>` : ''}`;
     if (txt !== this._ck) { $('clock').innerHTML = txt; this._ck = txt; }
   }
   biome(b) {
