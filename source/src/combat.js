@@ -163,7 +163,7 @@ export class Combat {
     this.zap(sky, at); this.zap(sky.clone().add(tv.set(rand(-1, 1), -8, rand(-1, 1))), at);
     g.player.heldSwing = 1; g.player.throwT = 0.3; g.audio.sfx('zap'); g.audio.sfx('boom', 0.7);
     if (g.lights) g.lights.flash(at.x, at.y + 2, at.z, 0xbfe0ff, 10, 26, 0.35); g.post && g.post.flash && g.post.flash(0.18);
-    this.explode(at, 2.2, { dmg: wd.dmg, quiet: true, noDrops: true, fxScale: 0.7 });
+    this.explode(at, 2.2, { dmg: wd.dmg, quiet: true, noDrops: true, fxScale: 0.7 }); if (g.pvp) g.pvp.blast(at, 2.2);
   }
   // dragon fire: a blazing breath that burns monsters, plants and wood, scorches grass and melts snow and ice
   breathFx(from, dir, power = 1) {
@@ -183,6 +183,7 @@ export class Combat {
     if (g.lights) g.lights.setExtra('dragonfire', from.x + dir.x * 2.5, from.y + dir.y * 2.5, from.z + dir.z * 2.5, 0xff8a30, 3.6, 11);
     this.breathTick = (this.breathTick || 0) - dt; if (this.breathTick > 0) return; this.breathTick = 0.12;
     const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < range + r && to.dot(dir) / (d || 1) > 0.88 - Math.min(0.25, r * 0.08); };
+    if (by === 'player' && g.pvp) g.pvp.cone(from, dir, range);
     if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) m.hurt(power >= 2 ? 2 : 1, { from: from, by, fire: true, soft: true });
     for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, from);
     if (g.animals) g.animals.scare(from, dir, range);
@@ -251,7 +252,7 @@ export class Combat {
       const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < wd.range + r && to.dot(dir) / (d || 1) > 0.9 - Math.min(0.25, r * 0.08); };
       if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) m.hurt(1, { from: g.player.pos, by: 'player', fire: true, soft: true });
       for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, g.player.pos);
-      if (g.animals) g.animals.scare(from, dir, wd.range);
+      if (g.animals) g.animals.scare(from, dir, wd.range); if (g.pvp) g.pvp.cone(from, dir, wd.range);
       // burn plants and leaves, melt snow and ice, light TNT
       const cam = g.camera.position; const h = g.world.raycast(cam.x, cam.y, cam.z, a.dir.x, a.dir.y, a.dir.z, wd.range + (g.player.camMode === 'first' ? 0 : g.player.camDistCur || 4), false);
       if (h && h.t > 0.5) {
@@ -309,6 +310,7 @@ export class Combat {
           if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; if (m.center(tv).distanceTo(p.pos) < m.radius + 0.35) { if (p.kind !== 'rocket' && p.kind !== 'sunball') m.hurt(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), by: p.by || 'player', freeze: p.freeze, fire: p.kind === 'fireball' }); done = true; hitPos = p.pos; break; } }
           if (!done && g.animals) { const a = g.animals.hitAt(p.pos, 0.4); if (a) { g.animals.bonk(a, p.pos); done = true; hitPos = p.pos; } }
           if (!done) for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(p.pos) < c.radius + 0.4) { this.dizzy(c, p.kind === 'freeze' ? 5 : 7, p.pos); if (p.kind === 'freeze') c.freezeFx = 2; done = true; hitPos = p.pos; break; } }
+          if (!done && g.pvp && g.pvp.duel && p.kind !== 'rocket' && p.kind !== 'bomb' && g.pvp.shotAt(p.pos)) { done = true; hitPos = p.pos; }
         } else if (p.owner === 'monster') {
           const P = g.player.pos; if (tv.set(P.x, P.y + 0.9, P.z).distanceTo(p.pos) < 0.65 && !g.riding && !g.settings.peaceful) { g.health.damage(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.1), kind: p.kind }); if (p.kind === 'snowball') g.player.slowT = 1.6; done = true; hitPos = p.pos; }
           const R = g.riding; if (!done && R && !g.settings.peaceful && (R.hitTest ? R.hitTest(p.pos) : R.pos.distanceTo(p.pos) < 1.8)) { R.hurt && R.hurt(p.dmg * (R.isDragon ? 3 : 2), { from: p.pos, kind: p.kind }); g.audio.sfx('hit'); done = true; hitPos = p.pos; }
@@ -331,12 +333,12 @@ export class Combat {
       // impact
       const at = hitPos || p.pos;
       if (p.owner === 'ghost') { if (p.kind === 'rocket' || p.kind === 'bomb') g.vfx.burst('smoke', at, 4); }
-      else if (p.kind === 'rocket') this.explode(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, { dmg: p.dmg });
-      else if (p.kind === 'bomb') this.explode(at.clone().addScaledVector(p.vel, -0.03), 3.3, { dmg: 18, tnt: true });
+      else if (p.kind === 'rocket') { this.explode(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, { dmg: p.dmg }); if (p.owner === 'player' && g.pvp) g.pvp.blast(at, p.radius || 2.8); }
+      else if (p.kind === 'bomb') { this.explode(at.clone().addScaledVector(p.vel, -0.03), 3.3, { dmg: 18, tnt: true }); if (p.owner === 'player' && g.pvp) g.pvp.blast(at, 3.3); }
       else if (p.kind === 'bolt') { g.vfx.burst('spark', at, 10, { color: [0.4, 1, 0.9] }); }
       else if (p.kind === 'freeze') g.vfx.burst('ice', at, 14);
       else if (p.kind === 'fireball') { g.vfx.burst('ember', at, 14, { speed: 1.4 }); g.vfx.burst('smoke', at, 3); if (p.owner === 'player' && p.blast) this.explode(at.clone().addScaledVector(p.vel, -0.03), p.blast, { dmg: p.dmg, quiet: true, noDrops: true, fire: true, fxScale: 0.55, by: p.by }); }
-      else if (p.kind === 'sunball') this.sunBurst(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, p.dmg);
+      else if (p.kind === 'sunball') { this.sunBurst(at.clone().addScaledVector(p.vel, -0.02), p.radius || 2.8, p.dmg); if (p.owner === 'player' && g.pvp) g.pvp.blast(at, p.radius || 2.8); }
       else if (p.kind === 'snowball') g.vfx.burst('splash', at, 6);
       else if (p.kind === 'pebble') g.vfx.burst('rock', at, 5);
       this.kill(i);

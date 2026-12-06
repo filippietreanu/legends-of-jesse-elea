@@ -231,6 +231,7 @@ export class Battle {
     g.player.animateModel(dt);
     // smooth HP bars
     for (const k of ['ally', 'foe']) { const f = this[k]; if (!f) continue; const tgt = f.hp / f.maxHp; const d = this.dispHp[k]; if (Math.abs(d - tgt) > 0.002) { this.dispHp[k] = damp(d, tgt, 5, dt); this.renderCards(true); } }
+    if (this.pvp) { this.pvp.hotkeys(); return; }
     if (!this.busy && !this.ended) {
       for (let i = 0; i < 4; i++) if (hit('Digit' + (i + 1)) && this.ally.moves[i] && this.menuMode === 'moves') this.turn({ type: 'move', id: this.ally.moves[i] });
       if (!this.ranger && hit('KeyO')) this.turn({ type: 'orb', kind: 'orb' }); if (!this.ranger && hit('KeyP')) this.turn({ type: 'orb', kind: 'prism' }); if (hit('KeyB') && this.menuMode === 'moves') this.itemsMenu();
@@ -432,37 +433,42 @@ export class Battle {
     if (!res) { f.c.busy = true; f.c.setVisible(true); }
     return res;
   }
+  // friend battles play the same turn on both players' devices, so every dice roll that changes the battle comes
+  // from one shared seed (the sparkles and wobbles can stay random)
+  R() { return this.rng ? this.rng() : Math.random(); }
+  RR(a, b) { return a + this.R() * (b - a); }
+  whoPrefix(x) { return x.side !== 'foe' ? '' : this.pvp ? `${this.pvp.foeName}'s ` : this.ranger ? 'Foe ' : 'Wild '; }
   async doMove(att, def, id) {
     const g = this.g, mv = MOVES[id]; if (!mv) return;
-    if (att.status === 'stun' && Math.random() < 0.5) { await this.log(`${att.name} is held fast and can't move!`, 900); return; }
-    await this.log(`${att.side === 'foe' ? (this.ranger ? 'Foe ' : 'Wild ') : ''}${att.name} used ${mv.name}!`, 350);
+    if (att.status === 'stun' && this.R() < 0.5) { await this.log(`${att.name} is held fast and can't move!`, 900); return; }
+    await this.log(`${this.whoPrefix(att)}${att.name} used ${mv.name}!`, 350);
     this.focusWant = att.ent.center(new THREE.Vector3());
     if (mv.power === 0) {
       if (mv.heal) { const h = Math.ceil(att.maxHp * mv.heal); att.hp = Math.min(att.maxHp, att.hp + h); this.sync(att); g.audio.sfx('heal'); await this.fxHeal(att); await this.log(`${att.name} recovered HP!`, 700); }
       if (mv.self) { g.audio.sfx('buff'); await this.fxBuff(att); await this.statChange(att, mv.self); }
       if (mv.foeStat || mv.inflict) {
         const accP = (mv.acc / 100) * STAGE(att.st.acc) / STAGE(def.st.eva);
-        if (Math.random() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${def.name} dodged it!`, 700); this.focusWant = null; return; }
+        if (this.R() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${def.name} dodged it!`, 700); this.focusWant = null; return; }
         await this.fx(mv, att, def, false, () => this.flashHit(def.ent, TYPE_COL[mv.type]));
         if (mv.foeStat) await this.statChange(def, mv.foeStat);
-        if (mv.inflict) for (const k in mv.inflict) { if (Math.random() >= mv.inflict[k]) continue; if (this.canStatus(def, k)) await this.inflict(def, k); else if (mv.inflict[k] >= 1) await this.log(`It doesn't affect ${def.name}…`, 650); }
+        if (mv.inflict) for (const k in mv.inflict) { if (this.R() >= mv.inflict[k]) continue; if (this.canStatus(def, k)) await this.inflict(def, k); else if (mv.inflict[k] >= 1) await this.log(`It doesn't affect ${def.name}…`, 650); }
       }
       this.renderCards(); this.focusWant = null; return;
     }
     const accP = (mv.acc / 100) * STAGE(att.st.acc) / STAGE(def.st.eva);
-    if (Math.random() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${att.name}'s attack missed!`, 700); this.focusWant = null; return; }
-    if ((def.ab === 'slick_skin' || def.ab === 'snow_cloak') && Math.random() < 0.12) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.abilityLog(def, def.ab === 'snow_cloak' ? `${def.name} vanished into a flurry of snow!` : `${def.name} slipped right out of the way!`, 800); this.focusWant = null; return; }
+    if (this.R() > accP) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.log(`${att.name}'s attack missed!`, 700); this.focusWant = null; return; }
+    if ((def.ab === 'slick_skin' || def.ab === 'snow_cloak') && this.R() < 0.12) { await this.fx(mv, att, def, true); g.audio.sfx('miss'); await this.abilityLog(def, def.ab === 'snow_cloak' ? `${def.name} vanished into a flurry of snow!` : `${def.name} slipped right out of the way!`, 800); this.focusWant = null; return; }
     let result = null;
     await this.fx(mv, att, def, false, () => {
       const L = att.level; const A = att.atk * STAGE(att.st.atk) * (att.status === 'burn' ? 0.8 : 1); const Dd = def.def * STAGE(def.st.def);
       const eff = effectiveness(mv.type, def.sp.types); const stab = att.sp.types.includes(mv.type) ? 1.3 : 1;
-      const crit = Math.random() < 0.07 * (att.ab === 'lucky_star' ? 2 : att.ab === 'quick_paws' ? 1.5 : 1);
+      const crit = this.R() < 0.07 * (att.ab === 'lucky_star' ? 2 : att.ab === 'quick_paws' ? 1.5 : 1);
       let ab = 1; const pops = [];
       if (def.ab === 'thick_moss' && (mv.type === 'ember' || mv.type === 'frost')) { ab *= 0.75; pops.push(def); }
       if (def.ab === 'crystal_hide' && eff > 1) { ab *= 0.7; pops.push(def); }
       if (att.ab === 'last_stand' && att.hp <= att.maxHp / 3) { ab *= 1.5; pops.push(att); }
-      if (att.ab === 'night_veil' && mv.type === 'shade') ab *= g.sky && g.sky.isNight ? 1.4 : 1.2;
-      let dmg = (((2 * L) / 5 + 2) * mv.power * (A / Dd)) / 50 + 2; dmg *= stab * eff * ab * (crit ? 1.5 : 1) * rand(0.8, 0.95);
+      if (att.ab === 'night_veil' && mv.type === 'shade') ab *= !this.pvp && g.sky && g.sky.isNight ? 1.4 : 1.2;
+      let dmg = (((2 * L) / 5 + 2) * mv.power * (A / Dd)) / 50 + 2; dmg *= stab * eff * ab * (crit ? 1.5 : 1) * this.RR(0.8, 0.95);
       for (const x of pops) this.abilityPop(x);
       dmg = Math.max(1, Math.round(dmg)); def.hp = Math.max(0, def.hp - dmg); this.sync(def);
       result = { dmg, eff, crit };
@@ -474,13 +480,13 @@ export class Battle {
     if (result) {
       if (result.crit) await this.log('A critical hit!', 600);
       if (result.eff > 1) await this.log("It's a strong match-up!", 650); else if (result.eff < 1) await this.log("It's not very strong…", 650);
-      if (def.hp > 0 && mv.status) for (const k in mv.status) if (Math.random() < mv.status[k] && this.canStatus(def, k)) await this.inflict(def, k);
-      if (def.hp > 0 && mv.foe && Math.random() < mv.foe.chance) await this.statChange(def, mv.foe);
+      if (def.hp > 0 && mv.status) for (const k in mv.status) if (this.R() < mv.status[k] && this.canStatus(def, k)) await this.inflict(def, k);
+      if (def.hp > 0 && mv.foe && this.R() < mv.foe.chance) await this.statChange(def, mv.foe);
       // abilities that react to a hit
-      if (att.ab === 'frost_touch' && def.hp > 0 && Math.random() < 0.2 && this.canStatus(def, 'chill')) { this.abilityPop(att); await this.inflict(def, 'chill'); }
+      if (att.ab === 'frost_touch' && def.hp > 0 && this.R() < 0.2 && this.canStatus(def, 'chill')) { this.abilityPop(att); await this.inflict(def, 'chill'); }
       if (att.hp > 0) {
-        if ((def.ab === 'static_fuzz' || def.ab === 'spore_skin') && Math.random() < 0.2 && this.canStatus(att, 'stun')) { await this.abilityLog(def, def.ab === 'static_fuzz' ? `${def.name}'s fuzzy static zapped ${att.name}!` : `${att.name} breathed in ${def.name}'s spores!`, 700); await this.inflict(att, 'stun'); }
-        else if (def.ab === 'hot_coals' && Math.random() < 0.22 && this.canStatus(att, 'burn')) { await this.abilityLog(def, `${att.name} touched ${def.name}'s hot coals!`, 700); await this.inflict(att, 'burn'); }
+        if ((def.ab === 'static_fuzz' || def.ab === 'spore_skin') && this.R() < 0.2 && this.canStatus(att, 'stun')) { await this.abilityLog(def, def.ab === 'static_fuzz' ? `${def.name}'s fuzzy static zapped ${att.name}!` : `${att.name} breathed in ${def.name}'s spores!`, 700); await this.inflict(att, 'stun'); }
+        else if (def.ab === 'hot_coals' && this.R() < 0.22 && this.canStatus(att, 'burn')) { await this.abilityLog(def, `${att.name} touched ${def.name}'s hot coals!`, 700); await this.inflict(att, 'burn'); }
         if (def.ab === 'bramble_coat') { const d = Math.max(1, Math.round(att.maxHp / 12)); att.hp = Math.max(0, att.hp - d); this.sync(att); this.flashHit(att.ent, [0.6, 2.4, 0.5]); this.dmgNum(att.ent, d, '#9fe07a'); await this.abilityLog(def, `${att.name} got pricked by thorns!`, 700); }
       }
     }

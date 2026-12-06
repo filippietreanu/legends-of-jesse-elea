@@ -399,8 +399,19 @@ body.touch #lockhint { display: none !important; }
 .svslot .sbody { display: flex; gap: 10px; align-items: center; min-height: 64px; } .svslot .sbody img { width: 60px; height: 60px; object-fit: contain; }
 .svslot .sisle { font-size: 16px; font-weight: 900; color: #ffe08a; } .svslot .sstat { font-size: 12px; font-weight: 700; color: #b8c6e0; }
 .svslot .sempty { color: #8a9ab8; font-weight: 800; font-size: 15px; width: 100%; text-align: center; }
-.svslot .sbtns { display: flex; gap: 6px; flex-wrap: wrap; } .btn.danger { background: #e8403a; color: #fff; border-color: #ff8a80; }
-@media (max-width: 900px), (max-height: 480px) { .svslot { width: 188px; padding: 9px; gap: 6px; } .svslot .sbody img { width: 40px; height: 40px; } .svslot .sbody { min-height: 48px; } .svslot .sisle { font-size: 14px; } .svslot .sstat { font-size: 11px; } .svslot .btn.small { padding: 5px 8px; font-size: 12px; } }
+.svslot .sbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; } .svslot .sbtns .btn { width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 6px; padding-right: 6px; } .svslot .sbtns .wide { grid-column: span 2; }
+.ptile.dim { opacity: .5; }
+.whos { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; max-width: 640px; margin: 0 auto; }
+.who { position: relative; }
+.whob { width: 150px; padding: 16px 10px 12px; border-radius: 20px; border: 2px solid rgba(255,255,255,.14); background: linear-gradient(180deg, rgba(40,54,82,.92), rgba(22,30,48,.94)); color: #fff; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; font: inherit; transition: transform .12s; }
+.whob:hover, .whob:focus-visible { transform: translateY(-3px); border-color: #4ff0c8; outline: none; }
+.who.last .whob { border-color: #4ff0c8; box-shadow: 0 0 0 3px rgba(79,240,200,.22); }
+.whob .whoi { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 32px; font-weight: 900; color: #06281e; background: linear-gradient(180deg, #7ff5d6, #2ad8a8); }
+.whob b { font-size: 20px; font-weight: 900; } .whob small { font-size: 11px; font-weight: 900; color: #06281e; background: #2ad8a8; padding: 2px 8px; border-radius: 99px; }
+.whox { position: absolute; top: -8px; right: -8px; min-width: 28px; height: 28px; padding: 0 7px; border-radius: 99px; border: 2px solid rgba(255,255,255,.2); background: #2a3550; color: #c8d4ec; font: inherit; font-size: 12px; font-weight: 900; cursor: pointer; }
+.whox.sure { background: #e8403a; color: #fff; border-color: #ff8a80; }
+@media (max-width: 640px), (max-height: 480px) { .whob { width: 120px; padding: 10px 6px 8px; } .whob .whoi { width: 46px; height: 46px; font-size: 24px; } .whob b { font-size: 17px; } } .btn.danger { background: #e8403a; color: #fff; border-color: #ff8a80; }
+@media (max-width: 900px), (max-height: 480px) { .svslot { width: 188px; padding: 9px; gap: 6px; } .svslot .sbody img { width: 40px; height: 40px; } .svslot .sbody { min-height: 48px; } .svslot .sisle { font-size: 14px; } .svslot .sstat { font-size: 11px; } .svslot .btn.small { padding: 5px 4px; font-size: 11.5px; } .svslot { width: 200px; } }
 @media (max-width: 640px) { .svslots { flex-wrap: wrap; } }
 /* who comes along */
 .csub { color: #b8c6e0; font-weight: 700; font-size: 14px; margin: 4px 0 12px; text-align: center; }

@@ -71,7 +71,7 @@ export class Net {
   get isHost() { return this.role === 'host'; }
   get isGuest() { return this.role === 'guest'; }
   get count() { return this.remotes.size + (this.role ? 1 : 0); }
-  myName() { return clean(this.g.settings.name || 'Explorer'); }
+  myName() { return clean(this.g.settings.name || (this.g.myHeroName && this.g.myHeroName()) || 'Explorer'); }
   myColor() { return (this.g.settings.color | 0) % COLORS.length; }
   link() { const base = location.href.split('?')[0].split('#')[0]; return `${base}?join=${this.code}`; }
   status(t) { this.msg = t; if (this.onStatus) this.onStatus(); }
@@ -80,7 +80,7 @@ export class Net {
     if (this.role || this.busy) return; this.busy = true; this.status('Opening your island to friends…');
     const attempt = (n) => {
       const code = makeCode(); let peer;
-      try { peer = new Peer(PREFIX + code, { debug: 0 }); } catch (e) { this.busy = false; return this.fail({ type: 'browser' }); }
+      try { peer = new Peer(PREFIX + code, Object.assign({ debug: 0 }, window.__peerOpts || {})); } catch (e) { this.busy = false; return this.fail({ type: 'browser' }); }
       peer.on('open', () => { this.peer = peer; this.role = 'host'; this.code = code; this.myId = 0; this.busy = false; this.hookWorld(); this.status(''); this.g.ui.toast('Your island is open! Send your friend the link.', 'bonus'); this.g.audio.sfx('shrine'); this.changed(); });
       peer.on('connection', (conn) => this.accept(conn));
       peer.on('disconnected', () => { if (this.role === 'host') { try { peer.reconnect(); } catch (e) { /* ignore */ } } });
@@ -97,7 +97,7 @@ export class Net {
   }
   dropGuest(rec) {
     if (!this.conns.has(rec.id)) return; this.conns.delete(rec.id);
-    if (rec.ready) { this.removeRemote(rec.id); this.broadcast({ t: 'pl', id: rec.id }); this.g.ui.toast(`${rec.name} left your island`, ''); }
+    if (rec.ready) { if (this.g.pvp) this.g.pvp.left(rec.id); this.removeRemote(rec.id); this.broadcast({ t: 'pl', id: rec.id }); this.g.ui.toast(`${rec.name} left your island`, ''); }
     this.changed();
   }
   snapshot(rec) {
@@ -111,7 +111,7 @@ export class Net {
       rec.name = clean(m.name); rec.color = (m.color | 0) % COLORS.length; rec.ready = true;
       rec.conn.send(this.snapshot(rec));
       this.broadcast({ t: 'pj', id: rec.id, name: rec.name, color: rec.color }, rec.id);
-      this.addRemote(rec.id, rec.name, rec.color); g.ui.banner(`${rec.name} joined your island!`, 'Playing together', 2600); g.audio.sfx('fanfare'); this.changed();
+      this.addRemote(rec.id, rec.name, rec.color); g.ui.banner(`${rec.name} joined your island!`, 'Playing together', 2600); g.audio.sfx('fanfare'); this.changed(); if (g.pvp) g.pvp.joined();
       return;
     }
     if (!rec.ready) return;
@@ -119,13 +119,16 @@ export class Net {
     else if (m.t === 'b') { this.applyBlocks(m.e); this.broadcast(m, rec.id); }
     else if (m.t === 'fx') { this.playFx(m); this.broadcast(m, rec.id); }
     else if (m.t === 'say') { m.id = rec.id; this.showSay(m); this.broadcast(m, rec.id); }
+    else if (m.t === 'pvb') { m.from = rec.id; if (m.to === 0) { if (g.pvp) g.pvp.onMsg(m); } else if (this.conns.has(m.to)) this.sendTo(m.to, m); }
     else if (m.t === 'mh') { const mon = g.monsters.list.find((x) => x.nid === m.id && x.alive); if (mon) mon.hurt(m.n, { from: m.f ? tv.set(m.f[0], m.f[1], m.f[2]).clone() : null, by: 'remote', who: rec.id, fire: m.fire, freeze: m.frz, knock: m.k, soft: m.soft }); }
   }
   broadcast(m, except) { if (!this.isHost) return; for (const r of this.conns.values()) if (r.ready && r.id !== except && r.conn.open) r.conn.send(m); }
   sendTo(id, m) { const r = this.conns.get(id); if (r && r.ready && r.conn.open) r.conn.send(m); }
   send(m) { if (this.isHost) this.broadcast(m); else if (this.hostConn && this.hostConn.open) this.hostConn.send(m); }
+  // friend battles: a message for one player (the host passes guests' messages on)
+  sendPvb(to, m) { m.t = 'pvb'; m.to = to; m.from = this.myId; if (this.isHost) this.sendTo(to, m); else if (this.hostConn && this.hostConn.open) this.hostConn.send(m); }
   stop() {
-    const g = this.g; if (!this.role && !this.peer) return;
+    const g = this.g; if (!this.role && !this.peer) return; if (g.pvp) g.pvp.left(-1);
     for (const r of this.conns.values()) { try { r.conn.close(); } catch (e) { /* ignore */ } }
     this.conns.clear(); for (const id of [...this.remotes.keys()]) this.removeRemote(id);
     try { this.peer && this.peer.destroy(); } catch (e) { /* ignore */ }
@@ -136,7 +139,7 @@ export class Net {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
     if (code.length !== 5) { this.status('Codes have 5 letters and numbers. Check the code and try again.'); return; }
     if (this.role || this.busy) return; this.busy = true; this.status('Looking for your friend\'s island…');
-    let peer; try { peer = new Peer({ debug: 0 }); } catch (e) { this.busy = false; return this.fail({ type: 'browser' }); }
+    let peer; try { peer = new Peer(Object.assign({ debug: 0 }, window.__peerOpts || {})); } catch (e) { this.busy = false; return this.fail({ type: 'browser' }); }
     this.peer = peer; this.code = code; let opened = false;
     const timer = setTimeout(() => { if (!opened) { this.busy = false; this.fail({ type: 'timeout' }); this.cleanupPeer(); } }, 25000);
     peer.on('open', () => {
@@ -161,11 +164,12 @@ export class Net {
         this.role = 'guest'; this.myId = m.id; this.hostName = clean(m.host); this.busy = false; this.status('');
         for (const p of m.players) this.addRemote(p.id, p.name, p.color);
         await g.enterGuestWorld(m); this.hookWorld(); g.monsters.net = true; this.changed();
-        g.ui.banner(`Welcome to ${this.hostName}'s island!`, 'Playing together', 3200); g.audio.sfx('fanfare');
+        g.ui.banner(`Welcome to ${this.hostName}'s island!`, 'Playing together', 3200); g.audio.sfx('fanfare'); if (g.pvp) g.pvp.joined();
         break;
       case 'full': this.busy = false; this.fail({ type: 'full' }); this.cleanupPeer(); break;
-      case 'pj': this.addRemote(m.id, m.name, m.color); g.ui.toast(`${clean(m.name)} joined the island!`, 'bonus'); this.changed(); break;
-      case 'pl': { const r = this.remotes.get(m.id); if (r) g.ui.toast(`${r.name} left the island`, ''); this.removeRemote(m.id); this.changed(); break; }
+      case 'pj': this.addRemote(m.id, m.name, m.color); g.ui.toast(`${clean(m.name)} joined the island!`, 'bonus'); this.changed(); if (g.pvp) g.pvp.joined(); break;
+      case 'pl': { const r = this.remotes.get(m.id); if (r) g.ui.toast(`${r.name} left the island`, ''); if (g.pvp) g.pvp.left(m.id); this.removeRemote(m.id); this.changed(); break; }
+      case 'pvb': if (g.pvp) g.pvp.onMsg(m); break;
       case 's': { const r = this.remotes.get(m.id); if (r) r.state(m); break; }
       case 'b': this.applyBlocks(m.e); break;
       case 'fx': this.playFx(m); break;
@@ -173,7 +177,7 @@ export class Net {
       case 'm': g.monsters.applyNet(m.l); break;
       case 'mx': g.monsters.netGone(m.id, m.die); break;
       case 'kill': g.monsters.netKill(m.type); break;
-      case 'dmg': if (g.settings.peaceful) break; g.health.damage(m.n, { from: m.f ? new THREE.Vector3(m.f[0], m.f[1], m.f[2]) : null, kind: m.k }); if (m.slow) g.player.slowT = 1.6; break;
+      case 'dmg': if (g.settings.peaceful || g.state !== 'play') break; g.health.damage(m.n, { from: m.f ? new THREE.Vector3(m.f[0], m.f[1], m.f[2]) : null, kind: m.k }); if (m.slow) g.player.slowT = 1.6; break;
       case 'time': if (Math.abs(g.sky.time - m.time) > 0.004) g.sky.time = m.time; g.dayCount = m.day; break;
     }
   }
