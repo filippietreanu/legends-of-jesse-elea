@@ -302,6 +302,8 @@ export class Player {
       this.yaw -= input.dx * sens; this.pitch -= input.dy * sens * (input.invertY ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.5, 1.45);
     }
+    // carried by a magic lift (lifts.js): it moves us, we just look around
+    if (this.ride) { this.ride(dt); this.moveAmt = damp(this.moveAmt, 0, 10, dt); this.animateModel(dt); return; }
     let fwd = controls ? (down('KeyW') || down('ArrowUp') ? 1 : 0) - (down('KeyS') || down('ArrowDown') ? 1 : 0) : 0;
     let str = controls ? (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0) : 0;
     // analog thumb-stick (touch): magnitude scales speed, pushing past the ring sprints

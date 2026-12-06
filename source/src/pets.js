@@ -197,22 +197,33 @@ export class Pet {
         g.vfx.burst('success', this.center(tmp), rune ? 40 : 20, { speed: 0.5 }); this.happyT = 2.5; this.digT = this.has('rune_treasure') ? rand(35, 70) : rand(70, 140); g.quests && g.quests.add('dig', 1); g.save && g.save();
       }
     } else if (!busy) {
-      // attack mode: chase the closest night monster near you
-      if (this.mode === 'attack' && this.canFight() && g.monsters) {
-        if (!this.target || !this.target.alive || this.target.pos.distanceTo(P) > 18) this.target = g.monsters.nearest(P, 15, this.pos);
-      } else this.target = null;
-      if (this.target) {
-        const T = this.target; const tx = T.pos.x - this.pos.x, tz = T.pos.z - this.pos.z, td = Math.hypot(tx, tz);
-        this.yaw += angleDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 10); this.sitT = 0;
-        if (td > (T.radius || 0.5) + 0.7) { want = clamp(td * 2, 0, 9); }
-        else if (this.biteT <= 0 && Math.abs(T.pos.y - this.pos.y) < 2.2) this.bite(T);
-      } else if (this.mode === 'stay') { this.sitT += dt; this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2); }
-      else {
-        // trot to a spot just behind and beside the player
-        const side = this.isDog ? 0.78 : this.id === 'maisie' ? 0.62 : 1.02; const dist = this.isDog ? 2.2 : 2.6;
-        const a = g.player.yaw + Math.PI * side; const tx = P.x + Math.sin(a) * dist, tz = P.z + Math.cos(a) * dist; const tdx = tx - this.pos.x, tdz = tz - this.pos.z; const td = Math.hypot(tdx, tdz);
-        if (td > 1.1) { want = clamp(td * 1.6, 0, d > 9 ? 8.5 : 5.2); this.yaw += angleDiff(this.yaw, Math.atan2(tdx, tdz)) * Math.min(1, dt * 8); this.sitT = 0; this.napT = 0; }
-        else { this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 3); this.sitT += dt; }
+      const ball = this.isDog && !this.tired && g.toys && g.toys.ball && g.toys.ball.dog === this ? g.toys.ball : null;
+      if (ball) {
+        // playing fetch: dash to the ball, pick it up, and bring it back to you
+        this.target = null; this.sitT = 0; this.napT = 0;
+        const carry = ball.state === 'carry'; const gx = (carry ? P.x : ball.pos.x) - this.pos.x, gz = (carry ? P.z : ball.pos.z) - this.pos.z, gd = Math.hypot(gx, gz);
+        this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * 9);
+        if (carry) { if (gd > 1.7) want = clamp(gd * 2, 0, 7.5); else g.toys.drop(this); }
+        else if (gd > 0.75) want = clamp(gd * 2.6, 0, 9.5);
+        else if (ball.pos.y - this.pos.y < 1.4) g.toys.grab(this);
+      } else {
+        // attack mode: chase the closest night monster near you
+        if (this.mode === 'attack' && this.canFight() && g.monsters) {
+          if (!this.target || !this.target.alive || this.target.pos.distanceTo(P) > 18) this.target = g.monsters.nearest(P, 15, this.pos);
+        } else this.target = null;
+        if (this.target) {
+          const T = this.target; const tx = T.pos.x - this.pos.x, tz = T.pos.z - this.pos.z, td = Math.hypot(tx, tz);
+          this.yaw += angleDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 10); this.sitT = 0;
+          if (td > (T.radius || 0.5) + 0.7) { want = clamp(td * 2, 0, 9); }
+          else if (this.biteT <= 0 && Math.abs(T.pos.y - this.pos.y) < 2.2) this.bite(T);
+        } else if (this.mode === 'stay') { this.sitT += dt; this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2); }
+        else {
+          // trot to a spot just behind and beside the player
+          const side = this.isDog ? 0.78 : this.id === 'maisie' ? 0.62 : 1.02; const dist = this.isDog ? 2.2 : 2.6;
+          const a = g.player.yaw + Math.PI * side; const tx = P.x + Math.sin(a) * dist, tz = P.z + Math.cos(a) * dist; const tdx = tx - this.pos.x, tdz = tz - this.pos.z; const td = Math.hypot(tdx, tdz);
+          if (td > 1.1) { want = clamp(td * 1.6, 0, d > 9 ? 8.5 : 5.2); this.yaw += angleDiff(this.yaw, Math.atan2(tdx, tdz)) * Math.min(1, dt * 8); this.sitT = 0; this.napT = 0; }
+          else { this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 3); this.sitT += dt; }
+        }
       }
       if (this.isDog && !this.tired) {
         this.digT -= dt;

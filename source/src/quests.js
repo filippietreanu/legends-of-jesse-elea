@@ -14,6 +14,10 @@ const POOL = [
   { id: 'potion', text: (n) => `Find ${n} lost potion${n > 1 ? 's' : ''}`, n: [1, 3], reward: [['tonic', 1], ['health_potion', 1]] },
   { id: 'boom', text: (n) => `Blow up ${n} TNT`, n: [2, 3], reward: [['rocket', 4], ['b:115', 2]], ok: (g) => g.inv.count('b:115') > 0 || g.inv.count('coal') > 1 },
   { id: 'fish', text: (n) => `Catch ${n} fish`, n: [2, 4], reward: [['prism', 1], ['cooked_fish', 2]], ok: (g) => g.inv.count('fishing_rod') > 0 },
+  { id: 'dash', text: () => 'Finish Uncle Ted\'s Ring Dash', n: [1, 1], reward: [['swift_potion', 1], ['energy_cell', 8]], ok: (g) => !!(g.rangers && g.rangers.list.some((r) => r.d && r.d.key === 'ted')) },
+  { id: 'bake', text: () => 'Bake something with Auntie Harriet', n: [1, 1], reward: [['honey_cake', 1], ['berry', 4]], ok: (g) => !!(g.rangers && g.rangers.list.some((r) => r.d && r.d.key === 'harriet')) },
+  { id: 'fetch', text: (n) => `Play fetch with Hera ${n} times`, n: [2, 3], reward: [['berry', 3], ['star_snack', 1]], ok: (g) => g.inv.count('ball') > 0 && !!(g.pets && g.pets.hera && g.pets.hera.with) },
+  { id: 'hide', text: () => 'Find Cousin Noah in hide and seek', n: [1, 1], reward: [['prism', 1], ['honey_cake', 1]], ok: (g) => !!(g.rangers && g.rangers.list.some((r) => r.d && r.d.key === 'noah')) },
   { id: 'ride', text: (n) => `Travel ${n} blocks in a vehicle`, n: [150, 300], reward: [['fuel', 12], ['energy_cell', 8]], ok: (g) => g.vehicles && (g.vehicles.list.length > 0 || VEHICLES.some((k) => g.inv.count(k) > 0)) },
 ];
 export class Quests {

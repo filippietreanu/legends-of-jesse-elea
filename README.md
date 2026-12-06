@@ -10,9 +10,9 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - On Christmas Isle you'll find Santa's workshop, elves, a reindeer herd, penguins and Frostnip the snow goblin.
 - In the **Lava Kingdom**, storm Lord Magmaw's fortress at the foot of the volcano: beat his three Ember Knights, then Magmaw himself, to become Hero of the Lava Kingdom and meet a legendary firebird.
 - **Runeheim**, the Viking island: a giant World Tree, longhouses, frosty fjords and four new Voxlings.
-  - **Your own dragon:** climb the World Tree, take the egg from the nest and tap it until it hatches. Name your baby dragon and pick its colour, then feed it and take it on adventures. It grows into a young dragon, then a grown dragon you can fly on. It breathes fire and shoots fireballs that burn away whatever they hit.
+  - **Your own dragon:** climb the World Tree (or ride the **rune lift** by its door straight to the top), take the egg from the nest and tap it until it hatches. Name your baby dragon and pick its colour, then feed it and take it on adventures. It grows into a young dragon, then a grown dragon you can fly on. It breathes fire and shoots fireballs that burn away whatever they hit.
   - **Wild dragons** circle the highest peak and guard **Dragonfang**, a powerful sword in a stone. They leave you alone unless you attack them or pull out the sword.
-  - **Mount Olympus:** climb the cloud staircase to the temple, battle Hermes, Athena and Poseidon, then Zeus, and win their gifts (Winged Sandals, an Owl Charm, a trident and more).
+  - **Mount Olympus:** climb the cloud staircase to the temple (or step on the glowing **cloud lift** at the bottom and ride up), battle Hermes, Athena and Poseidon, then Zeus, and win their gifts (Winged Sandals, an Owl Charm, a trident and more).
 - **Sunsand Egypt:** the river Nile winds through papyrus marshes, palm groves, oases, an acacia savanna, rolling dunes, sandstone mesas and red cliffs. Crocodiles bask by the water, and you can ride a camel (they love dates).
   - **The Great Pyramid**, with the Sphinx lying in front and two little queens' pyramids beside it. Five mummy guards stand in the Hall of Guards in front of a golden seal, with two black-and-gold guardian statues. Beat the mummies and the seal crumbles, opening the stairs down to the burial chamber, where the **Sun Staff** floats over its altar. It fires blazing sun orbs: mummies puff away into sand and Voxlings only get dizzy. At night it glows like a torch. The Golden Mask waits in the chamber too.
   - **Treasure:** golden scarabs, gold bars, lapis and the Golden Mask. Golden chests hide in the pyramids, in desert ruins and half-buried in the sand. Tata buys treasure for coins.
@@ -29,13 +29,13 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Boats of your own:** craft a Speed Boat or a Jet Ski (Crafting → Vehicles) and launch it on any water, on every island.
 - **Capture Orbs** are sleek red orbs with a gold seam and star: they swing open to pull a Voxling inside, then wobble while you wait.
 - **Armour and the Sky Suit:** craft Copper, Iron, Ruby or Dragon Scale Armour (Bag → Crafting → Armour) and it shows on your character and takes the sting out of monster hits. The **Sky Suit** is a steel-and-teal flying suit with a visor helmet, a jetpack and rocket boots. Fly anywhere on suit power that refills on the ground.
-- **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home.
+- **Who comes along:** when you continue an adventure, pick who comes with you: Hera, your dragon and/or a favourite Voxling (one or several). The others wait at home. When you sail to another island, the same picker lets your pets, your dragon and your Voxling buddy come on the boat with you.
 - **Settings that fit everyone:** a tidy pause menu with big buttons, and Settings in four sections (Graphics, Sound, Controls, Game): brightness, camera shake, day length, minimap and quest list on/off, tips on/off, jacket colour, touch button size, a left-handed layout, vibration and a reset button. Menus fit phones, tablets and computers.
 - **Saved Games:** three save slots (one for each player), a Save button in the pause menu, and backup files you can download and load again. A new adventure never wipes an old one.
 - **75 Voxlings** to collect. They **evolve** into bigger forms, each has its own special ability, and they learn new attacks as they level up.
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
-- **Friends** to battle every day: Harry, Summer Rose, Josh, Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
+- **Friends** to battle every day: Harry, Summer Rose, Josh, Cousin Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
 - **Hera's magic collar:** she digs up runes (fire, frost, storm, heal, swift, treasure, light, shield, calm). Put up to three on her collar, and switch her between Follow, Attack and Stay. On Attack she fights night monsters and helps in battles.
 - **Maisie and Dora**, two friendly brown cats, live near camp. Drink a **Cat Summon Potion** and they come running to help you beat strong Voxlings.
 - **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
@@ -46,6 +46,12 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Injuries:** Voxlings, Hera, the cats and your dragon stay hurt after a lost fight until you give them a **Restore Potion**.
 - **Pets at home:** send Hera, the cats or your dragon home to play solo and call them back any time. Turn on **Peaceful mode** in Settings and monsters won't attack.
 - **Build your own house:** craft a house kit (cabin, cottage or Viking longhouse) from the blocks you've mined. Your first house becomes your base and respawn point. Build your pets a Dog Kennel, Cat House, Dragon Roost or Pet Garden next to it.
+- **Your name:** a new adventure asks for your name, and everyone on the islands uses it. Change it any time in Settings → Game.
+- **Cousin Noah** hangs out on the beach. Play **hide and seek** (he hides close by and giggles so you can find him) or get a **treasure map**: a golden chest is buried somewhere on the island and the red X on your map shows where to dig.
+- **Uncle Ted and Auntie Harriet** live at the camp on every island. Uncle Ted runs the **Ring Dash**: run, ride or fly through a loop of glowing rings before the clock runs out, and beat your best time. Auntie Harriet **bakes** with you (bring her today's ingredients and she makes cupcakes and a surprise) and once a day makes everyone a **cup of tea** that makes you, your pets and your Voxlings better.
+- **Fun builds:** a **Treehouse** high up in a big tree (stairs go round the trunk; it can be your base), a red and white **Lighthouse** with spiral stairs and a glowing light, a **Bouncy Castle** with a floor of bounce pads, and a **Swimming Pool** with a bouncy diving board. The **Bridge Kit** builds a wooden bridge with railings across a river or a gap, wherever you aim it.
+- **Toys and treats:** a **Bubble Wand**, **Confetti Poppers** and a **Squeaky Ball** that Hera fetches back for you. Make Berry Smoothies (they make you faster), Pizza, Ice Pops, Sushi and Cupcakes, and craft Dark Planks, Carved Wood, Thatch, Clouds, Mud Bricks, Sandstone Bricks, Lapis Tiles, Ice Bricks and Magma Bricks on any island.
+- **Easy to find everything:** a button bar at the top of the screen opens your Voxlings (where the potions, healing and evolving are), your Items, Crafting, the Journal, the Map and the Menu. Crafting shows each recipe as a card with what you have and what you need, and an **I can make now** list.
 - **Farm animals and farming:** chickens, cows, pigs, sheep and rabbits wander the meadows, and crabs live on the beaches. Collect eggs, milk cows, shear sheep and ride pigs, and lead animals home with their favourite food. Plant wheat, carrots, pumpkins and saplings, watch them grow and harvest them.
 - **Play together:** open the pause menu and choose **Play together** to get a link (or a 5-letter code) for up to three friends. They open it and appear next to you on your island: you see each other, build and blow things up together, fight night monsters together and send quick messages. Everyone keeps their own Voxlings, bag, pets and coins. It connects the devices directly (PeerJS's free service only introduces them), so both games need to be open at the same time.
 
@@ -59,6 +65,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - Tap a pet's card in the corner to switch it between Follow, Attack, Stay and Home.
 - In the Sky Suit, double-tap Jump to take off, then hold Up to rise and Down to sink.
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
+- The buttons along the top open your Voxlings, Bag, Crafting, Map, Journal and Menu.
 
 Tip: use **Add to Home Screen** to play full-screen.
 
@@ -70,7 +77,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - F battles, E talks, rides a vehicle, the dragon, a pig or a camel, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
 - With the fishing rod, click to cast and click again when the float dips under. On the jet ski Space jumps; in the speed boat Space sounds the horn.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
-- Tab opens the bag, J the journal and M the map. T sends a quick message when playing together.
+- Tab opens your Voxlings, I your items, K crafting, J the journal and M the map (or click the buttons at the top of the screen). T sends a quick message when playing together.
 - V switches the camera and F3 shows the frame rate.
 
 ## Building from source

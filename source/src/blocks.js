@@ -270,6 +270,11 @@ export const ITEMS = {
   kit_cathouse: { name: 'Cat House Kit', desc: 'A two-floor cat house with cushions for Maisie and Dora. They move in when it\'s near your base.', place: true, kit: true },
   kit_roost: { name: 'Dragon Roost Kit', desc: 'A big open roost with a straw nest for your dragon. Build it near your base.', place: true, kit: true },
   kit_garden: { name: 'Pet Garden Kit', desc: 'A fenced garden with flowers and a water bowl. Pets and farm animals at your base play inside.', place: true, kit: true },
+  kit_treehouse: { name: 'Treehouse Kit', desc: 'A cosy hut high up in a big tree, with stairs round the trunk and a deck to look out from. Your first house becomes your base!', place: true, kit: true },
+  kit_lighthouse: { name: 'Lighthouse Kit', desc: 'A tall red and white lighthouse with spiral stairs inside and a glowing light at the top. Climb up and look out over the whole island!', place: true, kit: true },
+  kit_bouncy: { name: 'Bouncy Castle Kit', desc: 'A colourful castle with a floor made of bounce pads. Jump in and bounce sky high!', place: true, kit: true },
+  kit_bridge: { name: 'Bridge Kit', desc: 'Aim across a river or a gap and it builds a wooden bridge with railings, up to 34 blocks long.', place: true, bridge: true },
+  kit_pool: { name: 'Swimming Pool Kit', desc: 'A blue pool with a shallow end, a deep end, sun loungers and a bouncy diving board. Splash!', place: true, kit: true },
   // ---- magic runes for Hera's collar (Pets tab in the Bag)
   rune_fire: { name: 'Fire Rune', desc: 'In Hera\'s collar: her bites set monsters on fire, and she can burn foes in battle.', rune: true },
   rune_frost: { name: 'Frost Rune', desc: 'In Hera\'s collar: her bites freeze monsters for a moment, and can chill foes in battle.', rune: true },
@@ -331,6 +336,15 @@ export const ITEMS = {
   old_boot: { name: 'Soggy Boot', desc: 'Someone lost a boot in the water. It is full of seaweed! Tata will take it off your hands.' },
   message_bottle: { name: 'Message in a Bottle', desc: 'A bottle with a rolled-up note inside. Use it to read the message!' },
   seashell: { name: 'Seashell', desc: 'A pretty shell from the beach. Hold it to your ear and you can hear the sea! Tata buys shells.' },
+  treasure_map: { name: 'Noah\'s Treasure Map', desc: 'Cousin Noah drew this map. Use it to see which way the treasure is, follow the red X on your map, then dig the chest up!' },
+  bubble_wand: { name: 'Bubble Wand', desc: 'Blow a stream of shiny bubbles! Your pets love chasing them. It never runs out.', toy: true },
+  confetti: { name: 'Confetti Popper', desc: 'Pop it for a burst of rainbow confetti. Perfect for parties and big wins!', toy: true },
+  ball: { name: 'Squeaky Ball', desc: 'Throw it and Hera runs to fetch it back to you. Good girl! It never runs out.', toy: true },
+  smoothie: { name: 'Berry Smoothie', desc: 'Glowberries whizzed up with milk. Restores 4 hearts and makes you zoom a bit faster for a minute.' },
+  pizza: { name: 'Pizza', desc: 'A hot cheesy pizza. Restores 5 hearts, and your pets get a slice too.' },
+  ice_pop: { name: 'Ice Pop', desc: 'A frozen berry ice pop on a stick. Restores 2 hearts. Brrr, brain freeze!' },
+  cupcake: { name: 'Cupcake', desc: 'One of Auntie Harriet\'s cupcakes, with pink icing and a cherry on top. Restores 3 hearts, and your pets each get a lick of icing.' },
+  sushi: { name: 'Sushi Roll', desc: 'Fish and wheat rolled up in a leaf. Restores 4 hearts, and your pets love the fishy smell.' },
 };
 export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];
 export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };

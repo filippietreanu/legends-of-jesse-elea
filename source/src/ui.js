@@ -181,6 +181,8 @@ export class UI {
     const el = $('banner'); el.querySelector('.b1').textContent = a; el.querySelector('.b2').textContent = b; el.classList.add('show'); document.body.classList.add('has-banner');
     clearTimeout(this.bannerT); this.bannerT = setTimeout(() => { el.classList.remove('show'); document.body.classList.remove('has-banner'); }, ms);
   }
+  // a little timer chip above the hotbar for timed games (Ring Dash, hide and seek). It shows even with hints turned off.
+  gameChip(html) { const el = $('gamechip'); if (!el) return; if (!html) { el.classList.add('hidden'); el.innerHTML = ''; return; } el.classList.remove('hidden'); if (el.innerHTML !== html) el.innerHTML = html; }
   hint(text, ms = 6000) { if (this.g.settings && this.g.settings.hints === false) return; const h = $('hint'); h.textContent = text; h.style.opacity = 1; clearTimeout(this.hintT); this.hintT = setTimeout(() => (h.style.opacity = 0), ms); }
   capCard(sp, mon) {
     const el = $('capcard');
@@ -225,6 +227,8 @@ export class UI {
     c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x - P.x, g.world.camp.z - P.z, 2.6, 0, 6.3); c.fill();
     if (g.pets && g.pets.home) { const H = g.pets.home; c.fillStyle = '#ffb0d8'; c.beginPath(); c.arc(H.x - P.x, H.z - P.z, 2.4, 0, 6.3); c.fill(); }
     if (g.vehicles) for (const v of g.vehicles.list) { if (v === g.riding) continue; c.fillStyle = '#4ff0d8'; c.fillRect(v.pos.x - P.x - 2, v.pos.z - P.z - 2, 4, 4); }
+    { const q = g.family && g.family.nextRing(); if (q) { let dx = q.x - P.x, dz = q.z - P.z; const L = Math.hypot(dx, dz); if (L > 62) { dx *= 62 / L; dz *= 62 / L; } g.family.drawMark(c, dx, dz, 3); } }
+    { const T = g.treasureHunt; if (T && T.theme === g.world.theme && g.noah) { let dx = T.x + 0.5 - P.x, dz = T.z + 0.5 - P.z; const L = Math.hypot(dx, dz); if (L > 62) { dx *= 62 / L; dz *= 62 / L; } g.noah.drawX(c, dx, dz, 3.2); } }
     if (g.net && g.net.active) for (const r of g.net.remotes.values()) { const dx = r.pos.x - P.x, dz = r.pos.z - P.z; const L = Math.hypot(dx, dz); const k = L > 64 ? 64 / L : 1; c.fillStyle = '#' + MPCOL[r.color % MPCOL.length].toString(16).padStart(6, '0'); c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.arc(dx * k, dz * k, 3.2, 0, 6.3); c.fill(); c.stroke(); }
     if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const dx = m.pos.x - P.x, dz = m.pos.z - P.z; if (dx * dx + dz * dz > 4900) continue; c.fillStyle = '#b08aff'; c.strokeStyle = '#000'; c.lineWidth = 0.6; c.beginPath(); c.moveTo(dx, dz - 2.4); c.lineTo(dx + 2.2, dz + 1.8); c.lineTo(dx - 2.2, dz + 1.8); c.closePath(); c.fill(); c.stroke(); }
     for (const cr of g.spawner.list) { if (!cr.root.visible) continue; const dx = cr.pos.x - P.x, dz = cr.pos.z - P.z; if (dx * dx + dz * dz > 4900) continue; c.fillStyle = cr.wild ? TYPES[cr.sp.types[0]].color : '#ffffff'; c.beginPath(); c.arc(dx, dz, cr.wild ? 1.6 : 1.9, 0, 6.3); c.fill(); }
@@ -247,7 +251,8 @@ export class UI {
     let body = '';
     if (this.pauseTab === 'menu') {
       const icon = (l) => (/resume/i.test(l) ? '▶️' : /^save game/i.test(l) ? '💾' : /together/i.test(l) ? '👥' : /sail/i.test(l) ? '⛵' : /quit/i.test(l) ? '🏠' : /island/i.test(l) ? '🏝️' : '•');
-      body = `<div class="ptiles">${btns.map((b, i) => `<button class="ptile ${i === 0 ? 'primary' : ''}" data-b="${i}"><span class="pi">${icon(b[0])}</span><span>${b[0].replace(/\s*[💾👥⛵]\s*$/u, '')}</span></button>`).join('')}<button class="ptile" data-go="settings"><span class="pi">⚙️</span><span>Settings</span></button><button class="ptile" data-go="help"><span class="pi">❓</span><span>How to play</span></button></div>`;
+      const hub = g.started && !h.noHub ? `<div class="phub">${[['team', '🐾', 'My Voxlings', 'Heal, level up, evolve'], ['items', '🎒', 'Bag', 'Potions and items'], ['craft', '🔨', 'Crafting', 'Make and build'], ['journal', '📖', 'Journal', 'Every Voxling'], ['map', '🗺️', 'Map', 'Find your way']].map(([k, i, l, sub]) => `<button class="phtile" data-hub="${k}"><span class="pi">${i}</span><b>${l}</b><small>${sub}</small></button>`).join('')}</div>` : '';
+      body = hub + `<div class="ptiles">${btns.map((b, i) => `<button class="ptile ${i === 0 ? 'primary' : ''}" data-b="${i}"><span class="pi">${icon(b[0])}</span><span>${b[0].replace(/\s*[💾👥⛵]\s*$/u, '')}</span></button>`).join('')}<button class="ptile" data-go="settings"><span class="pi">⚙️</span><span>Settings</span></button><button class="ptile" data-go="help"><span class="pi">❓</span><span>How to play</span></button></div>`;
     } else if (this.pauseTab === 'settings') {
       const st = this.setTab; const secs = [['graphics', '🖼️ Graphics'], ['sound', '🔊 Sound'], ['controls', '🕹️ Controls'], ['game', '🌍 Game']];
       let rows = '';
@@ -257,7 +262,7 @@ export class UI {
       else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');
       else if (st === 'controls') rows = row('Look sensitivity', range('sens', 0.2, 2.5, 0.05, (v) => v.toFixed(2) + '×')) + row('Invert look up/down', onOff('invertY')) + row('Auto-jump', onOff('autoJump', true), 'Hop up one block by walking into it')
         + (touchy ? row('Touch controls', seg('touch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']])) + row('Button size', seg('btnSize', [[0.85, 'Small'], [1, 'Normal'], [1.18, 'Large']])) + row('Left-handed', onOff('lefty'), 'Buttons on the left, move stick on the right') + row('Full screen', '<button class="btn small" id="fs-btn">Go full screen</button>') : '');
-      else rows = row('Night monsters', onOff('monsters', true)) + row('Peaceful mode', onOff('peaceful'), 'Monsters and wild dragons never attack you or your pets') + row('Day length', seg('dayLength', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]), 'How long a whole day and night lasts')
+      else rows = (g.started && !g.net?.isGuest ? row('Your name', `<input id="hero-name" maxlength="14" value="${g.heroName || ''}" placeholder="Type your name" autocomplete="off" style="width:190px;font:inherit;font-weight:800;font-size:15px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:#16213a;color:#fff">`, 'Friends, Tata and your cousin Noah call you this') : '') + row('Night monsters', onOff('monsters', true)) + row('Peaceful mode', onOff('peaceful'), 'Monsters and wild dragons never attack you or your pets') + row('Day length', seg('dayLength', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]), 'How long a whole day and night lasts')
         + row('Jacket colour', `<div class="seg swatch" data-k="color">${PLAYER_COLORS.map((c, i) => `<button data-v="${i}" class="${(s.color | 0) === i ? 'on' : ''}" aria-label="Colour ${i + 1}"><i style="background:#${c.toString(16).padStart(6, '0')}"></i></button>`).join('')}</div>`) + row('Minimap', onOff('minimap', true)) + row('Quest list', onOff('questsHud', true)) + row('Tips and hints', onOff('hints', true)) + row('Reset settings', '<button class="btn small" id="set-reset">Back to normal</button>');
       body = `<div class="stabs">${secs.map(([k, l]) => `<button data-st="${k}" class="${st === k ? 'on' : ''}">${l}</button>`).join('')}</div><div class="srows">${rows}</div>`;
     } else body = `<div class="ctrlwrap">${this.controlsHTML()}</div>`;
@@ -270,6 +275,8 @@ export class UI {
     el.querySelectorAll('[data-b]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); btns[+b.dataset.b][1](); });
     el.querySelectorAll('[data-pt]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.pauseTab = b.dataset.pt; re(); });
     el.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.setTab = b.dataset.st; re(); });
+    el.querySelectorAll('[data-hub]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); g.openHub(b.dataset.hub); });
+    const nm = el.querySelector('#hero-name'); if (nm) { nm.onkeydown = (e) => e.stopPropagation(); nm.onchange = () => { const v = g.cleanName(nm.value); g.heroName = v; nm.value = v; g.save && g.save(); g.ui.toast(v ? `Hi ${v}! Everyone will call you ${v} now.` : 'Name cleared', 'good'); }; }
     el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); if (b.dataset.go === 'help') this.help(() => { this.pause(h); }); else { this.pauseTab = b.dataset.go; re(); } });
     const fs = el.querySelector('#fs-btn'); if (fs) fs.onclick = () => { g.fullscreen(); };
     const rs = el.querySelector('#set-reset'); if (rs) rs.onclick = () => { g.audio.sfx('click'); g.resetSettings && g.resetSettings(); re(); };

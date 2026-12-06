@@ -115,14 +115,23 @@ export const FRIENDS = {
     outfit: { skin: 0xe8b890, hair: 0x2a1a10, hairStyle: 'messy', style: 'goggles', hat: 0x3a3a42, hatD: 0x7ff6ff, jacket: 0xf08a2a, jacketD: 0xc06a1a, pants: 0x3a3a42, scarf: 0x5a5a62, pin: 0x7ff6ff, pack: true },
     roster: ['shardstag', 'mudsnout', 'frostlop', 'cindermole'], reward: { orb: 5, guard_potion: 1, iron: 2 },
     lines: { greet: "Yo! I'm Josh. I climbed this whole mountain with my Voxlings. Think you can beat us?", win: 'Solid battle! You earned these, climber.', after: 'I found glowing crystal caves inside the mountains. Bring a good pickaxe!' } },
-  noah: { id: 503, name: 'Noah', scale: 0.8,
+  noah: { id: 503, name: 'Cousin Noah', label: 'Noah', scale: 0.8,
     outfit: { skin: 0xd8a070, hair: 0xd8a050, hairStyle: 'messy', style: 'bandana', hat: 0x2ab8b0, hatD: 0x1a8a88, jacket: 0x2ab8b0, jacketD: 0x1a8a88, pants: 0xe8d8a8, scarf: 0xffd24a, pin: 0xffffff, pack: false },
     roster: ['splatypus', 'narwhisk', 'propellid', 'mudsnout'], reward: { orb: 5, team_tonic: 1, berry: 2 },
-    lines: { greet: "Ahoy! I'm Noah. The sea Voxlings here are the best. Wanna see?", win: "Whoa, what a splash! Here's some treasure I found on the beach.", after: 'If you see a Narwhisk, follow it. People say they point to hidden treasure!' } },
+    lines: { greet: "Hey {name}! It's me, your cousin Noah! Wanna battle my sea Voxlings, play hide and seek, or go on a treasure hunt?", win: "Whoa, what a splash, {name}! Here's some treasure I found on the beach.", after: "Good battle, {name}! Come and play hide and seek, or ask me for a treasure map!" } },
   smelly: { id: 504, name: 'Uncle Smelly Bum', scale: 1.04,
     outfit: { skin: 0xf0c098, cheek: 0xff9a8a, hair: 0x8a6a4a, hairStyle: 'messy', beard: 0x8a6a4a, mustache: 0x7a5a3a, style: 'sunhat', hat: 0x7a8a4a, hatD: 0x5a6a3a, jacket: 0x7a8a3a, jacketD: 0x5a6a2a, pants: 0x8a5a3a, boot: 0x3a2a1a, scarf: 0xd8c83a, belt: 0x4a3a2a, pin: 0x9ac83a, pack: false },
     roster: ['mudsnout', 'thornhog', 'capling', 'hollowisp'], reward: { orb: 6, star_snack: 1, berry: 2 },
     lines: { greet: "Oh, hello there! Don't mind the smell, I had extra beans for lunch! Fancy a battle?", win: 'Phew! You blew me away! Here, take these… and maybe hold your nose.', after: 'Tip from your uncle: Mudsnouts LOVE a bit of mud. And so do I!', toots: ['*Toot!* Oops… excuse me!', '*Parp!* That was a squeaky one!', "*Pfffft!* Don't worry, that's just my secret attack!", '*Toot toot!* Hee hee, sorry!'] } },
+  // Uncle Ted and Auntie Harriet live at the camp (see family.js for Ted's Ring Dash and Harriet's baking)
+  ted: { id: 505, name: 'Uncle Ted', label: 'Ted', scale: 1.05,
+    outfit: { skin: 0xf0c098, cheek: 0xf4a088, hair: 0x5a4030, hairStyle: 'short', beard: 0x6a4a34, mustache: 0x5a3a26, style: 'cap', hat: 0x2a6ad8, hatD: 0xffffff, jacket: 0x2a6ad8, jacketD: 0x1a4aa8, pants: 0x2a2a3a, boot: 0xf4f4f4, scarf: 0xffffff, trim: 0xffffff, pin: 0xffd24a, pack: false },
+    roster: ['propellid', 'sparkit', 'coilmoth', 'shardstag'], reward: { orb: 6, swift_potion: 1, energy_cell: 8 },
+    lines: { greet: "Alright {name}! It's your Uncle Ted! Fancy a race through my rings? Or a battle, if you're feeling brave!", win: "What a battle, {name}! You're quicker than a rocket! Here you go.", after: "Good effort, {name}! Have a go at my Ring Dash: can you beat your best time?" } },
+  harriet: { id: 506, name: 'Auntie Harriet', label: 'Harriet', scale: 0.98, noBattle: true,
+    outfit: { skin: 0xf6d2b4, cheek: 0xff9a9a, hair: 0xb8743a, hairStyle: 'bun', style: 'none', jacket: 0xff8ab8, jacketD: 0xe0609a, pants: 0x7a5ad8, scarf: 0xfff0c8, apron: 0xffffff, pin: 0xff6a9a, clip: 0xffd24a, pack: false },
+    roster: [], reward: {},
+    lines: { greet: "Hello {name}, my darling! It's Auntie Harriet. Come and bake something yummy with me, or have a nice cup of tea!", win: 'Oh, well done!', after: 'The oven is always warm for you, {name}!' } },
 };
 export function friendTeam(key, badges) {
   const F = FRIENDS[key]; const L = clamp(6 + Math.round(badges * 2), 5, 44); const n = badges < 2 ? 2 : badges < 5 ? 3 : 4;

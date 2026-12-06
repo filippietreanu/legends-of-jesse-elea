@@ -36,7 +36,7 @@ export function rangerTeam(r, world) {
 class NPC {
   constructor(g, d, defeated) {
     this.g = g; this.d = d; this.id = d.id; this.kind = d.kind || 'ranger'; this.type = d.type || null; this.defeated = defeated;
-    this.name = d.display || 'Ranger ' + d.name; this.short = d.name; this.lines = d.lines || null; this.arena = d.arena || null;
+    this.name = d.display || 'Ranger ' + d.name; this.short = d.name; this.label = d.label || String(d.name).split(' ')[0]; this.lines = d.lines || null; this.arena = d.arena || null;
     let o = d.outfit ? Object.assign({}, d.outfit) : Object.assign({}, OUTFITS[d.id % OUTFITS.length]);
     if (!d.outfit && g.world.xmas && d.id % 2 === 0) o.style = 'santa';
     this.mat = makeCreatureMaterial();
@@ -79,7 +79,7 @@ class NPC {
     this.level = Math.round(this.team.reduce((s, m) => s + m.level, 0) / this.team.length);
   }
   line(k) {
-    if (this.lines && this.lines[k]) return this.lines[k];
+    if (this.lines && this.lines[k]) return String(this.lines[k]).replace(/\{name\}/g, this.g.heroName || ({ ted: 'champ', harriet: 'sweetheart' })[this.d.key] || 'cousin');
     return pickLine(k === 'ready' ? 'greet' : k, this.d.seed || this.id);
   }
   // the championship needs every gym badge
@@ -89,7 +89,7 @@ class NPC {
   get godsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'god' && k.d.key !== 'zeus' && !k.defeated).length : 0; }
   get wardensLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'warden' && !k.defeated).length : 0; }
   get boss() { return this.kind === 'magmaw' || this.kind === 'frostbeard' || this.kind === 'god' || this.kind === 'egod'; }
-  get canBattle() { if (this.kind === 'friend') return this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
+  get canBattle() { if (this.kind === 'friend') return !this.d.noBattle && this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
   update(dt) {
     const g = this.g, P = g.player.pos; this.t += dt;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz); this.dist = d;
@@ -103,7 +103,7 @@ class NPC {
     const p = this.parts; const br = Math.sin(this.t * 2) * 0.02;
     p.torso.position.y = p.torso.userData.base.y + br; p.head.rotation.x = d < 14 ? -0.05 : Math.sin(this.t * 0.5) * 0.08;
     if ((this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
-    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
+    if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.d.noBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.boss) && !this.locked && !this.defeated ? 'ready' : this.defeated && this.boss ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
     if (this.d.key === 'smelly') { this.stinkT = (this.stinkT || 0) - dt; if (this.stinkT < 0 && cd < 40) { this.stinkT = rand(0.5, 1.1); this.g.vfx.burst('smoke', new THREE.Vector3(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.3, 1.2), this.pos.z + rand(-0.4, 0.4)), 1, { color: [0.55, 0.78, 0.22] }); } }
@@ -158,7 +158,14 @@ export class Rangers {
       V.reindeer.forEach((s, i) => this.props.push(new Prop(this.g, 'jinglehoof', s, V.santaYaw)));
     }
     const days = this.g.friendDays || {};
-    for (const f of w.friends || []) { const F = FRIENDS[f.key]; if (!F) continue; const n = new NPC(this.g, { id: F.id, kind: 'friend', key: f.key, name: F.name, display: F.name, x: f.x, y: f.y, z: f.z, seed: F.id * 13, outfit: F.outfit, scale: F.scale, modelKey: 'friend_' + f.key, lines: F.lines }, false); n.beatDay = days[F.id] ?? -1; this.list.push(n); }
+    for (const f of w.friends || []) { const F = FRIENDS[f.key]; if (!F) continue; const n = new NPC(this.g, { id: F.id, kind: 'friend', key: f.key, name: F.name, display: F.name, label: F.label, x: f.x, y: f.y, z: f.z, seed: F.id * 13, outfit: F.outfit, scale: F.scale, modelKey: 'friend_' + f.key, lines: F.lines }, false); n.beatDay = days[F.id] ?? -1; this.list.push(n); }
+    // Uncle Ted and Auntie Harriet live at the camp on every island (they only stand there: no world blocks change)
+    const C = w.camp;
+    if (C) for (const [key, dx, dz] of [['ted', -6.5, 1.5], ['harriet', 1.5, -6.5]]) {
+      const F = FRIENDS[key]; const x = C.x + dx, z = C.z + dz; const fy = w.floorBelow(x, C.y + 4, z, 14);
+      const n = new NPC(this.g, { id: F.id, kind: 'friend', key, name: F.name, display: F.name, label: F.label, x, y: fy > 0 ? fy : C.y, z, yaw: Math.atan2(C.x + 0.5 - x, C.z + 0.5 - z), seed: F.id * 13, outfit: F.outfit, scale: F.scale, modelKey: 'friend_' + key, lines: F.lines, noBattle: !!F.noBattle }, false);
+      n.beatDay = days[F.id] ?? -1; this.list.push(n);
+    }
     const F = w.fortress;
     if (F) {
       this.list.push(new NPC(this.g, { id: 600, kind: 'magmaw', name: 'Lord Magmaw', display: 'Lord Magmaw', x: F.leader.x, y: F.leader.y, z: F.leader.z, yaw: F.yaw, seed: 600, builder: magmawBuilder, h: 2.25, scale: 1.4, modelKey: 'magmaw', lines: LAVA_FOLK.magmaw.lines, arena: F }, defeated.has(600)));

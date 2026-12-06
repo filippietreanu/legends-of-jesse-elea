@@ -112,12 +112,44 @@ const RECIPES = [
   { cat: 'Houses', out: ['kit_cathouse', 1], need: [['b:' + B.PLANKS, 8], [FLOWERS, 3], ['fiber', 2]], label: 'Cat House (Maisie & Dora)' },
   { cat: 'Houses', out: ['kit_roost', 1], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 6], ['b:' + B.PLANKS, 12], [['b:' + B.THATCH, ...LEAVES, 'fiber'], 10]], label: 'Dragon Roost' },
   { cat: 'Houses', out: ['kit_garden', 1], need: [['b:' + B.PLANKS, 14], [FLOWERS, 4]], label: 'Pet Garden (fence)' },
+  // ---- fun builds, toys, treats and more blocks
+  { cat: 'Fun Builds', out: ['kit_bridge', 1], need: [['b:' + B.PLANKS, 20], [LOGS, 2], ['fiber', 4]], label: 'Bridge Kit' },
+  { cat: 'Fun Builds', out: ['kit_treehouse', 1], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 10], ['b:' + B.PLANKS, 30], [LEAVES, 8], ['b:' + B.GLASS, 2]], label: 'Treehouse' },
+  { cat: 'Fun Builds', out: ['kit_lighthouse', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 20], ['fiber', 12], [['b:' + B.LANTERN, 'sunstone'], 2], ['b:' + B.GLASS, 4]], label: 'Lighthouse' },
+  { cat: 'Fun Builds', out: ['kit_bouncy', 1], need: [['copper', 4], ['fiber', 16], [FLOWERS, 4]], label: 'Bouncy Castle' },
+  { cat: 'Fun Builds', out: ['kit_pool', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 20], [['b:' + B.SAND, 'b:' + B.GLASS], 10], [['cobalt', 'lapis', 'b:' + B.FLOWER_BLUE], 2]], label: 'Swimming Pool' },
+  { cat: 'Toys', out: ['bubble_wand', 1], need: [['stick', 1], [['b:' + B.GLASS, 'crystal'], 1], ['berry', 1]], label: 'Bubble Wand' },
+  { cat: 'Toys', out: ['confetti', 4], need: [['fiber', 2], [FLOWERS, 2]], label: 'Confetti Popper ×4' },
+  { cat: 'Toys', out: ['ball', 1], need: [['fiber', 3], [['b:' + B.CLOTH_RED, 'berry', 'ruby'], 1]], label: 'Squeaky Ball (for Hera)' },
+  { cat: 'Food & Farm', out: ['smoothie', 1], need: [['berry', 3], ['milk', 1]], label: 'Berry Smoothie' },
+  { cat: 'Food & Farm', out: ['pizza', 1], need: [['wheat', 2], ['milk', 1], [['carrot', 'pumpkin', 'fish', 'berry'], 1]], label: 'Pizza' },
+  { cat: 'Food & Farm', out: ['ice_pop', 2], need: [['berry', 2], [['b:' + B.SNOW, 'b:' + B.ICE, 'b:' + B.ICE_BRICK, 'frost_core', 'crystal'], 1], ['stick', 1]], label: 'Ice Pop ×2' },
+  { cat: 'Food & Farm', out: ['sushi', 2], need: [[['fish', 'salmon'], 1], ['wheat', 1], [LEAVES, 1]], label: 'Sushi Roll ×2' },
+  { cat: 'Food & Farm', out: ['cupcake', 2], need: [['egg', 1], ['wheat', 1], ['berry', 2]], label: 'Cupcake ×2' },
+  { cat: 'Building', out: ['b:' + B.DARK_PLANKS, 4], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 1], ['coal', 1]], label: 'Dark Planks ×4' },
+  { cat: 'Building', out: ['b:' + B.CARVED_WOOD, 2], need: [['b:' + B.DARK_PLANKS, 2]], label: 'Carved Wood ×2' },
+  { cat: 'Building', out: ['b:' + B.THATCH, 4], need: [[['wheat', 'fiber'], 3]], label: 'Thatch ×4' },
+  { cat: 'Building', out: ['b:' + B.CLOUD, 4], need: [['fiber', 2], [['b:' + B.SNOW, 'b:' + B.FLOWER_WHITE, 'b:' + B.CLOTH_WHITE], 2]], label: 'Cloud ×4' },
+  { cat: 'Building', out: ['b:' + B.MUD_BRICK, 4], need: [['b:' + B.DIRT, 4], [['wheat', 'fiber'], 1]], label: 'Mud Bricks ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.SANDSTONE_BRICK, 4], need: [[['b:' + B.SANDSTONE, 'b:' + B.SAND], 4]], label: 'Sandstone Bricks ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.LAPIS_TILE, 4], need: [['b:' + B.STONE_BRICKS, 4], [['lapis', 'cobalt'], 1]], label: 'Lapis Tiles ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.ICE_BRICK, 4], need: [[['b:' + B.ICE, 'b:' + B.SNOW, 'b:' + B.GLACIER], 4]], label: 'Ice Bricks ×4' },
+  { cat: 'Stone & Metal', out: ['b:' + B.MAGMA_BRICK, 2], need: [['b:' + B.BRICKS, 2], [['ember_core', 'b:' + B.MAGMA_ROCK, 'sunstone'], 1]], label: 'Magma Bricks ×2' },
   ...Object.entries(LAMPS).map(([c, id]) => ({ cat: 'Lights', out: ['b:' + id, 2], need: [['b:' + B.GLASS, 2], [{ cyan: 'cobalt', pink: 'berry', green: 'verdite', gold: 'sunstone' }[c], 1], ['copper', 1]], label: `${BLOCKS[id].name} ×2` })),
   ...Object.entries(STAINED).map(([c, id]) => ({ cat: 'Windows', out: ['b:' + id, 4], need: [['b:' + B.GLASS, 4], [DYE[c], 1]], label: `${BLOCKS[id].name} ×4` })),
   ...Object.entries(CLOTH).map(([c, [id]]) => ({ cat: 'Cloth', out: ['b:' + id, 2], need: c === 'white' ? [['fiber', 3]] : [['fiber', 3], [DYE[c], 1]], label: `${BLOCKS[id].name} ×2` })),
 ];
 for (const [k, need] of Object.entries(REPAIR)) RECIPES.push({ cat: 'Repair', repair: k, out: [k, 0], need, label: 'Repair ' + ITEMS[k].name });
-const CAT_ORDER = ['Basics', 'Tools', 'Weapons', 'Armour', 'Repair', 'Ammo & Boom', 'Vehicles', 'Health & Pets', 'Houses', 'Food & Farm', 'Capture', 'Care', 'Potions', 'Building', 'Stone & Metal', 'Fun', 'Lights', 'Windows', 'Cloth'];
+// fewer, clearer groups in the crafting tab, each with an icon, in three rows: gear, potions & food, and building
+const CAT_MERGE = { Care: 'Voxling Potions', Potions: 'Voxling Potions', Fun: 'Building', Lights: 'Colours', Windows: 'Colours', Cloth: 'Colours' };
+for (const r of RECIPES) r.cat = r.out[0] === 'restore_potion' ? 'Voxling Potions' : CAT_MERGE[r.cat] || r.cat;
+const CAT_GROUPS = [
+  ['Gear', ['Basics', 'Tools', 'Weapons', 'Armour', 'Repair', 'Ammo & Boom', 'Vehicles']],
+  ['Potions & food', ['Capture', 'Voxling Potions', 'Health & Pets', 'Food & Farm']],
+  ['Build', ['Houses', 'Fun Builds', 'Toys', 'Building', 'Stone & Metal', 'Colours']],
+];
+const CAT_ORDER = CAT_GROUPS.flatMap(([, c]) => c);
+const CAT_ICON = { Basics: '🪵', Tools: '⛏️', Weapons: '⚔️', Armour: '🛡️', Repair: '🔧', 'Ammo & Boom': '💥', Vehicles: '🚁', Capture: '🔴', 'Voxling Potions': '🧪', 'Health & Pets': '❤️', 'Food & Farm': '🍕', Houses: '🏠', 'Fun Builds': '🎪', Toys: '🧸', Building: '🧱', 'Stone & Metal': '🪨', Colours: '🎨' };
 const ORDERED = RECIPES.map((r, i) => [r, i]).sort((a, b) => (CAT_ORDER.indexOf(a[0].cat) - CAT_ORDER.indexOf(b[0].cat)) || a[1] - b[1]);
 const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
 export class Menus {
@@ -128,15 +160,19 @@ export class Menus {
   bag(tab) {
     const g = this.g, inv = g.inv, el = $('bag'); this.tab = tab || this.tab || 'team';
     const qd = g.quests ? (g.quests.ensure(), g.quests.list.filter((q) => q.done).length) : 0;
-    const tabs = `<div class="bag-tabs">${[['team', `Team (${g.team.length}/6)`], ['items', 'Items'], ['craft', 'Crafting'], ['pets', 'Pets'], ['quests', `Quests (${qd}/3)`], ['badges', `Badges (${g.badges.size}/${g.world.gyms.length})`]].map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const tabs = `<div class="bag-tabs">${[['team', `🐾 Voxlings (${g.team.length}/6)`], ['items', '🎒 Items'], ['craft', '🔨 Crafting'], ['pets', '🐶 Pets'], ['quests', `📜 Quests (${qd}/3)`], ['badges', `🏅 Badges (${g.badges.size}/${g.world.gyms.length})`]].map(([k, l]) => `<button data-tab="${k}" class="${this.tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     let body = '';
     if (this.tab === 'team') {
       const has = (k) => inv.count(k) > 0;
       const teamHTML = g.team.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); const f = m.hp / st.hp;
         return `<div class="mon ${i === 0 ? 'lead' : ''}" style="width:auto;pointer-events:auto"><div class="pic"><img src="${g.ui.portraits.get(m.species, m.radiant)}"></div><div class="info"><div class="nm">${m.radiant ? '<span style="color:#ffd46a">✦</span>' : ''}${sp.name} ${sp.types.map(typeDot).join('')}<span class="lv">Lv ${m.level}</span></div><div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}"><div style="width:${f * 100}%"></div></div><div style="font-size:11px;color:#9fb0cc;font-weight:800;margin-top:4px">${m.hp <= 0 ? '<span style="color:#ff8a8a">🩹 Hurt: needs a Restore Potion</span> · ' : ''}HP ${m.hp}/${st.hp} · ATK ${st.atk} · DEF ${st.def} · SPD ${st.spd}</div><div style="font-size:11px;color:#c8d4ec;font-weight:700;margin-top:2px">${m.moves.map((id) => MOVES[id].name).join(' · ')}</div><div style="font-size:11px;color:#ffd98a;font-weight:800;margin-top:2px">✦ ${ABILITIES[sp.ability] ? ABILITIES[sp.ability].name : ''}${sp.evo ? ` <span style="color:#9fb0cc">· evolves at Lv ${sp.evo.level}</span>` : ''}</div></div>
-          <div style="display:flex;flex-direction:column;gap:4px">${i > 0 ? `<button class="btn small" data-lead="${i}">Lead</button>` : '<span style="font-size:11px;color:#4ff0d8;font-weight:900;text-align:center">LEAD</span>'}${m.hp > 0 && m.hp < st.hp && (has('berry') || has('tonic')) ? `<button class="btn small" data-heal="${i}">Heal</button>` : ''}${m.hp <= 0 && has('restore_potion') ? `<button class="btn small primary" data-restorev="${i}">Restore</button>` : ''}${m.hp <= 0 && (has('revive') || has('golden_revive')) ? `<button class="btn small gold" data-rev="${i}">Revive</button>` : ''}${has('star_snack') && m.level < 60 ? `<button class="btn small" data-snack="${i}" title="Star Snack: +1 level">+1 Lv</button>` : ''}${has('evo_crystal') && sp.evo ? `<button class="btn small gold" data-evo="${i}" title="Use an Evolution Crystal">Evolve!</button>` : ''}${g.team.length > 1 ? `<button class="btn small" data-store="${i}">Store</button>` : ''}</div></div>`; }).join('');
+          <div style="display:flex;flex-direction:column;gap:4px">${i > 0 ? `<button class="btn small" data-lead="${i}">👑 Lead</button>` : '<span style="font-size:11px;color:#4ff0d8;font-weight:900;text-align:center">👑 LEAD</span>'}${m.hp > 0 && m.hp < st.hp && (has('berry') || has('tonic')) ? `<button class="btn small" data-heal="${i}">❤ Heal</button>` : ''}${m.hp <= 0 && has('restore_potion') ? `<button class="btn small primary" data-restorev="${i}">🩹 Restore</button>` : ''}${m.hp <= 0 && (has('revive') || has('golden_revive')) ? `<button class="btn small gold" data-rev="${i}">✨ Revive</button>` : ''}${has('star_snack') && m.level < 60 ? `<button class="btn small" data-snack="${i}" title="Star Snack: +1 level">⭐ +1 Lv</button>` : ''}${has('evo_crystal') && sp.evo ? `<button class="btn small gold" data-evo="${i}" title="Use an Evolution Crystal">💎 Evolve!</button>` : ''}${g.team.length > 1 ? `<button class="btn small" data-store="${i}">Store</button>` : ''}</div></div>`; }).join('');
       const sanct = g.sanctuary.map((m, i) => `<div class="jcell" data-take="${i}" title="Move to team"><img src="${g.ui.portraits.get(m.species, m.radiant)}"><div>${SPECIES_BY_ID[m.species].name}</div><div style="color:#9fb0cc">Lv ${m.level}</div></div>`).join('');
-      body = `<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:26px"><div><div style="display:flex;flex-direction:column;gap:8px">${teamHTML}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Your lead Voxling follows you and fights first. Press F near a wild Voxling or a Ranger to battle.</div></div>
+      // the care kit: what you have to look after your team, and where to make more
+      const care = [['berry', 'heals a bit'], ['tonic', 'heals a lot'], ['restore_potion', 'fixes a hurt Voxling'], ['revive', 'wakes a fainted one'], ['star_snack', '+1 level'], ['evo_crystal', 'evolves now']];
+      const kit = `<div class="carekit"><b>🧪 Care kit</b>${care.map(([k, what]) => `<span class="ck ${has(k) ? '' : 'none'}" title="${ITEMS[k].name}: ${what}"><img src="${itemIcon(k)}">×${inv.count(k)}<small>${what}</small></span>`).join('')}<button class="btn small primary" data-makecare="1">🔨 Make potions</button></div>
+        <div class="carehelp">Use the buttons next to each Voxling: <b>❤ Heal</b>, <b>🩹 Restore</b> a hurt one, <b>⭐ +1 Lv</b> with a Star Snack, <b>💎 Evolve</b> with an Evolution Crystal, <b>👑 Lead</b> to pick who fights first.</div>`;
+      body = kit + `<div style="display:grid;grid-template-columns:1.2fr 1fr;gap:26px"><div><div style="display:flex;flex-direction:column;gap:8px">${teamHTML}</div><div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Your lead Voxling follows you and fights first. Press F near a wild Voxling or a Ranger to battle.</div></div>
         <div><h3 style="margin-top:0">Sanctuary (${g.sanctuary.length})</h3>${sanct ? `<div class="grid">${sanct}</div>` : '<div style="color:#9fb0cc;font-weight:700">Captured Voxlings go here when your team is full. Click one to bring it along.</div>'}</div></div>`;
     } else if (this.tab === 'items') {
       const keys = Object.keys(inv.items).filter((k) => inv.count(k) > 0).sort((a, b) => (a.startsWith('b:') - b.startsWith('b:')) || a.localeCompare(b));
@@ -153,12 +189,21 @@ export class Menus {
     } else if (this.tab === 'quests') {
       body = this.questsTab();
     } else {
-      let cat = ''; const cf = this.craftCat || 'All';
-      const chips = `<div class="cchips">${['All', ...CAT_ORDER.filter((c) => RECIPES.some((r) => r.cat === c && (!r.repair || inv.count(r.repair) > 0)))].map((c) => `<button class="cchip ${c === cf ? 'on' : ''}" data-ccat="${c}">${c}${c !== 'All' && RECIPES.some((r) => r.cat === c && this.can(r)) ? ' <span class="dot"></span>' : ''}</button>`).join('')}</div>`;
+      let cat = ''; let cf = this.craftCat || 'All'; if (cf !== 'All' && cf !== 'Ready' && !CAT_ORDER.includes(cf)) cf = this.craftCat = 'All';
+      const has = (c) => RECIPES.some((r) => r.cat === c && (!r.repair || inv.count(r.repair) > 0));
+      const ready = (c) => RECIPES.some((r) => r.cat === c && this.can(r));
+      const nReady = RECIPES.filter((r) => this.can(r)).length;
+      const chip = (c, label) => `<button class="cchip ${c === cf ? 'on' : ''}" data-ccat="${c}">${label}${c !== 'All' && c !== 'Ready' && ready(c) ? ' <span class="dot"></span>' : ''}</button>`;
+      const chips = `<div class="cgroups"><div class="crow">${chip('All', '✨ Everything')}${chip('Ready', `✅ I can make now (${nReady})`)}</div>${CAT_GROUPS.map(([gl, cs]) => `<div class="crow"><span class="cglabel">${gl}</span>${cs.filter(has).map((c) => chip(c, `${CAT_ICON[c] || ''} ${c}`)).join('')}</div>`).join('')}</div>`;
       const repairs = ORDERED.filter(([r]) => r.repair && inv.count(r.repair) > 0);
-      body = chips + `<div class="rgrid">${ORDERED.filter(([r]) => (cf === 'All' || r.cat === cf) && (!r.repair || inv.count(r.repair) > 0)).map(([r, i]) => { const head = r.cat !== cat ? `<div class="rcat">${(cat = r.cat).toUpperCase()}</div>` : ''; const ok = this.can(r);
-        const du = r.repair ? Math.round(inv.dura(r.repair) * 100) : 0;
-        return head + `<div class="recipe ${ok ? '' : 'no'}">${r.need.map(([k, n]) => `<img src="${itemIcon(this.pick(g, k, n))}"><span>×${n}</span>`).join('<span class="arrow">+</span>')}<span class="arrow">→</span><img src="${itemIcon(r.out[0])}"><span>${r.label}${r.repair ? ` <b style="color:${du > 50 ? '#7dffb2' : du > 20 ? '#ffd24a' : '#ff8a8a'}">${du}%</b>` : ''}</span><button class="btn small ${ok ? 'primary' : ''}" data-craft="${i}" ${ok ? '' : 'disabled'}>${r.repair ? 'Repair' : 'Craft'}</button></div>`; }).join('')}${cf === 'Repair' && !repairs.length ? '<div style="color:#9fb0cc;font-weight:700">You have no weapons, armour or pickaxes to repair yet.</div>' : ''}</div>
+      const list = ORDERED.filter(([r]) => (cf === 'All' || (cf === 'Ready' ? this.can(r) : r.cat === cf)) && (!r.repair || inv.count(r.repair) > 0));
+      // each recipe is a little card: what it makes and the Craft button on top, then what it needs (what you have / how many)
+      const card = (r, i) => {
+        const ok = this.can(r); const du = r.repair ? Math.round(inv.dura(r.repair) * 100) : 0;
+        const need = r.need.map(([k, n]) => { const kk = this.pick(g, k, n); const have = Array.isArray(k) ? Math.max(...k.map((x) => inv.count(x))) : inv.count(k); return `<span class="ing ${have >= n ? 'got' : 'miss'}" title="${inv.name(kk)}${Array.isArray(k) ? ' (or similar)' : ''}"><img src="${itemIcon(kk)}" alt=""><b>${Math.min(have, 999)}/${n}</b></span>`; }).join('');
+        return `<div class="rcard ${ok ? 'ok' : 'no'}"><div class="rtop"><img class="rout" src="${itemIcon(r.out[0])}" alt=""><span class="rname">${r.label}${r.repair ? ` <b style="color:${du > 50 ? '#7dffb2' : du > 20 ? '#ffd24a' : '#ff8a8a'}">${du}%</b>` : ''}</span><button class="btn small ${ok ? 'primary' : ''}" data-craft="${i}" ${ok ? '' : 'disabled'}>${r.repair ? 'Repair' : 'Craft'}</button></div><div class="rneed">${need}</div></div>`;
+      };
+      body = chips + `<div class="rgrid">${list.map(([r, i]) => { const head = cf !== 'Ready' && r.cat !== cat ? `<div class="rcat">${CAT_ICON[(cat = r.cat)] || ''} ${cat.toUpperCase()}</div>` : ''; return head + card(r, i); }).join('')}${cf === 'Repair' && !repairs.length ? '<div style="color:#9fb0cc;font-weight:700">You have no weapons, armour or pickaxes to repair yet.</div>' : ''}${cf === 'Ready' && !list.length ? '<div style="color:#d0dbf0;font-weight:800;grid-column:1/-1">Nothing yet! Pick a group above to see what each thing needs: the numbers show what you have and how many you need.</div>' : ''}</div>
         <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:13px">Punch trees for logs · mine stone for cobblestone · copper, coal and cobalt hide in rock faces · iron, sunstone and amethyst need a Stone Pickaxe · rubies and verdite lie deep down and need an Iron or Cobalt Pickaxe · tall grass gives plant fiber for cloth.</div>`;
     }
     el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Bag</h2>${tabs}${body}<div class="menu" style="margin-top:18px"><button class="btn primary" id="bag-close">Close (Tab)</button></div>`;
@@ -180,6 +225,7 @@ export class Menus {
     el.querySelectorAll('[data-feed]').forEach((b) => b.onclick = () => { const d = g.pets.dragon; if (d) d.feed(b.dataset.feed); g.save && g.save(); this.bag(); });
     el.querySelectorAll('[data-dragonevo]').forEach((b) => b.onclick = () => { const d = g.pets.dragon; if (d && inv.take('evo_crystal')) { d.evolveNow(); g.ui.toast(`${d.name} is glowing… close your bag to watch it grow!`, 'bonus'); g.audio.sfx('shrine'); } this.bag(); });
     el.querySelectorAll('[data-item]').forEach((b) => b.onclick = () => { const k = b.dataset.item; if (inv.slots.includes(k)) return; const i = inv.sel >= 3 ? inv.sel : inv.slots.findIndex((x, idx) => idx >= 3 && (!x || inv.count(x) <= 0)); inv.slots[i >= 3 ? i : 8] = k; g.audio.sfx('click'); this.bag(); });
+    el.querySelectorAll('[data-makecare]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); this.craftCat = 'Voxling Potions'; this.bag('craft'); });
     el.querySelectorAll('[data-lead]').forEach((b) => b.onclick = () => { const i = +b.dataset.lead; const [m] = g.team.splice(i, 1); g.team.unshift(m); g.audio.sfx('click'); if (g.companionOut) g.respawnCompanion(); this.bag(); });
     el.querySelectorAll('[data-store]').forEach((b) => b.onclick = () => { const i = +b.dataset.store; const [m] = g.team.splice(i, 1); g.sanctuary.push(m); g.audio.sfx('click'); if (i === 0 && g.companionOut) g.respawnCompanion(); this.bag(); });
     el.querySelectorAll('[data-take]').forEach((b) => b.onclick = () => { if (g.team.length >= 6) { g.ui.toast('Team is full (6)', 'fail'); return; } const [m] = g.sanctuary.splice(+b.dataset.take, 1); g.team.push(m); g.audio.sfx('click'); this.bag(); });
@@ -258,7 +304,9 @@ export class Menus {
     const c = $('bigmap').getContext('2d'); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
     for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
-    for (const r of g.rangers.list) { if (r.kind !== 'friend') continue; c.fillStyle = r.canBattle ? '#7dffb2' : '#8a93a6'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(r.pos.x, r.pos.z, 4, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(r.short.split(' ')[0], r.pos.x, r.pos.z - 7); }
+    for (const r of g.rangers.list) { if (r.kind !== 'friend') continue; c.fillStyle = r.d.noBattle ? '#ffb0d8' : r.canBattle ? '#7dffb2' : '#8a93a6'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(r.pos.x, r.pos.z, 4, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center'; c.fillText(r.label || r.short.split(' ')[0], r.pos.x, r.pos.z - 7); }
+    if (g.treasureHunt && g.treasureHunt.theme === g.world.theme && g.noah) g.noah.drawX(c, g.treasureHunt.x + 0.5, g.treasureHunt.z + 0.5, 5);
+    { const q = g.family && g.family.nextRing(); if (q) g.family.drawMark(c, q.x, q.z, 5); }
     for (const r of g.rangers.list) { if (r.kind !== 'ranger') continue; c.save(); c.translate(r.pos.x, r.pos.z); c.rotate(Math.PI / 4); c.fillStyle = r.defeated ? '#8a93a6' : '#ff5f6d'; c.strokeStyle = '#000'; c.lineWidth = 1; c.fillRect(-3, -3, 6, 6); c.strokeRect(-3, -3, 6, 6); c.restore(); }
     for (const A of g.world.arenas) { const col = A.type ? TYPES[A.type].color : A.theme === 'grand' ? '#ffcf4a' : A.theme === 'village' ? '#ff5f6d' : A.theme === 'fortress' ? '#ff5a1a' : A.theme === 'lair' ? '#ff7a3a' : A.theme === 'olympus' ? '#ffe28a' : A.theme === 'pyramid' ? '#ffd24a' : A.theme === 'sphinx' ? '#e8c890' : A.theme === 'temple' ? '#ffb040' : A.theme === 'village_e' ? '#3ad8c8' : A.theme === 'beach' ? '#5ac8ff' : '#8fe8ff'; const got = A.type && g.badges.has(A.type);
       c.save(); c.translate(A.cx, A.cz); c.fillStyle = got ? '#8a93a6' : col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; c.lineTo(Math.cos(a) * 7, Math.sin(a) * 7); } c.closePath(); c.fill(); c.stroke();

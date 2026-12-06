@@ -1,6 +1,6 @@
 // Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
 // Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
-export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armor_dragon', 'sky_suit', 'tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie', 'dates', 'sun_disc', 'fish', 'salmon', 'cooked_fish', 'pufferfish', 'message_bottle', 'seashell']);
+export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armor_dragon', 'sky_suit', 'tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie', 'dates', 'sun_disc', 'fish', 'salmon', 'cooked_fish', 'pufferfish', 'message_bottle', 'seashell', 'treasure_map', 'cupcake', 'smoothie', 'pizza', 'ice_pop', 'sushi', 'bubble_wand', 'confetti', 'ball']);
 import { ITEMS } from './blocks.js';
 import { input } from './input.js';
 import { itemIcon } from './textures.js';
@@ -17,6 +17,8 @@ const ICON = {
   cam: '<svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>',
   orb: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-7 8a7 7 0 0 0 14 0zm7-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>',
   pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',
+  paw: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2.3"/><circle cx="9.5" cy="5.6" r="2.3"/><circle cx="14.5" cy="5.6" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M12 10.5c3.2 0 6.4 3.8 6.4 6.6 0 2-1.5 3-3.2 3-1.3 0-2.1-.7-3.2-.7s-1.9.7-3.2.7c-1.7 0-3.2-1-3.2-3 0-2.8 3.2-6.6 6.4-6.6z"/></svg>',
+  hammer: '<svg viewBox="0 0 24 24"><path d="M13.2 2.4l3.3-.4 5.5 5.5-2.6 2.6-2.2-2.2-1.4 1.4-1.6-1.6-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l8.6-8.6-1.6-1.6z"/></svg>',
 };
 
 export class Touch {
@@ -36,7 +38,7 @@ export class Touch {
         <button class="tb sm" id="t-sneak">${ICON.sneak}<span class="lb">Sneak</span></button>
       </div>
       <div id="t-top">
-        <button class="tt" data-k="Tab" aria-label="Bag">${ICON.bag}</button><button class="tt" data-k="KeyJ" aria-label="Journal">${ICON.book}</button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}</button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}</button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}</button><button class="tt mp-only" data-k="KeyT" aria-label="Chat"><span style="font-size:20px">💬</span></button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}</button>
+        <button class="tt hub" data-k="HubTeam" aria-label="Voxlings">${ICON.paw}<span class="cap">Voxlings</span></button><button class="tt hub" data-k="HubItems" aria-label="Bag">${ICON.bag}<span class="cap">Bag</span></button><button class="tt hub" data-k="HubCraft" aria-label="Craft">${ICON.hammer}<span class="cap">Craft</span></button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}<span class="cap">Map</span></button><button class="tt tt-j" data-k="KeyJ" aria-label="Journal">${ICON.book}<span class="cap">Journal</span></button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}<span class="cap">View</span></button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}<span class="cap">Partner</span></button><button class="tt mp-only" data-k="KeyT" aria-label="Chat"><span style="font-size:20px;line-height:1">💬</span><span class="cap">Chat</span></button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}<span class="cap">Menu</span></button>
       </div>`;
     document.body.appendChild(el); this.el = el;
     this.zone = el.querySelector('#t-zone'); this.joy = el.querySelector('#t-joy'); this.knob = this.joy.querySelector('.knob');
@@ -99,10 +101,12 @@ export class Touch {
     if (this.riding === 'heli' || this.riding === 'plane' || this.riding === 'dragon') { mode = this.riding === 'plane' ? 'vbomb' : 'vgun'; label = this.riding === 'heli' ? 'Fire' : this.riding === 'dragon' ? 'Flame' : 'Bomb'; }
     else if (n > 0 && k === 'fishing_rod') { mode = 'fish'; label = fishing === 'bite' ? 'Reel!' : fishing && fishing !== 'idle' ? 'Reel in' : 'Cast'; }
     else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident'; mode = melee ? 'swing' : 'fire'; label = melee ? 'Swing' : 'Fire'; }
-    else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit ? 'Build' : 'Place'; }
+    else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit || it.bridge ? 'Build' : 'Place'; }
     else if (it && it.seed && n > 0) { mode = 'place'; label = 'Plant'; }
     else if (n > 0 && k === 'firework') { mode = 'place'; label = 'Launch'; }
     else if (n > 0 && (k === 'orb' || k === 'prism' || k === 'berry')) { mode = 'throw'; label = k === 'berry' ? 'Toss' : 'Throw'; }
+    else if (n > 0 && it && it.toy) { mode = 'use'; label = k === 'ball' ? 'Throw' : k === 'confetti' ? 'Pop!' : 'Blow'; }
+    else if (n > 0 && k === 'treasure_map') { mode = 'use'; label = 'Look'; }
     else if (n > 0 && USABLE.has(k)) { mode = 'use'; label = 'Use'; }
     else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
     this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');

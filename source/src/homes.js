@@ -17,6 +17,11 @@ export const KITS = {
   kit_cathouse: { k: 'cathouse', name: 'Cat House', pet: 'cats', w: 3, d: 3, h: 8 },
   kit_roost: { k: 'roost', name: 'Dragon Roost', pet: 'dragon', w: 7, d: 7, h: 11 },
   kit_garden: { k: 'garden', name: 'Pet Garden', pet: 'garden', w: 11, d: 11, h: 3 },
+  // fun builds: a treehouse (it can be your base too), a lighthouse to climb, a bouncy castle and a swimming pool
+  kit_treehouse: { k: 'treehouse', name: 'Treehouse', house: true, w: 9, d: 9, h: 15, path: 3, soil: true, done: 'Climb the stairs round the trunk!' },
+  kit_lighthouse: { k: 'lighthouse', name: 'Lighthouse', fun: true, w: 7, d: 7, h: 19, done: 'Climb the spiral stairs up to the light!' },
+  kit_bouncy: { k: 'bouncy', name: 'Bouncy Castle', fun: true, w: 7, d: 7, h: 6, done: 'Jump in and bounce sky high!' },
+  kit_pool: { k: 'pool', name: 'Swimming Pool', fun: true, w: 11, d: 9, h: 4, dig: 2, done: 'Jump in for a swim, or try the bouncy diving board!' },
 };
 const BY_K = Object.fromEntries(Object.entries(KITS).map(([item, v]) => [v.k, Object.assign({ item }, v)]));
 const tv = new THREE.Vector3();
@@ -100,6 +105,101 @@ const DESIGNS = {
     for (const [u, v] of [[0, 3], [-1, 3], [1, 3], [0, 2], [0, 4]]) put(u, v, 0, B.CLOTH_YELLOW);
     put(-hw, -1, 1, B.TORCH); put(hw, -1, 1, B.TORCH);
   },
+  // a hut up in a big tree: walk under it, climb the steps that go round the trunk, and come out on the deck
+  treehouse(put) {
+    const trunk = (u, v) => Math.abs(u) <= 1 && v >= 3 && v <= 5;
+    for (let u = -5; u <= 5; u++) for (let v = -1; v <= 9; v++) put(u, v, 0, B.GRASS);
+    // the trunk (3×3, with roots at the bottom), right up through the hut into the leafy top
+    for (let u = -1; u <= 1; u++) for (let v = 3; v <= 5; v++) for (let y = 1; y <= 13; y++) put(u, v, y, B.OAK_LOG);
+    for (const [u, v] of [[-2, 4], [-2, 5], [0, 6], [-1, 6]]) put(u, v, 1, B.OAK_LOG);
+    // stilts at the corners of the deck
+    for (const u of [-5, 5]) for (const v of [-1, 9]) for (let y = 1; y <= 5; y++) put(u, v, y, B.OAK_LOG);
+    // the floor of the hut and the deck all round it, with a hole where the steps come up
+    for (let u = -5; u <= 5; u++) for (let v = -1; v <= 9; v++) if (!trunk(u, v)) put(u, v, 6, B.PLANKS);
+    // the steps go round the trunk, one block higher each time (you hop up them like stairs)
+    for (const [u, v, y] of [[1, 2, 1], [2, 2, 2], [2, 3, 3], [2, 4, 4], [2, 5, 5]]) put(u, v, y, B.DARK_PLANKS);
+    put(2, 4, 6, B.AIR); put(2, 5, 6, B.AIR);
+    // a railing round the deck (with a gap at the front you can jump down from)
+    for (let u = -5; u <= 5; u++) for (let v = -1; v <= 9; v++) { const edge = Math.abs(u) === 5 || v === -1 || v === 9; if (edge && !(v === -1 && Math.abs(u) <= 1)) put(u, v, 7, (u + v) % 2 ? B.PLANKS : B.OAK_LOG); }
+    // the hut: walls with windows, and a door out onto the front deck
+    for (let u = -3; u <= 3; u++) for (let v = 1; v <= 7; v++) {
+      const edge = Math.abs(u) === 3 || v === 1 || v === 7; if (!edge) continue; const corner = Math.abs(u) === 3 && (v === 1 || v === 7);
+      for (let y = 7; y <= 9; y++) put(u, v, y, corner ? B.OAK_LOG : y === 8 && (v === 4 || (v === 7 && Math.abs(u) !== 1) || (v === 1 && Math.abs(u) === 1)) ? B.GLASS : B.PLANKS);
+    }
+    put(0, 1, 7, B.AIR); put(0, 1, 8, B.AIR);
+    // a flat roof, then a big round crown of leaves on top
+    for (let u = -3; u <= 3; u++) for (let v = 1; v <= 7; v++) if (!trunk(u, v)) put(u, v, 10, B.DARK_PLANKS);
+    for (let u = -5; u <= 5; u++) for (let v = -1; v <= 9; v++) for (let y = 11; y <= 15; y++) {
+      const r = Math.hypot(u / 5.2, (v - 4) / 5.2, (y - 12) / 3.2); if (r > 1 || (trunk(u, v) && y <= 13)) continue;
+      if (r > 0.86 && ((u * 7 + v * 13 + y * 5) % 4 + 4) % 4 === 0) continue; put(u, v, y, B.OAK_LEAVES);
+    }
+    // inside (in the corner by the steps, so the way round to the door stays clear): a bed, a bookshelf, lanterns and a rug
+    put(2, 3, 7, B.CLOTH_GREEN); put(2, 2, 7, B.CLOTH_WHITE); put(1, 2, 7, B.BOOKSHELF); put(1, 2, 8, B.LANTERN);
+    for (const [u, v] of [[-2, 6], [0, 2], [2, 6]]) put(u, v, 9, B.LANTERN);
+    for (const [u, v] of [[-2, 3], [-2, 4], [-2, 5], [0, 6], [1, 6], [-1, 6], [-1, 2], [0, 2]]) put(u, v, 6, B.CLOTH_RED);
+    // a path to the steps, and lights at the bottom
+    for (let v = -3; v <= 1; v++) put(0, v, 0, B.GRAVEL); put(-1, 2, 1, B.LANTERN); put(-2, -3, 1, B.TORCH); put(2, -3, 1, B.TORCH);
+  },
+  // a red and white striped tower: spiral steps go round a middle pillar all the way up to the gallery and its light
+  lighthouse(put) {
+    const ring = (u, v) => Math.hypot(u, v - 3);
+    for (let u = -3; u <= 3; u++) for (let v = 0; v <= 6; v++) { const r = ring(u, v); if (r < 3.4) put(u, v, 0, r > 2.2 ? B.STONE_BRICKS : B.POLISHED_MARBLE); }
+    const top = 14;
+    for (let u = -3; u <= 3; u++) for (let v = 0; v <= 6; v++) {
+      const r = ring(u, v); if (r <= 2.2 || r >= 3.4) continue;
+      for (let y = 1; y < top; y++) put(u, v, y, y <= 2 ? B.STONE_BRICKS : Math.floor((y - 3) / 3) % 2 ? B.CLOTH_WHITE : B.CLOTH_RED);
+    }
+    // little windows on the way up, and the door at the front
+    for (const [u, v, y] of [[3, 3, 5], [-3, 3, 8], [0, 6, 11], [3, 3, 11], [-3, 3, 4], [0, 6, 6]]) put(u, v, y, B.GLASS);
+    put(0, 0, 1, B.AIR); put(0, 0, 2, B.AIR); put(-1, 0, 3, B.LANTERN); put(1, 0, 3, B.LANTERN);
+    // the middle pillar, and steps that go round it one block higher each time
+    for (let y = 1; y <= top + 1; y++) put(0, 3, y, B.STONE_BRICKS);
+    const seq = [[0, 2], [1, 2], [1, 3], [1, 4], [0, 4], [-1, 4], [-1, 3], [-1, 2]];
+    for (let k = 0; k < top - 1; k++) { const [u, v] = seq[k % 8]; put(u, v, k + 1, B.PLANKS); }
+    // the gallery floor (with a hole where the steps come up) and a railing round the edge
+    const last = [seq[(top - 2) % 8], seq[(top - 3) % 8]];
+    for (let u = -3; u <= 3; u++) for (let v = 0; v <= 6; v++) {
+      const r = ring(u, v); if (r >= 3.4) continue; if (last.some(([a, b]) => a === u && b === v)) continue; if (u === 0 && v === 3) continue;
+      put(u, v, top, r > 2.2 ? B.STONE_BRICKS : B.PLANKS); if (r > 2.7) put(u, v, top + 1, (u + v) % 2 ? B.CLOTH_WHITE : B.CLOTH_RED);
+    }
+    // the light: a glowing gold lamp on the pillar under a red cap
+    put(0, 3, top + 2, B.LAMP_GOLD); put(0, 3, top + 3, B.LAMP_GOLD);
+    for (let u = -2; u <= 2; u++) for (let v = 1; v <= 5; v++) { const r = ring(u, v); if (r < 2.3) put(u, v, top + 4, B.CLOTH_RED); if (r < 1.3) put(u, v, top + 5, B.CLOTH_RED); }
+    put(0, 3, top + 4, B.LAMP_GOLD);
+    for (const [u, v] of [[-2, 3], [2, 3], [0, 1], [0, 5]]) { put(u, v, top + 2, B.OAK_LOG); put(u, v, top + 3, B.OAK_LOG); }
+  },
+  // a castle with cloth walls and turrets, and a floor of bounce pads
+  bouncy(put) {
+    const C = [B.CLOTH_RED, B.CLOTH_YELLOW, B.CLOTH_BLUE, B.CLOTH_GREEN, B.CLOTH_PINK, B.CLOTH_ORANGE];
+    for (let u = -3; u <= 3; u++) for (let v = 0; v <= 6; v++) {
+      const edge = Math.abs(u) === 3 || v === 0 || v === 6; const corner = Math.abs(u) === 3 && (v === 0 || v === 6);
+      if (!edge) { put(u, v, 0, B.BOUNCE_PAD); continue; }
+      put(u, v, 0, B.CLOTH_WHITE);
+      const hgt = corner ? 5 : (u + v) % 2 ? 3 : 2; for (let y = 1; y <= hgt; y++) put(u, v, y, C[(Math.abs(u) + v + y) % C.length]);
+      if (corner) put(u, v, 6, u < 0 ? B.LAMP_PINK : B.LAMP_CYAN);
+    }
+    // the way in at the front, with a soft step
+    put(0, 0, 1, B.AIR); put(0, 0, 2, B.AIR); put(0, 0, 3, B.AIR); put(0, -1, 0, B.CLOTH_PINK);
+    put(-1, 0, 3, B.CLOTH_YELLOW); put(1, 0, 3, B.CLOTH_YELLOW); put(0, 0, 4, B.STAR);
+  },
+  // a pool with a shallow end and a deep end, a deck with sun loungers and umbrellas, and a bouncy diving board
+  pool(put) {
+    for (let u = -5; u <= 5; u++) for (let v = 0; v <= 8; v++) {
+      const water = Math.abs(u) <= 3 && v >= 1 && v <= 7;
+      if (!water) { put(u, v, 0, B.POLISHED_MARBLE); for (const y of [-1, -2]) if (Math.abs(u) <= 4 && v >= 0 && v <= 8) put(u, v, y, B.LAPIS_TILE); continue; }
+      const deep = v >= 3; put(u, v, 0, B.WATER);
+      if (deep) { put(u, v, -1, B.WATER); put(u, v, -2, B.LAPIS_TILE); } else put(u, v, -1, B.LAPIS_TILE);
+    }
+    // sun loungers and umbrellas on the side decks
+    for (const s of [-1, 1]) {
+      for (const v of [2, 5]) { put(s * 5, v, 1, s < 0 ? B.CLOTH_CYAN : B.CLOTH_YELLOW); put(s * 5, v + 1, 1, s < 0 ? B.CLOTH_CYAN : B.CLOTH_YELLOW); }
+      put(s * 5, 4, 1, B.OAK_LOG); put(s * 5, 4, 2, B.OAK_LOG); for (let v = 3; v <= 5; v++) put(s * 5, v, 3, s < 0 ? B.CLOTH_RED : B.CLOTH_BLUE); put(s * 4, 4, 3, B.CLOTH_WHITE); put(s * 6, 4, 3, B.CLOTH_WHITE);
+    }
+    // the diving board at the deep end: hop up the steps, walk out, and the bounce pad on the end flings you into the water
+    put(-1, 8, 1, B.STONE_BRICKS); put(0, 8, 1, B.STONE_BRICKS); put(0, 8, 2, B.STONE_BRICKS); put(0, 7, 2, B.PLANKS); put(0, 6, 2, B.BOUNCE_PAD);
+    // lamps at the corners
+    for (const u of [-5, 5]) for (const v of [0, 8]) put(u, v, 1, B.LAMP_CYAN);
+  },
   garden(put, hash) {
     const hw = 5, d = 11;
     for (let u = -hw; u <= hw; u++) for (let v = 0; v < d; v++) {
@@ -112,7 +212,7 @@ const DESIGNS = {
   },
 };
 // where each pet likes to be inside its building (u, v, y, wander radius)
-const SPOTS = { kennel: [0, 1, 1, 2.5], cathouse: [0, 1, 1, 2.5], roost: [0, 3, 1, 2], garden: [0, 5, 1, 3.6], cabin: [0, -3, 1, 4], cottage: [0, -3, 1, 4], longhouse: [0, -3, 1, 4] };
+const SPOTS = { kennel: [0, 1, 1, 2.5], cathouse: [0, 1, 1, 2.5], roost: [0, 3, 1, 2], garden: [0, 5, 1, 3.6], cabin: [0, -3, 1, 4], cottage: [0, -3, 1, 4], longhouse: [0, -3, 1, 4], treehouse: [0, -3, 1, 4] };
 
 export class Homes {
   constructor(g) { this.g = g; this.list = []; this.base = null; this.jobs = []; }
@@ -124,8 +224,8 @@ export class Homes {
   // turn a saved building into its world footprint
   frame(s) {
     const K = BY_K[s.k]; const rx = s.fz, rz = -s.fx; const hw = (K.w - 1) / 2; const over = s.k === 'garden' ? 0 : 1;
-    const xs = [], zs = []; for (const u of [-hw - over, hw + over]) for (const v of [-over - (s.k === 'cabin' || s.k === 'cottage' ? 3 : 1), K.d - 1 + over]) { xs.push(s.ox + u * rx + v * s.fx); zs.push(s.oz + u * rz + v * s.fz); }
-    return Object.assign({}, s, { rx, rz, box: { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y0: s.fy - 1, y1: s.fy + K.h + 1 } });
+    const xs = [], zs = []; for (const u of [-hw - over, hw + over]) for (const v of [-over - (s.k === 'cabin' || s.k === 'cottage' ? 3 : K.path || 1), K.d - 1 + over]) { xs.push(s.ox + u * rx + v * s.fx); zs.push(s.oz + u * rz + v * s.fz); }
+    return Object.assign({}, s, { rx, rz, box: { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y0: s.fy - (K.dig || 1), y1: s.fy + K.h + 1 } });
   }
   at(s, u, v) { return [s.ox + u * s.rx + v * s.fx, s.oz + u * s.rz + v * s.fz]; }
   has(k) { return this.list.some((s) => s.k === k); }
@@ -178,7 +278,7 @@ export class Homes {
     const clears = [], found = [], build = [];
     for (let x = b.x0; x <= b.x1; x++) for (let z = b.z0; z <= b.z1; z++) {
       for (let y = fy + 1; y <= b.y1; y++) { const cur = w.get(x, y, z); if (cur !== B.AIR && !plan.has(`${x},${y},${z}`) && BLOCKS[cur].hardness >= 0) clears.push([x, y, z, B.AIR]); }
-      if (plan.has(`${x},${fy},${z}`)) for (let y = fy - 1; y >= Math.max(1, fy - 8); y--) { const cur = w.get(x, y, z); if (IS_SOLID[cur] && cur !== B.WATER) break; found.push([x, y, z, K.k === 'garden' ? B.DIRT : B.COBBLE]); }
+      if (plan.has(`${x},${fy},${z}`)) for (let y = fy - 1; y >= Math.max(1, fy - 8); y--) { const cur = w.get(x, y, z); if (IS_SOLID[cur] && cur !== B.WATER) break; found.push([x, y, z, K.k === 'garden' || K.soil ? B.DIRT : B.COBBLE]); }
     }
     for (const p of plan.values()) build.push(p);
     clears.sort((a, z) => z[1] - a[1]); found.sort((a, z) => a[1] - z[1]); build.sort((a, z) => a[1] - z[1]);
@@ -206,8 +306,11 @@ export class Homes {
       g.ui.banner(`Your ${K.name} is ready!`, 'This is now your base: pets you send home wait here', 4200);
       setTimeout(() => g.ui.hint('Build a Dog Kennel, a Cat House, a Dragon Roost or a Pet Garden next to it and your pets move in! (Bag → Crafting → Houses)', 10000), 4500);
       this.attach(); g.quests && g.quests.add('craft', 1);
-    } else if (K.house) g.ui.banner(`Your ${K.name} is ready!`, 'Another house for your base', 3400);
-    else {
+    } else if (K.house) g.ui.banner(`Your ${K.name} is ready!`, K.done || 'Another house for your base', 3400);
+    else if (K.fun) {
+      g.ui.banner(`${K.name} built!`, K.done || 'Have fun!', 3600); g.quests && g.quests.add('craft', 1);
+      if (g.pets) for (const p of g.pets.list) if (p.with) p.happyT = 3;
+    } else {
       const who = K.pet === 'hera' ? 'Hera has her own kennel!' : K.pet === 'cats' ? 'Maisie and Dora moved in!' : K.pet === 'dragon' ? (g.pets && g.pets.dragon ? `${g.pets.dragon.name} has a roost to sleep in!` : 'Ready for when you have a dragon!') : 'The pets can play in the garden';
       g.ui.banner(`${K.name} built!`, who, 3600);
       if (g.pets) for (const p of g.pets.list) if (!p.with) p.goHomeNow();

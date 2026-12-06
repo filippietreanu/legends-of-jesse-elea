@@ -57,6 +57,8 @@ const COL = {
   wind: [[0.75, 1, 0.95], [1, 1, 1]], stone: [[0.75, 0.68, 0.6], [0.6, 0.55, 0.5]], heal: [[0.5, 1, 0.6], [1, 0.95, 0.5], [0.7, 1, 0.8]], firefly: [[0.85, 1, 0.4], [1, 0.95, 0.5]],
   dust: [[0.85, 0.8, 0.72]], smoke: [[0.35, 0.33, 0.32], [0.5, 0.48, 0.45]],
 };
+const CONFETTI = [0xff3a5a, 0xffd24a, 0x3ad86a, 0x3a8aff, 0xff8ad8, 0xff8a2a, 0x9a5aff, 0x2ad8d8];
+const BUBBLE = [[0.8, 1.2, 1.5], [1.4, 0.9, 1.4], [1.0, 1.4, 1.1], [1.5, 1.3, 0.8], [1.2, 1.2, 1.5]];
 export class VFX {
   constructor(scene) {
     this.scene = scene; this.t = 0;
@@ -71,9 +73,9 @@ export class VFX {
     this.ambT = 0;
   }
   setScale(h) { this.glow.mat.uniforms.uScale.value = h * 0.55; this.soft.mat.uniforms.uScale.value = h * 0.55; }
-  cube(x, y, z, vx, vy, vz, life, size, color, grav = 22, flat = false) {
+  cube(x, y, z, vx, vy, vz, life, size, color, grav = 22, flat = false, drag = 0) {
     if (this.cubes.length >= this.maxCubes) this.cubes.shift();
-    this.cubes.push({ x, y, z, vx, vy, vz, life, max: life, size, color: typeof color === 'number' ? new THREE.Color(color) : Array.isArray(color) ? new THREE.Color(color[0], color[1], color[2]) : color && color.isColor ? color : new THREE.Color(0x888888), grav, rx: rand(0, 6), ry: rand(0, 6), sx: rand(-6, 6), sy: rand(-6, 6), flat });
+    this.cubes.push({ x, y, z, vx, vy, vz, life, max: life, size, color: typeof color === 'number' ? new THREE.Color(color) : Array.isArray(color) ? new THREE.Color(color[0], color[1], color[2]) : color && color.isColor ? color : new THREE.Color(0x888888), grav, rx: rand(0, 6), ry: rand(0, 6), sx: rand(-6, 6), sy: rand(-6, 6), flat, drag });
   }
   burst(kind, pos, n = 12, o = {}) {
     const x = pos.x, y = pos.y, z = pos.z; const pal = COL[kind] || COL.sparkle; const G = this.glow, S = this.soft;
@@ -100,11 +102,14 @@ export class VFX {
         case 'heal': G.add(x + rand(-0.6, 0.6), y + rand(-0.2, 0.6), z + rand(-0.6, 0.6), 0, rand(1, 2.4), 0, rand(0.7, 1.2), rand(0.1, 0.2), cc[0] * 2, cc[1] * 2, cc[2] * 2, -0.5, 0.5); break;
         case 'dirt': this.cube(x + rand(-0.4, 0.4), y + rand(0, 0.4), z + rand(-0.4, 0.4), rand(-2.5, 2.5), rand(2, 5), rand(-2.5, 2.5), rand(0.5, 1), rand(0.06, 0.14), [0x6b4a2e, 0x8a6a40, 0x4f3520][i % 3]); break;
         case 'block': this.cube(x + rand(0.1, 0.9), y + rand(0.1, 0.9), z + rand(0.1, 0.9), rand(-2.5, 2.5), rand(1.5, 4.5), rand(-2.5, 2.5), rand(0.45, 0.9), rand(0.07, 0.15), o.color || 0x888888); break;
+        case 'confetti': { const dx = o.dir ? o.dir[0] : 0, dz = o.dir ? o.dir[1] : 0; const a = rand(0, 6.28), s2 = rand(0.6, 3); const f = rand(2, 7); this.cube(x, y, z, dx * f + Math.cos(a) * s2, rand(3, 8), dz * f + Math.sin(a) * s2, rand(2.2, 3.4), rand(0.08, 0.13), CONFETTI[i % CONFETTI.length], 7, true, 1.6); break; }
         case 'rock': this.cube(x + rand(-0.3, 0.3), y + rand(-0.3, 0.3), z + rand(-0.3, 0.3), rand(-4, 4) * sp, rand(2, 6) * sp, rand(-4, 4) * sp, rand(0.6, 1.1), rand(0.12, 0.28), o.color || [0x8a8a8c, 0x6d6d70, 0xa59a8a][i % 3]); break;
       }
     }
   }
   trail(kind, pos, o = {}) { this.burst(kind, pos, 1, o); }
+  // one soap bubble from the bubble wand: drifts along, wobbles and slowly floats up
+  bubble(x, y, z, vx, vy, vz) { const c = BUBBLE[Math.floor(Math.random() * BUBBLE.length)]; this.glow.add(x, y, z, vx, vy, vz, rand(2, 3.4), rand(0.3, 0.52), c[0] * 1.5, c[1] * 1.5, c[2] * 1.5, -0.35, 0.9, 1.4); }
   ambient(dt, g) {
     this.ambT -= dt; if (this.ambT > 0) return; this.ambT = 0.05;
     const P = g.player.pos, b = g.world.biomeAt(P.x, P.z), night = g.sky.isNight;
@@ -134,7 +139,7 @@ export class VFX {
   update(dt) {
     this.t += dt; this.glow.update(dt, this.t); this.soft.update(dt, this.t);
     const cs = this.cubes, m = this._m;
-    for (let i = cs.length - 1; i >= 0; i--) { const c = cs[i]; c.life -= dt; if (c.life <= 0) { cs.splice(i, 1); continue; } c.vy -= c.grav * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.flat) { c.vx += Math.sin(this.t * 1.7 + i) * dt * 0.8; c.vz += Math.cos(this.t * 1.3 + i) * dt * 0.8; } c.rx += c.sx * dt; c.ry += c.sy * dt; }
+    for (let i = cs.length - 1; i >= 0; i--) { const c = cs[i]; c.life -= dt; if (c.life <= 0) { cs.splice(i, 1); continue; } c.vy -= c.grav * dt; if (c.drag) { const k = Math.exp(-c.drag * dt); c.vx *= k; c.vz *= k; if (c.vy < -1.6) c.vy = -1.6; } c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.flat) { c.vx += Math.sin(this.t * 1.7 + i) * dt * 0.8; c.vz += Math.cos(this.t * 1.3 + i) * dt * 0.8; } c.rx += c.sx * dt; c.ry += c.sy * dt; }
     const n = Math.min(cs.length, this.maxCubes);
     for (let i = 0; i < n; i++) {
       const c = cs[i]; const k = Math.min(1, c.life / c.max * 3); const s = c.size * k;
