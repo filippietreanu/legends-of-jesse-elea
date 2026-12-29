@@ -8,7 +8,13 @@ DIST = os.path.join(HERE, '..', 'source', os.environ.get('GAME_DIST', 'dist'))
 # each run tests its own copy of the build, so the game can be rebuilt while a test is still running
 if 'GAME_URL' in os.environ: URL = os.environ['GAME_URL']
 else:
-    _snap = tempfile.mkdtemp(prefix='game_'); shutil.copytree(DIST, os.path.join(_snap, 'g')); atexit.register(shutil.rmtree, _snap, True); URL = 'file://' + os.path.join(_snap, 'g', 'index.html')
+    # served over http like the real site (from file:// Chrome sometimes forgets the saved games between two page loads)
+    import functools, http.server, threading
+    _snap = tempfile.mkdtemp(prefix='game_'); shutil.copytree(DIST, os.path.join(_snap, 'g')); atexit.register(shutil.rmtree, _snap, True)
+    class _Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a): pass
+        def end_headers(self): self.send_header('Cache-Control', 'no-cache'); super().end_headers()
+    _srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Quiet, directory=os.path.join(_snap, 'g'))); threading.Thread(target=_srv.serve_forever, daemon=True).start(); URL = f'http://127.0.0.1:{_srv.server_address[1]}/index.html'
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']
 QUIET = ('GL Driver', 'ERR_FILE', 'KHR_parallel', 'GPU stall', 'Automatic fallback', 'AudioContext')
 

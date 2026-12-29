@@ -6,6 +6,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 
 - Explore a new island every adventure. Choose **Wild Isles**, the holiday **Christmas Isle**, the volcanic **Lava Kingdom**, the Viking island **Runeheim**, **Sunsand Egypt** or the prehistoric **Dino Island**, and sail between them from the pause menu (or fly there through a dragon portal).
 - Catch Voxlings, train your team, mine and craft tools and orbs.
+- **A complete new look (v1.16):** real light that comes round corners, torches and lava that glow on everything near them (a torch in your hand lights your way), sunbeams, soft shadows, reflections on the water, drifting clouds, stars and moon phases, weather with rain, thunder, snow, mist, puddles and rainbows, and characters who blink, look at you and move like they mean it. Four picture levels (Low, Medium, High and **Ray Traced**) that choose themselves; *Settings → Graphics → Test my graphics* finds the best one for your device.
 - Win all **8 Gym Badges**, then battle **Champion Tata** with **Jesse** and **Elea** at the Grand Arena near camp.
 - On Christmas Isle you'll find Santa's workshop, elves, a reindeer herd, penguins and Frostnip the snow goblin.
 - In the **Lava Kingdom**, storm Lord Magmaw's fortress at the foot of the volcano: beat his three Ember Knights, then Magmaw himself, to become Hero of the Lava Kingdom and meet a legendary firebird.
