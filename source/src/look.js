@@ -57,10 +57,17 @@ float cloudSun(vec3 p) { vec2 c = (p.xz + uSunDir.xz / max(uSunDir.y, 0.15) * (1
 #ifndef FAR_STEPS
 #define FAR_STEPS 12
 #endif
+#if FAR_STEPS < 11
+#define FAR_NOISE 0.12
+#define FAR_GROW 1.36
+#else
+#define FAR_NOISE 0.4
+#define FAR_GROW 1.3
+#endif
 #ifndef LOOK_VERT
 float farSun(vec3 p, vec3 n) {
-  float hl = length(uSunDir.xz); if (hl < 0.03) return 1.0; vec2 dir = uSunDir.xz / hl; float rise = max(uSunDir.y, 0.02) / hl; p += n * 0.35; float lit = 1.0, t = 0.7 + ign(gl_FragCoord.xy) * 0.6;
-  for (int i = 0; i < FAR_STEPS; i++) { float y = p.y + rise * t; if (y > 96.0) break; float g = texture2D(uHeightTex, (p.xz + dir * t) / WSIZE.xz).r * 255.0; lit = min(lit, (y - g + 0.45) / (0.35 + t * 0.045)); if (lit < 0.0) break; t = t * 1.3 + 0.55; }
+  float hl = length(uSunDir.xz); if (hl < 0.03) return 1.0; vec2 dir = uSunDir.xz / hl; float rise = max(uSunDir.y, 0.02) / hl; p += n * 0.35; float lit = 1.0, t = 0.75 + ign(gl_FragCoord.xy) * FAR_NOISE;
+  for (int i = 0; i < FAR_STEPS; i++) { float y = p.y + rise * t; if (y > 96.0) break; float g = texture2D(uHeightTex, (p.xz + dir * t) / WSIZE.xz).r * 255.0; lit = min(lit, (y - g + 0.45) / (0.35 + t * 0.045)); if (lit < 0.0) break; t = t * FAR_GROW + 0.6; }
   return smoothstep(0.0, 1.0, lit);
 }
 #endif

@@ -161,7 +161,15 @@ export class Creature {
     }
     p.x = clamp(p.x, 1, this.g.world.data ? 383 : 383); p.z = clamp(p.z, 1, 383);
   }
+  // little things a creature does when nothing is going on: sniff, stretch, shake, look round, hop for joy, doze off at night
+  pickAct() {
+    const night = this.g.sky.isNight, nocturnal = this.sp.time === 'night' || this.sp.night; if (night && !nocturnal && !this.flying && !this.swimmer && Math.random() < 0.55) return ['nap', rand(8, 16)];
+    const r = Math.random(); return r < 0.24 ? ['sniff', rand(1.6, 2.8)] : r < 0.42 ? ['stretch', 1.9] : r < 0.58 ? ['shake', 0.8] : r < 0.8 ? ['look', rand(2, 3.5)] : r < 0.92 ? ['hop', 1.1] : ['nap', rand(5, 9)];
+  }
   animate(dt, toPlayer, dist) {
+    const turn = clamp(angleDiff(this.lastYaw ?? this.heading, this.heading) / Math.max(dt, 0.001), -4, 4); this.lastYaw = this.heading; this.turnK = damp(this.turnK || 0, turn, 6, dt); const gain = (this.speed - (this.lastSpeed ?? this.speed)) / Math.max(dt, 0.001); this.lastSpeed = this.speed; this.leanK = damp(this.leanK || 0, clamp(gain * 0.03, -0.22, 0.22), 5, dt);
+    // idle acts, only while standing about calmly
+    const calm = !this.busy && Math.abs(this.speed) < 0.15 && !this.noticed && this.dizzyT <= 0 && this.alertT <= 0 && this.state !== 'flee' && dist < 40; if (!calm) { this.act = null; this.actT = rand(3, 9); } else { this.actT = (this.actT ?? rand(2, 8)) - dt; if (this.actT <= 0) { if (this.act) { this.act = null; this.actT = rand(4, 11); } else { [this.act, this.actT] = this.pickAct(); this.actLen = this.actT; } } } const ak = this.act ? Math.min(1, (this.actLen - this.actT) * 3, this.actT * 3) : 0;
     const mv = clamp(Math.abs(this.speed) / Math.max(1, this.sp.speed * 1.5), 0, 1.4); this.moveAmt = damp(this.moveAmt, mv, 8, dt);
     this.walkPhase += dt * (5 + Math.abs(this.speed) * 2.2) * Math.min(1, this.moveAmt + 0.05);
     this.blinkT -= dt; if (this.blinkT < 0) { this.blink = 0.14; this.blinkT = rand(2, 6); } if (this.blink > 0) this.blink -= dt;
@@ -170,24 +178,28 @@ export class Creature {
     const ly = look ? clamp(angleDiff(this.heading, toPlayer), -0.9, 0.9) : Math.sin(t * 0.4) * 0.35 * (1 - m);
     this.lookYaw = damp(this.lookYaw, ly, 5, dt);
     let bodyY = 0, bodyRX = 0;
-    if (this.sp.hop) bodyY = Math.abs(Math.sin(this.walkPhase)) * 0.28 * m;
+    let sq = 0, rz = 0; const step = Math.abs(Math.sin(this.walkPhase)); if (this.sp.hop) { bodyY = step * 0.28 * m; sq = (0.35 - step) * 0.26 * m; } else if (!this.flying && !this.swimmer) { bodyY = step * 0.045 * m * Math.min(1.6, this.height); sq = (0.5 - step) * 0.05 * m; }
+    bodyRX = -this.leanK + (this.flying ? m * 0.12 : 0); rz = -this.turnK * 0.055 * (0.35 + m) * (this.flying ? 2 : 1);
+    if (this.act === 'hop') { const h = Math.abs(Math.sin((this.actLen - this.actT) * 8.5)); bodyY += h * 0.22 * ak; sq += (0.3 - h) * 0.2 * ak; } else if (this.act === 'shake') rz += Math.sin(t * 38) * 0.09 * ak; else if (this.act === 'stretch') { bodyRX += 0.22 * ak; sq += 0.05 * ak; } else if (this.act === 'nap') { sq += (0.16 + Math.sin(t * 1.5) * 0.03) * ak; } else if (this.act === 'sniff') bodyRX += 0.08 * ak;
+    // a landing squashes it for a moment, a jump stretches it
+    if (this.lastVy < -5 && this.vy === 0) this.squash = Math.min(0.32, -this.lastVy * 0.022); this.lastVy = this.vy; this.squash = damp(this.squash || 0, 0, 9, dt); sq += this.squash - clamp(this.vy * 0.012, -0.05, 0.12);
     if (this.burrowT > 0) { const k = this.burrowT > 1.1 ? (2.2 - this.burrowT) / 1.1 : this.burrowT / 1.1; bodyY = -k * this.height * 1.2; }
     if (this.happyT > 0) bodyY += Math.abs(Math.sin(t * 9)) * 0.2;
     if (this.alertT > 1.1) bodyY += (this.alertT - 1.1) * 1.2;
-    if (this.dizzyT > 0) { bodyRX = Math.sin(t * 7) * 0.12; this.body.rotation.z = Math.sin(t * 5) * 0.16; } else this.body.rotation.z = 0;
-    this.body.position.y = bodyY / this.size; this.body.rotation.x = bodyRX;
+    if (this.dizzyT > 0) { bodyRX = Math.sin(t * 7) * 0.12; rz = Math.sin(t * 5) * 0.16; }
+    this.body.rotation.z = rz; this.body.position.y = bodyY / this.size; this.body.rotation.x = bodyRX; this.body.scale.set(1 + sq * 0.5, 1 - sq, 1 + sq * 0.5);
     for (const name in this.parts) {
       const h = this.parts[name]; const a = h.userData.anim; if (!a) continue;
       switch (a.type) {
         case 'leg': h.rotation.x = Math.sin(this.walkPhase + (a.phase || 0)) * (a.amp || 0.6) * m; break;
         case 'wing': h.rotation.z = a.side * (Math.sin(t * a.speed + (a.phase || 0)) * a.amp + 0.12); break;
-        case 'tail': h.rotation.y = Math.sin(t * a.speed) * a.amp * (0.45 + m); break;
+        case 'tail': h.rotation.y = Math.sin(t * a.speed * (this.happyT > 0 ? 2.2 : 1)) * a.amp * (0.45 + m + (this.happyT > 0 ? 0.8 : 0)) - this.turnK * 0.08; break;
         case 'tailV': h.rotation.x = Math.sin(t * a.speed) * a.amp * (0.5 + m); break;
         case 'spin': h.rotation.y += dt * a.speed; break;
         case 'orbit': h.rotation.y = t * a.speed + a.phase; h.position.y = h.userData.base.y + Math.sin(t * 1.3 + a.phase) * 0.08; break;
         case 'ear': h.rotation.z = Math.sin(t * 2.1 + h.position.x * 9) * a.amp * 0.5; h.rotation.x = Math.sin(t * 1.4) * a.amp * 0.3 + m * 0.2; break;
-        case 'blink': h.scale.y = this.blink > 0 ? 0.12 : 1; break;
-        case 'head': h.rotation.y = this.lookYaw; h.rotation.x = look ? -0.1 : Math.sin(t * 0.7) * 0.06 + (this.state === 'idle' && Math.sin(t * 0.23) > 0.85 ? 0.35 : 0); break;
+        case 'blink': h.scale.set(1.22, this.blink > 0 || (this.act === 'nap' && ak > 0.5) ? 0.12 : this.happyT > 0 ? 0.55 : this.alertT > 0 ? 1.5 : 1.22, 1.12); break;
+        case 'head': h.rotation.y = this.lookYaw + (this.act === 'look' ? Math.sin((this.actLen - this.actT) * 2.4) * 0.75 * ak : this.act === 'sniff' ? Math.sin(t * 3) * 0.2 * ak : 0); h.rotation.z = damp(h.rotation.z, look && this.state === 'stare' ? Math.sin(t * 0.8) * 0.16 : 0, 4, dt); h.rotation.x = this.act === 'sniff' ? 0.42 * ak + Math.sin(t * 13) * 0.04 * ak : this.act === 'nap' ? 0.5 * ak : this.act === 'stretch' ? -0.35 * ak : look ? -0.1 : Math.sin(t * 0.7) * 0.06 + (this.state === 'idle' && Math.sin(t * 0.23) > 0.85 ? 0.35 : 0); break;
         case 'breathe': h.scale.set(1 + Math.sin(t * 2.2) * 0.015, 1 + Math.sin(t * 2.2) * 0.025, 1); break;
         case 'hover': h.position.y = h.userData.base.y + Math.sin(t * 2.2) * 0.08 / this.size; h.rotation.z = Math.sin(t * 1.1) * 0.06; h.rotation.x = m * 0.18; break;
         case 'swim': h.rotation.z = Math.sin(t * 1.2) * 0.08; h.rotation.x = Math.sin(t * 0.9) * 0.05; break;

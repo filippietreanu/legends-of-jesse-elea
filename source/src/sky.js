@@ -17,8 +17,8 @@ const AIR = {
   xmas: { top: HEX(0x3b78cf), hor: HEX(0xcfe2f6), nTop: L(0.004, 0.009, 0.032), nHor: L(0.014, 0.028, 0.07), glow: L(1.3, 0.52, 0.3), sun: L(1, 0.98, 0.96), haze: 0.0014, mist: 0.16, ground: L(0.42, 0.45, 0.52) },
   lava: { top: HEX(0x5a4038), hor: HEX(0xe8a878), nTop: L(0.012, 0.006, 0.01), nHor: L(0.085, 0.02, 0.012), glow: L(1.5, 0.42, 0.1), sun: L(1, 0.82, 0.66), haze: 0.0034, mist: 0.2, ground: L(0.2, 0.1, 0.06) },
   norse: { top: HEX(0x2a66c4), hor: HEX(0xc4dff2), nTop: L(0.0028, 0.0085, 0.028), nHor: L(0.009, 0.03, 0.06), glow: L(1.25, 0.48, 0.26), sun: L(1, 0.98, 0.95), haze: 0.0012, mist: 0.2, ground: L(0.3, 0.32, 0.3) },
-  egypt: { top: HEX(0x2c78d6), hor: HEX(0xecd9b0), nTop: L(0.006, 0.0085, 0.03), nHor: L(0.03, 0.022, 0.05), glow: L(1.5, 0.56, 0.14), sun: L(1.04, 0.98, 0.9), haze: 0.0019, mist: 0.05, ground: L(0.42, 0.33, 0.2) },
-  dino: { top: HEX(0x3a7ac8), hor: HEX(0xdcdcb8), nTop: L(0.004, 0.01, 0.022), nHor: L(0.018, 0.03, 0.036), glow: L(1.4, 0.55, 0.16), sun: L(1, 0.97, 0.9), haze: 0.0024, mist: 0.22, ground: L(0.17, 0.2, 0.09) },
+  egypt: { top: HEX(0x2f7cd8), hor: HEX(0xeadfc6), nTop: L(0.006, 0.0085, 0.03), nHor: L(0.03, 0.022, 0.05), glow: L(1.5, 0.56, 0.14), sun: L(1.04, 0.98, 0.9), haze: 0.0019, mist: 0.05, ground: L(0.42, 0.33, 0.2) },
+  dino: { top: HEX(0x3a7ac8), hor: HEX(0xd6e0d2), nTop: L(0.004, 0.01, 0.022), nHor: L(0.018, 0.03, 0.036), glow: L(1.4, 0.55, 0.16), sun: L(1, 0.97, 0.9), haze: 0.0024, mist: 0.22, ground: L(0.17, 0.2, 0.09) },
 };
 export const setAir = (name, o) => { AIR[name] = o; };
 const G = 160, CELL = 10, CLOUD_Y = 150;
@@ -102,7 +102,9 @@ export class Sky {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true)); g.setAttribute('uv', new THREE.BufferAttribute(new Uint8Array(uv), 2, true));
     g.setAttribute('aInfo', new THREE.BufferAttribute(new Uint8Array(info), 4, true)); g.setAttribute('aLight', new THREE.BufferAttribute(new Uint8Array(light), 4, true)); g.setIndex(idx); this.oceanGeo = g;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 3, R * 3), new THREE.MeshBasicMaterial({ color: 0x0c2a3a, fog: false })); floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, SEA - 16, D / 2); this.scene.add(floor); this.floor = floor;
+    // the sea bed far below, fading into the haze like everything else (it also fills the gaps where far water is not drawn)
+    const fm = new THREE.ShaderMaterial({ fog: false, vertexShader: 'varying vec3 vW; void main() { vec4 p = modelMatrix * vec4(position, 1.0); vW = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `${LOOK} varying vec3 vW; void main() { gl_FragColor = vec4(air(uWaterDeep * (uIrrUp + uSunCol * 0.3) * 0.8, vW, 1.0), 1.0); }` }); attach(fm);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(R * 3, R * 3), fm); floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, SEA - 16, D / 2); this.scene.add(floor); this.floor = floor;
   }
   attachOcean(waterMat) { const m = new THREE.Mesh(this.oceanGeo, waterMat); m.renderOrder = 2; m.frustumCulled = false; this.scene.add(m); this.ocean = m; }
   setTheme(t) {
@@ -135,7 +137,7 @@ export class Sky {
     if (lx.lengthSq() > 1e-6) { lx.normalize(); const ly = _ly.crossVectors(lz, lx); const px = Math.round(focus.dot(lx) / texel) * texel, py = Math.round(focus.dot(ly) / texel) * texel, pz = focus.dot(lz); _sf.copy(lx).multiplyScalar(px).addScaledVector(ly, py).addScaledVector(lz, pz); } else _sf.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);
     this.sun.target.position.copy(_sf); this.sun.position.copy(_sf).addScaledVector(lz, 180); this.sun.target.updateMatrixWorld();
     // ---- things that glow on their own fade into this colour far away
-    const fog = this.scene.fog; fog.color.copy(hor).lerp(S.uSkyGlow.value, tw * 0.22); fog.near = this.viewDist * 0.55; fog.far = this.viewDist; this.floor.material.color.copy(S.uWaterDeep.value).multiplyScalar(0.25 + 0.75 * light);
+    const fog = this.scene.fog; fog.color.copy(hor).lerp(S.uSkyGlow.value, tw * 0.22); fog.near = this.viewDist * 0.55; fog.far = this.viewDist;
     // ---- clouds
     this.setCover(wx.cover); this.cloudShift = (this.cloudShift + dt * (1.6 + wx.rain * 2.5)) % (G * CELL); this.cloudGroup.position.x = this.cloudOrigin.x + this.cloudShift; S.uCloudOffset.value.set(-(this.cloudOrigin.x + this.cloudShift), -this.cloudOrigin.y);
     const C = this.cu; C.uWhite.value.copy(hor).lerp(top, 0.18).multiplyScalar(0.92).add(_c.setRGB(0.012, 0.016, 0.028)); C.uDark.value.copy(top).lerp(hor, 0.55).multiplyScalar(0.62 - grey * 0.14); if (this.lava) { C.uWhite.value.multiply(_c.setRGB(0.62, 0.5, 0.46)); C.uDark.value.multiply(_c.setRGB(0.6, 0.42, 0.38)).add(_c.setRGB(0.05, 0.012, 0.004)); } C.uSunLit.value.copy(S.uSunCol.value).multiplyScalar(0.26); if (!useMoon && tw > 0) C.uSunLit.value.add(_c.copy(A.glow).multiplyScalar(tw * 0.22 * (1 - grey)));

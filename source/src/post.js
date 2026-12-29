@@ -25,7 +25,7 @@ uniform highp sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D 
 void main() {
   float z = texture2D(tDepth, vUv).r; vec4 q = uInv * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0); vec3 v = q.xyz / q.w - cameraPosition; float full = length(v), len = min(full, 52.0); vec3 d = v / full; float j = ign(gl_FragCoord.xy + 17.0), sum = 0.0, last = 0.0;
   for (int i = 0; i < STEPS; i++) { float k = (float(i) + j) / float(STEPS); float t = len * k * (0.35 + 0.65 * k); vec3 p = cameraPosition + d * t; float dt = t - last; last = t; vec4 l = texture(uLV, p / WSIZE); float shade = p.y > 95.0 ? 1.0 : l.r; vec4 c = uShadowM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.01 || s.y < 0.01 || s.x > 0.99 || s.y > 0.99) continue; float lit = texture(uShadow, vec3(s.xy, s.z - 0.0008)); sum += lit * dt * mix(1.0, 0.1, smoothstep(0.45, 1.0, shade)) * (1.0 + 2.5 * uMist * exp(-max(p.y - uMistBase, 0.0) * 0.12)); }
-  float c = max(dot(d, uSunDir), 0.0); float phase = 0.22 + 1.1 * pow(c, 5.0) + 0.35 * c; gl_FragColor = vec4(uSunCol * sum * 0.0095 * phase, 1.0);
+  float c = max(dot(d, uSunDir), 0.0); float phase = 0.22 + 1.1 * pow(c, 5.0) + 0.35 * c; gl_FragColor = vec4(uSunCol * sum * 0.017 * phase, 1.0);
 }`;
 const FINAL = `
 uniform sampler2D tScene, tBloom, tBeams; uniform float uBloom, uNorm, uExp, uWater, uFlash, uTime, uAspect, uLetter, uNightK, uVig, uSharp, uShaft; uniform vec2 uTexel, uSunUV; uniform vec3 uShaftCol; varying vec2 vUv;

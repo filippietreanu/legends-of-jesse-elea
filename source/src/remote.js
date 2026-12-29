@@ -6,6 +6,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { Creature } from './creatures/creature.js';
 import { SPECIES_BY_ID } from './creatures/species.js';
 import { humanBuilder, PLAYER_COLORS } from './player.js';
+import { Face, Held, poseBody } from './life.js';
 import { VDEF } from './vehicles.js';
 import { Pet, CATS } from './pets.js';
 import { Dragon } from './dragon.js';
@@ -24,7 +25,7 @@ export class RemotePlayer {
     this.g = g; this.id = id; this.name = 'Friend'; this.color = 0; this.look = null; this.held = null; this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(0, -60, 0); this.has = false; this.yaw = 0; this.pitch = 0;
     this.buf = []; this.off = undefined; this.lastN = -1; this.seen = 0; this.walk = 0; this.mv = 0; this.fl = 0; this.th = 0; this.swing = 0; this.vy = 0; this.t = Math.random() * 9;
     this.ride = null; this.mount = null; this.pets = []; this.petKey = ''; this.petV = -1; this.petT = []; this.say = ''; this.sayT = 0; this.battle = false; this.away = false; this.mic = false; this.talk = 0;
-    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true })); this.sprite.visible = false; this.sprite.position.set(-0.36, -0.52, 0.16); this.sprite.scale.setScalar(0.34); this.sprite.material.rotation = -0.3;
+    this.hand = new Held(this.mat);
     this.setWho(who); if (!this.root) this.build();
   }
   // ---- who they are and what they wear (sent when it changes)
@@ -40,11 +41,10 @@ export class RemotePlayer {
     const c = PLAYER_COLORS[this.color % PLAYER_COLORS.length], look = this.look; const old = this.root;
     const inst = instantiate('friend_' + (this.color % PLAYER_COLORS.length) + (look ? '_' + look.key : ''), humanBuilder(Object.assign({ jacket: c, jacketD: shade(c, 0.75), scarf: 0xffffff, pin: c, style: 'none', hairStyle: 'hero' }, look ? { armor: look } : {})), this.mat);
     this.root = inst.root; this.parts = inst.parts; this.root.scale.setScalar(0.93); this.root.rotation.order = 'YXZ'; this.root.position.copy(this.pos); this.root.visible = this.has; if (old) { this.root.rotation.copy(old.rotation); this.g.scene.remove(old); }
-    this.g.scene.add(this.root); if (this.parts.armR) this.parts.armR.add(this.sprite);
+    this.g.scene.add(this.root); this.face = new Face(this.parts); if (this.parts.armR) this.hand.third(this.parts.armR);
   }
   setHeld(k) {
-    if (k && !k.startsWith('b:') && !ITEMS[k]) k = null; if (k === this.held) return; this.held = k; if (!k) { this.sprite.visible = false; return; } let url = null; try { url = itemIcon(k); } catch (e) { url = null; } if (!url) { this.sprite.visible = false; return; }
-    new THREE.TextureLoader().load(url, (tx) => { if (this.held !== k) { tx.dispose(); return; } tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace; const m = this.sprite.material; if (m.map) m.map.dispose(); m.map = tx; m.needsUpdate = true; this.sprite.visible = true; });
+    if (k && !k.startsWith('b:') && !ITEMS[k]) k = null; if (k === this.held) return; this.held = k; let url = null; if (k) try { url = itemIcon(k); } catch (e) { url = null; } this.hand.set(k && url ? k : null, url);
   }
   // a pet that only does what its owner's screen says
   puppet(d) {
@@ -99,11 +99,12 @@ export class RemotePlayer {
       if (this.mv > 0.4) { let rel = angleDiff(face, Math.atan2(S.v[0], S.v[2])); if (Math.abs(rel) > 1.9) rel -= Math.sign(rel) * Math.PI; want = face + clamp(rel, -0.8, 0.8); } else { const d = angleDiff(face, this.body); if (Math.abs(d) > 0.75) want = face + Math.sign(d) * 0.75; } this.body += angleDiff(this.body, want) * Math.min(1, dt * 11); this.root.rotation.set(0, this.body, 0);
       const a = (this.amt = damp(this.amt || 0, clamp(this.mv / 4.3, 0, 1.25), 10, dt)), cr = S.f & 1; this.walk += dt * (4 + this.mv * 1.75) * Math.min(1, a + 0.05);
       if (S.f & 8) { const lean = clamp(this.mv / 15, 0, 1), w = Math.sin(this.t * 3) * 0.05; P.legL.rotation.set(0.25 + lean * 0.5 + w, 0, 0); P.legR.rotation.set(0.25 + lean * 0.5 - w, 0, 0); P.armL.rotation.set(0.35 + lean * 0.6, 0, -0.28); P.armR.rotation.set(0.35 + lean * 0.6, 0, 0.28); P.torso.rotation.x = lean * 0.55; P.torso.position.y = P.torso.userData.base.y; if (Math.random() < dt * 40) g.vfx.burst('ember', tv.set(this.pos.x, this.pos.y + 0.2, this.pos.z), 1, { speed: 0.6 }); }
-      else { const q = Math.sin(this.walk); P.legL.rotation.set(q * 0.8 * a, 0, 0); P.legR.rotation.set(-q * 0.8 * a, 0, 0); P.armL.rotation.set(-q * 0.7 * a, 0, 0); P.armR.rotation.set(q * 0.7 * a, 0, 0); P.torso.position.y = P.torso.userData.base.y + Math.abs(q) * 0.04 * a - (cr ? 0.18 : 0); P.torso.rotation.x = cr ? 0.35 : a * 0.08; }
+      else { const w = g.world, bx = Math.floor(this.pos.x), bz = Math.floor(this.pos.z), wet = w.get(bx, Math.floor(this.pos.y + 0.6), bz) === 5, air = !wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) && Math.abs(this.vy) > 0.8; this.airK = damp(this.airK || 0, air ? 1 : 0, 12, dt); this.swimK = damp(this.swimK || 0, wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) ? 1 : 0, 6, dt); this.runK = damp(this.runK || 0, this.mv > 6 ? 1 : 0, 6, dt); poseBody(P, { ph: this.walk, a, t: this.t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vy, hold: !!this.held, crouch: !!cr }); }
       if (this.th > 0) { this.th -= dt; const q = this.th / 0.45; P.armR.rotation.x = q > 0.5 ? -2.6 * (1 - q) * 2 : -2.6 + (0.5 - q) * 4; } else if (this.swing > 0) { this.swing -= dt; P.armR.rotation.x = -1.6 * Math.sin(clamp(this.swing / 0.4, 0, 1) * Math.PI); } else if (this.talk > 0 && this.mv < 0.3) P.armL.rotation.x = -0.35 - Math.sin(this.t * 7) * 0.2;
       P.head.rotation.y = clamp(angleDiff(this.body, face), -0.9, 0.9);
     }
     P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (S.f & 1 ? 0.3 : 0) + (this.talk > 0 ? Math.sin(this.t * 13) * 0.05 : 0);
+    this.face.update(dt, { talk: this.talk > 0 ? 1 : 0, look: Math.abs(P.head.rotation.y) > 0.25 ? P.head.rotation.y * 1.2 : undefined }); this.hand.mesh.visible = this.hand.show;
     const far = this.pos.distanceTo(g.camera.position) > 95; this.root.visible = this.has;
     this.pets.forEach((p, i) => {
       if (!p) return; const s = this.petT[i]; const on = Array.isArray(s) && !far && !(p.live && p.pos.distanceTo(g.camera.position) < 1.8 + (p.wide || p.radius || 0.4) * 1.3) && !(num(s[4]) & 8) && !(p.isDragon && this.ride === 'dragon'); p.root.visible = on; if (!on) { p.live = false; return; }
@@ -111,5 +112,5 @@ export class RemotePlayer {
       p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
     });
   }
-  dispose() { this.setRide(null); for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose(); if (this.sprite.material.map) this.sprite.material.map.dispose(); this.sprite.material.dispose(); }
+  dispose() { this.setRide(null); for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }
 }

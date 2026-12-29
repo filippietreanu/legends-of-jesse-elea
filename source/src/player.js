@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { Face, Held, poseBody } from './life.js';
 import { input, down, hit } from './input.js';
 import { B, IS_SOLID, BLOCKS, isLeaves } from './blocks.js';
 import { clamp, damp, lerp, angleDiff, shade } from './util.js';
@@ -65,9 +66,15 @@ export function humanBuilder(o = {}) {
     // the face: eyes with whites and coloured irises, eyebrows, a nose, a smile, rosy cheeks and ears
     const brow = shade(hair, 0.8);
     for (const sd of [-1, 1]) {
-      head.set(M(-3, sd), 19, 3, 0xffffff).set(M(-3, sd), 20, 3, 0xf4f0ea); head.set(M(-2, sd), 20, 3, P.eye || 0x2a2030).set(M(-2, sd), 19, 3, P.iris || 0x4a7ac8);
+      head.box(M(-3, sd), 19, 3, M(-3, sd), 20, 3, 0xf8f6f2); head.box(M(-2, sd), 19, 3, M(-2, sd), 20, 3, 0xf8f6f2);
       head.set(M(-3, sd), 21, 3, brow).set(M(-2, sd), 21, 3, brow); head.set(M(-4, sd), 18, 3, P.cheek || 0xf0a890);
       head.box(M(-5, sd), 18, 0, M(-5, sd), 19, 0, skin); head.set(M(-5, sd), 18, 0, shade(skin, 0.9));
+    }
+    if (!P.beast) {
+      // eyes that look about, eyelids and a mouth: thin plates just in front of the face (life.js moves them)
+      const pu = m.part('pupils', { parent: 'head', pivot: [0, 20, 4] }), li = m.part('lids', { parent: 'head', pivot: [0, 21, 4.08] }), mo = m.part('mouth', { parent: 'head', pivot: [0, 17.95, 4.02] });
+      for (const sd of [-1, 1]) { pu.set(M(-2, sd), 20, 4, P.eye || 0x2a2030).set(M(-2, sd), 19, 4, P.iris || 0x4a7ac8); for (const x of [-3, -2]) for (const y of [19, 20]) li.set(M(x, sd), y, 4, shade(skin, y === 19 ? 0.8 : 0.93)); }
+      mo.set(-1, 17, 4, 0x7a2c30).set(0, 17, 4, 0x7a2c30); if (P.beard) mo.vox.clear(), mo.set(-1, 17, 5, 0x5a2420).set(0, 17, 5, 0x5a2420);
     }
     head.set(-1, 18, 3, shade(skin, 0.9)).set(0, 18, 3, shade(skin, 0.9)); head.set(-1, 17, 3, shade(skin, 0.66)).set(0, 17, 3, shade(skin, 0.66)); head.set(-2, 18, 3, shade(skin, 0.86)).set(1, 18, 3, shade(skin, 0.86));
     if (hs === 'short' || hs === 'messy' || hs === 'spiky') { head.box(-4, 21, 3, -2, 21, 3, hair); head.set(-4, 20, 3, hair); head.box(-4, 22, 4, 1, 22, 4, hair); head.set(-4, 21, 4, hair); }
@@ -251,8 +258,7 @@ export class Player {
     this.mat = makeCreatureMaterial();
     this.buildModel(game.world && game.world.xmas);
     this.heldKey = null; this.heldTex = null;
-    this.heldSprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: true }));
-    this.heldSprite.visible = false; this.heldSwing = 0;
+    this.held = new Held(makeCreatureMaterial()); this.heldSwing = 0;
     this.walkPhase = 0; this.moveAmt = 0; this.throwT = 0; this.stepT = 0; this.bob = 0; this.camPos = new THREE.Vector3(); this.camInit = false;
     this.lookDir = new THREE.Vector3();
   }
@@ -265,27 +271,13 @@ export class Player {
     const key = 'hero_' + (xmas ? 'xmas' : 'isle') + (ci ? '_c' + ci : '') + (ar ? '_' + ar.key : '');
     const inst = instantiate(key, humanBuilder(outfit), this.mat);
     this.model = inst.root; this.parts = inst.parts; this.model.scale.setScalar(0.93); this.g.scene.add(this.model);
-    if (this.heldSprite) this.heldKey = null;
+    this.heldKey = null; this.face = new Face(this.parts); if (this.held) this.held.key = null;
   }
   rebuild() { const keep = this.model ? this.model.visible : true; this.buildModel(this.g.world && this.g.world.xmas); this.model.visible = keep; this.bodyYaw = undefined; }
-  setHeld(key, iconUrl) {
-    if (key === this.heldKey) return; this.heldKey = key;
-    if (!key || !iconUrl) { this.heldSprite.visible = false; return; }
-    new THREE.TextureLoader().load(iconUrl, (tx) => { tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.LinearFilter; tx.colorSpace = THREE.SRGBColorSpace; if (this.heldTex) this.heldTex.dispose(); this.heldTex = tx; this.heldSprite.material.map = tx; this.heldSprite.material.needsUpdate = true; this.heldSprite.visible = true; });
-  }
+  setHeld(key, iconUrl) { if (key === this.heldKey) return; this.heldKey = key; this.held.set(key, iconUrl); }
   updateHeld(cam, dt) {
-    const s = this.heldSprite; if (!this.heldKey) { s.visible = false; return; }
-    if (this.heldSwing > 0) this.heldSwing = Math.max(0, this.heldSwing - dt * 3.2);
-    const sw = Math.sin(this.heldSwing * Math.PI);
-    if (this.camMode === 'first' && this.g.state === 'play') {
-      if (s.parent !== cam) cam.add(s);
-      const hs = Math.hypot(this.vel.x, this.vel.z); const bob = this.onGround ? Math.sin(this.bob * 2) * 0.012 * Math.min(1, hs / 5) : 0;
-      s.position.set(0.36 - sw * 0.12, -0.3 + bob - sw * 0.05, -0.62 - sw * 0.1); s.scale.setScalar(0.24); s.material.rotation = -0.5 - sw * 0.9;
-    } else {
-      const arm = this.parts.armR; if (s.parent !== arm) arm.add(s);
-      s.position.set(-0.36, -0.52, 0.16); s.scale.setScalar(0.34); s.material.rotation = -0.3;
-    }
-    s.visible = this.g.state === 'play' || this.g.state === 'battle' ? this.model.visible || this.camMode === 'first' : false;
+    const h = this.held; if (this.heldSwing > 0) this.heldSwing = Math.max(0, this.heldSwing - dt * 3.2); if (!this.heldKey || !h.show) { h.mesh.visible = false; return; } const sw = Math.sin(this.heldSwing * Math.PI);
+    if (this.camMode === 'first' && this.g.state === 'play') { const hs = Math.hypot(this.vel.x, this.vel.z); h.first(cam, this.onGround ? Math.sin(this.bob * 2) * 0.012 * Math.min(1, hs / 5) : 0, sw, performance.now() / 1000); h.mesh.visible = true; } else { h.third(this.parts.armR); h.mesh.visible = (this.g.state === 'play' || this.g.state === 'battle') && this.model.visible; }
   }
   get eye() { return this.crouch ? 1.32 : 1.62; }
   colliding(x, y, z) {
@@ -393,23 +385,23 @@ export class Player {
     if (this.throwT > 0 || this.g.state === 'battle') target = face;
     this.bodyYaw += angleDiff(this.bodyYaw, target) * Math.min(1, dt * 11);
     m.rotation.y = this.bodyYaw;
-    const ph = this.walkPhase, a = this.moveAmt; const P = this.parts;
+    const ph = this.walkPhase, a = this.moveAmt; const P = this.parts, t = performance.now() * 0.001, air = !this.onGround && !this.inWater && !(this.g.armor && this.g.armor.flying);
+    const turn = clamp(angleDiff(this.lastBody ?? this.bodyYaw, this.bodyYaw) / Math.max(dt, 0.001), -6, 6); this.lastBody = this.bodyYaw; this.turnK = damp(this.turnK || 0, turn, 8, dt); this.airK = damp(this.airK || 0, air ? 1 : 0, 12, dt); this.swimK = damp(this.swimK || 0, this.inWater && !this.onGround ? 1 : 0, 6, dt); this.runK = damp(this.runK || 0, this.sprinting && hs > 5 ? 1 : 0, 6, dt);
+    if (this.onGround && this.wasAir && this.fallV < -6) this.squash = Math.min(0.24, -this.fallV * 0.014); this.wasAir = air; if (air) this.fallV = this.vel.y; this.squash = damp(this.squash || 0, 0, 10, dt); this.idleT = hs < 0.2 && !air ? (this.idleT || 0) + dt : 0;
     const fly = this.g.armor && this.g.armor.flying;
     if (fly) {
       // flying pose: legs together pointing down and back, arms out a little, leaning into the direction of travel
-      const lean = clamp(hs / 15, 0, 1); const t = performance.now() * 0.003;
-      P.legL.rotation.x = 0.25 + lean * 0.5 + Math.sin(t) * 0.05; P.legR.rotation.x = 0.25 + lean * 0.5 + Math.sin(t + 0.6) * 0.05;
+      const lean = clamp(hs / 15, 0, 1);
+      P.legL.rotation.x = 0.25 + lean * 0.5 + Math.sin(t * 3) * 0.05; P.legR.rotation.x = 0.25 + lean * 0.5 + Math.sin(t * 3 + 0.6) * 0.05;
       P.armL.rotation.x = 0.35 + lean * 0.6; P.armR.rotation.x = 0.35 + lean * 0.6; P.armL.rotation.z = -0.28; P.armR.rotation.z = 0.28;
     } else {
-      P.armL.rotation.z = 0; P.armR.rotation.z = 0;
-      P.legL.rotation.x = Math.sin(ph) * 0.8 * a; P.legR.rotation.x = -Math.sin(ph) * 0.8 * a;
-      P.armL.rotation.x = -Math.sin(ph) * 0.7 * a; P.armR.rotation.x = Math.sin(ph) * 0.7 * a;
+      poseBody(P, { ph, a, t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vel.y, hold: !!this.heldKey, crouch: this.crouch });
     }
     if (this.throwT > 0) { const k = this.throwT / 0.45; P.armR.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
-    P.torso.position.y = P.torso.userData.base.y + Math.abs(Math.sin(ph)) * 0.04 * a - (this.crouch ? 0.18 : 0);
-    P.torso.rotation.x = fly ? clamp(hs / 15, 0, 1) * 0.55 : this.crouch ? 0.35 : a * 0.08;
+    const sq = this.squash; if (fly) { P.torso.position.y = P.torso.userData.base.y; P.torso.rotation.x = clamp(hs / 15, 0, 1) * 0.55; P.torso.rotation.y = 0; } P.torso.rotation.z = -this.turnK * 0.028 * (0.4 + a) + Math.sin(ph) * 0.015 * a; m.scale.set(0.93 * (1 + sq * 0.5), 0.93 * (1 - sq), 0.93 * (1 + sq * 0.5));
     const headYaw = clamp(angleDiff(this.bodyYaw, this.yaw + Math.PI), -0.9, 0.9);
-    P.head.rotation.y = headYaw; P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (this.crouch ? 0.3 : 0);
+    // standing about for a while: look around, shift your weight
+    const bored = clamp((this.idleT - 6) * 0.5, 0, 1); P.head.rotation.y = headYaw - P.torso.rotation.y + Math.sin(t * 0.7) * 0.35 * bored; P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (this.crouch ? 0.3 : 0) - this.swimK * 0.75; P.head.rotation.z = Math.sin(t * 0.43) * 0.06 * bored - this.turnK * 0.012; if (this.face) this.face.update(dt, { look: Math.abs(headYaw) > 0.25 ? headYaw * 1.2 : undefined, talk: this.talking || 0, happy: this.happyT > 0 }); if (this.happyT > 0) this.happyT -= dt;
     m.visible = this.camMode === 'third' || this.g.state === 'battle';
   }
   viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }

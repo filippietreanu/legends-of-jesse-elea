@@ -97,7 +97,7 @@ export function repaint(gens) {
   gens.cherry_leaves = (t) => { t.col = 1; foliage(t, [0xc98aa0, 0xd99bb0, 0xe6adc0, 0xefbdcd, 0xf6cfdb, 0xfbe2ea], 0.022); };
   gens.elder_leaves = (t) => { t.col = 1; foliage(t, [0x2c5a28, 0x356b2f, 0x407c38, 0x4d8c43, 0x629f52], 0.06); };
   gens.ember_leaves = (t) => { t.col = 1; foliage(t, [0x7a2614, 0x9c3517, 0xbd4a1c, 0xd66426, 0xe98838], 0.07); each((x, y) => { if (t.alpha(x, y) && t.rnd() < 0.09) t.set(x, y, 0xffc04a, 255); else if (t.alpha(x, y)) t.setA(x, y, 200); }); };
-  gens.snowy_pine = (t) => { t.col = 1; foliage(t, [0x24452f, 0x2d5238, 0x376042, 0xc9d6e4, 0xdfe8f2, 0xeef3f9], 0.06, 0.9); };
+  gens.snowy_pine = (t) => { t.col = 1; foliage(t, [0x35563f, 0x3e614a, 0x486b54, 0x52755e], 0.05, 0.9); const a = noise(t, 5), b = noise(t, 16); each((x, y) => { if (!t.alpha(x, y)) return; const v = a(x, y) * 0.7 + b(x, y) * 0.35 + (y < 5 ? 0.42 - y * 0.05 : 0); if (v > 0.58) t.set(x, y, [0xccd9e6, 0xdbe5ef, 0xe8eff6][Math.min(2, Math.floor((v - 0.58) * 9))]); }); };
   gens.tall_grass = (t) => TUFT(t, 9, [138, 214], 6, 14, 0.5);
   gens.cactus = (t) => { const b = noise(t, 16); t.h = new Float32Array(256); each((x, y) => { const f = x & 3; t.set(x, y, shade([0x3c7440, 0x4a8649, 0x427d44, 0x2f6235][f], 0.97 + b(x, y) * 0.06)); t.h[y * S + x] = [0.4, 0.6, 0.45, 0][f]; if (f === 1 && y % 5 === 2) t.set(x, y, 0xcfd8b0); }); };
   gens.cactus_top = (t) => { const b = noise(t, 16); each((x, y) => { const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5)); t.set(x, y, shade(d > 6.5 ? 0x2f6235 : Math.floor(d) % 2 ? 0x427d44 : 0x4d8a4c, 0.97 + b(x, y) * 0.06)); }); };

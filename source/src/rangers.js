@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { humanBuilder } from './player.js';
 import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
-import { mulberry32, angleDiff, clamp, rand } from './util.js';
+import { mulberry32, angleDiff, clamp, rand, damp } from './util.js';
+import { Face } from './life.js';
 import { GODS, godTeam, EGODS, egodTeam, EGYPT_FOLK, egyptTeam, BEACH_FOLK, beachTeam, DINO_FOLK, dinoTeam } from './npcs.js';
 import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, LAVA_FOLK, lavaTeam, magmawBuilder, NORSE_FOLK, norseTeam, frostbeardBuilder, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
@@ -42,7 +43,7 @@ class NPC {
     this.mat = makeCreatureMaterial();
     const key = d.modelKey || ('ranger' + (d.id % OUTFITS.length) + (o.style === 'santa' ? 's' : ''));
     const inst = instantiate(key, d.builder || humanBuilder(o), this.mat);
-    this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.scale = 0.93 * (d.scale || 1); this.root.scale.setScalar(this.scale);
+    this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.face = new Face(inst.parts); this.scale = 0.93 * (d.scale || 1); this.root.scale.setScalar(this.scale);
     this.pos = this.root.position; this.pos.set(d.x, d.y, d.z); this.home = this.pos.clone();
     this.yaw = d.yaw ?? mulberry32(d.seed)() * Math.PI * 2; this.homeYaw = this.yaw; this.root.rotation.y = this.yaw; this.t = rand(0, 10); this.waveT = 0; this.greeted = false;
     this.refreshTeam();
@@ -102,8 +103,10 @@ class NPC {
     else if (d < 14) { const want = Math.atan2(dx, dz); this.yaw += angleDiff(this.yaw, want) * Math.min(1, dt * 4); }
     else this.yaw += angleDiff(this.yaw, this.homeYaw + Math.sin(this.t * 0.2) * 0.4) * Math.min(1, dt * 1.5);
     this.root.rotation.y = this.yaw;
-    const p = this.parts; const br = Math.sin(this.t * 2) * 0.02;
-    p.torso.position.y = p.torso.userData.base.y + br; p.head.rotation.x = d < 14 ? -0.05 : Math.sin(this.t * 0.5) * 0.08;
+    // breathing, shifting weight, looking you in the eye when you come close
+    const p = this.parts; const br = Math.sin(this.t * 2) * 0.02, near = d < 14, to = near ? clamp(angleDiff(this.yaw, Math.atan2(dx, dz)), -0.8, 0.8) : Math.sin(this.t * 0.31 + this.id) * 0.5; this.shiftK = Math.sin(this.t * 0.55 + this.id * 1.7);
+    p.torso.position.y = p.torso.userData.base.y + br; p.torso.rotation.z = this.shiftK * 0.025; p.torso.rotation.y = Math.sin(this.t * 0.4 + this.id) * 0.05; p.head.rotation.x = near ? clamp((this.pos.y - P.y) * 0.12, -0.4, 0.4) - 0.04 : Math.sin(this.t * 0.5) * 0.08; p.head.rotation.y = damp(p.head.rotation.y, to, 5, dt); p.head.rotation.z = near ? Math.sin(this.t * 0.9 + this.id) * 0.05 : 0; if (p.armL) { p.armL.rotation.z = -0.05 - Math.abs(br); p.armL.rotation.x = Math.sin(this.t * 1.1) * 0.06; }
+    this.face.update(dt, { look: near ? clamp(to * 2, -1, 1) : undefined, talk: this.waveT > 0 || (g.state === 'battle' && g.battle.ranger === this && g.battle.talking) ? 1 : 0, happy: this.happyT > 0 }); if (this.happyT > 0) this.happyT -= dt;
     if ((this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
     if (!this.greeted && d < 9 && g.state === 'play' && (this.canBattle || this.d.noBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.boss) && !this.locked && !this.defeated ? 'ready' : this.defeated && this.boss ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');

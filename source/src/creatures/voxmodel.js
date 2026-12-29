@@ -43,7 +43,7 @@ export function meshPart(part, scale) {
   const [px, py, pz] = part.pivot;
   let n = 0;
   for (const v of part.vox.values()) {
-    const [x, y, z, c, g] = v; const lc = lin(c); const vr = 0.93 + hash3(x, y, z, 7) * 0.14;
+    const [x, y, z, c, g] = v; const lc = lin(c); const vr = 0.955 + hash3(x, y, z, 7) * 0.09;
     for (let f = 0; f < 6; f++) {
       const F = FACES[f]; const nx = x + F.n[0], ny = y + F.n[1], nz = z + F.n[2];
       if (part.has(nx, ny, nz)) continue;
@@ -66,6 +66,8 @@ export function meshPart(part, scale) {
       n += 4;
     }
   }
+  // a tiny white sparkle in the corner of every eye makes it look alive
+  if (part.anim && part.anim.type === 'blink') { let top = null; for (const v of part.vox.values()) if (!top || v[1] > top[1] || (v[1] === top[1] && v[2] > top[2])) top = v; if (top) { const [x, y, z] = top, s = 0.4, x0 = x + 0.08, y0 = y + 0.52, zz = z + 1.05; for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { pos.push((x0 + a * s - px) * scale, (y0 + b * s - py) * scale, (zz - pz) * scale); nor.push(0, 0, 1); col.push(1, 1, 1); glow.push(0.5); } idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4; } }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
@@ -101,9 +103,12 @@ function mergeSkinned(parts, scale) {
   // parts[i].geo positions are relative to the part pivot; move them to model space and tag each vertex with its bone
   let nv = 0, ni = 0; for (const p of parts) { nv += p.geo.attributes.position.count; ni += p.geo.index.count; }
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), glow = new Float32Array(nv), si = new Uint16Array(nv * 4), sw = new Float32Array(nv * 4), idx = new Uint32Array(ni);
-  let vo = 0, io = 0;
+  let vo = 0, io = 0; let lo = 1e9, hi = -1e9; for (const p of parts) { lo = Math.min(lo, p.box.min.y + p.pivot[1] * scale); hi = Math.max(hi, p.box.max.y + p.pivot[1] * scale); } const tall = Math.max(0.01, hi - lo);
   parts.forEach((p, k) => {
     const g = p.geo, n = g.attributes.position.count; const px = p.pivot[0] * scale, py = p.pivot[1] * scale, pz = p.pivot[2] * scale;
+    // round the light over each part a little, as if its edges were soft, and let it get lighter towards the top
+    { const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, b = p.box, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, cz = (b.min.z + b.max.z) / 2, rx = Math.max(0.001, b.max.x - cx), ry = Math.max(0.001, b.max.y - cy), rz = Math.max(0.001, b.max.z - cz), soft = Math.min(1, Math.min(rx, ry, rz) / (scale * 2)) * 0.42;
+      for (let i = 0; i < n; i++) { const x = N[i * 3] + ((P[i * 3] - cx) / rx) * soft, y = N[i * 3 + 1] + ((P[i * 3 + 1] - cy) / ry) * soft, z = N[i * 3 + 2] + ((P[i * 3 + 2] - cz) / rz) * soft, l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; const f = 0.9 + 0.15 * ((P[i * 3 + 1] + py - lo) / tall); C[i * 3] *= f; C[i * 3 + 1] *= f; C[i * 3 + 2] *= f; } }
     const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, L = g.attributes.aGlow.array, I = g.index.array;
     for (let i = 0; i < n; i++) { pos[(vo + i) * 3] = P[i * 3] + px; pos[(vo + i) * 3 + 1] = P[i * 3 + 1] + py; pos[(vo + i) * 3 + 2] = P[i * 3 + 2] + pz; si[(vo + i) * 4] = k + 1; sw[(vo + i) * 4] = 1; }
     nor.set(N, vo * 3); col.set(C, vo * 3); glow.set(L, vo);

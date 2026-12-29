@@ -271,7 +271,7 @@ export class UI {
     } else if (this.pauseTab === 'settings') {
       const st = this.setTab; const secs = [['graphics', '🖼️ Graphics'], ['sound', '🔊 Sound'], ['controls', '🕹️ Controls'], ['game', '🌍 Game']];
       let rows = '';
-      if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ray', 'Ray Traced']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow')
+      if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ray', 'Ray Traced']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow') + row('Test my graphics', '<button class="btn small" id="gfx-test">Start the test</button>', 'A half-minute flight that finds the best look for this device')
         + row('View distance', range('viewDist', 96, 240, 8, (v) => v + ' m')) + row('Field of view', range('fov', 60, 100, 1, (v) => v + '°')) + row('Brightness', range('brightness', 0.7, 1.5, 0.05, pct))
         + row('Camera shake', onOff('shake', true), 'Shakes the screen for big bangs') + row('Show FPS', onOff('fps'));
       else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + row('Friends\' voices', range('voice', 0, 1, 0.05, pct), 'When you talk to each other while playing together') + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');
@@ -294,6 +294,7 @@ export class UI {
     const nm = el.querySelector('#hero-name'); if (nm) { nm.onkeydown = (e) => e.stopPropagation(); nm.onchange = () => { const v = g.cleanName(nm.value); g.heroName = v; nm.value = v; if (v && g.rememberPlayer) g.rememberPlayer(v); g.save && g.save(); g.ui.toast(v ? `Hi ${v}! Everyone will call you ${v} now.` : 'Name cleared', 'good'); }; }
     el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); if (b.dataset.go === 'help') this.help(() => { this.pause(h); }); else { this.pauseTab = b.dataset.go; re(); } });
     const fs = el.querySelector('#fs-btn'); if (fs) fs.onclick = () => { g.fullscreen(); };
+    const gt = el.querySelector('#gfx-test'); if (gt) gt.onclick = () => { g.audio.sfx('click'); this.show('pause', false); this.show('dim', false); g.testGraphics(() => { this.show('pause'); this.show('dim'); re(); }); };
     const rs = el.querySelector('#set-reset'); if (rs) rs.onclick = () => { g.audio.sfx('click'); g.resetSettings && g.resetSettings(); re(); };
     el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); (btns[0] ? btns[0][1] : () => this.closePanels())(); };
   }

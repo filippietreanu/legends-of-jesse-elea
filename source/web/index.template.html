@@ -642,6 +642,21 @@ body.touch #deskbar { display: none; } body.in-battle #deskbar { opacity: 0; poi
 @media (max-width: 700px) { .mpgrid { grid-template-columns: 1fr; } .mpopen { flex-direction: column; gap: 12px; } .mpinfo { text-align: center; } .mpbtns { justify-content: center; } }
 @media (max-height: 460px) { #mp { padding-top: 12px; padding-bottom: 10px; } .mprow { margin-bottom: 8px; } .mpbox { padding: 10px 14px; } .mpinfo .code { font-size: 34px; } .mpinfo p { font-size: 13px; margin: 2px 0 8px; } .mptalk { margin-top: 8px; } .mptalk small { display: none; } .mpwho { margin-top: 8px; } }
 
+
+/* Test my graphics */
+body.bench #hud, body.bench #touch, body.bench #title, body.bench #lockhint { display: none !important; }
+#bench { position: fixed; inset: 0; z-index: 90; pointer-events: none; display: none; }
+#bench.run, #bench.done { display: grid; }
+#bench.run { place-items: end center; padding: 0 16px calc(26px + env(safe-area-inset-bottom)); }
+#bench.done { place-items: center; background: rgba(6, 10, 20, .45); pointer-events: auto; }
+#bench .bn-bar { pointer-events: auto; display: flex; align-items: center; gap: 14px; background: rgba(12, 18, 32, .82); border: 1px solid rgba(255, 255, 255, .14); border-radius: 14px; padding: 10px 14px; color: #fff; }
+#bench .bn-bar b { min-width: 150px; font-size: 15px; }
+#bench i { display: block; width: min(34vw, 260px); height: 8px; border-radius: 6px; background: rgba(255, 255, 255, .16); overflow: hidden; }
+#bench u { display: block; height: 100%; width: 0; background: #5fd8b0; border-radius: 6px; transition: width .2s; }
+#bench .bn-card { background: rgba(14, 20, 36, .96); border: 1px solid rgba(255, 255, 255, .14); border-radius: 18px; padding: 20px 24px; color: #fff; width: min(440px, 92vw); max-height: 92vh; overflow: auto; }
+#bench .bn-card h2 { margin: 0 0 6px; } #bench .bn-card p { margin: 0 0 12px; opacity: .85; }
+#bench table { width: 100%; border-collapse: collapse; } #bench td { padding: 6px 0; font-size: 15px; } #bench td:last-child { text-align: right; width: 70px; } #bench td i { width: 100%; } #bench td:nth-child(2) { width: 46%; padding: 0 12px; } #bench tr.best td { color: #7ff0c8; font-weight: 800; }
+#bench .bn-btns { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
 </style>
 </head>
 <body>

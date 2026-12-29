@@ -11,6 +11,7 @@ import { TEX_DATA } from './textures.js';
 import { GLOW, lampPower } from './light.js';
 import { W, D, H } from './world.js';
 
+const NOTHING = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); NOTHING.needsUpdate = true;
 export const REACH = 15; // the furthest leap
 export const TRACE = /* glsl */`
 #if TIER == 3
@@ -126,7 +127,7 @@ export class Tracer {
   }
   // ---- the island as a 3D texture
   setWorld(world) {
-    this.world = world; const t0 = performance.now(); if (!this.uPal.value) this.palette(); const N = W * D * H, v = (this.vox = this.vox || new Uint8Array(N)), data = world.data, solid = this.solid; for (let i = 0; i < N; i++) v[i] = solid[data[i]] ? data[i] : 255 - REACH;
+    this.world = world; const t0 = performance.now(); if (!this.solid) this.palette(); const N = W * D * H, v = (this.vox = this.vox || new Uint8Array(N)), data = world.data, solid = this.solid; for (let i = 0; i < N; i++) v[i] = solid[data[i]] ? data[i] : 255 - REACH;
     this.room(0, 0, 0, W - 1, H - 1, D - 1); if (this.tex) this.tex.dispose(); const t = (this.tex = new THREE.Data3DTexture(v, H, D, W)); t.format = THREE.RedFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.uVox.value = t; this.ready = true; this.fresh = true; this.ms = performance.now() - t0;
   }
   // how much free room is around each open cell of a box (two sweeps, corners included); values are 255 − distance
@@ -178,5 +179,5 @@ export class Tracer {
     const S = this.mSmooth.uniforms; let src = H1; [1, 2, 4, 1].forEach((s, i) => { S.uA.value = src.textures[0]; S.uB.value = src.textures[1]; S.uStep.value = s; const dst = this.tmp[i & 1]; this.pass(this.mSmooth, dst); src = dst; });
     shared.uRtA.value = src.textures[0]; shared.uRtB.value = src.textures[1]; shared.uRtR.value = this.mir.texture; shared.uRtG.value = G1.texture; shared.uRtOn.value = 1; this.prev.copy(this.vp); this.cam0.copy(camera.position); this.fresh = false; r.setClearColor(this.clear, keep.a); r.shadowMap.autoUpdate = keep.auto; r.toneMapping = keep.tm; r.autoClear = keep.ac; r.setRenderTarget(null);
   }
-  dispose() { this.free(); shared.uRtOn.value = 0; if (this.tex) this.tex.dispose(); this.tex = null; this.vox = null; this.ready = false; }
+  dispose() { this.free(); shared.uRtOn.value = 0; if (this.tex) this.tex.dispose(); this.tex = null; this.vox = null; this.ready = false; for (const k of ['uRtA', 'uRtB', 'uRtR', 'uRtG']) shared[k].value = NOTHING; if (this.uPal.value) this.uPal.value.dispose(); this.uPal.value = null; this.uVox.value = null; for (const m of [this.mLight, this.mMirror, this.mTime, this.mSmooth, this.pre]) m.dispose(); }
 }

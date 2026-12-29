@@ -160,7 +160,7 @@ function make(cut) {
 }
 // tier: 0 low, 1 medium, 2 high, 3 ray traced; soft: leaves and grass get smooth edges (needs a picture with extra samples)
 export function setTier(mats, tier, soft) {
-  for (const m of [mats.opaque, mats.cutout, mats.water]) { m.defines.TIER = tier; m.defines.FAR_STEPS = [7, 9, 14, 14][tier]; m.needsUpdate = true; } if (soft) mats.cutout.defines.SOFT_EDGE = 1; else delete mats.cutout.defines.SOFT_EDGE; mats.cutout.alphaToCoverage = !!soft;
+  for (const m of [mats.opaque, mats.cutout, mats.water]) { m.defines.TIER = tier; m.defines.FAR_STEPS = [10, 10, 14, 14][tier]; m.needsUpdate = true; } if (soft) mats.cutout.defines.SOFT_EDGE = 1; else delete mats.cutout.defines.SOFT_EDGE; mats.cutout.alphaToCoverage = !!soft;
 }
 export function terrainMaterials(lava) {
   const opaque = make(false), cutout = make(true); opaque.shadowSide = THREE.FrontSide; if (lava !== undefined) opaque.defines.LAVA_LAYER = lava; const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });

@@ -6,6 +6,7 @@ import { terrainMaterials, setTier } from './terrainmat.js';
 import { waterMaterial } from './watermat.js';
 import { Tracer } from './trace.js';
 import { lvl, lampPower } from './light.js';
+import { Bench, GpuTimer, NAME as Q_NAME } from './bench.js';
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { Weather } from './weather.js';
@@ -62,10 +63,12 @@ const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
 const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, dayLength: 'normal', minimap: true, questsHud: true, hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
+// ?sandbox in the address keeps a test well away from anybody's real games
+const BOX = new URLSearchParams(location.search).has('sandbox') ? 'sandbox_' : '';
 const store = {
-  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } },
-  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  get(k) { try { return localStorage.getItem(BOX + k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(BOX + k, v); return true; } catch (e) { return false; } },
+  del(k) { try { localStorage.removeItem(BOX + k); } catch (e) { /* ignore */ } },
 };
 // three save slots (so brothers and sisters can each have their own adventure); slot 1 keeps the original key
 let slot = Math.min(3, Math.max(1, parseInt(store.get(SLOT_KEY) || '1', 10) || 1));
@@ -130,7 +133,7 @@ async function boot() {
   const atlas = buildAtlas(renderer);
   shared.uAtlas.value = atlas; shared.uNormAtlas.value = atlas.userData.norm; G.mats = { ...terrainMaterials(TEX_INDEX.lava), water: waterMaterial() };
   G.sky = new Sky(scene); G.sky.attachOcean(G.mats.water);
-  G.post = new Post(renderer, scene, camera); G.post.sun = G.sky.sun;
+  G.post = new Post(renderer, scene, camera); G.post.sun = G.sky.sun; G.gpu = new GpuTimer(renderer); G.bench = new Bench(G); G.version = 'v' + __GAME_VERSION__;
   G.vfx = new VFX(scene); G.lights = new LocalLights(); G.weather = new Weather(G);
   computeBlockColors();
   const sv = loadSave(); G.saveData = sv;
@@ -229,7 +232,7 @@ const PRESETS = {
   high: { tier: 2, pr: 1.25, shadows: true, shadowSize: 2048, ext: 52, view: 176 },
   ray: { tier: 3, pr: 1.0, shadows: true, shadowSize: 2048, ext: 48, view: 192 },
 };
-export const QUALITY = ['ray', 'high', 'medium', 'low']; const Q_NAME = { ray: 'Ray Traced', high: 'High', medium: 'Medium', low: 'Low' };
+const QUALITY = ['ray', 'high', 'medium', 'low'];
 G.renderScale = 1;
 function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.45, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
 // settings that only need a class, a CSS variable or a number changed
@@ -258,6 +261,11 @@ function applySettings(first = false) {
   onResize();
 }
 G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.sky.viewDist = v; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
+// "Test my graphics": fly round at every level, then keep the best one that stays smooth
+G.testGraphics = (after) => {
+  const levels = QUALITY.slice().reverse().filter((q) => q !== 'ray' || (Tracer.works(G.renderer) && (!COARSE || G.settings.quality === 'ray')));
+  G.bench.start({ levels, set: (q) => { G.settings.quality = q; applySettings(); }, done: (pick) => { if (pick) { G.settings.autoQuality = true; G.settings.rayTried = true; G.settings.viewDist = Math.max(96, PRESETS[pick].view); aq.warm = -4; aq.steps = 0; aq.ceil = 1; G.renderScale = 1; applySettings(); } store.set(SET_KEY, JSON.stringify(G.settings)); if (after) after(); } });
+};
 function applyTouchMode(force) {
   const m = G.settings.touch; const on = m === 'on' || (m === 'auto' && (COARSE || force === true));
   G.touchUI.setEnabled(on); if (on) { exitLock(); document.getElementById('lockhint').classList.add('hidden'); }
@@ -1198,8 +1206,8 @@ function update(dt) {
   }
   G.renderer.info.reset();
   if (!outline) initInteractionMeshes();
-  const paused = st === 'menu';
-  if (st === 'title') {
+  const paused = st === 'menu' || st === 'bench';
+  if (st === 'bench') { G.bench.update(G.rawDt || dt, cam); P.model.visible = false; } else if (st === 'title') {
     const c = G.world.camp; const t = performance.now() * 0.00004;
     cam.position.set(c.x + Math.cos(t * 2) * 26, c.y + 11 + Math.sin(t * 3) * 2, c.z + Math.sin(t * 2) * 26); cam.lookAt(c.x - 4, c.y + 3, c.z - 4);
     P.model.visible = false;
@@ -1257,14 +1265,14 @@ function update(dt) {
   G.net.tick(dt); if (G.pvp && G.started) safely('pvp', () => G.pvp.update(dt));
   autoQuality(dt, st);
   const wet = P.headInWater && (st === 'play' || st === 'battle');
-  G.post.render(dt, { underwater: wet, night: sk.night * 0.9, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night) * (1 - G.sky.weather.grey), exposure: eyes(cam, sk), brightness: G.settings.brightness || 1, bloom: 0.07 + sk.night * 0.05 });
+  G.gpu.begin(); G.post.render(dt, { underwater: wet, night: sk.night * 0.9, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night) * (1 - G.sky.weather.grey), exposure: eyes(cam, sk), brightness: G.settings.brightness || 1, bloom: 0.07 + sk.night * 0.05 }); G.gpu.end();
 }
 
 // how wide open your eyes are: bright days, dim rooms and dark caves (they never quite make a cave as bright as day). They judge
 // by what is in view: the light where you stand and along a few lines ahead of you.
 const EYE_AT = [[0, 0], [0.28, 0], [-0.28, 0], [0, 0.18], [0, -0.16]];
 function eyes(cam, sk) {
-  const L = G.world.light, day = 0.05 + 0.95 * sk.day; let sum = 0, n = 0; const lightAt = (x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return day; if (y < 0) return 0; const v = L.L[(x * D + z) * H + y]; return Math.max(day * lvl((v & 15) / 15), 0.45 * lampPower(Math.max((v >> 4) & 15, (v >> 8) & 15, v >> 12))); };
+  if (!G.world.light) return G.post.exposure || 1; const L = G.world.light, day = 0.05 + 0.95 * sk.day; let sum = 0, n = 0; const lightAt = (x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return day; if (y < 0) return 0; const v = L.L[(x * D + z) * H + y]; return Math.max(day * lvl((v & 15) / 15), 0.45 * lampPower(Math.max((v >> 4) & 15, (v >> 8) & 15, v >> 12))); };
   const p = cam.position, here = Math.max(0, lightAt(p.x, p.y, p.z)); sum = here * 1.5; n = 1.5; const th = Math.tan((cam.fov * Math.PI) / 360), e = cam.matrixWorld.elements;
   for (const [u, v] of EYE_AT) { const a = u * th * cam.aspect * 2, b = v * th * 2; let dx = -e[8] + e[0] * a + e[4] * b, dy = -e[9] + e[1] * a + e[5] * b, dz = -e[10] + e[2] * a + e[6] * b; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; for (const t of [2.5, 6, 12, 24]) { const q = lightAt(p.x + dx * t, p.y + dy * t, p.z + dz * t); if (q < 0 || IS_SOLID[G.world.get(Math.floor(p.x + dx * t), Math.floor(p.y + dy * t), Math.floor(p.z + dz * t))]) break; sum += q; n++; } }
   const light = sum / n + 0.012; return Math.min(2.1, 0.66 * Math.pow(light * (G.world.xmas ? 1.2 : 1), -0.27));
@@ -1278,31 +1286,24 @@ function heldLight() {
 let aq = { t: 0, frames: 0, warm: 0, steps: 0, lastChange: 0, ceil: 1, ceilT: 0 };
 function autoQuality(dt, st) {
   // tune on the title fly-over too, so quality has settled before the adventure starts
-  if (st !== 'play' && st !== 'battle' && st !== 'title') { aq.warm = 0; aq.t = 0; aq.frames = 0; return; }
+  if (st !== 'play' && st !== 'battle' && st !== 'title') { aq.warm = Math.min(aq.warm, 0); aq.t = 0; aq.frames = 0; return; }
   aq.warm += G.rawDt || dt; if (aq.warm < 2) return;
-  aq.t += G.rawDt || dt; aq.frames++;
-  if (aq.t < 2.5) return;
+  aq.t += G.rawDt || dt; aq.frames++; if (aq.t < 2.5) return;
   const fps = aq.frames / aq.t; aq.t = 0; aq.frames = 0; G.measuredFps = fps;
   // a hidden or covered window gets throttled by the browser: that is not GPU load, so don't react to it
-  if (document.hidden || fps < 8) return;
-  // dynamic resolution: trade a little sharpness for a steady frame rate.
-  // A scale that proved too slow becomes a ceiling for a while, so the resolution
-  // settles instead of bouncing up and down (each change costs a resize hitch).
-  const now = performance.now();
+  if (document.hidden || fps < 6) return;
+  // phones aim for a steady 45 or more, laptops for 60. First trade a little sharpness for speed: a scale that proved too slow
+  // becomes a ceiling for a while, so the picture settles instead of going up and down
+  const q = G.settings.quality, slow = COARSE ? 44 : 51, floor = q === 'ray' ? 0.56 : 0.62, now = performance.now(); const rescale = (k) => { G.renderScale = k; aq.lastChange = now; G.renderer.setPixelRatio(pixelRatioFor(q)); onResize(); };
   if (aq.ceil < 1 && now - aq.ceilT > 90000) aq.ceil = Math.min(1, aq.ceil + 0.1), aq.ceilT = now;
   if (now - aq.lastChange > 3000) {
-    if (fps < 50 && G.renderScale > 0.62) { aq.ceil = Math.min(aq.ceil, G.renderScale - 0.01); aq.ceilT = now; G.renderScale = Math.max(0.6, G.renderScale - 0.12); aq.lastChange = now; G.renderer.setPixelRatio(pixelRatioFor(G.settings.quality)); onResize(); return; }
-    if (fps > 58.5 && G.renderScale < 1 && G.renderScale + 0.1 <= aq.ceil && now - aq.lastChange > 8000) { G.renderScale = Math.min(1, G.renderScale + 0.1); aq.lastChange = now; G.renderer.setPixelRatio(pixelRatioFor(G.settings.quality)); onResize(); return; }
+    if (fps < slow && G.renderScale > floor + 0.02) { aq.ceil = Math.min(aq.ceil, G.renderScale - 0.01); aq.ceilT = now; rescale(Math.max(floor, G.renderScale - (fps < slow * 0.7 ? 0.2 : 0.12))); return; }
+    if (fps > (COARSE ? 54 : 58.5) && G.renderScale < 1 && G.renderScale + 0.1 <= aq.ceil && now - aq.lastChange > 8000) { rescale(Math.min(1, G.renderScale + 0.1)); return; }
   }
-  if (!G.settings.autoQuality || aq.steps >= 3) return;
-  {
-    {
-    if (fps < 45 && G.renderScale <= 0.62) {
-      const order = QUALITY; const i = order.indexOf(G.settings.quality);
-      if (i < order.length - 1) { G.settings.quality = order[i + 1]; G.settings.viewDist = Math.min(G.settings.viewDist, PRESETS[order[i + 1]].view); aq.steps++; aq.warm = 0; aq.ceil = 1; G.renderScale = 0.85; applySettings(); store.set(SET_KEY, JSON.stringify(G.settings)); G.ui.toast(`Graphics set to ${Q_NAME[order[i + 1]]} for smoother play (you can change it in Settings)`, ''); }
-    }
-    }
-  }
+  if (!G.settings.autoQuality) return; const i = QUALITY.indexOf(q); const go = (to, scale) => { G.settings.quality = to; G.settings.viewDist = scale < 1 ? Math.min(G.settings.viewDist, PRESETS[to].view) : G.settings.viewDist; aq.steps++; aq.warm = 0; aq.ceil = 1; G.renderScale = scale; applySettings(); store.set(SET_KEY, JSON.stringify(G.settings)); };
+  if (fps < slow - 6 && G.renderScale <= floor + 0.02 && i < QUALITY.length - 1 && aq.steps < 4) { const to = QUALITY[i + 1]; if (q === 'ray') G.settings.rayTried = true; go(to, 0.85); G.ui.toast(`Graphics set to ${Q_NAME[to]} for smoother play (you can change it in Settings)`, ''); return; }
+  // a strong graphics card that is hardly working gets ray tracing (tried once)
+  if (q === 'high' && !COARSE && !G.settings.rayTried && G.renderScale >= 1 && fps > 57 && G.gpu.n > 20 && G.gpu.ms < 4.2 && Tracer.works(G.renderer)) { aq.easy = (aq.easy || 0) + 1; if (aq.easy >= 2) { aq.easy = 0; G.settings.rayTried = true; go('ray', 1); G.ui.toast('Your graphics card is strong, so ray tracing is on! (You can change it in Settings)', 'good'); } } else aq.easy = 0;
 }
 let curBT = null, curCT = null, curRanger = null;
 function talkRanger(r) {
@@ -1592,6 +1593,7 @@ function buildPlates() {
 
 const GYM_COLOR = { bloom: '#5fd068', tide: '#3fa8ff', ember: '#ff7a3a', volt: '#ffd23a', stone: '#b59a7a', gale: '#7fe0c8', frost: '#8fe8ff', shade: '#a07aff' };
 G.debug = {
+  species: () => SPECIES.map((x) => x.id), Creature,
   // run the game forward without drawing it (for tests: much faster than waiting)
   step: (secs, dt = 1 / 30) => { const r = G.post.render, n = Math.max(1, Math.round(secs / dt)); G.post.render = () => {}; try { for (let i = 0; i < n; i++) { G.rawDt = dt; update(dt); endFrame(); } } finally { G.post.render = r; } return n; },
   spawn(id, dist = 5, o = {}) { const P = G.player; const d = G.camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const p = new THREE.Vector3(P.pos.x + d.x * dist, 0, P.pos.z + d.z * dist); p.y = G.world.floorBelow(p.x, P.pos.y + 3, p.z, 10); const sp = SPECIES_BY_ID[id]; if (sp.habitat === 'air') p.y += sp.hover; return G.spawner.spawnAt(id, p, Object.assign({ level: 6 }, o)); },
