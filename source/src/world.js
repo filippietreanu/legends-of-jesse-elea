@@ -23,7 +23,7 @@ const GR = { cd: hexRgb(0x86b47a), cw: hexRgb(0x5aa676), wd: hexRgb(0x98c04c), w
 const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), ww: hexRgb(0x3f9e32) };
 
 // grass and leaves in quiet, natural greens instead of bright neon ones
-export const calm = (c) => [Math.min(255, c[0] * 0.7 + c[1] * 0.24 + 6), c[1] * 0.86, Math.min(255, c[2] * 0.82 + 5)];
+export const calm = (c) => [Math.min(255, c[0] * 0.7 + c[1] * 0.22 + 4), c[1] * 0.9, Math.min(255, c[2] * 0.8 + 4)];
 export class World {
   constructor(seed, theme = 'classic') {
     this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.egypt = theme === 'egypt'; this.dino = theme === 'dino'; this.digSite = null; this.rexValley = null; this.iglooVillage = null; this.nests = []; this.mammothBones = []; this.pyramid = null; this.sphinx = null; this.temple = null; this.egyptVillage = null; this.oases = []; this.nile = null; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];

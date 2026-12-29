@@ -24,15 +24,15 @@ const BEAMS = `${REAL_CAMERA}${LOOK}
 uniform highp sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D tDepth; uniform mat4 uInv; varying vec2 vUv;
 void main() {
   float z = texture2D(tDepth, vUv).r; vec4 q = uInv * vec4(vec3(vUv, z) * 2.0 - 1.0, 1.0); vec3 v = q.xyz / q.w - cameraPosition; float full = length(v), len = min(full, 52.0); vec3 d = v / full; float j = ign(gl_FragCoord.xy + 17.0), sum = 0.0, last = 0.0;
-  for (int i = 0; i < STEPS; i++) { float k = (float(i) + j) / float(STEPS); float t = len * k * (0.35 + 0.65 * k); vec3 p = cameraPosition + d * t; float dt = t - last; last = t; vec4 l = texture(uLV, p / WSIZE); float shade = p.y > 95.0 ? 1.0 : l.r; vec4 c = uShadowM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.01 || s.y < 0.01 || s.x > 0.99 || s.y > 0.99) continue; float lit = texture(uShadow, vec3(s.xy, s.z - 0.0008)); sum += lit * dt * mix(1.0, 0.1, smoothstep(0.45, 1.0, shade)) * (1.0 + 2.5 * uMist * exp(-max(p.y - uMistBase, 0.0) * 0.12)); }
-  float c = max(dot(d, uSunDir), 0.0); float phase = 0.22 + 1.1 * pow(c, 5.0) + 0.35 * c; gl_FragColor = vec4(uSunCol * sum * 0.017 * phase, 1.0);
+  for (int i = 0; i < STEPS; i++) { float k = (float(i) + j) / float(STEPS); float t = len * k * (0.35 + 0.65 * k); vec3 p = cameraPosition + d * t; float dt = t - last; last = t; vec4 l = texture(uLV, p / WSIZE); float shade = p.y > 95.0 ? 1.0 : l.r; vec4 c = uShadowM * vec4(p, 1.0); vec3 s = c.xyz / c.w; if (s.x < 0.01 || s.y < 0.01 || s.x > 0.99 || s.y > 0.99) continue; float lit = texture(uShadow, vec3(s.xy, s.z - 0.0008)); sum += lit * dt * mix(1.0, 0.02, smoothstep(0.4, 0.95, shade)) * (1.0 + 2.5 * uMist * exp(-max(p.y - uMistBase, 0.0) * 0.12)); }
+  float c = max(dot(d, uSunDir), 0.0); float phase = 0.22 + 1.1 * pow(c, 5.0) + 0.35 * c; gl_FragColor = vec4(uSunCol * sum * 0.017 * phase * mix(1.0, 0.5, smoothstep(0.25, 0.8, uSunDir.y)), 1.0);
 }`;
 const FINAL = `
 uniform sampler2D tScene, tBloom, tBeams; uniform float uBloom, uNorm, uExp, uWater, uFlash, uTime, uAspect, uLetter, uNightK, uVig, uSharp, uShaft; uniform vec2 uTexel, uSunUV; uniform vec3 uShaftCol; varying vec2 vUv;
 float ig(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 // a gentle film curve: straight in the middle, a soft roll-off for bright light, a small toe so shade keeps its colour
-vec3 curve(vec3 x) { const float P = 1.0, a = 1.06, m = 0.24, l = 0.36, c = 1.12; float l0 = ((P - m) * l) / a, S0 = m + l0, S1 = m + a * l0, C2 = (a * P) / (P - S1), CP = -C2 / P; vec3 w0 = 1.0 - smoothstep(0.0, m, x), w2 = step(m + l0, x), w1 = 1.0 - w0 - w2; vec3 T = m * pow(x / m, vec3(c)), Sx = P - (P - S1) * exp(CP * (x - S0)), Lx = m + a * (x - m); return T * w0 + Lx * w1 + Sx * w2; }
+vec3 curve(vec3 x) { const float P = 1.0, a = 1.06, m = 0.24, l = 0.36, c = 1.2; float l0 = ((P - m) * l) / a, S0 = m + l0, S1 = m + a * l0, C2 = (a * P) / (P - S1), CP = -C2 / P; vec3 w0 = 1.0 - smoothstep(0.0, m, x), w2 = step(m + l0, x), w1 = 1.0 - w0 - w2; vec3 T = m * pow(x / m, vec3(c)), Sx = P - (P - S1) * exp(CP * (x - S0)), Lx = m + a * (x - m); return T * w0 + Lx * w1 + Sx * w2; }
 vec3 tone(vec3 c) { float l = max(lum(c), 1e-4); vec3 a = curve(c); vec3 b = c / l * curve(vec3(l)); vec3 t = mix(b, a, 0.72 + 0.28 * smoothstep(0.6, 3.0, l)); return clamp(t, 0.0, 1.0); }
 vec3 srgb(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 sq(vec3 c) { return c / (1.0 + max(c.r, max(c.g, c.b))); }
@@ -57,7 +57,7 @@ void main() {
   if (uWater > 0.0) c = mix(c, c * vec3(0.55, 0.85, 1.02), uWater);
   float L = lum(c); c = mix(c, vec3(L) * vec3(0.78, 0.95, 1.3), uNightK * 0.34 * (1.0 - smoothstep(0.0, 0.16, L))); // at night the eye sees less colour
   vec2 d = (vUv - 0.5) * vec2(min(uAspect, 1.9), 1.0); c *= 1.0 - dot(d, d) * uVig;
-  c = tone(max(c, 0.0)); float l2 = lum(c); c = mix(vec3(l2), c, 1.07); c = mix(c * vec3(0.985, 0.995, 1.025), c * vec3(1.02, 1.0, 0.965), smoothstep(0.1, 0.7, l2)); c = srgb(clamp(c, 0.0, 1.0));
+  c = tone(max(c, 0.0)); float l2 = lum(c); c = mix(vec3(l2), c, 1.13); c = mix(c * vec3(0.985, 0.995, 1.025), c * vec3(1.02, 1.0, 0.965), smoothstep(0.1, 0.7, l2)); c = srgb(clamp(c, 0.0, 1.0));
   c += (ig(gl_FragCoord.xy + mod(uTime * 60.0, 64.0)) - 0.5) / 255.0; if (uLetter > 0.0 && (vUv.y < uLetter * 0.11 || vUv.y > 1.0 - uLetter * 0.11)) c = vec3(0.0); gl_FragColor = vec4(c, 1.0);
 }`;
 

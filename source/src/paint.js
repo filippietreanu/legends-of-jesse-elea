@@ -94,7 +94,7 @@ export function repaint(gens) {
   gens.leaves = (t) => foliage(t, [118, 142, 163, 181, 198, 214], 0.085);
   gens.pine_leaves = (t) => foliage(t, [108, 130, 150, 168, 186], 0.08, 0.8);
   gens.jungle_leaves = (t) => foliage(t, [112, 138, 162, 184, 204, 218], 0.05, 1.3);
-  gens.cherry_leaves = (t) => { t.col = 1; foliage(t, [0xc98aa0, 0xd99bb0, 0xe6adc0, 0xefbdcd, 0xf6cfdb, 0xfbe2ea], 0.022); };
+  gens.cherry_leaves = (t) => { t.col = 1; foliage(t, [0xc98aa0, 0xd99bb0, 0xe6adc0, 0xefbdcd, 0xf6cfdb, 0xfbe2ea], 0.006); };
   gens.elder_leaves = (t) => { t.col = 1; foliage(t, [0x2c5a28, 0x356b2f, 0x407c38, 0x4d8c43, 0x629f52], 0.06); };
   gens.ember_leaves = (t) => { t.col = 1; foliage(t, [0x7a2614, 0x9c3517, 0xbd4a1c, 0xd66426, 0xe98838], 0.07); each((x, y) => { if (t.alpha(x, y) && t.rnd() < 0.09) t.set(x, y, 0xffc04a, 255); else if (t.alpha(x, y)) t.setA(x, y, 200); }); };
   gens.snowy_pine = (t) => { t.col = 1; foliage(t, [0x35563f, 0x3e614a, 0x486b54, 0x52755e], 0.05, 0.9); const a = noise(t, 5), b = noise(t, 16); each((x, y) => { if (!t.alpha(x, y)) return; const v = a(x, y) * 0.7 + b(x, y) * 0.35 + (y < 5 ? 0.42 - y * 0.05 : 0); if (v > 0.58) t.set(x, y, [0xccd9e6, 0xdbe5ef, 0xe8eff6][Math.min(2, Math.floor((v - 0.58) * 9))]); }); };

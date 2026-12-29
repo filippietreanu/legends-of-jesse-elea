@@ -112,7 +112,7 @@ void main() {
 }`;
 const PRE_FS = /* glsl */`
 precision highp sampler2DArray; uniform sampler2DArray uAtlas, uNormAtlas; varying vec3 vN, vP; varying vec2 vT; varying vec2 vI;
-void main() { bool cut = vI.y > 0.02 && vI.y < 0.98; if (cut && texture(uAtlas, vec3(vT, vI.x)).a < 0.5) discard; float gloss = vI.y < 0.02 ? texture(uNormAtlas, vec3(vT, vI.x)).a : 0.0; vec3 n = normalize(vN); if (!gl_FrontFacing && !cut) n = -n; gl_FragColor = vec4(n * (0.5 + 0.5 * gloss), length(vP - cameraPosition)); }`;
+void main() { bool cut = vI.y > 0.02 && vI.y < 0.98; if (cut && texture(uAtlas, vec3(vT, vI.x)).a < 0.5) discard; float gloss = vI.y < 0.02 ? texture(uNormAtlas, vec3(vT, vI.x)).a : 0.0; if (!cut && !gl_FrontFacing) discard; vec3 n = normalize(vN); gl_FragColor = vec4(n * (0.5 + 0.5 * gloss), length(vP - cameraPosition)); }`;
 
 const lin = (v) => Math.pow(v / 255, 2.2);
 export class Tracer {

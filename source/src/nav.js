@@ -115,6 +115,13 @@ export function escortSpot(g, pos, o = {}) {
     if (o.others) for (const t of o.others) { const k = Math.hypot(x - t.pos.x, z - t.pos.z) - size - (t.size || 0.45); if (k < 0.35) c += 2.2 - k; }
     if (!best || c < best.c) best = { c, x, y, z };
   }
+  // no room there (a ledge, a peak, a narrow path): anywhere at all that isn't in front of you, further off or a few steps lower
+  if (!best) for (const s of [side, -side]) for (let k = 84; k <= 180; k += 16) for (let dd = 0; dd <= 7; dd += 1.4) {
+    const a = fa - s * k * Math.PI / 180, dist = d0 + dd, x = P.x + Math.sin(a) * dist, z = P.z + Math.cos(a) * dist; const y = standY(w, Math.floor(x), Math.floor(z), P.y, up + 2, 7, tall); if (y < 0) continue;
+    let c = Math.hypot(x - pos.x, z - pos.z) * 0.22 + (s !== side ? 0.8 : 0) + dd * 0.4 + Math.abs(y - P.y) * 0.4 + Math.abs(k - base) * 0.02; if (cam && seg(x, z, cam.x, cam.z, P.x, P.z) < 0.45 + size) c += 3;
+    if (o.others) for (const t of o.others) { const q = Math.hypot(x - t.pos.x, z - t.pos.z) - size - (t.size || 0.45); if (q < 0.35) c += 2.2 - q; }
+    if (!best || c < best.c) best = { c, x, y, z };
+  }
   return best;
 }
 // everyone walking with you right now, so friends don't queue up in the same spot
@@ -140,6 +147,8 @@ export class Escort {
     if (far || move) { if (this.t <= 0 || !this.spot) { this.t = 0.32; this.ax = P.x; this.az = P.z; const s = escortSpot(g, self.pos, { ...o, others: followers(g, self) }); this.stuck = !s; if (s) this.spot = s; } }
     else if (this.spot && !stay && this.t <= 0 && Math.hypot(P.x - this.ax, P.z - this.az) > 0.9) { this.t = 0.32; this.ax = P.x; this.az = P.z; const s = escortSpot(g, self.pos, { ...o, others: followers(g, self) }); if (s) this.spot = s; }
     const s = this.spot; if (!s) return null;
+    // shut in (a pit, a tiny room) and still right in front of you: hop over to the free side
+    if (w && w !== 4 && this.way > 3.2 && self.nav && self.nav.blocked) { self.pos.set(s.x, s.y + (self.flying ? self.sp.hover : 0), s.z); self.nav.reset(); this.reset(); if (g.vfx) g.vfx.burst('sparkle', self.pos, 8); return null; }
     if (Math.hypot(s.x - self.pos.x, s.z - self.pos.z) < 0.42) { this.spot = null; return null; }
     this.hurry = w && w !== 4 ? 1.5 : 1; return s;
   }

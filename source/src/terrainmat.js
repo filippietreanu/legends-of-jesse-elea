@@ -36,7 +36,7 @@ export const MIRROR = /* glsl */`
 #endif
 // the shore mirrored in the water: follow the mirrored ray over the shape of the island
 vec4 mirror(vec3 p, vec3 r) {
-  float t = 0.35 + ign(gl_FragCoord.xy) * 0.5, last = 0.0; for (int i = 0; i < RS; i++) { vec3 q = p + r * t; if (q.y > 96.0 || q.x < 0.0 || q.z < 0.0 || q.x > WSIZE.x || q.z > WSIZE.z) break; float g = texture2D(uHeightTex, q.xz / WSIZE.xz).r * 255.0;
+  float t = 0.35 + ign(gl_FragCoord.xy) * 0.2, last = 0.0; for (int i = 0; i < RS; i++) { vec3 q = p + r * t; if (q.y > 96.0 || q.x < 0.0 || q.z < 0.0 || q.x > WSIZE.x || q.z > WSIZE.z) break; float g = texture2D(uHeightTex, q.xz / WSIZE.xz).r * 255.0;
     if (q.y < g - 0.2) { float a = last, b = t; for (int k = 0; k < 4; k++) { float m = 0.5 * (a + b); vec3 w = p + r * m; if (w.y < texture2D(uHeightTex, w.xz / WSIZE.xz).r * 255.0 - 0.2) b = m; else a = m; } q = p + r * b; vec3 c = texture2D(uTopTex, q.xz / WSIZE.xz).rgb; vec3 s = uSunCol * (0.2 + 0.45 * max(dot(-r, uSunDir), 0.0)) * cloudSun(q) + uIrrSide * 0.85; return vec4(mix(c * s, skyAt(r), 1.0 - exp(-b * uHaze)), 1.0 - smoothstep(uFogFar * 0.55, uFogFar * 0.8, b)); }
     last = t; t = t * 1.2 + 0.35; } return vec4(0.0);
 }

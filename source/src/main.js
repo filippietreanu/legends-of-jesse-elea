@@ -234,7 +234,8 @@ const PRESETS = {
 };
 const QUALITY = ['ray', 'high', 'medium', 'low'];
 G.renderScale = 1;
-function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.45, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
+// phones have small screens with very fine pixels, so they get more pixels for each point of the screen than laptops do
+function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1, want = COARSE && dpr > 1.5 ? { low: 1.05, medium: 1.5, high: 1.75, ray: 1.25 }[q] : PRESETS[q].pr; return Math.max(0.45, Math.min(dpr, want) * G.renderScale); }
 // settings that only need a class, a CSS variable or a number changed
 function applyExtras() {
   const s = G.settings; const B = document.body;
@@ -1275,7 +1276,7 @@ function eyes(cam, sk) {
   if (!G.world.light) return G.post.exposure || 1; const L = G.world.light, day = 0.05 + 0.95 * sk.day; let sum = 0, n = 0; const lightAt = (x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return day; if (y < 0) return 0; const v = L.L[(x * D + z) * H + y]; return Math.max(day * lvl((v & 15) / 15), 0.45 * lampPower(Math.max((v >> 4) & 15, (v >> 8) & 15, v >> 12))); };
   const p = cam.position, here = Math.max(0, lightAt(p.x, p.y, p.z)); sum = here * 1.5; n = 1.5; const th = Math.tan((cam.fov * Math.PI) / 360), e = cam.matrixWorld.elements;
   for (const [u, v] of EYE_AT) { const a = u * th * cam.aspect * 2, b = v * th * 2; let dx = -e[8] + e[0] * a + e[4] * b, dy = -e[9] + e[1] * a + e[5] * b, dz = -e[10] + e[2] * a + e[6] * b; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; for (const t of [2.5, 6, 12, 24]) { const q = lightAt(p.x + dx * t, p.y + dy * t, p.z + dz * t); if (q < 0 || IS_SOLID[G.world.get(Math.floor(p.x + dx * t), Math.floor(p.y + dy * t), Math.floor(p.z + dz * t))]) break; sum += q; n++; } }
-  const light = sum / n + 0.012; return Math.min(2.1, 0.66 * Math.pow(light * (G.world.xmas ? 1.2 : 1), -0.27));
+  const light = sum / n + 0.012; return Math.min(2.2, 0.74 * Math.pow(light * (G.world.xmas ? 1.2 : 1), -0.27));
 }
 // hold a torch, a lantern or a lamp and it lights your way
 const HAND_LIGHT = new Map([[B.TORCH, [0xffa050, 3.4, 12]], [B.LANTERN, [0xffc890, 3.8, 14]], [B.STAR, [0xffe0a0, 3, 12]], [B.LAMP_CYAN, [0x70e8ff, 3, 12]], [B.LAMP_PINK, [0xff80d8, 3, 12]], [B.LAMP_GREEN, [0x8aff80, 3, 12]], [B.LAMP_GOLD, [0xffd070, 3, 12]], [B.GLOWSHROOM, [0x70ffe8, 1.6, 8]], [B.CRYSTAL, [0xb890ff, 2, 9]]]);
