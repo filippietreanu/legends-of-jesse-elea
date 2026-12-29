@@ -140,6 +140,18 @@ export class Audio {
       case 'moan': this.tone(150 * p, t, 1.0, { vol: 0.05, type: 'sawtooth', to: 110 * p, lp: 600, vib: 6, vibAmt: 8 }); break;
       case 'squeak': this.tone(1800 * p, t, 0.08, { vol: 0.025, to: 2400 * p }); break;
       case 'portal': this.noise(t, 0.9, { f: 300, fTo: 3200, ft: 'bandpass', q: 1.5, vol: 0.2, a: 0.1, verb: 0.6 }); [72, 79, 84, 91, 96].forEach((n, i) => this.tone(NOTE(n), t + 0.1 + i * 0.06, 0.7, { vol: 0.06, type: 'triangle', verb: 0.7 })); break;
+      // ---- pets and dragons with a character
+      case 'growl': this.tone(92 * p, t, 0.85, { vol: 0.13, type: 'sawtooth', to: 78 * p, lp: 520, q: 3, vib: 27, vibAmt: 22, a: 0.08 }); this.tone(138 * p, t, 0.8, { vol: 0.06, type: 'square', lp: 420, vib: 31, vibAmt: 26, a: 0.1 }); this.noise(t, 0.8, { f: 420, ft: 'bandpass', q: 1.2, vol: 0.06, a: 0.1 }); break;
+      case 'sniff': for (const d of [0, 0.16, 0.32, 0.6, 0.76]) this.noise(t + d, 0.09, { f: 1900 * p, fTo: 900 * p, ft: 'bandpass', q: 1.6, vol: 0.075, a: 0.02 }); break;
+      case 'shakeoff': for (let i = 0; i < 9; i++) this.noise(t + i * 0.085, 0.07, { f: (i % 2 ? 1500 : 1050) * p, ft: 'bandpass', q: 1, vol: 0.075 }); break;
+      case 'yawn': this.tone(260 * p, t, 0.95, { vol: 0.075, type: 'sawtooth', to: 150 * p, lp: 1100, q: 2, vib: 5, vibAmt: 7, a: 0.22 }); this.tone(330 * p, t + 0.1, 0.4, { vol: 0.03, to: 420 * p, a: 0.1 }); this.noise(t, 1, { f: 900 * p, fTo: 500, ft: 'bandpass', q: 1, vol: 0.05, a: 0.3 }); break;
+      case 'sneeze': this.noise(t, 0.22, { f: 700 * p, fTo: 2200 * p, ft: 'bandpass', q: 1.4, vol: 0.06, a: 0.15 }); this.noise(t + 0.28, 0.28, { f: 3600, fTo: 600, vol: 0.22 }); this.tone(420 * p, t + 0.28, 0.16, { vol: 0.1, type: 'square', to: 190 * p, lp: 1800 }); break;
+      case 'nibble': for (const d of [0, 0.11, 0.21]) { this.noise(t + d, 0.06, { f: 2400 * p, fTo: 1000 * p, ft: 'bandpass', q: 1.2, vol: 0.11 }); this.tone(230 * p, t + d, 0.04, { vol: 0.04, type: 'square', lp: 900 }); } break;
+      case 'burp': this.tone(105 * p, t, 0.55, { vol: 0.16, type: 'sawtooth', to: 62 * p, lp: 560, q: 4, vib: 18, vibAmt: 14 }); break;
+      case 'trill': for (let i = 0; i < 5; i++) this.tone((620 + (i % 2) * 240 + i * 40) * p, t + i * 0.07, 0.085, { vol: 0.065, type: 'triangle', to: (760 + (i % 2) * 260) * p }); break;
+      case 'lion': this.tone(130 * p, t, 1.05, { vol: 0.2, type: 'sawtooth', to: 74 * p, lp: 1000, q: 2.4, vib: 22, vibAmt: 20, a: 0.05, verb: 0.35 }); this.tone(196 * p, t + 0.02, 0.8, { vol: 0.09, type: 'square', to: 110 * p, lp: 900, vib: 25, vibAmt: 24, a: 0.05 }); this.noise(t, 0.95, { f: 900, fTo: 320, ft: 'bandpass', q: 0.8, vol: 0.14, a: 0.06, verb: 0.3 }); break;
+      case 'whistle': this.tone(1480, t, 0.17, { vol: 0.1, to: 2350, a: 0.02, verb: 0.4 }); this.tone(2350, t + 0.2, 0.5, { vol: 0.12, to: 1650, glide: 0.42, a: 0.02, vib: 7, vibAmt: 22, verb: 0.6 }); this.noise(t, 0.6, { f: 2600, ft: 'bandpass', q: 6, vol: 0.03 }); break;
+      case 'sonic': this.noise(t, 0.16, { f: 7000, fTo: 900, vol: 0.5, a: 0.002 }); this.noise(t + 0.03, 1.5, { f: 900, fTo: 60, vol: 0.5, a: 0.004, verb: 0.6 }); this.tone(120, t, 0.9, { vol: 0.42, to: 30 }); this.noise(t + 0.24, 1, { f: 1600, fTo: 120, vol: 0.2, a: 0.004, verb: 0.5 }); break;
       case 'hatch': [72, 76, 79, 84, 88, 91].forEach((n, i) => this.tone(NOTE(n), t + i * 0.09, 0.6, { vol: 0.08, type: 'triangle', verb: 0.6 })); this.noise(t, 0.5, { f: 3000, ft: 'bandpass', q: 0.7, vol: 0.14 }); break;
     }
   }
@@ -204,10 +216,16 @@ export class Audio {
     if (!this.ctx) return; const c = this.ctx; if (!this.rn) { if (k < 0.02) return; const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; const g = c.createGain(); g.gain.value = 0.0001; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.sfxBus); s.start(); this.rn = { s, g, lp, k: 0 }; }
     const r = this.rn; if (Math.abs(k - r.k) > 0.015) { r.k = k; r.g.gain.setTargetAtTime(Math.max(0.0001, k * 0.075), this.now, 0.4); r.lp.frequency.setTargetAtTime(1500 + k * 4200, this.now, 0.4); } else if (k <= 0 && r.k <= 0) { this.rn = null; r.g.gain.setTargetAtTime(0.0001, this.now, 0.3); setTimeout(() => { try { r.s.stop(); } catch (e) { /* stopped */ } }, 1500); }
   }
+  // wind rushing past your ears: k from 0 to 1 (flat out). Call it every frame while you are fast; it dies away by itself
+  rush(k) {
+    if (!this.ctx) return; const c = this.ctx; this.rushAt = performance.now(); if (!this.ru) { if (k < 0.03) return; const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.55; bp.frequency.value = 400; const g = c.createGain(); g.gain.value = 0.0001; s.connect(bp); bp.connect(g); g.connect(this.sfxBus); s.start(); this.ru = { s, g, bp, k: 0 }; }
+    const r = this.ru; if (Math.abs(k - r.k) > 0.012) { r.k = k; r.g.gain.setTargetAtTime(Math.max(0.0001, k * k * 0.2 + k * 0.05), this.now, 0.12); r.bp.frequency.setTargetAtTime(320 + k * 1900, this.now, 0.15); r.s.playbackRate.setTargetAtTime(0.8 + k * 0.7, this.now, 0.2); }
+  }
+  rushEnd() { const r = this.ru; if (!r || performance.now() - (this.rushAt || 0) < 160) return; this.ru = null; r.g.gain.setTargetAtTime(0.0001, this.now, 0.15); setTimeout(() => { try { r.s.stop(); } catch (e) { /* stopped */ } }, 900); }
   // thunder rolling in from far away
   thunder(delay = 0.5, v = 1) { if (!this.ctx) return; const t = this.now + delay; this.noise(t, 0.5, { f: 900, fTo: 160, vol: 0.16 * v, a: 0.01 }); this.noise(t + 0.12, 3.2, { f: 210, fTo: 60, vol: 0.34 * v, a: 0.15 }); this.noise(t + 0.9, 2.6, { f: 130, fTo: 50, vol: 0.2 * v, a: 0.5 }); }
   ambience(dt, o) {
-    if (!this.ctx) return; this.ambT -= dt; this.windT = (this.windT || 0) - dt;
+    if (!this.ctx) return; this.rushEnd(); this.ambT -= dt; this.windT = (this.windT || 0) - dt;
     if (this.windT <= 0) { this.windT = 0.3; const w = this.wind; const tgt = (o.high ? 0.055 : 0.022) + (o.ocean ? 0.02 : 0);
       w.g.gain.setTargetAtTime(tgt * (0.7 + 0.3 * Math.sin(this.now * 0.3)), this.now, 0.5); w.f.frequency.setTargetAtTime(o.high ? 900 : 450 + Math.sin(this.now * 0.21) * 120, this.now, 0.5); }
     if (this.ambT > 0) return; this.ambT = 0.4 + Math.random() * 1.6; const t = this.now;

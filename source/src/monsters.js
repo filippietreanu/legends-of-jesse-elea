@@ -140,7 +140,7 @@ export class Monster {
     if (this.hp <= 0) this.die(o.by);
   }
   die(by) {
-    const g = this.g; this.alive = false; this.leaving = 0.35; g.audio.sfx('poof');
+    const g = this.g; this.alive = false; if ((by === 'dragon' || (by === 'burn' && g.riding && g.riding.isDragon)) && g.pets && g.pets.dragon) g.pets.dragon.love(3, 'win'); this.leaving = 0.35; g.audio.sfx('poof');
     if (g.net && g.net.isHost) { g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (by === 'remote' || (by === 'burn' && this.lastBy != null)) { g.net.sendTo(this.lastBy, { t: 'kill', type: this.type }); by = 'remote'; } }
     const c = this.center(tv);
     if (this.def.sand) { g.vfx.burst('smoke', c, 18, { color: [0.95, 0.84, 0.58] }); g.vfx.burst('block', tv2.set(this.pos.x - 0.5, this.pos.y + 0.2, this.pos.z - 0.5), 20, { color: [0.93, 0.83, 0.6], speed: 1.3 }); g.vfx.burst('sparkle', c, 14); if (Math.random() < 0.5 || this.guard) g.ui.toast(this.guard ? 'The mummy guard puffs away into sand!' : 'Poof! The mummy crumbles into sand.', 'bonus'); }
@@ -171,7 +171,7 @@ export class Monster {
     if (this.atkT > 0) this.atkT -= dt;
     let want = 0; const toP = Math.atan2(dx, dz);
     // peaceful mode: monsters just wander about and never attack anyone
-    const chasing = !g.settings.peaceful && !this.calm && dist < 34 && (remote ? true : localOk);
+    const chasing = !g.settings.peaceful && !(g.cloakT > 0) && !this.calm && dist < 34 && (remote ? true : localOk);
     if (chasing) {
       this.yaw += angleDiff(this.yaw, toP) * Math.min(1, dt * 5);
       if (d.throws) {

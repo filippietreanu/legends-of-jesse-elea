@@ -58,10 +58,10 @@ async def new_game(pg, theme='classic', starter=2, name='Jesse', url=None, prese
     await pg.evaluate("() => { VOX.sky.time = 0.36; }")
 # continue the saved game from the title
 async def cont(pg, url=None):
-    await title(pg, url); await pg.evaluate("() => { const b = [...document.querySelectorAll('#title-menu button')].find((x) => /continue/i.test(x.textContent)) || document.querySelector('#title-menu button'); b.click(); }"); calm = 0
+    await title(pg, url); await pg.evaluate("() => { const b = [...document.querySelectorAll('#title-menu button')].find((x) => /continue/i.test(x.textContent)) || document.querySelector('#title-menu button'); b.click(); }"); calm = 0; seen = False
     for _ in range(400): # the "who comes along" picker can turn up a moment after the game starts
-        r = await pg.evaluate("() => { const go = document.getElementById('cp-go'); if (go && go.offsetParent) { go.click(); return 'picker'; } return VOX.state; }"); calm = calm + 1 if r == 'play' else 0
-        if calm >= 5: break
+        r = await pg.evaluate("() => { const go = document.getElementById('cp-go'); if (go && go.offsetParent) { go.click(); return 'picker'; } if (VOX.state === 'menu' && VOX.menuKind === 'pause') { VOX.closeMenus(); return 'pause'; } return VOX.state; }"); seen = seen or r == 'picker'; calm = calm + 1 if r == 'play' else 0
+        if calm >= (5 if seen else 14): break
         await pg.wait_for_timeout(300)
     await pg.wait_for_timeout(600)
 # a saved game on a chosen island with a chosen seed: the same world every time, in any version (use with page(storage=…) and cont)

@@ -83,7 +83,8 @@ export class World {
     this.extras = ex; buildSites(this, ex.sites);
     if (ex.craters.length) { const ed = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) ed.add(edits[k]); for (const c of ex.craters) replayCrater(this, c, ed); }
   }
-  serializeEdits() { const out = []; for (const [i, b] of this.edits) out.push(i, b); return out; }
+  // (ice that is going to melt again is saved as the water it was)
+  serializeEdits() { const out = [], T = this.temp; for (const [i, b] of this.edits) out.push(i, T && T.has(i) ? T.get(i) : b); return out; }
   applyEdits(arr) {
     const touched = new Set();
     for (let k = 0; k < arr.length; k += 2) { const i = arr[k], b = arr[k + 1]; if (i >= 0 && i < this.data.length) { this.data[i] = b; this.edits.set(i, b); touched.add(Math.floor(i / H)); } }

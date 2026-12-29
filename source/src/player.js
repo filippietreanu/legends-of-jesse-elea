@@ -407,19 +407,19 @@ export class Player {
   viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }
   updateCamera(cam, dt) {
     const p = this.pos; const dir = this.viewDir(this.lookDir);
-    const fovT = this.fov + (this.sprinting ? 7 : 0);
+    const fovT = this.fov + (this.sprinting ? 7 : 0) + (this.flyFov || 0); const far = this.camDist + (this.flyDist || 0);
     cam.fov = damp(cam.fov, fovT, 6, dt); cam.updateProjectionMatrix();
     if (this.camMode === 'first') {
       const hs = Math.hypot(this.vel.x, this.vel.z); this.bob += dt * hs * 2.2;
       const by = this.onGround ? Math.sin(this.bob * 2) * 0.035 * Math.min(1, hs / 5) : 0;
       cam.position.set(p.x, p.y + this.eye + by, p.z);
       cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
-      this.camInit = false;
+      this.camInit = false; this.lean(cam, 0.5, dt);
       return;
     }
     const w = this.g.world;
     const headY = p.y + (this.crouch ? 1.35 : 1.6);
-    if (!this.camInit || !Number.isFinite(this.pivotY) || !Number.isFinite(this.camDistCur)) { this.pivotY = headY; this.camDistCur = this.camDist; this.camInit = true; }
+    if (!this.camInit || !Number.isFinite(this.pivotY) || !Number.isFinite(this.camDistCur)) { this.pivotY = headY; this.camDistCur = far; this.camInit = true; }
     if (!Number.isFinite(this.sideCur)) this.sideCur = undefined;
     // only the height is smoothed (soaks up auto-jumps and steps); x/z follow the player rigidly
     this.pivotY = Math.abs(this.pivotY - headY) > 2.5 ? headY : damp(this.pivotY, headY, 16, dt);
@@ -431,8 +431,8 @@ export class Player {
     const tgt = head.clone().addScaledVector(right, this.sideCur);
     const back = dir.clone().multiplyScalar(-1);
     // leaves don't push the camera in (it would pump constantly in forests); solid blocks do
-    const free = w.rayClear(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, this.camDist + 0.4, true) - 0.3;
-    const wantDist = clamp(free, 0.5, this.camDist);
+    const free = w.rayClear(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, far + 0.4, true) - 0.3;
+    const wantDist = clamp(free, 0.5, far);
     // pull in fast (but not in a single frame) when blocked, ease back out smoothly
     this.camDistCur = wantDist < this.camDistCur ? Math.max(wantDist, damp(this.camDistCur, wantDist, 30, dt)) : damp(this.camDistCur, wantDist, 4, dt);
     if (this.camDistCur > wantDist + 0.6) this.camDistCur = wantDist + 0.6;
@@ -441,6 +441,8 @@ export class Player {
     for (let k = 0; k < 8 && isLeaves(w.getF(this.camPos.x, this.camPos.y, this.camPos.z)) && this.camDistCur > 0.6; k++) { this.camDistCur -= 0.35; this.camPos.copy(tgt).addScaledVector(back, this.camDistCur); }
     if (!Number.isFinite(this.camPos.x + this.camPos.y + this.camPos.z)) { this.camPos.copy(head).addScaledVector(back, 2.5); this.camInit = false; this.sideCur = undefined; }
     cam.position.copy(this.camPos);
-    cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z);
+    cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z); this.lean(cam, 0.16, dt);
   }
+  // the picture tips a little into a turn (never with a steady camera)
+  lean(cam, k, dt) { const want = this.g.settings.steady ? 0 : (this.camBank || 0) * k; this.camRoll = damp(this.camRoll || 0, want, 5, dt); if (Math.abs(this.camRoll) > 0.002) cam.rotateZ(-this.camRoll); }
 }

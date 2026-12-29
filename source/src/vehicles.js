@@ -301,7 +301,7 @@ export class Vehicles {
     const g = this.g, P = g.player; if (g.riding) return;
     if (v.type === 'dragon' && !v.canRide) { g.ui.toast(`${v.name} can't carry you right now`, 'fail'); return; }
     g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;
-    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0;
+    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0; g.mountHint = g.playTime + 5; if (v.type === 'dragon') { v.swoop = null; if (v.life && v.life.k) v.life.end(); }
     g.removeCompanion && g.removeCompanion();
     if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { g.audio.engine(v.type, true); g.audio.sfx('door'); }
     if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Craft → Repair`, 'fail');
@@ -311,7 +311,7 @@ export class Vehicles {
   }
   dismount(force) {
     const g = this.g, v = g.riding, P = g.player; if (!v) return;
-    g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false;
+    g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false; P.flyFov = P.flyDist = P.camBank = 0; const fell = v.type === 'dragon' && !v.onGround && v.alt > 6;
     // step out to the left side, onto solid ground if possible
     const rx = -Math.cos(v.h), rz = Math.sin(v.h); let placed = false;
     const boat = v.def && v.def.water; const dirs = [[rx, rz], [-rx, -rz], [-Math.sin(v.h), -Math.cos(v.h)], [Math.sin(v.h), Math.cos(v.h)]];
@@ -324,7 +324,7 @@ export class Vehicles {
       if (placed) break;
     }
     if (!placed) P.pos.set(v.pos.x, v.pos.y + 2.2, v.pos.z);
-    P.vel.set(0, 0, 0); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h; if (P.parts) { P.parts.legL.rotation.z = 0; P.parts.legR.rotation.z = 0; P.parts.legL.rotation.y = 0; P.parts.legR.rotation.y = 0; }
+    P.vel.set(0, 0, 0); if (fell) P.vel.set(v.vel.x * 0.5, 2, v.vel.z * 0.5); P.model.rotation.set(0, P.model.rotation.y, 0); P.bodyYaw = v.h; if (P.parts) { P.parts.legL.rotation.z = 0; P.parts.legR.rotation.z = 0; P.parts.legL.rotation.y = 0; P.parts.legR.rotation.y = 0; }
     if (v.type === 'dragon') { v.stopBreath(); v.air = !v.onGround; v.speed = 0; } else if (v.isAnimal) { v.speed = 0; v.happyT = 2; v.parkT = 90; } else { g.audio.engine(v.type, false); g.audio.sfx('door'); }
     if (g.pets) for (const p of g.pets.list) if (p.with && p !== v) p.place();
     if (g.companionOut && !g.companion) g.respawnCompanion && g.respawnCompanion();
@@ -365,6 +365,8 @@ export class Vehicles {
     const kf = (down('KeyW') || down('ArrowUp') ? 1 : 0) - (down('KeyS') || down('ArrowDown') ? 1 : 0); const kt = (down('KeyD') || down('ArrowRight') ? 1 : 0) - (down('KeyA') || down('ArrowLeft') ? 1 : 0);
     const fwd = kf || input.joyY, side = kt || input.joyX;
     const c = { fwd: clamp(fwd, -1, 1), turn: clamp(side, -1, 1), strafe: clamp(side, -1, 1), jump: hit('Space'), up: down('Space'), down: down('KeyC') || down('ControlLeft') || (v.type === 'heli' && down('ShiftLeft')), boost: (v.type !== 'heli' && down('ShiftLeft')) || input.joySprint || (v.type === 'plane' && down('Space')), yaw: P.yaw + Math.PI, pitch: P.pitch + 0.15 };
+    // a dragon turns with the stick (or A and D) while it flies, looks where it is going, and holds its height while you aim its fire
+    if (v.type === 'dragon') { c.look = P.pitch + 0.13; c.aim = v.breathing || v.fireCool > 0.2; if (!v.onGround && fwd > 0.2 && side) { P.yaw -= side * dt * (1.75 - 0.6 * v.sup); c.yaw = P.yaw + Math.PI; c.strafe *= 0.25; } }
     if (v.type === 'plane') { if (side) { P.yaw -= side * dt * 1.4; c.yaw = P.yaw + Math.PI; } }
     if (v.type === 'kart') { if (Math.abs(mx) + Math.abs(my) > 0.5) this.idleLook = 0; else this.idleLook += dt; if (this.idleLook > 0.7 && Math.abs(v.speed) > 1) P.yaw += angleDiff(P.yaw, v.h + Math.PI + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.5); }
     const before = tv2.copy(v.pos);
@@ -375,7 +377,7 @@ export class Vehicles {
     if (g.riding !== v) return;
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
-    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h;
+    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * 30; P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
     const pp = P.parts; const vd = v.def || {};
     if (vd.stand) { pp.legL.rotation.set(0, 0, 0); pp.legR.rotation.set(0, 0, 0); pp.armL.rotation.x = -0.9; pp.armR.rotation.x = -0.9; } // standing up in a chariot, holding the reins
     else if (vd.legsDown) { pp.legL.rotation.set(-0.55, 0, -0.32); pp.legR.rotation.set(-0.55, 0, 0.32); pp.armL.rotation.x = -0.75; pp.armR.rotation.x = -0.75; } // astride a horse

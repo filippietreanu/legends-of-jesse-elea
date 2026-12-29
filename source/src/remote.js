@@ -51,7 +51,7 @@ export class RemotePlayer {
     const g = this.g; let p = null;
     try {
       if (d.k === 'hera') { p = new Pet(g, 'hera', 'dog'); if (Array.isArray(d.r) && d.r.length) p.setRunes(d.r.map(String)); } else if (CATS[d.k]) p = new Pet(g, d.k, 'cat');
-      else if (d.k === 'dragon') p = new Dragon(g, { name: cleanName(d.n), color: String(d.c), stage: clamp(num(d.s) | 0, 0, 2), runes: Array.isArray(d.r) ? d.r.map(String) : [] });
+      else if (d.k === 'dragon') p = new Dragon(g, { name: cleanName(d.n), color: String(d.c), stage: clamp(num(d.s) | 0, 0, 2), runes: Array.isArray(d.r) ? d.r.map(String) : [], pers: String(d.p || '') });
       else if (d.k === 'mon' && SPECIES_BY_ID[d.id]) { p = new Creature(g, d.id, { level: 5, wild: false, radiant: !!d.x }); p.fadeIn = 1; }
     } catch (e) { p = null; }
     if (!p) return null; p.puppet = true; p.kindOf = d; p.pos.set(0, -60, 0); p.root.position.copy(p.pos); p.root.visible = false; p.live = false; return p;
@@ -88,7 +88,7 @@ export class RemotePlayer {
     if (this.ride && M && S.vp) {
       const [x, y, z, h, pi, ro, spin, fl] = S.vp; M.pos.set(x, y, z);
       if (M.isAnimal) { M.h = M.yaw = h; M.t += dt; M.speed = this.mv; M.onGround = !!(fl & 1); M.root.rotation.set(0, h, ro); M.animate(dt); }
-      else if (M.isDragon) { M.root.position.copy(M.pos); M.h = M.yaw = h; M.pitch = pi; M.roll = ro; M.t += dt; M.speed = this.mv; M.air = !(fl & 1); M.onGround = !M.air; M.jaw = fl & 2 ? 1 : Math.max(0, M.jaw - dt * 2); M.root.visible = true; M.root.rotation.set(-pi, h, ro); M.animate(dt, { up: !!(fl & 4) }); if (fl & 2 && g.combat) g.combat.breathFx(M.mouth(tv).clone(), tv2.set(Math.sin(h) * Math.cos(pi), Math.sin(pi) - 0.2, Math.cos(h) * Math.cos(pi)).normalize(), 2, M.color); }
+      else if (M.isDragon) { M.root.position.copy(M.pos); M.h = M.yaw = h; M.pitch = pi; M.roll = ro; M.t += dt; M.speed = this.mv; M.air = !(fl & 1); M.onGround = !M.air; M.jaw = fl & 2 ? 1 : Math.max(0, M.jaw - dt * 2); M.tuck = damp(M.tuck, fl & 8 ? 1 : 0, 6, dt); M.vy = S.v[1]; if (fl & 8 && g.flightfx) { const q = M.power.rgb2; M.root.updateMatrixWorld(); for (const s of [-1, 1]) { (s < 0 ? M.parts.wingL : M.parts.wingR).localToWorld(tv.set(s * 1.72, 0.12, -0.35)); g.flightfx.ribbon(this.id + 'w' + s, tv, 0.4, [q[0] * 0.5, q[1] * 0.5, q[2] * 0.5], 0.12); } } M.root.visible = true; M.root.rotation.set(-pi, h, ro); M.animate(dt, { up: !!(fl & 4) }); if (fl & 2 && g.combat) g.combat.breathFx(M.mouth(tv).clone(), tv2.set(Math.sin(h) * Math.cos(pi), Math.sin(pi) - 0.2, Math.cos(h) * Math.cos(pi)).normalize(), 2, M.color); }
       else if (M.puppetMove) M.puppetMove(dt, S.vp, this.mv);
       else { M.root.rotation.set(-pi, h, ro); if (M.parts.rotor) { M.parts.rotor.rotation.y += spin * dt; if (M.parts.trotor) M.parts.trotor.rotation.x += spin * 1.6 * dt; } if (M.parts.prop) M.parts.prop.rotation.z += spin * dt; }
       M.root.updateMatrixWorld(); const d = M.def || {}, s = d.seat || [0, 0.8, 0]; tv.set(s[0], s[1], s[2]).applyMatrix4(M.root.matrixWorld); this.pos.set(tv.x, tv.y - 0.5, tv.z); this.root.position.copy(this.pos); this.root.rotation.set(-pi, h, ro);
@@ -109,7 +109,7 @@ export class RemotePlayer {
     this.pets.forEach((p, i) => {
       if (!p) return; const s = this.petT[i]; const on = Array.isArray(s) && !far && !(p.live && p.pos.distanceTo(g.camera.position) < 1.8 + (p.wide || p.radius || 0.4) * 1.3) && !(num(s[4]) & 8) && !(p.isDragon && this.ride === 'dragon'); p.root.visible = on; if (!on) { p.live = false; return; }
       const [x, y, z, yaw, f] = [num(s[0]), num(s[1]), num(s[2]), num(s[3]), num(s[4]) | 0]; if (!p.live || tv.set(x, y, z).distanceTo(p.pos) > 14) { p.pos.set(x, y, z); p.live = true; p._y = yaw; } const ox = p.pos.x, oz = p.pos.z, k = 1 - Math.exp(-9 * dt); p.pos.lerp(tv.set(x, y, z), k); p._y += angleDiff(p._y, yaw) * k; if (p.root.position !== p.pos) p.root.position.copy(p.pos);
-      p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
+      p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; if (f >> 5 || p.hadPose) { p.poseCode = f >> 5; p.hadPose = f >> 5; if (p.isDragon) p.actT += dt; } p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
     });
   }
   dispose() { this.setRide(null); for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }

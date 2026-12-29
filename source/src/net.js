@@ -269,6 +269,7 @@ export class Net {
       else if (m.k === 'proj') c.spawn(d.kind, new THREE.Vector3(d.f[0], d.f[1], d.f[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), { owner: 'ghost', tracer: d.tr, col: d.col });
       else if (m.k === 'tnt') c.prime(d.p[0], d.p[1], d.p[2], d.fuse, true);
       else if (m.k === 'nuke') this.g.nuke && this.g.nuke.netStart(d);
+      else if (m.k === 'trick' && this.g.tricks && d && Array.isArray(d.p)) this.g.tricks.show(d, this.remotes.get(m.i));
     } finally { this.applying = false; }
   }
   say(text) { if (!this.role) return; const m = { t: 'say', i: this.myId, text }; this.send(m); this.showSay(m, true); }
@@ -276,15 +277,15 @@ export class Net {
   // ---------------------------------------------------------------- what I look like and who is with me
   who() {
     const g = this.g, pets = [], mine = [];
-    if (g.pets && g.started) for (const p of g.pets.list) { if (!p.with || !p.root) continue; const d = p.isDragon ? { k: 'dragon', n: p.name, c: p.color, s: p.stage, r: p.runes } : p.isDog ? { k: 'hera', r: p.runes } : { k: p.id }; pets.push(d); mine.push(p); if (pets.length >= 5) break; }
+    if (g.pets && g.started) for (const p of g.pets.list) { if (!p.with || !p.root) continue; const d = p.isDragon ? { k: 'dragon', n: p.name, c: p.color, s: p.stage, r: p.runes, p: p.pers } : p.isDog ? { k: 'hera', r: p.runes } : { k: p.id }; pets.push(d); mine.push(p); if (pets.length >= 5) break; }
     if (g.companion && g.companion.sp && g.companion.alive) { pets.push({ k: 'mon', id: g.companion.sp.id, x: g.companion.radiant ? 1 : 0 }); mine.push(g.companion); }
     const key = JSON.stringify(pets); if (key !== this.petK) { this.petK = key; this.petV++; } this.myPets = mine; const sel = g.inv && g.inv.selected ? g.inv.selected() : null; return { name: this.myName(), color: this.myColor(), look: g.armor ? g.armor.look() : null, held: sel && g.inv.count(sel) > 0 && !g.riding ? sel : null, pets, pv: this.petV, mic: this.voice.on ? 1 : 0 };
   }
   state() {
     const g = this.g, P = g.player, v = g.riding; const f = (P.crouch ? 1 : 0) | (P.throwT > 0.2 ? 2 : 0) | (g.state === 'battle' ? 4 : 0) | (g.armor && g.armor.flying ? 8 : 0) | (g.health && g.health.down > 0 ? 32 : 0) | (P.heldSwing > 0.6 ? 128 : 0);
     const m = { t: 's', i: this.myId, n: ++this.seq, T: Math.round(now()), p: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], y: r2(P.yaw), q: r2(P.pitch), v: [r1(P.vel.x), r1(P.vel.y), r1(P.vel.z)], f };
-    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0)]; }
-    if (this.myPets.length && this.seq % 2 === 0) m.pt = [this.petV, ...this.myPets.map((p) => [r1(p.pos.x), r2(p.pos.y), r1(p.pos.z), r2(p.heading !== undefined && p.sp ? p.heading : p.yaw), (p.air ? 1 : 0) | (p.sitT > 2 || p.mode === 'stay' ? 2 : 0) | (p.napT > 1.5 ? 4 : 0) | (!p.root.visible ? 8 : 0) | (p.happyT > 0 ? 16 : 0)])];
+    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0) | (v.tuck > 0.4 ? 8 : 0)]; }
+    if (this.myPets.length && this.seq % 2 === 0) m.pt = [this.petV, ...this.myPets.map((p) => [r1(p.pos.x), r2(p.pos.y), r1(p.pos.z), r2(p.heading !== undefined && p.sp ? p.heading : p.yaw), (p.air ? 1 : 0) | (p.sitT > 2 || p.mode === 'stay' ? 2 : 0) | (p.napT > 1.5 ? 4 : 0) | (!p.root.visible ? 8 : 0) | (p.happyT > 0 ? 16 : 0) | ((p.poseCode || 0) << 5)])];
     return m;
   }
   // ---------------------------------------------------------------- every frame

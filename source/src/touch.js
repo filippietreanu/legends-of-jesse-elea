@@ -24,6 +24,7 @@ export class Touch {
         <button class="tb" id="t-mine">${icon('pick')}<span class="lb">Mine</span></button>
         <button class="tb" id="t-jump">${icon('up')}<span class="lb">Jump</span></button>
         <button class="tb sm" id="t-sneak">${icon('sneak')}<span class="lb">Sneak</span></button>
+        <button class="tb sm" id="t-call" aria-label="Whistle for your dragon">${icon('whistle')}</button>
       </div>`;
     document.body.appendChild(el); this.el = el;
     this.zone = el.querySelector('#t-zone'); this.joy = el.querySelector('#t-joy'); this.knob = this.joy.querySelector('.knob');
@@ -61,6 +62,7 @@ export class Touch {
     hold($('#t-jump'), () => { input.keys.add('Space'); input.pressed.add('Space'); }, () => input.keys.delete('Space'));
     hold($('#t-mine'), () => { if (this.riding === 'heli' || this.riding === 'dragon') input.vRocket = true; else input.mineHold = true; }, () => { input.mineHold = false; }, true);
     hold($('#t-act'), () => { if (this.actMode === 'vgun') input.vGun = true; else if (this.actMode === 'vbomb') input.vBomb = true; else if (this.actMode === 'mine') input.mineHold = true; else if (this.actMode === 'fire') { input.fireHold = true; input.clicked[2] = true; } else if (this.actMode === 'swing') input.clicked[0] = true; else input.clicked[2] = true; }, () => { input.mineHold = false; input.fireHold = false; input.vGun = false; }, true);
+    hold($('#t-call'), () => { if (this.g.dragons) this.g.dragons.whistle(); });
     hold($('#t-sneak'), () => { if (this.riding) { input.keys.add('KeyC'); return; } if (input.keys.has('KeyC')) input.keys.delete('KeyC'); else input.keys.add('KeyC'); $('#t-sneak').classList.toggle('lit', input.keys.has('KeyC')); }, () => { if (this.riding) input.keys.delete('KeyC'); });
   }
   look(e) { input.dx += (e.clientX - this.last[0]) * LOOK; input.dy += (e.clientY - this.last[1]) * LOOK; this.last = [e.clientX, e.clientY]; }
@@ -78,7 +80,7 @@ export class Touch {
   reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
   // keep the action button's icon/label in step with the selected item
   update() {
-    if (!this.on || !this.visible) return;
+    if (!this.on || !this.visible) return; const dg = this.g.dragons, wd = dg && !this.g.riding ? dg.whistler : null, call = !!wd && !wd.swoop && (!wd.with || !wd.root.visible || wd.pos.distanceTo(this.g.player.pos) > 11); if (call !== this._call) { this._call = call; this.el.querySelector('#t-call').classList.toggle('on', call); }
     const k = this.g.inv.selected(); const n = k ? this.g.inv.count(k) : 0; const fishing = k === 'fishing_rod' && this.g.fishing ? this.g.fishing.state : ''; const key = (k || '') + ':' + (n > 0) + ':' + (this.riding || '') + ':' + fishing;
     if (key === this.heldKey) return; this.heldKey = key;
     let mode = 'mine', label = 'Mine';

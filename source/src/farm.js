@@ -70,6 +70,8 @@ export class Farm {
       if (near) g.vfx.burst('sparkle', tv.set(c.x + 0.5, c.y + 0.6, c.z + 0.5), c.s === 2 ? 6 : 2);
     }
   }
+  // a healing rain or a flower trail came by: this one shoots up to its next size
+  grow(x, y, z) { const c = this.find(x, y, z); if (!c || (c.k !== 'tree' && c.s >= 2)) return false; c.t = 0; return true; }
   // a sapling becomes a tree that fits where it grew
   growTree(x, y, z) {
     const g = this.g, w = g.world; const bio = w.biomeAt(x, z);
