@@ -15,7 +15,7 @@ SAIL = "([t]) => VOX.world.theme === t && document.getElementById('loading').cla
 async def main():
     ok = Check()
     async with async_playwright() as p:
-        b = await browser(p); pg, errs = await page(b, 900, 500, touch=True); old = 'file://' + OLDF
+        b = await browser(p); pg, errs = await page(b, 900, 500, touch=True); old = serve(OLDF)
         await new_game(pg, 'classic', url=old); pts = await pg.evaluate(BUILD)
         await pg.evaluate("() => { const G = VOX; G.coins = 321; if (G.debug.giveDragon) G.debug.giveDragon({ color: 'frost', runes: ['rune_storm'] }); G.save(); }")
         await pg.evaluate("() => { VOX.debug.travel('egypt'); }"); await until(pg, SAIL, 600, ['egypt']); await pg.wait_for_timeout(2500); a = await pg.evaluate(WHAT); s0 = await pg.evaluate(SITES)

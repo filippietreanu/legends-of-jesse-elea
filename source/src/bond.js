@@ -122,7 +122,7 @@ export class Tricks {
     this.add(3.4, (dt, t) => { while (n < 24 && t > n * 0.12) { n++; const a = rand(0, 6.28), R = Math.sqrt(Math.random()) * 6.5, x = to.x + Math.cos(a) * R, z = to.z + Math.sin(a) * R, y = this.groundY(x, z, to.y + 7), sz = rand(0.7, 1.5); g.shows.fall('ice', x, y, z, { size: sz, top: 26, T: 0.5, stay: 2.6, land: () => { g.vfx.burst('ice', tv.set(x, y + 0.3, z), 12); if (n % 2) g.audio.sfx('snip', 0.8); if (!ghost) this.hit(tv2.set(x, y + 0.6, z).clone(), 2.6, 6, { freeze: 1.8, dizzy: true }); } }); } });
   }
   // where you look, or the nearest monster around there
-  target(d, range) { const g = this.g, a = g.combat.aim(range).point.clone(); let best = null, bd = 9; for (const m of this.monstersNear(a, 14)) { const q = m.pos.distanceTo(a); if (q < bd) { bd = q; best = m; } } if (best) a.copy(best.pos); else if (a.distanceTo(d.pos) > range - 1) a.y = this.groundY(a.x, a.z); a.x = clamp(a.x, 3, W - 3); a.z = clamp(a.z, 3, D - 3); return a; }
+  target(d, range) { const g = this.g, a = g.combat.aim(range).point.clone(); let best = null, bd = 15; for (const m of this.monstersNear(a, 16)) { const q = m.pos.distanceTo(a); if (q < bd) { bd = q; best = m; } } if (best) a.copy(best.pos); else if (a.distanceTo(d.pos) > range - 1) a.y = this.groundY(a.x, a.z); a.x = clamp(a.x, 3, W - 3); a.z = clamp(a.z, 3, D - 3); return a; }
 
   // ---------------------------------------------------------------- lightning
   do_dash(d) {

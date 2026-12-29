@@ -15,6 +15,8 @@ else:
         def log_message(self, *a): pass
         def end_headers(self): self.send_header('Cache-Control', 'no-cache'); super().end_headers()
     _srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(_Quiet, directory=os.path.join(_snap, 'g'))); threading.Thread(target=_srv.serve_forever, daemon=True).start(); URL = f'http://127.0.0.1:{_srv.server_address[1]}/index.html'
+# puts another page (an older release, say) next to the game, so that both share the same saved games
+def serve(f): shutil.copy(f, os.path.join(_snap, 'g', os.path.basename(f))); return URL.replace('index.html', os.path.basename(f))
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required']
 QUIET = ('GL Driver', 'ERR_FILE', 'KHR_parallel', 'GPU stall', 'Automatic fallback', 'AudioContext')
 
