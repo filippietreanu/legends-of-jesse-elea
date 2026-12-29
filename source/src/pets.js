@@ -135,7 +135,7 @@ export class Pet {
   }
   hurt(n) {
     if (this.injured) return; this.hp = Math.max(0, this.hp - n); this.mat.userData.u.uFlashColor.value.setRGB(2, 0.4, 0.4); this.mat.userData.u.uFlash.value = 1.2;
-    if (this.hp <= 0) { this.injured = true; this.target = null; this.digging = 0; this.g.ui.toast(`${this.name} is hurt! Give her a Restore Potion to make her better.`, 'fail', this.g.itemIcon && this.g.itemIcon('restore_potion')); this.g.audio.sfx(this.isDog ? 'whimper' : 'meow', 0.7); this.g.ui.petsKey = ''; if (!this.g._injTip) { this.g._injTip = true; this.g.ui.hint('Hurt pets and Voxlings need a Restore Potion. Brew one in your Bag: Crafting → Health & Pets', 9000); } }
+    if (this.hp <= 0) { this.injured = true; this.target = null; this.digging = 0; this.g.ui.toast(`${this.name} is hurt! Give her a Restore Potion to make her better.`, 'fail', this.g.itemIcon && this.g.itemIcon('restore_potion')); this.g.audio.sfx(this.isDog ? 'whimper' : 'meow', 0.7); this.g.ui.petsKey = ''; if (!this.g._injTip) { this.g._injTip = true; this.g.ui.hint('Hurt pets and Voxlings need a Restore Potion. Brew one in your Bag: Craft → Health & Pets', 9000); } }
   }
   // potions and resting top up health, but an injury needs a Restore Potion
   heal(frac) { if (this.injured) return false; this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * frac)); this.g.vfx.burst('heal', this.center(tmp), 14); return true; }
@@ -199,7 +199,7 @@ export class Pet {
         const rune = ITEMS[k] && ITEMS[k].rune;
         if (k === 'coins') { g.addCoins(n, true); g.ui.toast(`Hera dug up a little bag of ${n} coins!`, 'bonus', g.itemIcon('coin')); }
         else { g.inv.add(k, n); g.ui.toast(`Hera dug up ${n > 1 ? n + ' × ' : 'a '}${ITEMS[k].name}!`, 'bonus', g.itemIcon(k)); }
-        if (rune) { g.ui.banner('Hera found a magic rune!', ITEMS[k].name, 2800); g.audio.sfx('shrine'); if (!g._runeTip) { g._runeTip = true; g.ui.hint('Open your Bag (Tab) → Pets to put the rune in Hera\'s collar', 8000); } }
+        if (rune) { g.ui.banner('Hera found a magic rune!', ITEMS[k].name, 2800); g.audio.sfx('shrine'); if (!g._runeTip) { g._runeTip = true; g.ui.hint('Open your bag and choose Pets to put the rune in Hera\'s collar', 8000); } }
         g.vfx.burst('success', this.center(tmp), rune ? 40 : 20, { speed: 0.5 }); this.happyT = 2.5; this.digT = this.has('rune_treasure') ? rand(35, 70) : rand(70, 140); g.quests && g.quests.add('dig', 1); g.save && g.save();
       }
     } else if (!busy) {
@@ -338,7 +338,7 @@ export class Pets {
     p.vy = 0; p.happyT = 2; p.napT = 0; p.sitT = 0; g.vfx.burst('sparkle', p.center(tmp), 12);
   }
   announceMode(p, what = p.mode) {
-    const g = this.g; const touch = g.touchUI && g.touchUI.on; const call = touch ? `tap ${p.name}'s picture in the corner` : `press ${p.key || 'H'}`;
+    const g = this.g; const touch = g.touchUI && g.touchUI.on; const call = touch ? 'open your bag and choose Pets' : `press ${p.key || 'H'}`;
     const msg = { follow: `${p.name} will follow you`, attack: `${p.name} will fight night monsters (and help in battles)!`, stay: `${p.name} will stay here`, home: `${p.name} is going home. To call ${p.name} back, ${call}.`, back: `Here comes ${p.name}!` }[what];
     g.ui.toast(msg, what === 'attack' || what === 'back' ? 'bonus' : 'good'); p.voice ? p.voice(what) : (p.isDog ? g.audio.sfx('bark', what === 'attack' ? 1.3 : what === 'home' ? 0.9 : 1) : g.audio.sfx('meow')); p.happyT = 1; p.sitT = 0; g.ui.petsKey = '';
   }
@@ -374,7 +374,7 @@ export class Pets {
     return [allyPos.clone().addScaledVector(dir, 1.2).addScaledVector(side, 1.6), allyPos.clone().addScaledVector(dir, 0.9).addScaledVector(side, -1.7), allyPos.clone().addScaledVector(dir, 2.1).addScaledVector(side, -0.4), allyPos.clone().addScaledVector(dir, 3.6).addScaledVector(side, 2.6)];
   }
   toJSON() { return { hera: { mode: this.hera.mode, hp: this.hera.hp, runes: this.hera.runes, injured: this.hera.injured, home: !this.hera.with }, cats: this.cats.map((c) => ({ hp: c.hp, injured: c.injured })), met: this.metCats, dragon: this.dragon ? this.dragon.toJSON() : null, roost: this.roost || [] }; }
-  // a new dragon comes out with you; the one you had goes to rest in the roost (swap them any time in Bag → Pets)
+  // a new dragon comes out with you; the one you had goes to rest in the roost (swap them any time in Pets)
   addDragon(d) {
     if (this.dragon && this.dragon !== d) this.restDragon();
     d.owner = this; this.dragon = d; this.list.push(d); if (d.with) { if (d.pos.lengthSq() < 1) d.place(); } else d.goHomeNow(); this.g.ui.petsKey = '';

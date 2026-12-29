@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { icon } from './icons.js';
 import { SPECIES_BY_ID, MOVES, TYPES, ABILITIES, effectiveness, statsFor, monStats, movesAt } from './creatures/species.js';
 import { rand, clamp, wait, anim, damp, easeInOut, easeOutCubic } from './util.js';
 import { exitLock, requestLock, hit, input } from './input.js';
@@ -257,7 +258,7 @@ export class Battle {
   abName(x) { return ABILITIES[x.ab] ? ABILITIES[x.ab].name : ''; }
   abilityPop(x) {
     if (!x.ent) return; const p = x.ent.center(new THREE.Vector3()); p.y += x.ent.height * 0.75; p.project(this.g.camera);
-    const el = document.createElement('div'); el.className = 'abpop'; el.style.left = (p.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = (-p.y * 0.5 + 0.5) * innerHeight + 'px'; el.textContent = '✦ ' + this.abName(x);
+    const el = document.createElement('div'); el.className = 'abpop'; el.style.left = (p.x * 0.5 + 0.5) * innerWidth + 'px'; el.style.top = (-p.y * 0.5 + 0.5) * innerHeight + 'px'; el.innerHTML = icon('spark') + ' ' + this.abName(x);
     document.body.appendChild(el); setTimeout(() => el.remove(), 1600); this.g.audio.sfx('buff');
   }
   async abilityLog(x, text, ms = 800) { this.abilityPop(x); await this.log(text, ms); }
@@ -278,7 +279,7 @@ export class Battle {
     $('bmoves').innerHTML = a.moves.map((id, i) => {
       const mv = MOVES[id]; const eff = mv.power ? effectiveness(mv.type, f.sp.types) : 1;
       const tag = mv.power === 0 ? `<span class="eff" style="color:#9fb0cc">${mv.heal ? 'HEAL' : (mv.foeStat || mv.inflict) ? 'TRICK' : 'BOOST'}</span>` : eff > 1 ? '<span class="eff" style="color:#7dffb2">▲ STRONG</span>' : eff < 1 ? '<span class="eff" style="color:#ff8a8a">▼ WEAK</span>' : '';
-      return `<button class="mbtn" data-mv="${id}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? 'PWR ' + mv.power : (mv.desc || '')}</span>${mv.priority ? '<span style="color:#7dffb2">FIRST</span>' : ''}${mv.power ? `<span>ACC ${mv.acc}</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
+      return `<button class="mbtn" data-mv="${id}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? icon('swords') + ' ' + mv.power : (mv.desc || '')}</span>${mv.priority ? '<span style="color:#7dffb2">FIRST</span>' : ''}${mv.power && mv.acc < 100 ? `<span>${mv.acc}%</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
     }).join('');
     const inv = g.inv; const others = g.team.filter((m) => m.hp > 0 && m !== a.mon).length; const tr = !!this.ranger;
     const healItems = Object.keys(BATTLE_ITEMS).filter((k) => inv.count(k) > 0).length;
@@ -309,7 +310,7 @@ export class Battle {
     const g = this.g; this.menuMode = 'switch';
     $('blog').textContent = forced ? 'Choose who to send out next!' : 'Switch to which Voxling?';
     const opts = g.team.filter((m) => m.hp > 0 && m !== this.ally.mon);
-    $('bmoves').innerHTML = opts.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); return `<button class="mbtn" data-sw="${g.team.indexOf(m)}"><div class="mn">${sp.name} <span style="color:#9fb0cc;font-size:12px">Lv ${m.level}</span></div><div class="ms">${sp.types.map(typeDot).join('')}<span>HP ${m.hp}/${st.hp}</span></div></button>`; }).join('');
+    $('bmoves').innerHTML = opts.map((m, i) => { const sp = SPECIES_BY_ID[m.species]; const st = monStats(m); return `<button class="mbtn" data-sw="${g.team.indexOf(m)}"><div class="mn">${sp.name} <span style="color:#9fb0cc;font-size:var(--s3)">Lv ${m.level}</span></div><div class="ms">${sp.types.map(typeDot).join('')}<span>HP ${m.hp}/${st.hp}</span></div></button>`; }).join('');
     $('bacts').innerHTML = forced ? '' : '<button class="mbtn" data-back="1">← Back</button>';
     $('bmoves').querySelectorAll('[data-sw]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); const m = g.team[+b.dataset.sw]; if (forced) this.forcedSwitch(m); else this.turn({ type: 'switch', mon: m }); });
     const bk = $('bacts').querySelector('[data-back]'); if (bk) bk.onclick = () => { g.audio.sfx('click'); this.showMenu(); };
@@ -577,7 +578,7 @@ export class Battle {
       g.post.flash(0.9); const s = g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z);
       const first = g.team[0]; if (first) first.hp = Math.max(first.hp, Math.ceil(monStats(first).hp * 0.5)); const hurt = g.team.filter((m) => m.hp <= 0).length;
       g.ui.banner('Back at camp', hurt ? `Tata patched up ${SPECIES_BY_ID[first.species].name}. The others need Restore Potions` : 'Tata patched up your team', 3200);
-      if (hurt && !g.inv.count('restore_potion') && g.tataPotionDay !== g.dayCount) { g.tataPotionDay = g.dayCount; g.inv.add('restore_potion', 1); setTimeout(() => g.ui.toast('Tata gave you a Restore Potion. Brew more in Crafting → Health & Pets!', 'bonus', itemIcon('restore_potion')), 2400); }
+      if (hurt && !g.inv.count('restore_potion') && g.tataPotionDay !== g.dayCount) { g.tataPotionDay = g.dayCount; g.inv.add('restore_potion', 1); setTimeout(() => g.ui.toast('Tata gave you a Restore Potion. Brew more in Craft → Health & Pets!', 'bonus', itemIcon('restore_potion')), 2400); }
     }
     if (g.companion && (!g.companion.mon || g.companion.mon.hp <= 0 || g.companion.mon !== g.team.find((m) => m.hp > 0))) g.respawnCompanion();
     else if (!g.companion && g.companionOut) g.respawnCompanion();

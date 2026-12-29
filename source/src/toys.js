@@ -1,4 +1,4 @@
-// Toys you craft in Bag → Crafting → Toys & Treats:
+// Toys you craft in Craft → Toys & Treats:
 //  - a Bubble Wand that blows a stream of shiny bubbles (your pets love chasing them),
 //  - Confetti Poppers for a burst of rainbow confetti,
 //  - a Squeaky Ball: throw it and Hera runs off to fetch it back to you.
@@ -42,7 +42,7 @@ export class Toys {
   throwBall() {
     const g = this.g, H = g.pets && g.pets.hera;
     if (this.ball) { g.ui.toast(this.ball.state === 'carry' ? 'Hera is bringing the ball back!' : 'Hera is still fetching the ball!', ''); return; }
-    if (!H || !H.with || !H.root.visible) { g.ui.toast('Hera isn\'t here to play fetch! Bring her with you from the Bag → Pets tab.', 'fail'); return; }
+    if (!H || !H.with || !H.root.visible) { g.ui.toast('Hera isn\'t here to play fetch! Bring her with you from the Pets tab.', 'fail'); return; }
     if (H.injured) { g.ui.toast('Hera is hurt. Give her a Restore Potion first, then she can play fetch!', 'fail', itemIcon('restore_potion')); return; }
     const cam = g.camera.getWorldDirection(new THREE.Vector3()); const from = g.handFrom ? g.handFrom() : g.player.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
     const vel = cam.clone().multiplyScalar(13); vel.y = Math.max(vel.y + 4, 3);

@@ -52,8 +52,8 @@ export class FamilyGames {
   open(title, sub, body, tiles, onPick) {
     const g = this.g; const el = document.getElementById('pause'); if (!el) return;
     g.state = 'menu'; g.menuKind = 'family'; if (document.pointerLockElement) document.exitPointerLock();
-    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>${title}</h2><p class="csub" style="text-align:left;margin-top:-6px">${sub}</p>${body || ''}
-      <div class="ptiles">${tiles.map(([k, i, l, s, cls]) => `<button class="ptile ${cls || ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${s ? `<small style="font-size:11px;font-weight:700;opacity:.8">${s}</small>` : ''}</button>`).join('')}</div>`;
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>${title}</h2><p class="csub lead">${sub}</p>${body || ''}
+      <div class="ptiles">${tiles.map(([k, i, l, s, cls]) => `<button class="ptile ${cls || ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
     const close = () => { g.ui.closePanels(); g.state = 'play'; g.menuKind = null; };
     el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); close(); };
     el.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); onPick(b.dataset.n, close); });
@@ -183,9 +183,9 @@ export class FamilyGames {
     const left = 3 - (g.bakes | 0); const B0 = this.order(); const tea = g.teaDay !== this.day();
     const need = B0.need.map(([id, n]) => { const [k, nm, where] = ING[id]; const got = Math.min(n, this.have(k)); return { k, n, nm, where, got, ok: got >= n, icon: Array.isArray(k) ? k[0] : k }; });
     const ready = left > 0 && need.every((q) => q.ok);
-    const body = left > 0 ? `<div class="basebox" style="margin:4px 0 10px"><b style="font-size:15px">🧁 Today: ${B0.name}</b>
-      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${need.map((q) => `<div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px"><img src="${itemIcon(q.icon)}" width="26" height="26" style="image-rendering:pixelated"><span style="color:${q.ok ? '#7dffb2' : '#fff'}">${q.ok ? '✓' : ''} ${q.got}/${q.n} ${q.nm}</span><small style="color:#9fb0cc;font-weight:700">${q.where}</small></div>`).join('')}</div></div>`
-      : '<div class="basebox" style="margin:4px 0 10px"><b style="font-size:15px">🧁 That\'s all the baking for today!</b><div style="font-size:13px;color:#d0dbf0;font-weight:700;margin-top:6px">Come back tomorrow and we\'ll bake something new.</div></div>';
+    const body = left > 0 ? `<div class="basebox" style="margin:4px 0 10px"><b style="font-size:var(--s2)">🧁 Today: ${B0.name}</b>
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">${need.map((q) => `<div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:var(--s2)"><img src="${itemIcon(q.icon)}" width="26" height="26" style="image-rendering:pixelated"><span style="color:${q.ok ? '#7dffb2' : '#fff'}">${q.ok ? '✓' : ''} ${q.got}/${q.n} ${q.nm}</span><small style="color:#9fb0cc;font-weight:700">${q.where}</small></div>`).join('')}</div></div>`
+      : '<div class="basebox" style="margin:4px 0 10px"><b style="font-size:var(--s2)">🧁 That\'s all the baking for today!</b><div style="font-size:var(--s3);color:#d0dbf0;font-weight:700;margin-top:6px">Come back tomorrow and we\'ll bake something new.</div></div>';
     const tiles = [
       ...(left > 0 ? [['bake', '🧁', ready ? 'Bake it!' : 'Bake with me', ready ? 'You have everything!' : 'Bring me what\'s on the list', ready ? 'primary' : '']] : []),
       ['tea', '🫖', 'Cup of tea', tea ? 'Makes everyone better' : 'More tea tomorrow', !ready && tea ? 'primary' : ''],

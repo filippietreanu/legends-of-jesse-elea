@@ -1,4 +1,4 @@
-// Houses and your base. Craft a house kit (Bag → Crafting → Houses) from blocks you mined and crafted, aim at the
+// Houses and your base. Craft a house kit (Craft → Houses) from blocks you mined and crafted, aim at the
 // ground and it builds itself in front of you. Your first house becomes your base: night monsters don't come near,
 // weapons and explosions can't break what you built (you can still change it block by block), you wake up there if
 // you get knocked out, and pets you send home go there. A kennel, a cat house, a dragon roost and a fenced pet garden
@@ -356,7 +356,7 @@ export class Homes {
     if (K.house && !this.base) {
       const [yx, yz] = this.at(s, 0, -3); this.base = { x: yx + 0.5, y: s.fy + 1, z: yz + 0.5, k: s.k };
       g.ui.banner(`Your ${K.name} is ready!`, 'This is now your base: pets you send home wait here', 4200);
-      setTimeout(() => g.ui.hint('Build a Dog Kennel, a Cat House, a Dragon Roost or a Pet Garden next to it and your pets move in! (Bag → Crafting → Houses)', 10000), 4500);
+      setTimeout(() => g.ui.hint('Build a Dog Kennel, a Cat House, a Dragon Roost or a Pet Garden next to it and your pets move in! (Craft → Houses)', 10000), 4500);
       this.attach(); g.quests && g.quests.add('craft', 1);
     } else if (K.house) g.ui.banner(`Your ${K.name} is ready!`, K.done || 'Another house for your base', 3400);
     else if (K.fun) {
@@ -373,11 +373,11 @@ export class Homes {
   // the Pets tab: what is at your base and how far away it is
   summaryHTML(P) {
     const g = this.g; const item = (k, label) => `<span style="margin-right:12px;color:${this.has(k) ? '#7dffb2' : '#9fb0cc'}">${this.has(k) ? '✓' : '·'} ${label}</span>`;
-    if (!this.base) return `<div class="basebox"><b style="font-size:16px">🏠 Build your own base</b><div style="font-size:13px;color:#d0dbf0;font-weight:700;margin-top:6px;line-height:1.5">Craft a house kit in <b>Bag → Crafting → Houses</b> using blocks you mined and crafted (planks, stone, glass…). Pick it in your hotbar and ${g.touchUI && g.touchUI.on ? 'tap Build' : 'right-click the ground'}: it builds itself! Your first house becomes your base, and pets you send home go there.</div></div>`;
+    if (!this.base) return `<div class="basebox"><b style="font-size:var(--s2)">🏠 Build your own base</b><div style="font-size:var(--s3);color:#d0dbf0;font-weight:700;margin-top:6px;line-height:1.5">Craft a house kit in <b>Craft → Houses</b> using blocks you mined and crafted (planks, stone, glass…). Pick it in your hotbar and ${g.touchUI && g.touchUI.on ? 'tap Build' : 'right-click the ground'}: it builds itself! Your first house becomes your base, and pets you send home go there.</div></div>`;
     const b = this.base; const dd = Math.round(Math.hypot(b.x - P.x, b.z - P.z)); const dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((Math.atan2(b.x - P.x, -(b.z - P.z)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
-    return `<div class="basebox"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:16px">🏠 Your base${dd > 6 ? ` · ${dd} blocks ${dir}` : ' · you are here!'}</b>${dd > 12 ? '<button class="btn small primary" data-gobase="1">Go to my base</button>' : ''}</div>
-      <div style="font-size:13px;font-weight:800;margin-top:8px">${item('kennel', 'Dog Kennel (Hera)')}${item('cathouse', 'Cat House (Maisie &amp; Dora)')}${item('roost', 'Dragon Roost')}${item('garden', 'Pet Garden')}</div>
-      <div style="font-size:12px;color:#9fb0cc;font-weight:700;margin-top:6px">Night monsters stay away from your base, and weapons and explosions can't break your buildings. If you get knocked out you wake up here.</div></div>`;
+    return `<div class="basebox"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:var(--s2)">🏠 Your base${dd > 6 ? ` · ${dd} blocks ${dir}` : ' · you are here!'}</b>${dd > 12 ? '<button class="btn small primary" data-gobase="1">Go to my base</button>' : ''}</div>
+      <div style="font-size:var(--s3);font-weight:800;margin-top:8px">${item('kennel', 'Dog Kennel (Hera)')}${item('cathouse', 'Cat House (Maisie &amp; Dora)')}${item('roost', 'Dragon Roost')}${item('garden', 'Pet Garden')}</div>
+      <div style="font-size:var(--s3);color:#9fb0cc;font-weight:700;margin-top:6px">Night monsters stay away from your base, and weapons and explosions can't break your buildings. If you get knocked out you wake up here.</div></div>`;
   }
   goBase() {
     const g = this.g; const s = this.respawnSpot(); if (!s) return; if (g.riding) g.vehicles.dismount(true);

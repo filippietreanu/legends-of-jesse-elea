@@ -4,22 +4,10 @@ export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armo
 import { ITEMS } from './blocks.js';
 import { input } from './input.js';
 import { itemIcon } from './textures.js';
+import { icon } from './icons.js';
 
 const LOOK = 2.4; // touch pixels → mouse-pixel equivalents
 const R = 54; // stick radius in px
-const ICON = {
-  jump: '<svg viewBox="0 0 24 24"><path d="M12 4l8 9h-5v7H9v-7H4z"/></svg>',
-  mine: '<svg viewBox="0 0 24 24"><path d="M14.5 3.5c3 .3 5.6 2 7 4.6-2.2-1.4-4.6-2-7-1.8zM13 5.4l5.6 5.6-1.4 1.4-1.3-1.3-9.7 9.7a1.5 1.5 0 0 1-2.1-2.1l9.7-9.7-1.3-1.3z"/></svg>',
-  sneak: '<svg viewBox="0 0 24 24"><path d="M7 14c1.7 0 3 1.6 3 3.5S8.7 21 7 21s-3-1.6-3-3.5S5.3 14 7 14zm10-11c1.7 0 3 1.6 3 3.5S18.7 10 17 10s-3-1.6-3-3.5S15.3 3 17 3zM5.5 9.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm10 2.5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4z"/></svg>',
-  bag: '<svg viewBox="0 0 24 24"><path d="M9 6V5a3 3 0 0 1 6 0v1h3.5l1.5 14H4L5.5 6zm2 0h2V5a1 1 0 0 0-2 0z"/></svg>',
-  book: '<svg viewBox="0 0 24 24"><path d="M5 3h11a3 3 0 0 1 3 3v15H7a2 2 0 0 1-2-2zm2 14v2h10v-2z"/></svg>',
-  map: '<svg viewBox="0 0 24 24"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zm6 0v12l6 2V7z"/></svg>',
-  cam: '<svg viewBox="0 0 24 24"><path d="M12 5c5 0 9 4.5 10 7-1 2.5-5 7-10 7S3 14.5 2 12c1-2.5 5-7 10-7zm0 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>',
-  orb: '<svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zm-7 8a7 7 0 0 0 14 0zm7-2.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z"/></svg>',
-  pause: '<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',
-  paw: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2.3"/><circle cx="9.5" cy="5.6" r="2.3"/><circle cx="14.5" cy="5.6" r="2.3"/><circle cx="18.5" cy="10" r="2.3"/><path d="M12 10.5c3.2 0 6.4 3.8 6.4 6.6 0 2-1.5 3-3.2 3-1.3 0-2.1-.7-3.2-.7s-1.9.7-3.2.7c-1.7 0-3.2-1-3.2-3 0-2.8 3.2-6.6 6.4-6.6z"/></svg>',
-  hammer: '<svg viewBox="0 0 24 24"><path d="M13.2 2.4l3.3-.4 5.5 5.5-2.6 2.6-2.2-2.2-1.4 1.4-1.6-1.6-8.6 8.6a1.9 1.9 0 0 1-2.7-2.7l8.6-8.6-1.6-1.6z"/></svg>',
-};
 
 export class Touch {
   constructor(g) {
@@ -30,15 +18,12 @@ export class Touch {
     const el = document.createElement('div'); el.id = 'touch'; el.className = 'hidden';
     el.innerHTML = `<div id="t-zone"></div>
       <div id="t-joy"><div class="base"></div><div class="knob"></div></div>
-      <div id="t-joyhint"><span>MOVE</span></div>
+      <div id="t-joyhint"></div>
       <div id="t-right">
         <button class="tb big" id="t-act"><img alt=""><span class="lb">Throw</span></button>
-        <button class="tb" id="t-mine">${ICON.mine}<span class="lb">Mine</span></button>
-        <button class="tb" id="t-jump">${ICON.jump}<span class="lb">Jump</span></button>
-        <button class="tb sm" id="t-sneak">${ICON.sneak}<span class="lb">Sneak</span></button>
-      </div>
-      <div id="t-top">
-        <button class="tt hub" data-k="HubTeam" aria-label="Voxlings">${ICON.paw}<span class="cap">Voxlings</span></button><button class="tt hub" data-k="HubItems" aria-label="Bag">${ICON.bag}<span class="cap">Bag</span></button><button class="tt hub" data-k="HubCraft" aria-label="Craft">${ICON.hammer}<span class="cap">Craft</span></button><button class="tt" data-k="KeyM" aria-label="Map">${ICON.map}<span class="cap">Map</span></button><button class="tt tt-j" data-k="KeyJ" aria-label="Journal">${ICON.book}<span class="cap">Journal</span></button><button class="tt" data-k="KeyV" aria-label="Camera">${ICON.cam}<span class="cap">View</span></button><button class="tt" data-k="KeyQ" aria-label="Partner">${ICON.orb}<span class="cap">Partner</span></button><button class="tt mp-only mic" id="t-mic" aria-label="Talk"><span class="cap" data-mic-label>Talk</span></button><button class="tt mp-only" data-k="KeyT" aria-label="Chat"><span style="font-size:20px;line-height:1">💬</span><span class="cap">Chat</span></button><button class="tt" data-k="Escape" aria-label="Pause">${ICON.pause}<span class="cap">Menu</span></button>
+        <button class="tb" id="t-mine">${icon('pick')}<span class="lb">Mine</span></button>
+        <button class="tb" id="t-jump">${icon('up')}<span class="lb">Jump</span></button>
+        <button class="tb sm" id="t-sneak">${icon('sneak')}<span class="lb">Sneak</span></button>
       </div>`;
     document.body.appendChild(el); this.el = el;
     this.zone = el.querySelector('#t-zone'); this.joy = el.querySelector('#t-joy'); this.knob = this.joy.querySelector('.knob');
@@ -77,7 +62,6 @@ export class Touch {
     hold($('#t-mine'), () => { if (this.riding === 'heli' || this.riding === 'dragon') input.vRocket = true; else input.mineHold = true; }, () => { input.mineHold = false; }, true);
     hold($('#t-act'), () => { if (this.actMode === 'vgun') input.vGun = true; else if (this.actMode === 'vbomb') input.vBomb = true; else if (this.actMode === 'mine') input.mineHold = true; else if (this.actMode === 'fire') { input.fireHold = true; input.clicked[2] = true; } else if (this.actMode === 'swing') input.clicked[0] = true; else input.clicked[2] = true; }, () => { input.mineHold = false; input.fireHold = false; input.vGun = false; }, true);
     hold($('#t-sneak'), () => { if (this.riding) { input.keys.add('KeyC'); return; } if (input.keys.has('KeyC')) input.keys.delete('KeyC'); else input.keys.add('KeyC'); $('#t-sneak').classList.toggle('lit', input.keys.has('KeyC')); }, () => { if (this.riding) input.keys.delete('KeyC'); });
-    el.querySelectorAll('[data-k]').forEach((b) => hold(b, () => { input.pressed.add(b.dataset.k); this.g.audio.sfx('click'); }));
   }
   look(e) { input.dx += (e.clientX - this.last[0]) * LOOK; input.dy += (e.clientY - this.last[1]) * LOOK; this.last = [e.clientX, e.clientY]; }
   setEnabled(v) { this.on = v; input.touch = v; document.body.classList.toggle('touch', v); this.show(this.visible); }
@@ -88,6 +72,7 @@ export class Touch {
     el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' || type === 'jetski' ? 'Hop' : type === 'boat' ? 'Horn' : type === 'plane' ? 'Boost' : type === 'pig' || type === 'camel' || type === 'chariot' ? 'Hop' : type === 'horse' ? 'Leap' : 'Jump';
     el.querySelector('#t-sneak .lb').textContent = flyer ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
     el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : 'Mine'; input.vGun = false;
+    const pic = (id, n) => el.querySelector(`#${id} .ic use`).setAttribute('href', '#i-' + n); pic('t-mine', type === 'dragon' ? 'fire' : type === 'heli' ? 'boom' : 'pick'); pic('t-sneak', flyer ? 'fallen' : 'sneak'); pic('t-jump', type === 'plane' ? 'bolt' : type === 'boat' ? 'sound' : 'up');
     this.heldKey = undefined;
   }
   reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }

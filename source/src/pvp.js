@@ -3,6 +3,7 @@
 //    full health afterwards. Both devices play exactly the same turns with the same dice (one shared seed), so only
 //    the choices travel over the network: each player's move, switch or "give up".
 //  · Duel: the two of you, first to 5 hits. A sword swing, a shot or just a bonk all count, and nobody really gets hurt.
+import { icon } from './icons.js';
 import * as THREE from 'three';
 import { SPECIES_BY_ID, MOVES, TYPES, effectiveness, monStats } from './creatures/species.js';
 import { typeDot } from './ui.js';
@@ -35,7 +36,7 @@ export class FriendBattles {
     const g = this.g; const el = $('pause'); if (!el) return;
     g.state = 'menu'; g.menuKind = kind; if (document.pointerLockElement) document.exitPointerLock();
     el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>${title}</h2><p class="csub">${sub}</p>
-      <div class="ptiles">${tiles.map(([k, i, l, s, cls]) => `<button class="ptile ${cls || ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${s ? `<small style="font-size:11px;font-weight:700;opacity:.8">${s}</small>` : ''}</button>`).join('')}</div>`;
+      <div class="ptiles">${tiles.map(([k, i, l, s, cls]) => `<button class="ptile ${cls || ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${s ? `<small>${s}</small>` : ''}</button>`).join('')}</div>`;
     const close = () => { g.ui.closePanels(); if (g.state === 'menu') g.state = 'play'; g.menuKind = null; };
     el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); close(); onPick(null, () => {}); };
     el.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); onPick(b.dataset.n, close); });
@@ -257,7 +258,7 @@ export class FriendBattles {
     $('bmoves').innerHTML = a.moves.map((id, i) => {
       const mv = MOVES[id]; const eff = mv.power ? effectiveness(mv.type, f.sp.types) : 1;
       const tag = mv.power === 0 ? `<span class="eff" style="color:#9fb0cc">${mv.heal ? 'HEAL' : (mv.foeStat || mv.inflict) ? 'TRICK' : 'BOOST'}</span>` : eff > 1 ? '<span class="eff" style="color:#7dffb2">▲ STRONG</span>' : eff < 1 ? '<span class="eff" style="color:#ff8a8a">▼ WEAK</span>' : '';
-      return `<button class="mbtn" data-mi="${i}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? 'PWR ' + mv.power : (mv.desc || '')}</span>${mv.priority ? '<span style="color:#7dffb2">FIRST</span>' : ''}${mv.power ? `<span>ACC ${mv.acc}</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
+      return `<button class="mbtn" data-mi="${i}" style="border-left:4px solid ${TYPES[mv.type].color}">${tag}<div class="mn">${mv.name}</div><div class="ms">${typeDot(mv.type)}<span>${TYPES[mv.type].name}</span><span>${mv.power ? icon('swords') + ' ' + mv.power : (mv.desc || '')}</span>${mv.priority ? '<span style="color:#7dffb2">FIRST</span>' : ''}${mv.power && mv.acc < 100 ? `<span>${mv.acc}%</span>` : ''}</div><span class="kk">${i + 1}</span></button>`;
     }).join('');
     const others = F.teams[F.me].some((x, i) => x.hp > 0 && i !== F.act[F.me]);
     $('bacts').innerHTML = `<button class="mbtn" data-act="switch" ${others ? '' : 'disabled'}>⇄ Switch</button><button class="mbtn" data-act="bye">🏳️ Give up</button>`;
@@ -270,7 +271,7 @@ export class FriendBattles {
     const g = this.g, B = g.battle; B.menuMode = 'switch'; F.menuOpen = !forced;
     $('blog').textContent = forced ? 'Choose who to send out next!' : 'Switch to which Voxling?';
     const opts = F.teams[F.me].map((x, i) => [x, i]).filter(([x, i]) => x.hp > 0 && i !== F.act[F.me]);
-    $('bmoves').innerHTML = opts.map(([x, i]) => `<button class="mbtn" data-sw="${i}"><div class="mn">${x.name} <span style="color:#9fb0cc;font-size:12px">Lv ${x.level}</span></div><div class="ms">${x.sp.types.map(typeDot).join('')}<span>HP ${x.hp}/${x.maxHp}</span></div></button>`).join('');
+    $('bmoves').innerHTML = opts.map(([x, i]) => `<button class="mbtn" data-sw="${i}"><div class="mn">${x.name} <span style="color:#9fb0cc;font-size:var(--s3)">Lv ${x.level}</span></div><div class="ms">${x.sp.types.map(typeDot).join('')}<span>HP ${x.hp}/${x.maxHp}</span></div></button>`).join('');
     $('bacts').innerHTML = forced ? '' : '<button class="mbtn" data-back="1">← Back</button>';
     $('bmoves').querySelectorAll('[data-sw]').forEach((b) => b.onclick = () => { g.audio.sfx('click'); if (forced) this.pickReplacement(+b.dataset.sw); else this.choose({ type: 'switch', to: +b.dataset.sw }); });
     const bk = $('bacts').querySelector('[data-back]'); if (bk) bk.onclick = () => { g.audio.sfx('click'); this.menu(F); };

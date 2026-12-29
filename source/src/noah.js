@@ -33,8 +33,8 @@ export class NoahGames {
       ...(r.canBattle ? [['battle', '⚔️', 'Battle', 'My sea Voxlings vs yours']] : []),
       ['bye', '👋', 'See you later', ''],
     ];
-    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Cousin Noah</h2><p class="csub" style="text-align:left;margin-top:-6px">“Hey ${this.name}! What do you want to do?”</p>
-      <div class="ptiles">${tiles.map(([k, i, l, sub]) => `<button class="ptile ${k === 'hide' ? 'primary' : ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${sub ? `<small style="font-size:11px;font-weight:700;opacity:.8">${sub}</small>` : ''}</button>`).join('')}</div>`;
+    el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2>Cousin Noah</h2><p class="csub lead">“Hey ${this.name}! What do you want to do?”</p>
+      <div class="ptiles">${tiles.map(([k, i, l, sub]) => `<button class="ptile ${k === 'hide' ? 'primary' : ''}" data-n="${k}"><span class="pi">${i}</span><span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
     const close = () => { g.ui.closePanels(); g.state = 'play'; g.menuKind = null; g.requestLock && g.requestLock(); };
     el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); close(); };
     el.querySelectorAll('[data-n]').forEach((b) => b.onclick = () => {

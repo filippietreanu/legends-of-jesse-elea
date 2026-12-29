@@ -182,9 +182,9 @@ export class TombKeeper {
     g.state = 'menu'; g.menuKind = 'riddle'; g.suppressPause = true; document.exitPointerLock && document.pointerLockElement && document.exitPointerLock();
     el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2 style="margin-top:0">The Sphinx's riddle 🦁</h2>
       <p style="font-weight:700;color:#c8d4ec;margin:0 0 10px">The great stone lion opens its eyes and speaks:</p>
-      <div style="font-size:20px;font-weight:800;line-height:1.4;margin:0 0 16px;color:#ffe9a8">“${q}”</div>
+      <div style="font-size:var(--s1);font-weight:800;line-height:1.4;margin:0 0 16px;color:#ffe9a8">“${q}”</div>
       <div style="display:flex;flex-direction:column;gap:8px">${order.map((i) => `<button class="btn" data-a="${i}" style="text-align:left">${opts[i]}</button>`).join('')}</div>
-      <p style="font-size:13px;color:#9fb0cc;font-weight:700;margin:14px 0 0">Answer right and the Sphinx gives you a treasure. One riddle a day!</p>`;
+      <p style="font-size:var(--s3);color:#9fb0cc;font-weight:700;margin:14px 0 0">Answer right and the Sphinx gives you a treasure. One riddle a day!</p>`;
     const close = () => { g.ui.show('dragon-panel', false); g.closeMenus(); };
     el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); close(); };
     el.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => {

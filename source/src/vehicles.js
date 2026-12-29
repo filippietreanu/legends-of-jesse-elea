@@ -117,14 +117,14 @@ export class Vehicle {
   damage(n) {
     if (this.hp <= 0 || n <= 0) return; const g = this.g; this.hp = Math.max(0, this.hp - n); const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2, 0.6, 0.4); u.uFlash.value = 1;
     if (this.hp <= 0) { g.vehicles.wreck(this); return; }
-    const f = this.hp / this.maxHp; if (this.rider && f < 0.3 && this.warned < 2) { this.warned = 2; g.ui.toast(`Your ${this.name} is badly damaged! Pack it up (G) and fix it in Bag → Crafting → Repair`, 'fail', g.itemIcon(this.type)); } else if (this.rider && f < 0.6 && this.warned < 1) { this.warned = 1; g.ui.toast(`Your ${this.name} is getting damaged`, 'fail'); }
+    const f = this.hp / this.maxHp; if (this.rider && f < 0.3 && this.warned < 2) { this.warned = 2; g.ui.toast(`Your ${this.name} is badly damaged! Pack it up (G) and fix it in Craft → Repair`, 'fail', g.itemIcon(this.type)); } else if (this.rider && f < 0.6 && this.warned < 1) { this.warned = 1; g.ui.toast(`Your ${this.name} is getting damaged`, 'fail'); }
   }
   hurt(n) { this.damage(n); }
   burn(dt, k) {
     // use fuel, topping the tank up from the Fire Fuel in your bag
     const g = this.g; if (this.rental) { this.fuel = 100; return; } if (k > 0) this.fuel = Math.max(0, this.fuel - FUEL_USE[this.type] * k * dt);
     if (this.fuel < 60 && g.inv.count('fuel') > 0) { g.inv.take('fuel'); this.fuel = Math.min(100, this.fuel + 10); if (!g._fuelTip) { g._fuelTip = true; g.ui.toast(`Your ${this.name} runs on Fire Fuel from your bag. Craft more from coal!`, 'bonus', g.itemIcon('fuel')); } }
-    if (this.empty && this.rider && performance.now() - (this._emptyT || 0) > 6000) { this._emptyT = performance.now(); g.ui.toast(`Your ${this.name} is out of fuel! Craft Fire Fuel from coal (Bag → Crafting → Ammo & Boom).`, 'fail', g.itemIcon('fuel')); }
+    if (this.empty && this.rider && performance.now() - (this._emptyT || 0) > 6000) { this._emptyT = performance.now(); g.ui.toast(`Your ${this.name} is out of fuel! Craft Fire Fuel from coal (Craft → Ammo & Boom).`, 'fail', g.itemIcon('fuel')); }
   }
   get name() { return ITEMS[this.type].name; }
   seatWorld(out) { const s = this.def.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
@@ -304,7 +304,7 @@ export class Vehicles {
     P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0;
     g.removeCompanion && g.removeCompanion();
     if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { g.audio.engine(v.type, true); g.audio.sfx('door'); }
-    if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Bag → Crafting → Repair`, 'fail');
+    if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Craft → Repair`, 'fail');
     g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type] || (g.touchUI && g.touchUI.on ? 'Stick to trot · Hop to jump · ✋ to hop off' : 'W/A/S/D to trot · Space to hop · Shift to run · E to hop off'), 7000);
     document.body.classList.add('riding'); g.touchUI && g.touchUI.ridingMode(v.type);
     if (v.type === 'dragon' && g.portals && g.portals.usable && !g._portalTip) { g._portalTip = true; setTimeout(() => { if (g.riding === v) g.ui.hint('See the glowing rings high in the sky near camp? They are dragon portals: fly through one to zoom to another island!', 9000); }, 8000); }
@@ -331,7 +331,7 @@ export class Vehicles {
     document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
   }
   packUp(v) {
-    const g = this.g; if (v.rental) { g.ui.toast(`This ${v.name} belongs to the Beach Club, so it stays here. Craft your own in Bag → Crafting → Vehicles!`, 'fail', g.itemIcon(v.type)); return; }
+    const g = this.g; if (v.rental) { g.ui.toast(`This ${v.name} belongs to the Beach Club, so it stays here. Craft your own in Craft → Vehicles!`, 'fail', g.itemIcon(v.type)); return; }
     if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
     this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.inv.wear[v.type] = Math.round(v.maxHp - v.hp); g.inv.tank = g.inv.tank || {}; g.inv.tank[v.type] = Math.round(v.fuel); g.audio.sfx('pickup');
     g.ui.toast(`${ITEMS[v.type].name} packed into your bag`, 'good', g.itemIcon(v.type)); g.inv.assign(v.type);

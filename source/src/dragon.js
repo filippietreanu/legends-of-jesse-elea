@@ -28,7 +28,7 @@ export const DRAGON_POWERS = {
   gold: { name: 'Lightning', icon: '⚡', desc: 'Crackling lightning breath that hits extra hard and stuns monsters.', rgb: [2.6, 2.4, 0.6], rgb2: [3, 3, 1.6], light: 0xffe86a },
   star: { name: 'Stardust', icon: '✨', desc: 'Sparkly stardust breath that sends night monsters to sleep.', rgb: [1.6, 0.8, 3], rgb2: [2.6, 2, 3], light: 0xc89aff },
 };
-// runes a dragon can wear (Bag → Pets): two slots. Each one tints its colours and gives it a new power
+// runes a dragon can wear (Pets): two slots. Each one tints its colours and gives it a new power
 export const DRAGON_RUNES = {
   rune_fire: 'Hotter breath that sets monsters on fire', rune_frost: 'Its breath and fireballs freeze foes', rune_storm: 'Lightning jumps from foe to foe',
   rune_heal: 'Heals itself and you, even while flying', rune_swift: 'Flies much faster', rune_shield: 'Takes only half the damage',
@@ -42,7 +42,7 @@ export function runeColors(C, runes) {
 }
 // which egg waits on top of each island's castle
 export const ISLE_EGG = { classic: 'forest', xmas: 'frost', lava: 'ember', norse: 'star', egypt: 'gold', dino: 'ember' };
-// upgrades you can buy for a dragon (Bag → Pets): three levels each
+// upgrades you can buy for a dragon (Pets): three levels each
 export const DRAGON_UPS = {
   power: { name: 'Power', icon: '💥', desc: 'stronger breath and fireballs', cost: [[['ruby', 2], ['crystal', 2]], [['ruby', 3], ['sunstone', 3]]] },
   wings: { name: 'Wings', icon: '🪽', desc: 'flies faster when you ride it', cost: [[['copper', 6], ['crystal', 1]], [['iron', 6], ['sunstone', 2]]] },
@@ -713,17 +713,17 @@ export class DragonKeeper {
       el.innerHTML = `<button class="pclose" data-x="1" aria-label="Close">✕</button><h2 style="margin-top:0">Your dragon hatched! 🥚</h2>
         <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap"><img id="dh-img" src="${g.petIcon('dragon', d.color)}" style="width:96px;height:96px">
         <div style="flex:1;min-width:220px"><div style="font-weight:800;color:#c8d4ec;margin-bottom:6px">What will you call your dragon?</div>
-        <input id="dh-name" maxlength="14" value="${d.name}" autocomplete="off" style="width:100%;font-size:20px;font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
+        <input id="dh-name" maxlength="14" value="${d.name}" autocomplete="off" style="width:100%;font-size:var(--s1);font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${NAME_IDEAS.map((n) => `<button class="btn small" data-nm="${n}">${n}</button>`).join('')}</div></div></div>
 ${d.pickColour ? `        <div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">Pick a colour</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>` : `<div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">${d.power.icon} ${d.power.name} dragon</div><div style="font-size:13px;color:#ffd0a0;font-weight:800">${d.power.desc}</div>`}
-        <div style="margin-top:16px;color:#9fb0cc;font-weight:700;font-size:13px;line-height:1.5">Baby dragons follow you like Hera and puff little fireballs at night monsters. Feed yours (Bag → Pets) and take it on adventures, and it grows into a young dragon and then a big grown dragon you can fly on!</div>
-        <div style="text-align:center;margin-top:16px"><button class="btn primary" id="dh-ok">Hello, ${d.name}!</button></div>`;
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>` : `<div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">${d.power.icon} ${d.power.name} dragon</div><div style="font-size:var(--s3);color:#ffd0a0;font-weight:800">${d.power.desc}</div>`}
+        <div style="margin-top:16px;color:#9fb0cc;font-weight:700;font-size:var(--s3);line-height:1.5">Baby dragons follow you like Hera and puff little fireballs at night monsters. Feed yours (Pets) and take it on adventures, and it grows into a young dragon and then a big grown dragon you can fly on!</div>
+        <div class="menu"><button class="btn primary" id="dh-ok">Hello, ${d.name}!</button></div>`;
       const inp = el.querySelector('#dh-name'); inp.oninput = () => { el.querySelector('#dh-ok').textContent = `Hello, ${inp.value.trim() || 'Sparky'}!`; };
       el.querySelectorAll('[data-nm]').forEach((b) => b.onclick = () => { inp.value = b.dataset.nm; inp.oninput(); g.audio.sfx('click'); });
       el.querySelectorAll('[data-col]').forEach((b) => b.onclick = () => { d.name = (inp.value.trim() || 'Sparky').slice(0, 14); d.setColor(b.dataset.col); g.audio.sfx('chirp'); render(); });
       const done = () => { d.name = (inp.value.trim() || 'Sparky').slice(0, 14); g.ui.show('dragon-panel', false); g.closeMenus(); g.ui.petsKey = ''; g.ui.banner(`Welcome, ${d.name}!`, `Your ${DRAGON_COLORS[d.color].name} baby dragon`, 3000); g.audio.sfx('chirp', 1.1); g.save && g.save();
-        if (!g._dragonTip) { g._dragonTip = true; g.ui.hint(`${d.name} follows you around. ${g.touchUI && g.touchUI.on ? 'Tap its picture in the corner' : 'Press R'} to switch Follow / Attack / Stay / Home. Feed it in Bag → Pets to help it grow!`, 10000); } };
+        if (!g._dragonTip) { g._dragonTip = true; g.ui.hint(`${d.name} follows you around. Open your bag and choose Pets to feed it, or to tell it to follow, fight, stay or go home.`, 10000); } };
       el.querySelector('#dh-ok').onclick = () => { g.audio.sfx('click'); done(); }; el.querySelector('[data-x]').onclick = () => { g.audio.sfx('click'); done(); };
       inp.onkeydown = (ev) => { if (ev.key === 'Enter') done(); };
     };

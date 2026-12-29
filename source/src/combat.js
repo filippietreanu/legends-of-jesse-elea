@@ -108,7 +108,7 @@ export class Combat {
       if (g.lights) g.lights.flash(from.x, from.y, from.z, wd.proj === 'freeze' ? 0x8ae8ff : wd.proj === 'rocket' ? 0xffa040 : 0x5affe0, 2.5, 6, 0.12);
     }
   }
-  noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k].name}s! Craft more in your Bag (Tab)`, 'fail', g.itemIcon(k)); } }
+  noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k].name}s! Make more in Craft`, 'fail', g.itemIcon(k)); } }
   swing(wd) {
     const g = this.g, P = g.player; P.heldSwing = 1; P.throwT = 0.3; g.audio.sfx('swing');
     if (wd.wave) this.fireWave();

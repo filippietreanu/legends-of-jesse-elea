@@ -1,5 +1,5 @@
 // Armour and the Sky Suit.
-// Craft a set of armour in Bag → Crafting → Armour and Jesse puts it on straight away. It shows on him and takes the sting
+// Craft a set of armour in Craft → Armour and Jesse puts it on straight away. It shows on him and takes the sting
 // out of monster hits; like tools it wears out a little with each hit and can be repaired. Use it from the bag (or pick it in
 // the hotbar and use it) to take it off or swap sets.
 // The Sky Suit is our own design: a steel suit with teal lights, a visor helmet, a little jetpack and rocket boots. Double-tap

@@ -60,7 +60,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, dayLength: 'normal', minimap: true, questsHud: true, hints: true, btnSize: 1, lefty: false, vibrate: true };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 // ?sandbox in the address keeps a test well away from anybody's real games
@@ -84,7 +84,7 @@ class Inventory {
     const max = DURABILITY[k]; if (!max || this.count(k) <= 0) return false; const before = this.dura(k);
     this.wear[k] = (this.wear[k] || 0) + n;
     if (this.wear[k] >= max) { this.wear[k] = 0; this.items[k]--; if (G.ui) { G.ui.toast(`Your ${this.name(k)} broke!${this.count(k) > 0 ? ' You still have another one.' : ' Craft a new one in your Bag.'}`, 'fail', itemIcon(k)); G.audio.sfx('bump'); G.audio.breakSound('wood'); G.ui.hotKey = ''; } return true; }
-    if (before >= 0.12 && this.dura(k) < 0.12 && G.ui) G.ui.toast(`Your ${this.name(k)} is nearly broken! Fix it in Bag → Crafting → Repair`, 'fail', itemIcon(k));
+    if (before >= 0.12 && this.dura(k) < 0.12 && G.ui) G.ui.toast(`Your ${this.name(k)} is nearly broken! Fix it in Craft → Repair`, 'fail', itemIcon(k));
     if (G.ui && ((before * 20) | 0) !== ((this.dura(k) * 20) | 0)) G.ui.hotKey = '';
     return false;
   }
@@ -240,7 +240,7 @@ function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1, want = COA
 function applyExtras() {
   const s = G.settings; const B = document.body;
   if (G.sky) G.sky.dayLength = { short: 600, normal: 900, long: 1500 }[s.dayLength] || 900;
-  B.classList.toggle('no-minimap', s.minimap === false); B.classList.toggle('no-quests', s.questsHud === false); B.classList.toggle('lefty', !!s.lefty);
+  B.classList.toggle('no-minimap', s.minimap === false); B.classList.toggle('lefty', !!s.lefty);
   document.documentElement.style.setProperty('--tbs', String(s.btnSize || 1));
 }
 G.resetSettings = () => { const keep = { name: G.settings.name, color: G.settings.color }; G.settings = Object.assign({}, DEFAULTS, keep); store.set(SET_KEY, JSON.stringify(G.settings)); applySettings(); applyTouchMode(); G.ui.toast('Settings are back to normal', 'good'); };
@@ -437,7 +437,7 @@ function askName(cur) {
   return new Promise((resolve) => {
     const el = document.getElementById('pause'); G.ui.closePanels();
     el.innerHTML = `<h2 style="text-align:center">What's your name, explorer?</h2><p class="csub">Everyone on the islands will call you by it. You can change it later in Settings → Game.</p>
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px"><input id="nm-in" maxlength="14" value="${cleanName(cur)}" placeholder="Type your name" autocomplete="off" style="width:min(320px,80vw);font-size:22px;font-weight:900;text-align:center;padding:10px 12px;border-radius:12px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px"><input id="nm-in" maxlength="14" value="${cleanName(cur)}" placeholder="Type your name" autocomplete="off" style="width:min(320px,80vw);font-size:var(--s1);font-weight:900;text-align:center;padding:10px 12px;border-radius:12px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
       <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">${NAME_IDEAS.map((n) => `<button class="btn small" data-nm="${n}">${n}</button>`).join('')}</div>
       <button class="btn primary" id="nm-ok">That's me!</button></div>`;
     const inp = el.querySelector('#nm-in'); const done = () => { const v = cleanName(inp.value); G.audio.sfx('click'); G.ui.show('pause', false); G.ui.show('dim', false); resolve(v); };
@@ -530,7 +530,7 @@ function restoreSlot(n, done) {
 function openSlots(opts = {}) {
   const el = document.getElementById('pause'); const confirmAt = {};
   const render = () => {
-    let h = `<button class="pclose" id="sl-x" aria-label="Close">✕</button><h2>${opts.replace ? 'All three saves are full' : 'Saved Games 💾'}</h2><p class="csub">${opts.replace ? 'Pick an adventure to replace with a brand new one (or keep them all and go back).' : 'Three adventures, one for everyone! Your game saves itself every 45 seconds. Make a backup file so you never lose it.'}</p><div class="svslots">`;
+    let h = `<button class="pclose" id="sl-x" aria-label="Close">✕</button><h2>${opts.replace ? 'All three saves are full' : 'Saved Games 💾'}</h2><p class="csub">${opts.replace ? 'Pick an adventure to replace with a brand new one (or keep them all and go back).' : 'Three adventures, one for everyone. The game saves itself.'}</p><div class="svslots">`;
     for (const n of [1, 2, 3]) {
       const i = slotInfo(readSlot(n)); const act = n === slot;
       const sure = (k) => confirmAt[k + n] && performance.now() - confirmAt[k + n] < 4000;
@@ -540,7 +540,7 @@ function openSlots(opts = {}) {
       else h += `<div class="sbody"><div class="sempty">Empty</div></div><div class="sbtns"><button class="btn small primary wide" data-new="${n}">✨ New adventure</button><button class="btn small wide" data-up="${n}">⬆ Load backup</button></div>`;
       h += '</div>';
     }
-    h += `</div><div class="menu" style="margin-top:16px;flex-direction:row;justify-content:center"><button class="btn" id="sl-back">Back</button></div>`;
+    h += `</div><div class="menu across wideonly"><button class="btn" id="sl-back">Back</button></div>`;
     el.innerHTML = h;
     const back = () => { G.audio.sfx('click'); G.ui.closePanels(); toTitle(); };
     document.getElementById('sl-x').onclick = back; document.getElementById('sl-back').onclick = back;
@@ -706,8 +706,8 @@ async function giveGift19() {
   if (G.gift19 || !G.started || G.state === 'title') return; if (G.state !== 'play') { setTimeout(giveGift19, 4000); return; } G.gift19 = true;
   for (const [k, n] of [['armor_copper', 1], ['iron', 10], ['copper', 4], ['energy_cell', 6], ['sunstone', 2]]) G.inv.add(k, n);
   G.armor.put('armor_copper', true); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner('A present from Tata!', 'Copper Armour · parts for a Sky Suit', 3600);
-  G.ui.toast('Tata sent you Copper Armour (you\'re wearing it!) and everything you need to craft a Sky Suit that flies. Bag → Crafting → Armour!', 'bonus', itemIcon('sky_suit')); save(); setTimeout(giveGift111, 60000);
-  const T = input.touch; const hs = ['New! Open your Bag → Crafting → Armour and craft the Sky Suit. It goes on straight away!', T ? 'In the Sky Suit, double-tap Jump to fly. Hold Up to rise and Down to sink!' : 'In the Sky Suit, double-tap Space (or press X) to fly. Hold Space to rise, C to sink and Shift to zoom!', 'Armour takes the sting out of monster hits. Use it in your Bag to take it off or swap.'];
+  G.ui.toast('Tata sent you Copper Armour (you\'re wearing it!) and everything you need to craft a Sky Suit that flies. Craft → Armour!', 'bonus', itemIcon('sky_suit')); save(); setTimeout(giveGift111, 60000);
+  const T = input.touch; const hs = ['New! Open your Craft → Armour and craft the Sky Suit. It goes on straight away!', T ? 'In the Sky Suit, double-tap Jump to fly. Hold Up to rise and Down to sink!' : 'In the Sky Suit, double-tap Space (or press X) to fly. Hold Space to rise, C to sink and Shift to zoom!', 'Armour takes the sting out of monster hits. Use it in your Bag to take it off or swap.'];
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; G.ui.hint(h, 8000); }
 }
 async function giveGift18() {
@@ -732,19 +732,20 @@ async function giveUpdateGift() {
   G.ui.toast(veteran ? 'Tata sent you a sword, a Laser Blaster, a Hover Kart, a Helicopter, a Sky Plane, TNT, rockets, potions, a Fire Rune and 100 coins!' : 'Tata sent you a Wooden Sword, a Laser Blaster, a Hover Kart, TNT, potions, a Fire Rune and 50 coins!', 'bonus', itemIcon(veteran ? 'heli' : 'kart'));
   save();
   const T = input.touch;
-  const hs = [T ? 'New! Tap Hera\'s card (bottom left) to make her Attack night monsters' : 'New! Press H to make Hera Attack night monsters (H again to change)', 'Open your Bag → Pets to put the Fire Rune on Hera\'s magic collar', T ? 'Pick a vehicle, tap Place, then ✋ to ride it!' : 'Select a vehicle, right-click the ground to put it down, then press E to ride', 'Visit Tata at the Grand Arena near camp for advice, his shop, and Voxling training'];
+  const hs = [T ? 'New! Tap Hera\'s card (bottom left) to make her Attack night monsters' : 'New! Press H to make Hera Attack night monsters (H again to change)', 'Open your Pets to put the Fire Rune on Hera\'s magic collar', T ? 'Pick a vehicle, tap Place, then ✋ to ride it!' : 'Select a vehicle, right-click the ground to put it down, then press E to ride', 'Visit Tata at the Grand Arena near camp for advice, his shop, and Voxling training'];
   for (const h of hs) { await wait(8500); if (G.state === 'title') return; G.ui.hint(h, 7500); }
 }
 G.addCoins = (n, quiet) => { n = Math.round(n); if (!n) return; G.coins = (G.coins | 0) + n; G.ui.coinsKey = ''; if (!quiet) G.ui.toast(`+${n} coins`, 'bonus', itemIcon('coin')); G.audio.sfx('coin'); };
 function openPause() {
   if (G.state !== 'play') return;
   G.state = 'menu'; G.menuKind = 'pause'; save();
-  const together = ['Play together 👥', () => { G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); }];
-  const sail = ['Sail to another island ⛵', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) { if (G.pets) openCompanions(() => travelTo(t), { boat: t, cancel: () => { G.state = 'play'; openPause(); } }); else travelTo(t); } else { G.state = 'play'; openPause(); } }];
-  if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
-  const saveNow = ['Save game 💾', () => { save(); G.audio.sfx('pickup'); G.ui.toast(`Game saved in Save ${slot}! (It also saves itself every 45 seconds.)`, 'good'); }];
-  const app = G.app.waiting ? ['Update the game', () => G.app.update()] : [G.app.installed ? 'Bring my games' : 'Get the app', () => { G.menuKind = 'app'; G.app.open(() => { G.state = 'play'; openPause(); }); }];
-  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, app, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
+  const together = ['Play together', () => { G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); }];
+  const sail = ['Sail to another island', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) { if (G.pets) openCompanions(() => travelTo(t), { boat: t, cancel: () => { G.state = 'play'; openPause(); } }); else travelTo(t); } else { G.state = 'play'; openPause(); } }];
+  const view = [G.player.camMode === 'first' ? 'See yourself from behind' : 'Look through your own eyes', () => { closeMenus(); toggleView(); }];
+  if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, view, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
+  const saveNow = ['Save game', () => { save(); G.audio.sfx('pickup'); G.ui.toast(`Saved! (Save ${slot}. It also saves itself every 45 seconds.)`, 'good'); }];
+  const app = G.app.waiting ? ['Update the game', () => G.app.update()] : [G.app.installed ? 'Bring my games' : 'Get the app', () => { G.ui.show('hub', false); G.menuKind = 'app'; G.app.open(() => { G.state = 'play'; openPause(); }); }];
+  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, view, app, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
 }
 // ---- the installable app: your saved games as one piece of text, to copy from the browser into the app (or onto another device)
 G.app = new App(G, {
@@ -770,6 +771,7 @@ G.guestSail = async (name, portal) => {
   if (G.state === 'starter' || !G.started) return; if (G.pvp) G.pvp.left(-1); if (G.state === 'battle') { try { await G.battle.end('fled'); } catch (e) { /* the fight is over either way */ } } saveVisitor(); if (G.riding) G.vehicles.dismount(true); G.ui.closePanels(); exitLock(); G.state = 'loading'; G.monsters.clear(); G.combat.clear(); document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0.02, portal ? `Flying through the portal to ${name} together` : `Sailing to ${name} together`);
 };
 G.continueGame = () => startContinue();
+function toggleView() { const P = G.player; P.camMode = P.camMode === 'first' ? 'third' : 'first'; P.camInit = false; }
 function closeMenus() { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.audio.sfx('close'); requestLock(); }
 // ---------------------------------------------------------------- sailing between islands: your Voxlings, bag, pets, badges and coins come
 // with you, and every island remembers what you built, planted and beat there
@@ -814,19 +816,17 @@ async function travelTo(theme, opts = {}) {
 }
 G.closeMenus = closeMenus; G.openMenu = openMenu; G.makeMon = makeMon; G.talkRanger = (r) => talkRanger(r);
 G.portalTravel = (theme, side) => { if (G.state !== 'play') { if (G.portals) G.portals.busy = false; return; } travelTo(theme, { portal: side < 0 ? -1 : 1 }); };
-document.querySelectorAll('#deskbar [data-hub]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); G.audio.sfx('click'); G.openHub(b.dataset.hub); }; b.onmousedown = (e) => e.stopPropagation(); });
+document.querySelectorAll('#top [data-hub]').forEach((b) => { b.onpointerdown = (e) => { e.stopPropagation(); if (e.pointerType !== 'mouse') e.preventDefault(); }; b.onclick = (e) => { e.stopPropagation(); G.audio.init(); G.audio.sfx('click'); G.openHub(b.dataset.hub); }; b.onmousedown = (e) => e.stopPropagation(); });
 // the Voxling hub: the hub buttons (top of the screen, the pause menu) open the bag on the right tab, the journal or the map
 G.openHub = (what) => {
-  if (G.state === 'menu') { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.menuKind = null; }
-  if (G.state !== 'play') return;
-  if (what === 'journal' || what === 'map') { openMenu(what); return; }
-  if (what === 'menu') { openPause(); return; } if (what === 'chat') { openMenu('chat'); return; }
-  G.menus.tab = ['team', 'items', 'craft', 'pets', 'quests', 'badges'].includes(what) ? what : 'team'; openMenu('bag');
+  if (G.state === 'menu') { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.menuKind = null; } if (G.state !== 'play') return;
+  if (what === 'menu') { openPause(); return; } if (what === 'chat') { openMenu('chat'); return; } openMenu('hub', what);
 };
-function openMenu(kind) {
-  if (G.state !== 'play') return; G.suppressPause = true; exitLock(); G.state = 'menu'; G.menuKind = kind; G.audio.sfx('open');
-  G.combat.stopFlame();
-  if (kind === 'bag') G.menus.bag(); else if (kind === 'journal') G.menus.journal(); else if (kind === 'map') G.menus.map(); else if (kind === 'tata') G.tata.open(); else if (kind === 'chat') openChat(G);
+// Tab opens the window where you left it; the other keys go straight to a page (and close it again)
+const HUB_KEYS = [['Tab', null], ['KeyI', 'items'], ['KeyK', 'craft'], ['KeyJ', 'journal'], ['KeyM', 'map'], ['KeyP', 'pets'], ['KeyL', 'team']];
+function openMenu(kind, tab) {
+  if (G.state !== 'play') return; G.suppressPause = true; exitLock(); G.state = 'menu'; G.menuKind = kind; G.audio.sfx('open'); G.combat.stopFlame();
+  if (kind === 'hub') G.menus.open(tab); else if (kind === 'tata') G.tata.open(); else if (kind === 'chat') openChat(G);
 }
 
 // ---------------------------------------------------------------- companion
@@ -1099,7 +1099,7 @@ function breakBlock(h) {
   if (drop === 'potion') { G.quests.add('potion', 1); const k = randomPotion(); G.inv.add(k, 1); G.ui.toast(`You found a ${ITEMS[k].name}!`, 'bonus', itemIcon(k)); G.audio.sfx('pickup'); G.vfx.burst('success', new THREE.Vector3(h.x + 0.5, h.y + 0.5, h.z + 0.5), 24, { speed: 0.5 }); drop = null; }
   if (h.b === B.AMETHYST && drop) G.inv.add('amethyst', 1);
   if (drop === 'berrybush') { G.inv.add('berry', 2); G.ui.toast('+2 Glowberry', 'bonus', itemIcon('berry')); drop = null; }
-  if (typeof drop === 'number') { const first = !G.inv.count('b:' + drop) && !G._craftTip && (drop === B.OAK_LOG || drop === B.BIRCH_LOG || drop === B.CHERRY_LOG || drop === B.PINE_LOG); G.inv.add('b:' + drop, 1); if (first) { G._craftTip = true; const tip = input.touch ? 'You got wood! Tap 🔨 Craft at the top of the screen to make planks, sticks and a pickaxe.' : 'You got wood! Press K (or click 🔨 Crafting at the top of the screen) to make planks, sticks and a pickaxe.'; G.ui.hint(tip, 9000); G.ui.toast(tip, 'bonus', itemIcon('b:' + B.PLANKS)); } }
+  if (typeof drop === 'number') { const first = !G.inv.count('b:' + drop) && !G._craftTip && (drop === B.OAK_LOG || drop === B.BIRCH_LOG || drop === B.CHERRY_LOG || drop === B.PINE_LOG); G.inv.add('b:' + drop, 1); if (first) { G._craftTip = true; G.ui.toast(input.touch ? 'Wood! Open your 🎒 and tap 🔨 to make planks, sticks and a pickaxe.' : 'Wood! Press K to make planks, sticks and a pickaxe.', 'good', itemIcon('b:' + B.PLANKS)); } }
   else if (typeof drop === 'string' && ITEMS[drop]) { G.inv.add(drop, 1); G.ui.toast(`+1 ${ITEMS[drop].name}`, 'bonus', itemIcon(drop)); }
 }
 function placeBlock(h, key) {
@@ -1172,7 +1172,7 @@ function doInteract(bt) {
 // a Restore Potion makes any hurt friend all better: Hera, the cats or your dragon
 function restorePet(p) {
   if (!p.injured) { G.ui.toast(`${p.name} isn't hurt`, 'fail'); return false; }
-  if (!G.inv.take('restore_potion')) { G.ui.toast('You need a Restore Potion. Brew one in Crafting → Health & Pets', 'fail', itemIcon('restore_potion')); return false; }
+  if (!G.inv.take('restore_potion')) { G.ui.toast('You need a Restore Potion. Brew one in Craft → Health & Pets', 'fail', itemIcon('restore_potion')); return false; }
   p.restore(); G.audio.sfx('drink'); G.audio.sfx('heal'); G.ui.toast(`${p.name} is all better!`, 'good', itemIcon('restore_potion')); save(); return true;
 }
 async function rest() {
@@ -1232,7 +1232,7 @@ function update(dt) {
   } else if (st === 'battle') {
     G.battle.update(dt);
   } else if (paused) {
-    if (hit('Escape') || (G.menuKind === 'bag' && (hit('Tab') || hit('KeyI') || hit('KeyK'))) || (G.menuKind === 'journal' && hit('KeyJ')) || (G.menuKind === 'map' && hit('KeyM'))) closeMenus();
+    if (hit('Escape')) closeMenus(); else if (G.menuKind === 'hub') for (const [k, t] of HUB_KEYS) if (hit(k)) { if (!t || G.menus.tab === t) closeMenus(); else { G.audio.sfx('click'); G.menus.open(t); } break; }
   }
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
@@ -1257,11 +1257,11 @@ function update(dt) {
   // HUD
   if (st === 'play' || st === 'battle' || paused) {
     G.ui.hotbar(); G.ui.team(); G.ui.clock(); G.ui.badgesHud(); G.ui.minimap(dt); G.ui.biome(G.world.biomeAt(P.pos.x, P.pos.z));
-    G.health.hud(); G.ui.petsHud(); G.ui.questsHud(); G.ui.coinsHud(); G.ui.vehHud();
+    G.health.hud(); G.ui.petsHud(); G.ui.questsHud(); G.ui.vehHud();
     plateT -= dt; if (plateT < 0 || st === 'battle') { plateT = 0.05; plates = buildPlates(); }
     G.ui.nameplates(plates, cam, innerWidth, innerHeight); G.ui.friends(cam, innerWidth, innerHeight);
   }
-  document.getElementById('underwater').style.opacity = P.headInWater && (st === 'play' || st === 'battle') ? 1 : 0;
+  G.ui.hud.tick(G.rawDt || dt); const uw = P.headInWater && (st === 'play' || st === 'battle') ? 1 : 0; if (uw !== G._uw) { G._uw = uw; document.getElementById('underwater').style.opacity = uw; }
   saveT += dt; if (saveT > 45 && st === 'play') { saveT = 0; save(); }
   G.net.tick(dt); if (G.pvp && G.started) safely('pvp', () => G.pvp.update(dt));
   autoQuality(dt, st);
@@ -1432,14 +1432,10 @@ G.trainerWon = async (r) => {
 };
 function commonKeys() {
   const P = G.player, inv = G.inv;
-  if (hit('KeyV')) { P.camMode = P.camMode === 'first' ? 'third' : 'first'; P.camInit = false; }
+  if (hit('KeyV')) toggleView();
   for (let i = 0; i < 9; i++) if (hit('Digit' + (i + 1))) { inv.sel = i; G.ui.showItemName(); }
   if (input.wheel) { inv.sel = (inv.sel + (input.wheel > 0 ? 1 : -1) + 9) % 9; G.ui.showItemName(); }
-  if (hit('Tab') || hit('HubTeam')) { G.menus.tab = 'team'; openMenu('bag'); return true; }
-  if (hit('KeyI') || hit('HubItems')) { G.menus.tab = 'items'; openMenu('bag'); return true; }
-  if (hit('KeyK') || hit('HubCraft')) { G.menus.tab = 'craft'; openMenu('bag'); return true; }
-  if (hit('KeyJ')) { openMenu('journal'); return true; }
-  if (hit('KeyM')) { openMenu('map'); return true; }
+  for (const [k, t] of HUB_KEYS) if (hit(k)) { openMenu('hub', t); return true; }
   if (hit('Escape') && !input.locked) { openPause(); return true; }
   if (hit('KeyH') && G.pets) G.pets.cycleMode(G.pets.hera);
   if (hit('KeyR') && G.pets && G.pets.dragon) G.pets.cycleMode(G.pets.dragon);
@@ -1544,10 +1540,10 @@ function buildPlates() {
     if (targeted || near) {
       const f = c.hp / c.maxHp; const caught = G.journal.caught.has(c.sp.id);
       let chance = '';
-      if (targeted && (sel === 'orb' || sel === 'prism')) chance = `<div class="chance">Capture chance ~${Math.round(G.capture.chance(c, sel, !c.noticed && c.awareness < 0.6) * 100)}%</div>`;
+      if (targeted && (sel === 'orb' || sel === 'prism')) chance = `<div class="chance">🔴 ${Math.round(G.capture.chance(c, sel, !c.noticed && c.awareness < 0.6) * 100)}%</div>`;
       card = `<div class="card">${c.radiant ? '<span class="star">✦</span>' : ''}${caught ? '<span class="caught"></span>' : ''}${c.sp.name}<span class="lv">Lv ${c.level}</span></div>${f < 1 ? `<div class="${f < 0.25 ? 'hp low' : f < 0.5 ? 'hp mid' : 'hp'}" style="width:80px"><div style="width:${f * 100}%"></div></div>` : ''}${chance}`;
     }
-    out.push({ pos, html: alert + card });
+    out.push({ pos, html: alert + card, pr: targeted ? 0.5 : alert ? 1.5 : 3 });
   }
   if (G.state === 'play') {
     for (const r of G.rangers.list) {
@@ -1557,37 +1553,37 @@ function buildPlates() {
       const near = r === curRanger || d < 9; const big = r.kind === 'leader' || r.kind === 'tata' || r.boss;
       const col = r.type ? GYM_COLOR[r.type] : r.kind === 'tata' ? '#ffcf4a' : r.kind === 'santa' ? '#ff5f6d' : r.kind === 'goblin' ? '#8fe8ff' : r.kind === 'kid' ? '#4ff0d8' : r.kind === 'friend' ? '#7dffb2' : r.kind === 'magmaw' ? '#ff5a1a' : r.kind === 'knight' ? '#ff9a5a' : r.kind === 'frostbeard' ? '#7ff6ff' : r.kind === 'god' || r.kind === 'egod' ? '#ffe28a' : r.kind === 'queen' ? '#3ad8c8' : r.kind === 'captain' ? '#5ac8ff' : r.kind === 'explorer' || r.kind === 'ekid' ? '#ffcf4a' : r.kind === 'warden' ? '#9ad8ff' : r.kind === 'chief' ? '#ffd24a' : r.kind === 'vkid' ? '#4ff0d8' : r.kind === 'digby' ? '#ffb43a' : r.kind === 'granny' ? '#9ad8ff' : 'rgba(255,95,109,.6)';
       const sub = r.kind === 'magmaw' ? (r.defeated ? '✓ Defeated' : r.locked ? `Beat his knights (${3 - r.knightsLeft}/3)` : 'Ready to battle!') : r.kind === 'frostbeard' ? (r.defeated ? '✓ Defeated' : r.locked ? `Beat his wardens (${3 - r.wardensLeft}/3)` : 'Ready to battle!') : r.kind === 'god' ? (r.defeated ? '✓ Gift received' : r.locked ? `Beat the other gods (${3 - r.godsLeft}/3)` : 'Ready to battle!') : r.kind === 'egod' ? (r.defeated ? '✓ Gift received' : r.locked ? `Beat the other gods (${3 - r.egodsLeft}/3)` : 'Ready to battle!') : r.kind === 'queen' ? (G.queenDay !== G.dayCount ? '🧺 Basket waiting' : r.defeated ? 'Queen of Sunsand' : `Team Lv ~${r.level}`) : r.kind === 'digby' ? (G.dino && !G.dino.rex ? `🦴 Fossils ${G.dino.fossils | 0}/5` : r.defeated ? 'Dino explorer' : `Team Lv ~${r.level}`) : r.kind === 'granny' ? (G.dino && G.dino.cocoaDay !== (G.dayCount | 0) ? '☕ Hot cocoa ready' : r.defeated ? 'Igloo village' : `Team Lv ~${r.level}`) : r.kind === 'chief' ? (G.feastDay !== G.dayCount ? '🍯 Feast waiting' : r.defeated ? 'Village chief' : `Team Lv ~${r.level}`) : r.kind === 'vkid' ? `Team Lv ~${r.level}` : r.kind === 'leader' ? (r.defeated ? '✓ Badge earned' : `${GYMS[r.type].gym} · Lv ~${r.level}`) : r.kind === 'tata' ? (r.defeated ? '✓ You are Champion' : r.locked ? `Needs ${G.world.gyms.length} badges` : 'Ready to battle!') : r.kind === 'santa' ? (G.santaDay !== G.dayCount ? '🎁 Present waiting' : 'Merry Christmas!') : r.kind === 'kid' ? `Team Lv ~${r.level}` : r.kind === 'friend' ? (r.d.key === 'harriet' ? '🧁 Baking · 🫖 Tea' : r.d.key === 'ted' ? (r.canBattle ? `🏁 Ring Dash · Lv ~${r.level}` : '🏁 Ring Dash') : r.d.key === 'noah' ? (r.canBattle ? `🙈 Games · Lv ~${r.level}` : '🙈 Hide and seek · 🗺️') : r.canBattle ? `Team Lv ~${r.level}` : 'Rematch tomorrow') : r.defeated ? '✓ Defeated' : `Team Lv ~${r.level}`;
-      const icon = r.canBattle && r.kind !== 'santa' && !((r.kind === 'tata' || r.boss) && r.locked) ? `<div class="alert x" style="font-size:${big ? 24 : 20}px">${big ? '★' : '⚔'}</div>` : '';
-      out.push({ pos, html: `${icon}${near || big ? `<div class="card" style="border-color:${col}">${r.name}<span class="lv">${sub}</span></div>` : ''}` });
+      const icon = r.canBattle && r.kind !== 'santa' && !((r.kind === 'tata' || r.boss) && r.locked) ? `<div class="alert x">${big ? '★' : '⚔'}</div>` : '';
+      out.push({ pos, html: `${icon}${near || big ? `<div class="card" style="border-color:${col}">${r.name}<span class="lv">${sub}</span></div>` : ''}`, pr: r === curRanger ? 0.6 : near ? 2 : 3.6 });
     }
     for (const A of G.world.arenas) {
       if (!A.gate) continue; const pos = new THREE.Vector3(A.gate.x, A.gate.y, A.gate.z); const to = pos.clone().sub(cam.position); const d = to.length();
       if (d > 48 || d < 6 || to.dot(camDir) < 0) continue;
       let html = '';
-      if (A.type) { const Gm = GYMS[A.type]; const got = G.badges.has(A.type); html = `<div class="card" style="border-color:${GYM_COLOR[A.type]};font-size:14px"><img src="${itemIcon('badge_' + A.type)}" style="width:22px;height:22px;${got ? '' : 'filter:grayscale(1) brightness(.6)'}">${Gm.gym}<span class="lv">${got ? 'Badge earned' : 'Leader ' + Gm.leader}</span></div>`; }
-      else if (A.theme === 'grand') html = `<div class="card" style="border-color:#ffcf4a;font-size:14px"><img src="${itemIcon('crown')}" style="width:22px;height:22px">Grand Arena<span class="lv">Champion Tata</span></div>`;
+      if (A.type) { const Gm = GYMS[A.type]; const got = G.badges.has(A.type); html = `<div class="card" style="border-color:${GYM_COLOR[A.type]};font-size:var(--s2)"><img src="${itemIcon('badge_' + A.type)}" style="width:22px;height:22px;${got ? '' : 'filter:grayscale(1) brightness(.6)'}">${Gm.gym}<span class="lv">${got ? 'Badge earned' : 'Leader ' + Gm.leader}</span></div>`; }
+      else if (A.theme === 'grand') html = `<div class="card" style="border-color:#ffcf4a;font-size:var(--s2)"><img src="${itemIcon('crown')}" style="width:22px;height:22px">Grand Arena<span class="lv">Champion Tata</span></div>`;
       else if (A.theme === 'village') html = `<div class="card" style="border-color:#ff5f6d">Santa's Workshop</div>`;
       else if (A.theme === 'goblin') html = `<div class="card" style="border-color:#8fe8ff">Frostnip's Hideout</div>`;
-      else if (A.theme === 'fortress') html = `<div class="card" style="border-color:#ff5a1a;font-size:14px"><img src="${itemIcon('hero_medal')}" style="width:22px;height:22px;${G.lavaHero ? '' : 'filter:grayscale(1) brightness(.7)'}">Magmaw's Fortress<span class="lv">${G.lavaHero ? 'Hero of the Lava Kingdom' : 'Lord Magmaw'}</span></div>`;
-      else if (A.theme === 'skyhall') html = `<div class="card" style="border-color:#7ff6ff;font-size:14px"><img src="${itemIcon('rune_medal')}" style="width:22px;height:22px;${G.norseHero ? '' : 'filter:grayscale(1) brightness(.7)'}">Frostbeard's Hall<span class="lv">${G.norseHero ? 'Hero of Runeheim' : 'King Frostbeard'}</span></div>`;
+      else if (A.theme === 'fortress') html = `<div class="card" style="border-color:#ff5a1a;font-size:var(--s2)"><img src="${itemIcon('hero_medal')}" style="width:22px;height:22px;${G.lavaHero ? '' : 'filter:grayscale(1) brightness(.7)'}">Magmaw's Fortress<span class="lv">${G.lavaHero ? 'Hero of the Lava Kingdom' : 'Lord Magmaw'}</span></div>`;
+      else if (A.theme === 'skyhall') html = `<div class="card" style="border-color:#7ff6ff;font-size:var(--s2)"><img src="${itemIcon('rune_medal')}" style="width:22px;height:22px;${G.norseHero ? '' : 'filter:grayscale(1) brightness(.7)'}">Frostbeard's Hall<span class="lv">${G.norseHero ? 'Hero of Runeheim' : 'King Frostbeard'}</span></div>`;
       else if (A.theme === 'village_n') html = `<div class="card" style="border-color:#ffd24a">Runeheim Village<span class="lv">Chief Sigrun</span></div>`;
-      if (html) out.push({ pos, html });
+      if (html) out.push({ pos, html, pr: 4 });
     }
     if (G.pets) for (const p of G.pets.list) {
       if (!p.root.visible) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 13 || to.dot(camDir) < 0 || !aimedAt(G, p.pos, p.height || 0.8, (p.wide || 0.45) + 0.15)) continue; // only the pet you look at
       const sub = p.tired ? 'resting zzz' : p.digging > 0 ? 'digging…' : p.napT > 1.5 ? 'napping zzz' : p.with ? (p.mode === 'attack' ? '⚔ attack' : p.mode === 'stay' ? 'staying' : '') : 'island cat';
-      out.push({ pos, html: `<div class="card" style="border-color:${p.isDog ? '#ffb0c8' : '#ffd0a0'};font-size:13px">${p.name} <span style="color:#ff8ab0">♥</span>${sub ? `<span class="lv">${sub}</span>` : ''}</div>${p.with && p.hp < p.maxHp ? `<div class="hp${p.hp < p.maxHp * 0.3 ? ' low' : ''}" style="width:56px"><div style="width:${p.hp / p.maxHp * 100}%"></div></div>` : ''}` });
+      out.push({ pos, html: `<div class="card" style="border-color:${p.isDog ? '#ffb0c8' : '#ffd0a0'};font-size:var(--s3)">${p.name} <span style="color:#ff8ab0">♥</span>${sub ? `<span class="lv">${sub}</span>` : ''}</div>${p.with && p.hp < p.maxHp ? `<div class="hp${p.hp < p.maxHp * 0.3 ? ' low' : ''}" style="width:56px"><div style="width:${p.hp / p.maxHp * 100}%"></div></div>` : ''}`, pr: 1 });
     }
     for (const m of G.monsters.list) {
       if (!m.alive) continue; const pos = new THREE.Vector3(m.pos.x, m.pos.y + m.height + 0.3, m.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 16 || to.dot(camDir) < 0) continue;
-      out.push({ pos, html: `<div class="card" style="border-color:#b08aff;font-size:12.5px">${m.name}</div><div class="hp${m.hp < m.def.hp * 0.35 ? ' low' : ''}" style="width:60px"><div style="width:${Math.max(0, m.hp / m.def.hp) * 100}%"></div></div>` });
+      out.push({ pos, html: `<div class="card" style="border-color:#b08aff;font-size:var(--s3)">${m.name}</div><div class="hp${m.hp < m.def.hp * 0.35 ? ' low' : ''}" style="width:60px"><div style="width:${Math.max(0, m.hp / m.def.hp) * 100}%"></div></div>`, pr: 2.2 });
     }
     if (G.net.active) for (const r of G.net.remotes.values()) {
       if (!r.has) continue; const pos = new THREE.Vector3(r.pos.x, r.pos.y + (r.ride === 'dragon' ? 2.6 : 2.15), r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (to.dot(camDir) < 0) continue;
       const col = '#' + COLORS[r.color % COLORS.length].toString(16).padStart(6, '0');
-      out.push({ pos, html: `${r.sayT > 0 ? `<div class="bubble">${r.say}</div>` : ''}<div class="card" style="border-color:${col};font-size:13px"><span class="dot" style="background:${col}"></span>${r.name}${r.mic ? `<span class="mt${r.talk ? ' talk' : ''}">${MIC_ON}</span>` : ''}${r.away ? '<span class="lv">away</span>' : r.battle ? '<span class="lv">battling</span>' : d > 20 ? `<span class="lv">${Math.round(d)}m</span>` : ''}</div>` });
+      out.push({ pos, html: `${r.sayT > 0 ? `<div class="bubble">${r.say}</div>` : ''}<div class="card" style="border-color:${col};font-size:var(--s3)"><span class="dot" style="background:${col}"></span>${r.name}${r.mic ? `<span class="mt${r.talk ? ' talk' : ''}">${MIC_ON}</span>` : ''}${r.away ? '<span class="lv">away</span>' : r.battle ? '<span class="lv">battling</span>' : d > 20 ? `<span class="lv">${Math.round(d)}m</span>` : ''}</div>`, pr: 0 });
     }
-    if (!G.riding) for (const v of G.vehicles.list) { const pos = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 9 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card" style="border-color:#4ff0d8;font-size:13px">${v.name}<span class="lv">${v.rental ? (input.touch ? '✋ ride · free to borrow' : 'E ride · free to borrow') : input.touch ? '✋ ride' : 'E ride · G pack'}</span></div>` }); }
+    if (!G.riding) for (const v of G.vehicles.list) { const pos = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 9 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card">${v.name}${v.rental ? '<span class="lv">free to borrow</span>' : ''}</div>`, pr: 3.2 }); }
   }
   return out;
 }

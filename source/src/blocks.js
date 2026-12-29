@@ -342,7 +342,7 @@ export const ITEMS = {
   boat: { name: 'Speed Boat', desc: 'A zippy speed boat for the sea, rivers and lakes. Aim at the water to put it in, then press E to ride. Space honks the horn!', vehicle: true },
   jetski: { name: 'Jet Ski', desc: 'A splashy jet ski that zooms over the waves. Aim at the water to put it in, then press E to ride. Space jumps over the waves!', vehicle: true },
   fishing_rod: { name: 'Fishing Rod', desc: 'Aim at water and click (or tap Cast) to cast. When the float dips under, click again quickly to reel in! You might even hook a water Voxling.' },
-  fish: { name: 'Silverfin', desc: 'A fresh, wriggly fish. Eat it for 1 heart, or grill it (Crafting → Food & Farm) for 3 hearts.' },
+  fish: { name: 'Silverfin', desc: 'A fresh, wriggly fish. Eat it for 1 heart, or grill it (Craft → Food & Farm) for 3 hearts.' },
   salmon: { name: 'Rosy Salmon', desc: 'A big pink fish from cool rivers and fjords. Eat it for 1 heart, or grill it for 3 hearts.' },
   tropical_fish: { name: 'Rainbow Fish', desc: 'A fish with every colour of the rainbow, from warm seas. Tata pays well for it!' },
   pufferfish: { name: 'Puffer Fish', desc: 'It puffs up into a spiky ball when it is surprised. Better not eat it! Tata collects them.' },
@@ -384,7 +384,7 @@ export const VEHICLES = ['kart', 'heli', 'plane', 'boat', 'jetski'];
 export const FISH = ['fish', 'salmon', 'tropical_fish', 'pufferfish', 'golden_fish'];
 // Minecraft-style durability: how many uses a weapon or tool has before it breaks (gifts from the gods never break)
 export const DURABILITY = { boat: 70, jetski: 50, fishing_rod: 160, armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
-// what it takes to fix one up again (Bag → Crafting → Repair)
+// what it takes to fix one up again (Craft → Repair)
 export const REPAIR = { boat: [['b:' + B.PLANKS, 3], ['iron', 1]], jetski: [['iron', 2], ['copper', 1]], fishing_rod: [['stick', 1], ['fiber', 2]], armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
   sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
   blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
