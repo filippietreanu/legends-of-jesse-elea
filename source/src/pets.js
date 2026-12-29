@@ -2,6 +2,7 @@
 // told to fight night monsters (and to help in battles). Maisie and Dora are two friendly brown cats who live on the
 // island: drink a Cat Summon Potion and they come running to help you (great against strong Voxlings).
 import * as THREE from 'three';
+import { Nav, Escort, escortSpot, followers, aimedAt } from './nav.js';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { angleDiff, clamp, rand, randInt } from './util.js';
 import { B, ITEMS, IS_SOLID, RUNES, RUNE_COLOR } from './blocks.js';
@@ -85,7 +86,8 @@ export class Pet {
     this.maxHp = this.isDog ? 30 : 24; this.hp = this.maxHp; this.mode = this.isDog ? 'follow' : 'attack'; this.runes = [];
     this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(); this.yaw = 0; this.t = rand(0, 10); this.speed = 0; this.vy = 0; this.stuckT = 0;
     this.happyT = 0; this.sitT = 0; this.digT = rand(50, 90); this.digging = 0; this.barkT = rand(20, 40); this.biteT = 0; this.injured = false; this.regenT = 0; this.target = null; this.napT = 0; this.leaveT = 0;
-    this.lunge = null; this.with = this.isDog; this.ownMode = this.isDog; this.summonT = 0; this.sparkT = 0; this.wanderT = 0; this.wanderTo = null;
+    this.lunge = null; this.with = this.isDog; this.ownMode = this.isDog; this.summonT = 0; this.sparkT = 0; this.wanderT = 0; this.wanderTo = null; this.wide = 0.42;
+    this.nav = new Nav({ up: this.isDog ? 1 : 2, down: 4, swim: true }); this.esc = new Escort({ side: this.isDog ? 1 : id === 'maisie' ? -1 : 1, dist: this.isDog ? 2.3 : id === 'maisie' ? 2.9 : 3.3, size: 0.42, up: this.isDog ? 1 : 2, ang: this.isDog ? 116 : id === 'maisie' ? 126 : 136 });
     this.buildModel();
   }
   buildModel() {
@@ -104,9 +106,13 @@ export class Pet {
   get tired() { return this.injured; }
   get her() { return 'her'; }
   canFight() { return !this.tired && this.hp > 0; }
+  // turn towards a place, going round whatever is in between
+  face(to, dt, k) { const n = this.nav.steer(this.g.world, this.pos, to, dt) || to; const x = n.x - this.pos.x, z = n.z - this.pos.z; if (x * x + z * z > 0.0025) this.yaw += angleDiff(this.yaw, Math.atan2(x, z)) * Math.min(1, dt * k); }
   center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.6, this.pos.z); }
   place(P = this.g.player.pos, dist = 2) {
-    const a = this.g.player.yaw - Math.PI * (this.isDog ? 0.7 : this.id === 'maisie' ? 0.45 : 0.95);
+    this.nav.reset(); this.esc.reset(); const s = P === this.g.player.pos ? escortSpot(this.g, P, { ...this.esc.o, others: followers(this.g, this) }) : null;
+    if (s) { this.pos.set(s.x, s.y, s.z); this.vy = 0; this.yaw = this.g.player.yaw + Math.PI; return; }
+    const a = this.g.player.yaw + Math.PI * (this.isDog ? 0.3 : -0.3); // no room beside you: just behind
     const x = clamp(P.x + Math.sin(a) * dist, 2, W - 2), z = clamp(P.z + Math.cos(a) * dist, 2, D - 2); const f = this.g.world.floorBelow(x, P.y + 2, z, 12);
     this.pos.set(x, f > 0 ? f : P.y, z); this.vy = 0;
   }
@@ -184,7 +190,7 @@ export class Pet {
       else if (this.wanderTo) { goal = this.wanderTo; if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.8) { this.wanderTo = null; this.wanderT = rand(4, 12); } }
       else if (this.wanderT < 0) { const a = rand(0, Math.PI * 2), r = rand(0, wr); this.wanderTo = { x: H.x + Math.cos(a) * r, z: H.z + Math.sin(a) * r }; }
       else { this.sitT += dt; if (this.sitT > 12) this.napT += dt; }
-      if (goal) { const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z; want = 1.6; this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * 5); this.sitT = 0; this.napT = 0; }
+      if (goal) { want = 1.6; this.face(goal, dt, 5); this.sitT = 0; this.napT = 0; }
     } else if (this.digging > 0) {
       this.digging -= dt; this.speed = 0;
       if (Math.random() < dt * 14) g.vfx.burst('dust', new THREE.Vector3(this.pos.x + Math.sin(this.yaw) * 0.6, this.pos.y + 0.1, this.pos.z + Math.cos(this.yaw) * 0.6), 2, { color: [0.6, 0.45, 0.3] });
@@ -202,7 +208,7 @@ export class Pet {
         // playing fetch: dash to the ball, pick it up, and bring it back to you
         this.target = null; this.sitT = 0; this.napT = 0;
         const carry = ball.state === 'carry'; const gx = (carry ? P.x : ball.pos.x) - this.pos.x, gz = (carry ? P.z : ball.pos.z) - this.pos.z, gd = Math.hypot(gx, gz);
-        this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * 9);
+        this.face(carry ? P : ball.pos, dt, 9);
         if (carry) { if (gd > 1.7) want = clamp(gd * 2, 0, 7.5); else g.toys.drop(this); }
         else if (gd > 0.75) want = clamp(gd * 2.6, 0, 9.5);
         else if (ball.pos.y - this.pos.y < 1.4) g.toys.grab(this);
@@ -213,16 +219,14 @@ export class Pet {
         } else this.target = null;
         if (this.target) {
           const T = this.target; const tx = T.pos.x - this.pos.x, tz = T.pos.z - this.pos.z, td = Math.hypot(tx, tz);
-          this.yaw += angleDiff(this.yaw, Math.atan2(tx, tz)) * Math.min(1, dt * 10); this.sitT = 0;
+          this.face(T.pos, dt, 10); this.sitT = 0;
           if (td > (T.radius || 0.5) + 0.7) { want = clamp(td * 2, 0, 9); }
           else if (this.biteT <= 0 && Math.abs(T.pos.y - this.pos.y) < 2.2) this.bite(T);
-        } else if (this.mode === 'stay') { this.sitT += dt; this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2); }
-        else {
-          // trot to a spot just behind and beside the player
-          const side = this.isDog ? 0.78 : this.id === 'maisie' ? 0.62 : 1.02; const dist = this.isDog ? 2.2 : 2.6;
-          const a = g.player.yaw + Math.PI * side; const tx = P.x + Math.sin(a) * dist, tz = P.z + Math.cos(a) * dist; const tdx = tx - this.pos.x, tdz = tz - this.pos.z; const td = Math.hypot(tdx, tdz);
-          if (td > 1.1) { want = clamp(td * 1.6, 0, d > 9 ? 8.5 : 5.2); this.yaw += angleDiff(this.yaw, Math.atan2(tdx, tdz)) * Math.min(1, dt * 8); this.sitT = 0; this.napT = 0; }
-          else { this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 3); this.sitT += dt; }
+        } else {
+          // wait beside you and a little behind, at the edge of the view; step aside when you look, walk or build where it stands
+          const sp = this.esc.update(g, this, dt, this.mode === 'stay');
+          if (sp) { const td = Math.hypot(sp.x - this.pos.x, sp.z - this.pos.z); want = clamp(td * 2.4 + 0.9, 0, d > 9 ? 8.8 : 5.4) * this.esc.hurry; this.face(sp, dt, 9); this.sitT = 0; this.napT = 0; }
+          else { this.yaw += angleDiff(this.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * (this.mode === 'stay' ? 2 : 3)); this.sitT += dt; }
         }
       }
       if (this.isDog && !this.tired) {
@@ -309,7 +313,8 @@ export class Pets {
   placeAll() {
     for (const p of this.list) { if (p.with) p.place(this.g.player.pos, p.isDog ? 2 : 2.4); else { p.goHomeNow(); p.yaw = p.id === 'dora' ? 2 : -1; } }
   }
-  nearPet(P, r = 2.8) { let best = null, bd = r; for (const p of this.list) { if (!p.root.visible) continue; const d = p.pos.distanceTo(P); if (d < bd) { bd = d; best = p; } } return best; }
+  // the pet you're looking at (never one that just happens to stand nearby)
+  nearPet(P, r = 2.8) { let best = null, bd = 1e9; for (const p of this.list) { if (!p.root.visible) continue; const d = p.pos.distanceTo(P); const big = p.wide || 0.45; if (d < r + big && d < bd && aimedAt(this.g, p.pos, p.height || 0.8, big + 0.2)) { bd = d; best = p; } } return best; }
   calmNear(pos) { return this.hera.has('rune_calm') && this.hera.with && this.hera.root.visible && this.hera.pos.distanceTo(pos) < 12; }
   speedBoost() { const h = this.hera; return h.has('rune_swift') && h.with && h.root.visible && h.pos.distanceTo(this.g.player.pos) < 12 ? 1.15 : 1; }
   shield() { return this.hera.has('rune_shield') && this.hera.with && this.hera.canFight() && this.hera.pos.distanceTo(this.g.player.pos) < 16; }

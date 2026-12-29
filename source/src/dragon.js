@@ -10,6 +10,7 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { B, IS_SOLID, ITEMS, isLeaves, RUNES, RUNE_COLOR } from './blocks.js';
 import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
 import { W, D, H, SEA } from './world.js';
+import { Nav, Escort, escortSpot, followers } from './nav.js';
 
 export const DRAGON_COLORS = {
   ember: { name: 'Ember Red', body: 0xd8402e, dark: 0x8a2018, belly: 0xffd070, belly2: 0xf0b050, wing: 0xff8a4a, wing2: 0xd85a2a, spike: 0xffe0a0, horn: 0xfff2d8, eye: 0xffe040, css: '#e04a32' },
@@ -339,8 +340,12 @@ export class Dragon {
     const g = this.g; g.vfx.burst('sparkle', this.center(tv), 14); const s = this.homeSpot(); const f = g.world.floorBelow(s.x, s.y + 4, s.z, 10);
     this.pos.set(s.x, f > 0 ? f : s.y, s.z); this.vy = 0; this.air = false; this.target = null; this.wanderTo = null; this.wanderT = rand(3, 8); this.leaveT = 0; this.stopBreath();
   }
+  // how it walks with you: on your left and a little behind, further out the bigger it gets
+  get wide() { return [0.5, 1.0, 2.0][this.stage]; }
+  walking() { if (!this.nav) { this.nav = new Nav({ up: 1, down: 5, swim: true }); this.esc = new Escort({}); } const st = this.stage; Object.assign(this.esc.o, { side: -1, dist: [2.6, 3.9, 6.2][st], size: this.wide, tall: st ? 2 : 1, up: 1, ang: [122, 124, 130][st], leash: [1.6, 2.4, 3.6][st] }); return this.esc; }
   place(P = this.g.player.pos, dist = [2.4, 3.2, 4.6][this.stage]) {
-    const g = this.g; const a = g.player.yaw - Math.PI * 1.25; const x = clamp(P.x + Math.sin(a) * dist, 2, W - 2), z = clamp(P.z + Math.cos(a) * dist, 2, D - 2);
+    const g = this.g; if (P === g.player.pos) { const e = this.walking(); e.reset(); const s = escortSpot(g, P, { ...e.o, others: followers(g, this) }); if (s) { this.pos.set(s.x, s.y, s.z); this.vy = 0; this.air = false; this.yaw = g.player.yaw + Math.PI; return; } }
+    const a = g.player.yaw - Math.PI * 0.28; const x = clamp(P.x + Math.sin(a) * dist, 2, W - 2), z = clamp(P.z + Math.cos(a) * dist, 2, D - 2);
     const f = g.world.floorBelow(x, P.y + 3, z, 14); this.pos.set(x, f > 0 ? f : P.y, z); this.vy = 0; this.air = false; this.yaw = g.player.yaw + Math.PI;
   }
   comeBack() {
@@ -478,17 +483,20 @@ export class Dragon {
         if (this.mode === 'stay') { this.sitT += dt; face = Math.atan2(dx, dz); }
         else {
           // follow: walk at your side, or (once it can fly) swoop along above you
-          const dist = [2.6, 3.6, 5.4][this.stage]; const a = g.player.yaw + Math.PI * 1.22; const gx = P.x + Math.sin(a) * dist, gz = P.z + Math.cos(a) * dist; const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z);
+          const esc = this.walking(); const sp = esc.update(g, this, dt); let gx = this.pos.x, gz = this.pos.z;
+          if (sp) { gx = sp.x; gz = sp.z; }
+          else if (esc.stuck && (d > 11 || esc.way > 0.4)) { const a = g.player.yaw - Math.PI * 0.24; gx = P.x + Math.sin(a) * 9; gz = P.z + Math.cos(a) * 9; } // no room to stand (a castle, a cave mouth): circle above instead
+          const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z);
           const pf = floorAt(P.x, P.z, P.y); const playerUp = P.y - pf > 2.5; const overWater = w.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER;
-          fly = canFly && (this.stage === 2 ? (gd > 9 || playerUp || overWater || (this.air && this.idleT < 2.5)) : (gd > 13 || overWater || (this.air && gd > 4)));
-          if (gd > 1.2) { goal = { x: gx, z: gz }; want = clamp(gd * 1.7, 0, d > 12 ? (fly ? 15 : 9) : (fly ? 8 : 5.5)); this.sitT = 0; this.napT = 0; } else { face = Math.atan2(dx, dz); this.sitT += dt; }
+          fly = canFly && (this.stage === 2 ? (gd > 9 || playerUp || overWater || (esc.stuck && gd > 1) || (this.air && this.idleT < 2.5)) : (gd > 13 || overWater || (this.air && gd > 4)));
+          if (gd > 0.5) { goal = { x: gx, z: gz }; want = clamp(gd * 1.7, 0, d > 12 ? (fly ? 15 : 9) : (fly ? 8 : 5.5)); this.sitT = 0; this.napT = 0; } else { face = Math.atan2(dx, dz); this.sitT += dt; }
           if (fly) ty = Math.max(P.y + (this.stage === 2 ? 3 : 1.5), floorAt(this.pos.x, this.pos.z, this.pos.y) + (this.stage === 2 ? 3.5 : 2));
         }
       }
       if (this.injured) want = Math.min(want, 2.4);
     }
     // ---- steering
-    if (goal) { const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z; if (Math.hypot(gx, gz) > 0.3) this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * (fly ? 3 : 6)); }
+    if (goal) { if (!fly && !this.air) { this.walking(); goal = this.nav.steer(w, this.pos, goal, dt) || goal; } const gx = goal.x - this.pos.x, gz = goal.z - this.pos.z; if (Math.hypot(gx, gz) > 0.3) this.yaw += angleDiff(this.yaw, Math.atan2(gx, gz)) * Math.min(1, dt * (fly ? 3 : 6)); }
     else if (face !== null) this.yaw += angleDiff(this.yaw, face) * Math.min(1, dt * 3);
     this.speed += (want - this.speed) * Math.min(1, dt * (fly ? 2.5 : 6));
     this.move(dt, fly, ty, floorAt);

@@ -1,0 +1,115 @@
+// How a friend looks on your screen: their hero (armour, what they hold), whatever they are riding, and the pets, dragon and
+// Voxling walking with them. Positions arrive about 12 times a second and are shown a moment later, so everything between two
+// updates can be filled in smoothly and one that arrives late or not at all is never noticed.
+import * as THREE from 'three';
+import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { Creature } from './creatures/creature.js';
+import { SPECIES_BY_ID } from './creatures/species.js';
+import { humanBuilder, PLAYER_COLORS } from './player.js';
+import { VDEF } from './vehicles.js';
+import { Pet, CATS } from './pets.js';
+import { Dragon } from './dragon.js';
+import { ITEMS } from './blocks.js';
+import { itemIcon } from './textures.js';
+import { angleDiff, clamp, damp, shade } from './util.js';
+
+const DELAY = 140, tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+const num = (v, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+const vec = (a) => (Array.isArray(a) ? [num(a[0]), num(a[1]), num(a[2])] : [0, 0, 0]);
+export const cleanName = (s) => String(s || '').replace(/[<>&"'`]/g, '').trim().slice(0, 14) || 'Friend';
+const cleanLook = (l) => (l && typeof l === 'object' && typeof l.key === 'string' && /^[a-z_]{1,20}$/.test(l.key) ? { key: l.key, col: num(l.col, 0xcccccc) & 0xffffff, colD: num(l.colD, 0x888888) & 0xffffff, trim: num(l.trim, 0xffffff) & 0xffffff, gem: l.gem == null ? undefined : num(l.gem) & 0xffffff, suit: !!l.suit } : null);
+
+export class RemotePlayer {
+  constructor(g, id, who = {}) {
+    this.g = g; this.id = id; this.name = 'Friend'; this.color = 0; this.look = null; this.held = null; this.mat = makeCreatureMaterial(); this.pos = new THREE.Vector3(0, -60, 0); this.has = false; this.yaw = 0; this.pitch = 0;
+    this.buf = []; this.off = undefined; this.lastN = -1; this.seen = 0; this.walk = 0; this.mv = 0; this.fl = 0; this.th = 0; this.swing = 0; this.vy = 0; this.t = Math.random() * 9;
+    this.ride = null; this.mount = null; this.pets = []; this.petKey = ''; this.petV = -1; this.petT = []; this.say = ''; this.sayT = 0; this.battle = false; this.away = false; this.mic = false; this.talk = 0;
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true })); this.sprite.visible = false; this.sprite.position.set(-0.36, -0.52, 0.16); this.sprite.scale.setScalar(0.34); this.sprite.material.rotation = -0.3;
+    this.setWho(who); if (!this.root) this.build();
+  }
+  // ---- who they are and what they wear (sent when it changes)
+  setWho(w) {
+    if (!w || typeof w !== 'object') return; const key = this.color + '|' + (this.look ? this.look.key : '');
+    if (w.name !== undefined) this.name = cleanName(w.name); if (w.color !== undefined) this.color = Math.abs(num(w.color) | 0) % PLAYER_COLORS.length; if ('look' in w) this.look = cleanLook(w.look);
+    if (!this.root || key !== this.color + '|' + (this.look ? this.look.key : '')) this.build();
+    if ('held' in w) this.setHeld(typeof w.held === 'string' ? w.held : null);
+    if (Array.isArray(w.pets)) { this.petV = num(w.pv); const k = JSON.stringify(w.pets); if (k !== this.petKey) { this.petKey = k; for (const p of this.pets) if (p) p.dispose(); this.pets = w.pets.slice(0, 6).map((d) => this.puppet(d)); this.petT = []; } }
+    if (w.mic !== undefined) this.mic = !!w.mic;
+  }
+  build() {
+    const c = PLAYER_COLORS[this.color % PLAYER_COLORS.length], look = this.look; const old = this.root;
+    const inst = instantiate('friend_' + (this.color % PLAYER_COLORS.length) + (look ? '_' + look.key : ''), humanBuilder(Object.assign({ jacket: c, jacketD: shade(c, 0.75), scarf: 0xffffff, pin: c, style: 'none', hairStyle: 'hero' }, look ? { armor: look } : {})), this.mat);
+    this.root = inst.root; this.parts = inst.parts; this.root.scale.setScalar(0.93); this.root.rotation.order = 'YXZ'; this.root.position.copy(this.pos); this.root.visible = this.has; if (old) { this.root.rotation.copy(old.rotation); this.g.scene.remove(old); }
+    this.g.scene.add(this.root); if (this.parts.armR) this.parts.armR.add(this.sprite);
+  }
+  setHeld(k) {
+    if (k && !k.startsWith('b:') && !ITEMS[k]) k = null; if (k === this.held) return; this.held = k; if (!k) { this.sprite.visible = false; return; } let url = null; try { url = itemIcon(k); } catch (e) { url = null; } if (!url) { this.sprite.visible = false; return; }
+    new THREE.TextureLoader().load(url, (tx) => { if (this.held !== k) { tx.dispose(); return; } tx.magFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace; const m = this.sprite.material; if (m.map) m.map.dispose(); m.map = tx; m.needsUpdate = true; this.sprite.visible = true; });
+  }
+  // a pet that only does what its owner's screen says
+  puppet(d) {
+    const g = this.g; let p = null;
+    try {
+      if (d.k === 'hera') { p = new Pet(g, 'hera', 'dog'); if (Array.isArray(d.r) && d.r.length) p.setRunes(d.r.map(String)); } else if (CATS[d.k]) p = new Pet(g, d.k, 'cat');
+      else if (d.k === 'dragon') p = new Dragon(g, { name: cleanName(d.n), color: String(d.c), stage: clamp(num(d.s) | 0, 0, 2), runes: Array.isArray(d.r) ? d.r.map(String) : [] });
+      else if (d.k === 'mon' && SPECIES_BY_ID[d.id]) { p = new Creature(g, d.id, { level: 5, wild: false, radiant: !!d.x }); p.fadeIn = 1; }
+    } catch (e) { p = null; }
+    if (!p) return null; p.puppet = true; p.kindOf = d; p.pos.set(0, -60, 0); p.root.position.copy(p.pos); p.root.visible = false; p.live = false; return p;
+  }
+  // ---- where they are
+  push(s) {
+    const now = performance.now(), T = num(s.T), n = num(s.n); this.seen = now; this.away = false; if (n <= this.lastN && this.lastN - n < 4000) return; this.lastN = n;
+    // their clock against ours: the quickest trip seen so far is the best guess, drifting slowly so it never gets stuck
+    const off = now - T; if (this.off === undefined || off < this.off || off - this.off > 2500) this.off = off; else this.off += (off - this.off) * 0.02;
+    const e = { T, p: vec(s.p), y: num(s.y), q: num(s.q), v: vec(s.v), f: num(s.f) | 0, r: typeof s.r === 'string' ? s.r : null, rc: num(s.rc), vp: Array.isArray(s.vp) ? s.vp.map((v) => num(v)) : null };
+    if (!this.has) { this.has = true; this.pos.fromArray(e.p); this.yaw = e.y; this.root.visible = true; }
+    this.buf.push(e); if (this.buf.length > 30) this.buf.shift(); if (e.f & 2) this.th = 0.45; if (e.f & 128) this.swing = 0.4; this.battle = !!(e.f & 4); this.fl = e.f;
+    if (e.r !== this.ride) this.setRide(e.r, e.rc); if (Array.isArray(s.pt) && num(s.pt[0]) === this.petV) this.petT = s.pt.slice(1);
+  }
+  setRide(type, color) {
+    if (this.mount) { this.mount.dispose(); this.mount = null; } this.ride = type || null; this.root.rotation.set(0, this.root.rotation.y, 0); for (const n of ['legL', 'legR', 'armL', 'armR']) if (this.parts[n]) this.parts[n].rotation.set(0, 0, 0); if (!type) return; const g = this.g;
+    try {
+      if (VDEF[type]) { const d = VDEF[type], inst = instantiate('veh_' + type, d.build, this.mat); inst.root.rotation.order = 'YXZ'; inst.root.scale.setScalar(d.scale || 1); g.scene.add(inst.root); this.mount = { type, def: d, root: inst.root, parts: inst.parts, pos: inst.root.position, dispose() { g.scene.remove(inst.root); } }; }
+      else if (type === 'dragon') { const own = this.pets.find((p) => p && p.kindOf.k === 'dragon'), k = own ? own.kindOf : {}; const m = new Dragon(g, { name: 'Dragon', color: String(k.c || 'ember'), stage: 2, runes: Array.isArray(k.r) ? k.r.map(String) : [] }); m.root.rotation.order = 'YXZ'; this.mount = m; }
+      else if (g.rideModel && g.rideModel(type)) this.mount = g.rideModel(type, color); else if (g.animalClass) { const m = new g.animalClass(g, type, new THREE.Vector3(...this.pos.toArray()), { color: color | 0 }); this.mount = m; }
+    } catch (e) { this.mount = null; } if (this.mount) { this.mount.fresh = true; this.mount.puppet = true; }
+  }
+  // the state for this very moment, filled in between two updates
+  now() {
+    const b = this.buf; if (!b.length) return null; const t = performance.now() - this.off - DELAY; while (b.length > 2 && b[1].T <= t) b.shift(); const A = b[0], B = b[1];
+    if (!B || t <= A.T) { const k = B ? 0 : clamp((t - A.T) / 1000, 0, 0.25); return { p: [A.p[0] + A.v[0] * k, A.p[1] + (A.r ? A.v[1] * k : 0), A.p[2] + A.v[2] * k], y: A.y, q: A.q, v: t - A.T > 900 ? [0, 0, 0] : A.v, f: A.f, vp: A.vp }; }
+    const k = clamp((t - A.T) / Math.max(1, B.T - A.T), 0, 1); if (Math.hypot(B.p[0] - A.p[0], B.p[1] - A.p[1], B.p[2] - A.p[2]) > 25) return k < 0.5 ? A : B; const mix = (a, c) => a + (c - a) * k, turn = (a, c) => a + angleDiff(a, c) * k;
+    let vp = B.vp; if (A.vp && B.vp && A.r === B.r) vp = [mix(A.vp[0], B.vp[0]), mix(A.vp[1], B.vp[1]), mix(A.vp[2], B.vp[2]), turn(A.vp[3], B.vp[3]), mix(A.vp[4], B.vp[4]), mix(A.vp[5], B.vp[5]), B.vp[6], B.vp[7]];
+    return { p: [mix(A.p[0], B.p[0]), mix(A.p[1], B.p[1]), mix(A.p[2], B.p[2])], y: turn(A.y, B.y), q: mix(A.q, B.q), v: [mix(A.v[0], B.v[0]), mix(A.v[1], B.v[1]), mix(A.v[2], B.v[2])], f: B.f, vp };
+  }
+  update(dt) {
+    this.t += dt; if (this.sayT > 0) this.sayT -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); const S = this.now(); if (!S) return; const P = this.parts, g = this.g;
+    this.pitch = S.q; this.yaw = S.y; this.mv = Math.hypot(S.v[0], S.v[2]); this.vy = S.v[1]; const M = this.mount;
+    if (this.ride && M && S.vp) {
+      const [x, y, z, h, pi, ro, spin, fl] = S.vp; M.pos.set(x, y, z);
+      if (M.isAnimal) { M.h = M.yaw = h; M.t += dt; M.speed = this.mv; M.onGround = !!(fl & 1); M.root.rotation.set(0, h, ro); M.animate(dt); }
+      else if (M.isDragon) { M.root.position.copy(M.pos); M.h = M.yaw = h; M.pitch = pi; M.roll = ro; M.t += dt; M.speed = this.mv; M.air = !(fl & 1); M.onGround = !M.air; M.jaw = fl & 2 ? 1 : Math.max(0, M.jaw - dt * 2); M.root.visible = true; M.root.rotation.set(-pi, h, ro); M.animate(dt, { up: !!(fl & 4) }); if (fl & 2 && g.combat) g.combat.breathFx(M.mouth(tv).clone(), tv2.set(Math.sin(h) * Math.cos(pi), Math.sin(pi) - 0.2, Math.cos(h) * Math.cos(pi)).normalize(), 2, M.color); }
+      else if (M.puppetMove) M.puppetMove(dt, S.vp, this.mv);
+      else { M.root.rotation.set(-pi, h, ro); if (M.parts.rotor) { M.parts.rotor.rotation.y += spin * dt; if (M.parts.trotor) M.parts.trotor.rotation.x += spin * 1.6 * dt; } if (M.parts.prop) M.parts.prop.rotation.z += spin * dt; }
+      M.root.updateMatrixWorld(); const d = M.def || {}, s = d.seat || [0, 0.8, 0]; tv.set(s[0], s[1], s[2]).applyMatrix4(M.root.matrixWorld); this.pos.set(tv.x, tv.y - 0.5, tv.z); this.root.position.copy(this.pos); this.root.rotation.set(-pi, h, ro);
+      if (d.stand) { P.legL.rotation.set(0, 0, 0); P.legR.rotation.set(0, 0, 0); P.armL.rotation.set(-0.9, 0, 0); P.armR.rotation.set(-0.9, 0, 0); } else if (d.legsDown) { P.legL.rotation.set(-0.55, 0, -0.32); P.legR.rotation.set(-0.55, 0, 0.32); P.armL.rotation.set(-0.75, 0, 0); P.armR.rotation.set(-0.75, 0, 0); } else { P.legL.rotation.set(-1.45, 0, 0); P.legR.rotation.set(-1.45, 0, 0); P.armL.rotation.set(-1, 0, 0); P.armR.rotation.set(-1, 0, 0); }
+      P.torso.rotation.x = 0; P.torso.position.y = P.torso.userData.base.y; P.head.rotation.y = clamp(angleDiff(h, this.yaw + Math.PI), -1, 1);
+    } else {
+      this.pos.fromArray(S.p); this.root.position.copy(this.pos); const face = this.yaw + Math.PI; if (this.body === undefined) this.body = face; let want = this.body;
+      if (this.mv > 0.4) { let rel = angleDiff(face, Math.atan2(S.v[0], S.v[2])); if (Math.abs(rel) > 1.9) rel -= Math.sign(rel) * Math.PI; want = face + clamp(rel, -0.8, 0.8); } else { const d = angleDiff(face, this.body); if (Math.abs(d) > 0.75) want = face + Math.sign(d) * 0.75; } this.body += angleDiff(this.body, want) * Math.min(1, dt * 11); this.root.rotation.set(0, this.body, 0);
+      const a = (this.amt = damp(this.amt || 0, clamp(this.mv / 4.3, 0, 1.25), 10, dt)), cr = S.f & 1; this.walk += dt * (4 + this.mv * 1.75) * Math.min(1, a + 0.05);
+      if (S.f & 8) { const lean = clamp(this.mv / 15, 0, 1), w = Math.sin(this.t * 3) * 0.05; P.legL.rotation.set(0.25 + lean * 0.5 + w, 0, 0); P.legR.rotation.set(0.25 + lean * 0.5 - w, 0, 0); P.armL.rotation.set(0.35 + lean * 0.6, 0, -0.28); P.armR.rotation.set(0.35 + lean * 0.6, 0, 0.28); P.torso.rotation.x = lean * 0.55; P.torso.position.y = P.torso.userData.base.y; if (Math.random() < dt * 40) g.vfx.burst('ember', tv.set(this.pos.x, this.pos.y + 0.2, this.pos.z), 1, { speed: 0.6 }); }
+      else { const q = Math.sin(this.walk); P.legL.rotation.set(q * 0.8 * a, 0, 0); P.legR.rotation.set(-q * 0.8 * a, 0, 0); P.armL.rotation.set(-q * 0.7 * a, 0, 0); P.armR.rotation.set(q * 0.7 * a, 0, 0); P.torso.position.y = P.torso.userData.base.y + Math.abs(q) * 0.04 * a - (cr ? 0.18 : 0); P.torso.rotation.x = cr ? 0.35 : a * 0.08; }
+      if (this.th > 0) { this.th -= dt; const q = this.th / 0.45; P.armR.rotation.x = q > 0.5 ? -2.6 * (1 - q) * 2 : -2.6 + (0.5 - q) * 4; } else if (this.swing > 0) { this.swing -= dt; P.armR.rotation.x = -1.6 * Math.sin(clamp(this.swing / 0.4, 0, 1) * Math.PI); } else if (this.talk > 0 && this.mv < 0.3) P.armL.rotation.x = -0.35 - Math.sin(this.t * 7) * 0.2;
+      P.head.rotation.y = clamp(angleDiff(this.body, face), -0.9, 0.9);
+    }
+    P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (S.f & 1 ? 0.3 : 0) + (this.talk > 0 ? Math.sin(this.t * 13) * 0.05 : 0);
+    const far = this.pos.distanceTo(g.camera.position) > 95; this.root.visible = this.has;
+    this.pets.forEach((p, i) => {
+      if (!p) return; const s = this.petT[i]; const on = Array.isArray(s) && !far && !(p.live && p.pos.distanceTo(g.camera.position) < 1.8 + (p.wide || p.radius || 0.4) * 1.3) && !(num(s[4]) & 8) && !(p.isDragon && this.ride === 'dragon'); p.root.visible = on; if (!on) { p.live = false; return; }
+      const [x, y, z, yaw, f] = [num(s[0]), num(s[1]), num(s[2]), num(s[3]), num(s[4]) | 0]; if (!p.live || tv.set(x, y, z).distanceTo(p.pos) > 14) { p.pos.set(x, y, z); p.live = true; p._y = yaw; } const ox = p.pos.x, oz = p.pos.z, k = 1 - Math.exp(-9 * dt); p.pos.lerp(tv.set(x, y, z), k); p._y += angleDiff(p._y, yaw) * k; if (p.root.position !== p.pos) p.root.position.copy(p.pos);
+      p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
+    });
+  }
+  dispose() { this.setRide(null); for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose(); if (this.sprite.material.map) this.sprite.material.map.dispose(); this.sprite.material.dispose(); }
+}

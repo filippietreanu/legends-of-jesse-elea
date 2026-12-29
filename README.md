@@ -49,6 +49,7 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Potions** to find: glowing lost potions lie around the island, and every gym has a Supply Shrine with free Capture Orbs once a day.
 - **More to mine and build:** copper, iron, rubies, verdite, hidden amethyst caves, marble and granite. Craft stone bricks, pillars, stained glass, lamps, cloth in ten colours and Bounce Pads.
 - **Friends** to battle every day: Harry, Summer Rose, Josh, Cousin Noah and Uncle Smelly Bum. **Hera** the dog follows you around and sometimes digs up treasure.
+- **Pets that stay out of your way:** Hera, the cats, your dragon and your Voxling walk beside you and a little behind, find their own way round walls and through doors, and step aside when you walk at them.
 - **Hera's magic collar:** she digs up runes (fire, frost, storm, heal, swift, treasure, light, shield, calm). Put up to three on her collar, and switch her between Follow, Attack and Stay. On Attack she fights night monsters and helps in battles.
 - **Maisie and Dora**, two friendly brown cats, live near camp. Drink a **Cat Summon Potion** and they come running to help you beat strong Voxlings.
 - **Tata** at the Grand Arena gives advice, runs a shop (buy with coins), buys your spare blocks and gems, swaps items and trains your Voxlings.
@@ -66,7 +67,9 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - **Toys and treats:** a **Bubble Wand**, **Confetti Poppers** and a **Squeaky Ball** that Hera fetches back for you. Make Berry Smoothies (they make you faster), Pizza, Ice Pops, Sushi and Cupcakes, and craft Dark Planks, Carved Wood, Thatch, Clouds, Mud Bricks, Sandstone Bricks, Lapis Tiles, Ice Bricks and Magma Bricks on any island.
 - **Easy to find everything:** a button bar at the top of the screen opens your Voxlings (where the potions, healing and evolving are), your Items, Crafting, the Journal, the Map and the Menu. Crafting shows each recipe as a card with what you have and what you need, and an **I can make now** list.
 - **Farm animals and farming:** chickens, cows, pigs, sheep, rabbits and horses wander the meadows, and crabs live on the beaches. Collect eggs, milk cows, shear sheep and ride pigs, horses and camels, and lead animals home with their favourite food. Plant wheat, carrots, pumpkins and saplings, watch them grow and harvest them.
-- **Play together:** open the pause menu and choose **Play together** to get a link (or a 5-letter code) for up to three friends. They open it and appear next to you on your island: you see each other, build and blow things up together, fight night monsters together and send quick messages. Everyone keeps their own Voxlings, bag, pets and coins. It connects the devices directly (PeerJS's free service only introduces them), so both games need to be open at the same time.
+- **Play together:** up to four players on one island. Choose **Play with a friend** (or **Play together** in the menu) and tap **Open my island**. A friend on the same Wi-Fi sees it straight away and joins with one tap; anyone else scans the code on the screen, opens the link or types five letters. You see each other with your armour, pets, dragon and whatever you ride, build and blow things up together, fight night monsters together, and the island's owner can **sail to another island with everyone on board**. An arrow shows where your friends are, and **Go to** takes you right next to them. Everyone keeps their own Voxlings, bag, pets and coins.
+  - **Talk to each other:** tap the microphone (or press N) to leave it on, or hold it and talk like a walkie-talkie. The sound goes straight from one device to the other; nothing is recorded.
+  - If a phone goes to sleep or the Wi-Fi hiccups, the game puts the line back by itself with everything that was built meanwhile.
   - **Battle your friend:** walk up to them and press **F** (or tap ⚔). Pick a **Voxling battle** (your team against theirs, turn by turn; it's a friendly battle, so everyone is back to full health afterwards) or a **Duel** (the two of you, first to 5 hits with a sword, a shot or just a bonk; nobody really gets hurt). Your friend says yes or not now. The winner gets 25 coins and the other player 10, for the first five battles each day.
 
 ## Controls
@@ -81,7 +84,9 @@ An original voxel creature-catching adventure that runs in the browser on phones
 - Tap a hotbar slot to select it. Tap the ⚔ / ✋ chips to battle or talk.
 - The buttons along the top open your Voxlings, Bag, Crafting, Map, Journal and Menu.
 
-Tip: use **Add to Home Screen** to play full-screen.
+## Install it as an app
+
+The game works as an app on Android, iPhone, iPad and computers: full screen, a quicker start, and it plays without the internet. Choose **Get the app** on the title screen or in the pause menu and follow the pictures. On an iPhone or iPad, tap **Copy my games** first and **Paste my games** in the app to bring your saved games along (Apple keeps an app's saves apart from Safari's). The app updates itself.
 
 **Computer:**
 - WASD to move, the mouse to look.
@@ -91,7 +96,7 @@ Tip: use **Add to Home Screen** to play full-screen.
 - F battles, E talks, rides a vehicle, the dragon, a pig or a camel, or lights TNT, G packs up a vehicle, H switches Hera between Follow, Attack, Stay and Home, and R does the same for your dragon.
 - With the fishing rod, click to cast and click again when the float dips under. On the jet ski Space jumps; in the speed boat Space sounds the horn.
 - Left-click swings a sword or fires; in the helicopter left-click fires the gun and right-click fires rockets; in the plane click drops a bomb. On your dragon, Space flies up, C flies down, left-click breathes fire and right-click shoots a fireball.
-- Tab opens your Voxlings, I your items, K crafting, J the journal and M the map (or click the buttons at the top of the screen). T sends a quick message when playing together.
+- Tab opens your Voxlings, I your items, K crafting, J the journal and M the map (or click the buttons at the top of the screen). T sends a quick message and N is the microphone when playing together.
 - V switches the camera and F3 shows the frame rate.
 
 ## Building from source
@@ -102,4 +107,6 @@ npm install
 npm run build
 ```
 
-The build writes `dist/index.html`, a single self-contained file, along with the icons and manifest. The game uses three.js, PeerJS and esbuild.
+The build writes `dist/`: `index.html` (a single self-contained file), the icons, the manifest and `sw.js`, which keeps the game on the device so it works offline. The game uses three.js, PeerJS and esbuild.
+
+Checks live in `tools/` (headless Chrome through Playwright): `test_app.py` (installing, offline, updates), `test_together.py` (playing together), `test_pets.py`, `test_oldsave.py` (saves from older versions), `test_sweep.py` (every island), `nav_test.mjs` (walking) and `worlds.mjs` (islands still generate exactly the same).

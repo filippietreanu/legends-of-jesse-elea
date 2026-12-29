@@ -20,7 +20,9 @@ export class Audio {
     this.startAmbience();
   }
   impulse(sec, decay) { const c = this.ctx, n = c.sampleRate * sec, b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); } return b; }
-  setVolume(k, v) { this.vol[k] = v; if (!this.ctx) return; ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
+  // quieter music while someone is talking
+  duck(k) { if (!this.ctx || k === this.ducked) return; this.ducked = k; this.musicBus.gain.setTargetAtTime(this.vol.music * k, this.ctx.currentTime, 0.18); }
+  setVolume(k, v) { this.vol[k] = v; if (!this.ctx) return; if (k === 'music') v *= this.ducked ?? 1; ({ master: this.master, music: this.musicBus, sfx: this.sfxBus })[k].gain.setTargetAtTime(v, this.ctx.currentTime, 0.05); }
   tone(f, t, dur, o = {}) {
     const c = this.ctx; if (!c) return; const osc = c.createOscillator(); osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t);
     if (o.to) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.to), t + (o.glide || dur));

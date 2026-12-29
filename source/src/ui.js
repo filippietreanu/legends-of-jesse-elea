@@ -43,6 +43,7 @@ class Portraits {
   }
 }
 
+const frv = new THREE.Vector3();
 export class UI {
   constructor(game) {
     this.g = game; this.portraits = new Portraits(); this.npPool = []; this.toastsEl = $('toasts'); this.mmT = 0; this.teamKey = ''; this.hotKey = ''; this.bannerT = null;
@@ -55,12 +56,25 @@ export class UI {
   title(hasSave, h) {
     const m = $('title-menu'); m.innerHTML = '';
     const add = (label, cls, fn) => { const b = document.createElement('button'); b.className = 'btn ' + cls; b.textContent = label; b.onclick = () => { this.g.audio.init(); this.g.audio.sfx('click'); fn(); }; b.onmouseenter = () => this.g.audio.sfx('hover'); m.appendChild(b); };
-    if (hasSave) add('Continue Adventure', 'primary', h.cont);
+    if (h.rejoin) add(`Back to ${h.rejoin.name}'s island 👥`, 'primary', h.rejoin.go);
+    if (hasSave) add('Continue Adventure', h.rejoin ? '' : 'primary', h.cont);
     add(hasSave ? 'New Adventure' : 'Begin Adventure', hasSave ? '' : 'primary', h.newGame);
     if (h.friends) add('Play with a friend 👥', '', h.friends);
     if (h.saves) add('Saved Games 💾', '', h.saves);
+    if (h.app) add(h.isApp ? 'Bring my games 📲' : 'Get the app 📲', '', h.app);
     add('Settings', '', h.settings); add('How to Play', '', h.help);
     this.show('title');
+  }
+  // where your friends are when they are not in view: an arrow at the edge of the screen, in their colour
+  friends(cam, w, h) {
+    const g = this.g, rs = g.net && g.net.active && g.state === 'play' ? g.net.remotes : null; if (!this.fr) this.fr = new Map(); for (const [id, e] of this.fr) if (!rs || !rs.has(id)) { e.remove(); this.fr.delete(id); } if (!rs) return;
+    const P = g.player.pos, th = Math.tan(cam.fov * Math.PI / 360);
+    for (const r of rs.values()) {
+      let e = this.fr.get(r.id); if (!e) { e = document.createElement('div'); e.className = 'fa'; e.innerHTML = '<i></i><span></span>'; $('hud').appendChild(e); this.fr.set(r.id, e); } const d = Math.hypot(r.pos.x - P.x, r.pos.y - P.y, r.pos.z - P.z);
+      frv.set(r.pos.x, r.pos.y + 1.2, r.pos.z).applyMatrix4(cam.matrixWorldInverse); const front = -frv.z; const inView = front > 0.2 && Math.abs(frv.x) < front * th * cam.aspect * 0.97 && Math.abs(frv.y) < front * th * 0.95; if (!r.has || inView || d < 2.5) { if (e.style.display !== 'none') e.style.display = 'none'; continue; }
+      let ax = frv.x, ay = frv.y * 0.7; if (front < 0) ay -= Math.abs(front) * 0.6 + 0.5; const L = Math.hypot(ax, ay) || 1; ax /= L; ay /= L; const rx = w / 2 - Math.min(74, w * 0.09), ry = h / 2 - Math.min(96, h * 0.2); const k = 1 / Math.max(Math.abs(ax) / rx, Math.abs(ay) / ry); const x = w / 2 + ax * k, y = h / 2 - ay * k;
+      e.style.display = ''; e.style.transform = `translate(${x.toFixed(0)}px, ${y.toFixed(0)}px) translate(-50%, -50%)`; e.firstChild.style.transform = `rotate(${(Math.atan2(-ay, ax) * 180 / Math.PI).toFixed(0)}deg)`; const key = r.name + '|' + Math.round(d / 5) + '|' + r.color + '|' + r.talk; if (e._k !== key) { e._k = key; e.style.setProperty('--c', '#' + PLAYER_COLORS[r.color % PLAYER_COLORS.length].toString(16).padStart(6, '0')); e.lastChild.textContent = `${r.name} ${Math.round(d)}m`; e.classList.toggle('talk', !!r.talk); }
+    }
   }
   // the island picker: for a new adventure, or to travel with your team (opts.travel)
   mapSelect(opts = {}) {
@@ -251,7 +265,7 @@ export class UI {
     const tabs = [...(menuTab ? [['menu', '☰', 'Menu']] : []), ['settings', '⚙', 'Settings'], ['controls', '🎮', 'Controls']];
     let body = '';
     if (this.pauseTab === 'menu') {
-      const icon = (l) => (/resume/i.test(l) ? '▶️' : /^save game/i.test(l) ? '💾' : /together/i.test(l) ? '👥' : /sail/i.test(l) ? '⛵' : /quit/i.test(l) ? '🏠' : /island/i.test(l) ? '🏝️' : /name/i.test(l) ? '✏️' : '•');
+      const icon = (l) => (/resume/i.test(l) ? '▶️' : /^save game/i.test(l) ? '💾' : /together/i.test(l) ? '👥' : /sail/i.test(l) ? '⛵' : /quit/i.test(l) ? '🏠' : /get the app|bring my/i.test(l) ? '📲' : /update/i.test(l) ? '✨' : /island/i.test(l) ? '🏝️' : /name/i.test(l) ? '✏️' : '•');
       const hub = g.started && !h.noHub ? `<div class="phub">${[['team', '🐾', 'My Voxlings', 'Heal, level up, evolve'], ['items', '🎒', 'Bag', 'Potions and items'], ['craft', '🔨', 'Crafting', 'Make and build'], ['journal', '📖', 'Journal', 'Every Voxling'], ['map', '🗺️', 'Map', 'Find your way']].map(([k, i, l, sub]) => `<button class="phtile" data-hub="${k}"><span class="pi">${i}</span><b>${l}</b><small>${sub}</small></button>`).join('')}</div>` : '';
       body = hub + `<div class="ptiles">${btns.map((b, i) => `<button class="ptile ${i === 0 ? 'primary' : ''}" data-b="${i}"><span class="pi">${icon(b[0])}</span><span>${b[0].replace(/\s*[💾👥⛵]\s*$/u, '')}</span></button>`).join('')}<button class="ptile" data-go="settings"><span class="pi">⚙️</span><span>Settings</span></button><button class="ptile" data-go="help"><span class="pi">❓</span><span>How to play</span></button></div>`;
     } else if (this.pauseTab === 'settings') {
@@ -260,7 +274,7 @@ export class UI {
       if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow')
         + row('View distance', range('viewDist', 96, 240, 8, (v) => v + ' m')) + row('Field of view', range('fov', 60, 100, 1, (v) => v + '°')) + row('Brightness', range('brightness', 0.7, 1.5, 0.05, pct))
         + row('Camera shake', onOff('shake', true), 'Shakes the screen for big bangs') + row('Show FPS', onOff('fps'));
-      else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');
+      else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + row('Friends\' voices', range('voice', 0, 1, 0.05, pct), 'When you talk to each other while playing together') + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');
       else if (st === 'controls') rows = row('Look sensitivity', range('sens', 0.2, 2.5, 0.05, (v) => v.toFixed(2) + '×')) + row('Invert look up/down', onOff('invertY')) + row('Auto-jump', onOff('autoJump', true), 'Hop up one block by walking into it')
         + (touchy ? row('Touch controls', seg('touch', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']])) + row('Button size', seg('btnSize', [[0.85, 'Small'], [1, 'Normal'], [1.18, 'Large']])) + row('Left-handed', onOff('lefty'), 'Buttons on the left, move stick on the right') + row('Full screen', '<button class="btn small" id="fs-btn">Go full screen</button>') : '');
       else rows = (g.started && !g.net?.isGuest ? row('Your name', `<input id="hero-name" maxlength="14" value="${g.heroName || ''}" placeholder="Type your name" autocomplete="off" style="width:190px;font:inherit;font-weight:800;font-size:15px;padding:7px 10px;border-radius:9px;border:1px solid var(--line);background:#16213a;color:#fff">`, 'Friends, Tata and your cousin Noah call you this') : '') + row('Night monsters', onOff('monsters', true)) + row('Peaceful mode', onOff('peaceful'), 'Monsters and wild dragons never attack you or your pets') + row('Day length', seg('dayLength', [['short', 'Short'], ['normal', 'Normal'], ['long', 'Long']]), 'How long a whole day and night lasts')

@@ -16,6 +16,8 @@ import { Post } from './post.js';
 import { UI } from './ui.js';
 import { B, BLOCKS, ITEMS, IS_SOLID, IS_CROSS, isLeaves, isCrate, TOOL_OF, POTIONS, RUNES, VEHICLES, DURABILITY } from './blocks.js';
 import { clamp, rand, randInt, wait, hexRgb, damp } from './util.js';
+import { aimedAt } from './nav.js';
+import { App, packGames, unpackGames } from './pwa.js';
 import { Battle } from './battle.js';
 import { Menus } from './menus.js';
 import { Rangers, pickLine } from './rangers.js';
@@ -29,7 +31,7 @@ import { Vehicles, Vehicle } from './vehicles.js';
 import { Quests } from './quests.js';
 import { Tata } from './tata.js';
 import { Net, COLORS } from './net.js';
-import { openMP, openChat } from './mpui.js';
+import { openMP, openChat, wireMic, MIC_ON, MIC_OFF } from './mpui.js';
 import { LocalLights } from './lights.js';
 import { USABLE } from './touch.js';
 import { DragonKeeper, Dragon, dragonfangModel } from './dragon.js';
@@ -52,7 +54,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, brightness: 1, shake: true, dayLength: 'normal', minimap: true, questsHud: true, hints: true, btnSize: 1, lefty: false, vibrate: true };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, dayLength: 'normal', minimap: true, questsHud: true, hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 const store = {
@@ -153,7 +155,8 @@ async function boot() {
   document.getElementById('loading').classList.add('hidden');
   toTitle();
   const jc = new URLSearchParams(location.search).get('join');
-  if (jc) { try { history.replaceState(null, '', location.href.split('?')[0]); } catch (e) { /* ignore */ } setTimeout(() => openMP(G, { code: jc, fromTitle: true }), 400); }
+  if (jc) { try { history.replaceState(null, '', location.href.split('?')[0]); } catch (e) { /* ignore */ } setTimeout(() => openMP(G, { code: jc, fromTitle: true, go: !!((G.settings.name || '').trim() || (G.saveData && G.saveData.heroName)) }), 400); }
+  for (const id of ['t-mic', 'd-mic']) { const b = document.getElementById(id); if (b) { b.insertAdjacentHTML('afterbegin', MIC_OFF + MIC_ON); wireMic(b, G); } }
   let last = performance.now(), dtS = 1 / 60;
   const loop = (now) => {
     const raw = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
@@ -251,7 +254,7 @@ function applySettings(first = false) {
   applyExtras();
   onResize();
 }
-G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
+G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
 function applyTouchMode(force) {
   const m = G.settings.touch; const on = m === 'on' || (m === 'auto' && (COARSE || force === true));
   G.touchUI.setEnabled(on); if (on) { exitLock(); document.getElementById('lockhint').classList.add('hidden'); }
@@ -346,15 +349,15 @@ function applySave(sv) {
 }
 // joining a friend: their island, my own Voxlings, bag and pets
 G.enterGuestWorld = async (m) => {
-  const own = loadSave();
+  if (m.again && G.started && G.state !== 'starter') saveVisitor(); const own = loadSave();
   G.ui.closePanels(); G.ui.show('title', false); G.ui.show('hud', false); G.ui.show('starter', false);
-  document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, 'Travelling to your friend\'s island');
+  document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, m.again ? `Sailing to ${ISLE_NAME[m.theme] || 'another island'} together` : 'Travelling to your friend\'s island');
   G.state = 'loading'; G.spawner.clearWild(); removeCompanion(); if (G.riding) G.vehicles.dismount(true);
   await createWorld(m.seed, { seed: m.seed, edits: m.edits, extras: m.extras }, m.theme);
   document.getElementById('loading').classList.add('hidden');
   G.sky.time = m.time; G.dayCount = m.day; G.regrow = [];
   G._guestNear = () => { const h = G.net.remotes.get(0); const at = h && h.has && !h.ride ? [h.pos.x, h.pos.y, h.pos.z] : m.at; const a = Math.random() * 6.28; const x = at[0] + Math.cos(a) * 2.5, z = at[2] + Math.sin(a) * 2.5; const f = G.world.floorBelow(x, at[1] + 3, z, 14); G.player.pos.set(x, f > 0 ? f : at[1] + 0.1, z); G.player.vel.set(0, 0, 0); G.player.camInit = false; };
-  if (own && own.team && own.team.length) { applyPersonal(own); G.started = true; enterPlay(true); }
+  if (own && own.team && own.team.length) { applyPersonal(own); G.started = true; enterPlay(!m.again); }
   else {
     G.badges = new Set(); G.champion = false; G.santaDay = 0; G.friendDays = {}; G.shrineDays = {}; G.potionDay = 0; G.pendingEvo = []; G.lavaHero = false; G.norseHero = false; G.feastDay = 0; G.runeDays = {}; G.coins = 0; G.gift16 = false; G._petSave = null; G.dino = freshDino(); G.dragonEggs = {}; G.staffTaken = false; G.tombOpen = false; G.tombBeaten = 0; G.sphinxDay = 0; G.egyptHero = false; G.queenDay = 0; G.catCharmDay = -1; G.captainRod = false; G.fishPrizeDay = 0; G.fishDay = 0; G.fishToday = 0; G.fishCaught = 0;
     G.team = []; G.sanctuary = []; G.inv = new Inventory(); G.journal.seen = new Set(); G.journal.caught = new Set(); G.playTime = 0; G.health.load(null); G.quests = new Quests(G); G.armor.load(null); G.gift19 = false; G.gift111 = false; G.gift112 = false; G.gift114 = false; G.heroName = ''; G.treasureHunt = null; G.noahMapDay = 0; G.noahHideDay = 0; G.noahHideWins = 0; G.tedBest = 0; G.tedDay = 0; G.tedWins = 0; G.tedMet = false; G.harrietMet = false; G.bakeDay = 0; G.bakes = 0; G.teaDay = 0; G.player.rebuild();
@@ -374,7 +377,10 @@ function toTitle() {
     settings: () => { G.ui.show('title', false); G.ui.pause({ title: 'Settings', buttons: [['Back', () => { G.ui.closePanels(); G.ui.show('title'); }, 'primary']] }); },
     help: () => { G.ui.show('title', false); G.ui.help(() => { G.ui.closePanels(); G.ui.show('title'); }); },
     friends: () => openMP(G, { fromTitle: true }),
+    rejoin: G.net && G.net.lastVisit() ? { name: G.net.lastVisit().name, go: () => openMP(G, { code: G.net.lastVisit().code, fromTitle: true, go: true }) } : null,
     saves: () => { G.ui.show('title', false); openSlots(); },
+    app: () => { G.ui.show('title', false); G.app.open(() => toTitle()); },
+    isApp: G.app && G.app.installed,
   });
 }
 async function startNew(o = {}) {
@@ -640,6 +646,7 @@ function enterPlay(fromSave) {
   else if (!G.gift112) setTimeout(giveGift112, fromSave ? 3200 : 30000);
   else if (!G.gift114) setTimeout(giveGift114, fromSave ? 3200 : 30000);
   G.player.camInit = false;
+  if (!G.net.role) { if (G.inviteNext) { G.inviteNext = false; setTimeout(() => { if (G.state !== 'play') return; openPause(); G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); G.net.host(); }, 900); } else setTimeout(() => G.net.resume(), 1500); }
   if (fromSave) G.ui.banner(G.heroName ? `Welcome back, ${G.heroName}!` : 'Welcome back', `Day ${G.dayCount}`, 2400);
   requestLock();
   document.getElementById('lockhint').classList.toggle('hidden', input.locked);
@@ -714,11 +721,36 @@ function openPause() {
   if (G.state !== 'play') return;
   G.state = 'menu'; G.menuKind = 'pause'; save();
   const together = ['Play together 👥', () => { G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); }];
-  const sail = ['Sail to another island ⛵', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) { if (G.pets && !(G.net && G.net.active)) openCompanions(() => travelTo(t), { boat: t, cancel: () => { G.state = 'play'; openPause(); } }); else travelTo(t); } else { G.state = 'play'; openPause(); } }];
+  const sail = ['Sail to another island ⛵', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) { if (G.pets) openCompanions(() => travelTo(t), { boat: t, cancel: () => { G.state = 'play'; openPause(); } }); else travelTo(t); } else { G.state = 'play'; openPause(); } }];
   if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
   const saveNow = ['Save game 💾', () => { save(); G.audio.sfx('pickup'); G.ui.toast(`Game saved in Save ${slot}! (It also saves itself every 45 seconds.)`, 'good'); }];
-  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
+  const app = G.app.waiting ? ['Update the game', () => G.app.update()] : [G.app.installed ? 'Bring my games' : 'Get the app', () => { G.menuKind = 'app'; G.app.open(() => { G.state = 'play'; openPause(); }); }];
+  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, app, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
 }
+// ---- the installable app: your saved games as one piece of text, to copy from the browser into the app (or onto another device)
+G.app = new App(G, {
+  games: () => [1, 2, 3].some((n) => readSlot(n)),
+  pack: () => packGames(store, { 1: saveKey(1), 2: saveKey(2), 3: saveKey(3) }, { slot, players: knownPlayers(), settings: G.settings }),
+  unpack: async (text) => {
+    const o = await unpackGames(text); if (!o) return null; const got = [], full = []; let last = null; const fresh = ![1, 2, 3].some((n) => readSlot(n));
+    for (const [n, raw] of Object.entries(o.saves)) {
+      let sv = null; try { sv = JSON.parse(raw); } catch (e) { continue; } if (!sv || !sv.v) continue; const who = sv.heroName ? `${cleanName(sv.heroName)}'s adventure` : 'an adventure';
+      // the same adventure is brought up to date; a different one only ever goes into an empty save
+      const same = [1, 2, 3].find((k) => { const c = readSlot(k); return c && c.seed === sv.seed && (c.heroName || '') === (sv.heroName || ''); });
+      if (same) { if ((readSlot(same).savedAt || 0) >= (sv.savedAt || 0)) { got.push(`${who} was already here`); last = last || same; continue; } }
+      const to = same || (!readSlot(+n) ? +n : [1, 2, 3].find((k) => !readSlot(k))); if (!to) { full.push(who); continue; }
+      if (store.set(saveKey(to), raw)) { got.push(who); if (+n === o.slot || !last) last = to; if (sv.heroName) rememberPlayer(sv.heroName); }
+    }
+    if (last && !G.started) { setSlot(last); G.saveData = loadSave(); }
+    if (fresh && got.length && o.settings) { for (const k of ['music', 'sfx', 'sens', 'invertY', 'lefty', 'btnSize', 'color', 'peaceful', 'monsters']) if (k in o.settings) G.setSetting(k, o.settings[k]); }
+    return (got.length ? `Here now: ${got.join(', ')}. Tap <b>Back</b> to play!` : '') + (full.length ? ` No room for ${full.join(', ')}: delete a saved game first, then paste again.` : '') || 'There were no saved games in there.';
+  },
+});
+// the island's owner is sailing on: wait on board with them
+G.guestSail = async (name, portal) => {
+  if (G.state === 'starter' || !G.started) return; if (G.pvp) G.pvp.left(-1); if (G.state === 'battle') { try { await G.battle.end('fled'); } catch (e) { /* the fight is over either way */ } } saveVisitor(); if (G.riding) G.vehicles.dismount(true); G.ui.closePanels(); exitLock(); G.state = 'loading'; G.monsters.clear(); G.combat.clear(); document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0.02, portal ? `Flying through the portal to ${name} together` : `Sailing to ${name} together`);
+};
+G.continueGame = () => startContinue();
 function closeMenus() { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.audio.sfx('close'); requestLock(); }
 // ---------------------------------------------------------------- sailing between islands: your Voxlings, bag, pets, badges and coins come
 // with you, and every island remembers what you built, planted and beat there
@@ -730,10 +762,10 @@ function islandState() {
 }
 async function travelTo(theme, opts = {}) {
   const from = G.world.theme; if (theme === from) return;
-  if (G.net && G.net.active) { G.ui.toast('Stop playing together first, then you can sail to another island', 'fail'); G.state = 'play'; return; }
+  if (G.net && G.net.isGuest) { G.ui.toast(`Only ${G.net.hostName} can sail this boat. Ask for a trip!`, 'fail'); G.state = 'play'; return; }
   const portal = opts.portal ? opts.portal : 0; // flying through a dragon portal (the number says which way you went through)
   if (portal) G.state = 'loading';
-  G.isles = G.isles || {}; G.isles[from] = islandState(); const dest = G.isles[theme] || null;
+  const crewed = G.net && G.net.isHost; if (crewed) G.net.setSail(ISLE_NAME[theme], portal); G.isles = G.isles || {}; G.isles[from] = islandState(); const dest = G.isles[theme] || null;
   if (G.riding) G.vehicles.dismount(true);
   const pets = G.pets ? G.pets.toJSON() : G._petSave; G.ui.closePanels();
   document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, portal ? `Flying through the portal to ${ISLE_NAME[theme]}…` : `Sailing to ${ISLE_NAME[theme]}…`);
@@ -747,6 +779,7 @@ async function travelTo(theme, opts = {}) {
   const arr = portal ? portalArrival(G.world, from, portal) : null; if (arr) G.player.pos.copy(arr.pos);
   delete G.isles[theme];
   enterPlay(false); G.audio.sfx('fanfare');
+  if (crewed) setTimeout(() => G.net.landed(), 60);
   if (arr) {
     // swoop out of the ring that leads back home, still flying
     const d = G.pets && G.pets.dragon;
@@ -768,7 +801,7 @@ G.openHub = (what) => {
   if (G.state === 'menu') { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.menuKind = null; }
   if (G.state !== 'play') return;
   if (what === 'journal' || what === 'map') { openMenu(what); return; }
-  if (what === 'menu') { openPause(); return; }
+  if (what === 'menu') { openPause(); return; } if (what === 'chat') { openMenu('chat'); return; }
   G.menus.tab = ['team', 'items', 'craft', 'pets', 'quests', 'badges'].includes(what) ? what : 'team'; openMenu('bag');
 };
 function openMenu(kind) {
@@ -1054,7 +1087,8 @@ function placeBlock(h, key) {
   const id = +key.slice(2); const x = h.x + h.nx, y = h.y + h.ny, z = h.z + h.nz; const w = G.world;
   if (!w.inBounds(x, y, z)) return; const cur = w.get(x, y, z); if (cur !== B.AIR && cur !== B.WATER && !IS_CROSS[cur]) return;
   const P = G.player.pos; if (IS_SOLID[id] && x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return;
-  for (const c of G.spawner.list) if (Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
+  // wild Voxlings block a building spot; friends just hop out of the way
+  for (const c of G.spawner.list) if (c.wild && Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
   if (!G.inv.take(key)) return;
   w.setBlock(x, y, z, id); updateMapPixel(x, z); G.audio.sfx('place'); G.player.throwT = 0.25;
 }
@@ -1082,7 +1116,7 @@ function interactPrompt(bt, ct, rg) {
   if (G.farm && G.farm.isRipe(bt)) items.push(['E', 'Harvest']);
   const fk = G.pvp && !ct && !rg ? G.pvp.prompt(P.pos) : null; if (fk) items.push(fk);
   const an = G.animals && !ct && !rg && !dk.length ? G.animals.near(P.pos, 2.6) : null; if (an) items.push(['E', an.action()[1]]);
-  const pn = G.pets && !ct && !rg && !vn && !dk.length && !an ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) items.push(['E', pn.with || pn.ownMode ? `Pet ${pn.name}` : `Say hi to ${pn.name}`]);
+  const pn = G.pets && !ct && !items.some((i) => i[0] === 'E') ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) items.push(['E', pn.with || pn.ownMode ? `Pet ${pn.name}` : `Say hi to ${pn.name}`]);
   if (bt && bt.b === B.POTION_FLASK) items.push(['LMB', 'Pick up the potion']);
   if (ct) {
     if (sel === 'orb' || sel === 'prism') items.push(['RMB', `Throw ${sel === 'orb' ? 'Capture' : 'Prism'} Orb`]);
@@ -1108,9 +1142,9 @@ function doInteract(bt) {
   if (G.farm && G.farm.isRipe(bt)) return G.farm.harvest(bt);
   const special = bt && (bt.b === B.ORB_SHRINE || isCrate(bt.b) || bt.b === B.BERRY_BUSH || bt.b === B.TNT);
   const an = G.animals && G.animals.near(P.pos, 2.6); if (an && !special) return an.interact();
-  const pn = G.pets && G.pets.nearPet(P.pos, 2.8); if (pn && !special) return pn.pet();
   if (bt && bt.b === B.TNT) { G.combat.prime(bt.x, bt.y, bt.z, 3); G.ui.toast('Fsssss… quick, run!', 'bonus'); return; }
   if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) return rest();
+  const pn = G.pets && !special ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) return pn.pet(); // last of all, and only the one you're looking at
   if (!bt) return;
   if (isCrate(bt.b)) return openCrate(bt.x, bt.y, bt.z);
   if (bt.b === B.ORB_SHRINE) return useShrine(bt);
@@ -1205,7 +1239,7 @@ function update(dt) {
     G.ui.hotbar(); G.ui.team(); G.ui.clock(); G.ui.badgesHud(); G.ui.minimap(dt); G.ui.biome(G.world.biomeAt(P.pos.x, P.pos.z));
     G.health.hud(); G.ui.petsHud(); G.ui.questsHud(); G.ui.coinsHud(); G.ui.vehHud();
     plateT -= dt; if (plateT < 0 || st === 'battle') { plateT = 0.05; plates = buildPlates(); }
-    G.ui.nameplates(plates, cam, innerWidth, innerHeight);
+    G.ui.nameplates(plates, cam, innerWidth, innerHeight); G.ui.friends(cam, innerWidth, innerHeight);
   }
   document.getElementById('underwater').style.opacity = P.headInWater && (st === 'play' || st === 'battle') ? 1 : 0;
   saveT += dt; if (saveT > 45 && st === 'play') { saveT = 0; save(); }
@@ -1409,6 +1443,8 @@ function playControls(dt) {
   G.ui.crosshair(ct);
   if (bt && !ct) { outline.visible = true; outline.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); } else outline.visible = false;
   const rg = G.rangers.near(P.pos, 5.5); curRanger = rg;
+  // friends stay clear of the spot you're building on, and of whatever you're talking to or using
+  { const sk = inv.selected(); G.buildCell = bt && sk && sk.startsWith('b:') && inv.count(sk) > 0 ? { x: bt.x + bt.nx, y: bt.y + bt.ny, z: bt.z + bt.nz } : null; G.focusOther = !!(ct || rg || (bt && (isCrate(bt.b) || bt.b === B.ORB_SHRINE || bt.b === B.BERRY_BUSH || bt.b === B.TNT))); }
   interactPrompt(bt, ct, rg);
   if (hit('F3')) G.setSetting('fps', !G.settings.fps);
   if (G.armor.suit) {
@@ -1510,7 +1546,7 @@ function buildPlates() {
       if (html) out.push({ pos, html });
     }
     if (G.pets) for (const p of G.pets.list) {
-      if (!p.root.visible) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > (p.with ? 7 : 11) || to.dot(camDir) < 0) continue;
+      if (!p.root.visible) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 13 || to.dot(camDir) < 0 || !aimedAt(G, p.pos, p.height || 0.8, (p.wide || 0.45) + 0.15)) continue; // only the pet you look at
       const sub = p.tired ? 'resting zzz' : p.digging > 0 ? 'digging…' : p.napT > 1.5 ? 'napping zzz' : p.with ? (p.mode === 'attack' ? '⚔ attack' : p.mode === 'stay' ? 'staying' : '') : 'island cat';
       out.push({ pos, html: `<div class="card" style="border-color:${p.isDog ? '#ffb0c8' : '#ffd0a0'};font-size:13px">${p.name} <span style="color:#ff8ab0">♥</span>${sub ? `<span class="lv">${sub}</span>` : ''}</div>${p.with && p.hp < p.maxHp ? `<div class="hp${p.hp < p.maxHp * 0.3 ? ' low' : ''}" style="width:56px"><div style="width:${p.hp / p.maxHp * 100}%"></div></div>` : ''}` });
     }
@@ -1519,9 +1555,9 @@ function buildPlates() {
       out.push({ pos, html: `<div class="card" style="border-color:#b08aff;font-size:12.5px">${m.name}</div><div class="hp${m.hp < m.def.hp * 0.35 ? ' low' : ''}" style="width:60px"><div style="width:${Math.max(0, m.hp / m.def.hp) * 100}%"></div></div>` });
     }
     if (G.net.active) for (const r of G.net.remotes.values()) {
-      const pos = new THREE.Vector3(r.pos.x, r.pos.y + 2.15, r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 90 || to.dot(camDir) < 0) continue;
+      if (!r.has) continue; const pos = new THREE.Vector3(r.pos.x, r.pos.y + (r.ride === 'dragon' ? 2.6 : 2.15), r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (to.dot(camDir) < 0) continue;
       const col = '#' + COLORS[r.color % COLORS.length].toString(16).padStart(6, '0');
-      out.push({ pos, html: `${r.sayT > 0 ? `<div class="bubble">${r.say}</div>` : ''}<div class="card" style="border-color:${col};font-size:13px"><span class="dot" style="background:${col}"></span>${r.name}${r.battle ? '<span class="lv">battling</span>' : d > 20 ? `<span class="lv">${Math.round(d)}m</span>` : ''}</div>` });
+      out.push({ pos, html: `${r.sayT > 0 ? `<div class="bubble">${r.say}</div>` : ''}<div class="card" style="border-color:${col};font-size:13px"><span class="dot" style="background:${col}"></span>${r.name}${r.mic ? `<span class="mt${r.talk ? ' talk' : ''}">${MIC_ON}</span>` : ''}${r.away ? '<span class="lv">away</span>' : r.battle ? '<span class="lv">battling</span>' : d > 20 ? `<span class="lv">${Math.round(d)}m</span>` : ''}</div>` });
     }
     if (!G.riding) for (const v of G.vehicles.list) { const pos = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 9 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card" style="border-color:#4ff0d8;font-size:13px">${v.name}<span class="lv">${v.rental ? (input.touch ? '✋ ride · free to borrow' : 'E ride · free to borrow') : input.touch ? '✋ ride' : 'E ride · G pack'}</span></div>` }); }
   }
@@ -1530,6 +1566,8 @@ function buildPlates() {
 
 const GYM_COLOR = { bloom: '#5fd068', tide: '#3fa8ff', ember: '#ff7a3a', volt: '#ffd23a', stone: '#b59a7a', gale: '#7fe0c8', frost: '#8fe8ff', shade: '#a07aff' };
 G.debug = {
+  // run the game forward without drawing it (for tests: much faster than waiting)
+  step: (secs, dt = 1 / 30) => { const r = G.post.render, n = Math.max(1, Math.round(secs / dt)); G.post.render = () => {}; try { for (let i = 0; i < n; i++) { G.rawDt = dt; update(dt); endFrame(); } } finally { G.post.render = r; } return n; },
   spawn(id, dist = 5, o = {}) { const P = G.player; const d = G.camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const p = new THREE.Vector3(P.pos.x + d.x * dist, 0, P.pos.z + d.z * dist); p.y = G.world.floorBelow(p.x, P.pos.y + 3, p.z, 10); const sp = SPECIES_BY_ID[id]; if (sp.habitat === 'air') p.y += sp.hover; return G.spawner.spawnAt(id, p, Object.assign({ level: 6 }, o)); },
   throwAt(c, kind = 'orb') { throwItem(kind, c, null); },
   target() { return curCT; },

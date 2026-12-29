@@ -66,7 +66,7 @@ export class Portals {
     }
   }
   ringTo(theme) { return this.plan.rings.find((q) => q.to === theme) || null; }
-  get usable() { const g = this.g; return !(g.net && (g.net.active || g.net.isGuest)); }
+  get usable() { const g = this.g; return !(g.net && g.net.isGuest); }
   update(dt) {
     const g = this.g; this.t += dt; if (this.cool > 0) this.cool -= dt; if (this.msgT > 0) this.msgT -= dt;
     const show = this.usable; this.group.visible = show; if (!show) return;

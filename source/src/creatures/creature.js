@@ -4,6 +4,7 @@ import { SPECIES_BY_ID, statsFor } from './species.js';
 import { B } from '../blocks.js';
 import { SEA } from '../world.js';
 import { rand, clamp, angleDiff, damp, lerp } from '../util.js';
+import { Nav, Escort, escortSpot, followers } from '../nav.js';
 
 const tmp = new THREE.Vector3();
 let _hat = null;
@@ -89,14 +90,12 @@ export class Creature {
         case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && !g.riding && !(g.health && g.health.down > 0) && g.team.some((m) => m.hp > 0)) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
         case 'stare': this.targetHeading = toPlayer; if (this.timer < 0) { this.state = 'idle'; this.timer = 2; if (this.noticed && this.sp.temperament === 'calm') this.noticed = false; } break;
         case 'follow': {
-          // walk beside the player (left side, a little behind) so the partner never blocks the camera
-          const pl = g.player; const b = pl.bodyYaw ?? pl.yaw + Math.PI;
-          const fx = Math.sin(b), fz = Math.cos(b), lx = Math.cos(b), lz = -Math.sin(b);
-          const sx = P.x + lx * 1.9 - fx * 0.7, sz = P.z + lz * 1.9 - fz * 0.7;
-          const sdx = sx - this.pos.x, sdz = sz - this.pos.z, sd = Math.hypot(sdx, sdz);
-          if (dist > 22) { this.teleportNear(P); }
-          this.following = sd > 0.45;
-          if (this.following) { this.targetHeading = Math.atan2(sdx, sdz); targetSpeed = Math.min(8.6, sd * 2.4 + (sd > 3 ? 1.5 : 0)); }
+          // walk on your left, a little behind and at the edge of the view; step aside when it's in the way
+          const pl = g.player; const b = pl.bodyYaw ?? pl.yaw + Math.PI; const size = Math.min(1.3, this.radius || 0.45);
+          if (!this.esc) { this.nav = new Nav({ up: 1, down: 4, swim: true }); this.esc = new Escort({ side: -1, dist: 2.0 + size * 0.8, size, ang: 120 }); }
+          if (dist > 22) { this.teleportNear(P); this.esc.reset(); this.nav.reset(); }
+          const sp = this.esc.update(g, this, dt); this.following = !!sp;
+          if (sp) { const sd = Math.hypot(sp.x - this.pos.x, sp.z - this.pos.z); const n = (this.flying ? null : this.nav.steer(w, this.pos, sp, dt)) || sp; this.targetHeading = Math.atan2(n.x - this.pos.x, n.z - this.pos.z); targetSpeed = Math.min(8.8, sd * 2.4 + 0.8 + (sd > 3 ? 1.5 : 0)) * this.esc.hurry; if (Math.abs(angleDiff(this.heading, this.targetHeading)) > 1.2) this.heading += angleDiff(this.heading, this.targetHeading) * Math.min(1, dt * 7); }
           else { this.targetHeading = b; targetSpeed = 0; }
           break;
         }
@@ -113,7 +112,7 @@ export class Creature {
     if (g.state !== 'battle') { const cam = g.camera.position; const cd = Math.hypot(cam.x - this.pos.x, cam.y - (this.pos.y + this.height * 0.5), cam.z - this.pos.z); this.mesh.visible = cd > Math.max(0.9, this.radius + 0.55); } else this.mesh.visible = true;
     this.animate(dt, toPlayer, dist);
   }
-  teleportNear(P) { const a = rand(0, Math.PI * 2); const x = P.x + Math.sin(a) * 2.5, z = P.z + Math.cos(a) * 2.5; this.pos.set(x, this.g.world.floorBelow(x, P.y + 2, z, 8) || P.y, z); if (this.flying) this.pos.y += this.sp.hover; this.g.vfx?.burst('sparkle', this.pos, 10); }
+  teleportNear(P) { if (P === this.g.player.pos) { const s = escortSpot(this.g, P, { side: -1, dist: 2.4, size: Math.min(1.3, this.radius || 0.45), others: followers(this.g, this) }); if (s) { this.pos.set(s.x, s.y + (this.flying ? this.sp.hover : 0), s.z); this.g.vfx?.burst('sparkle', this.pos, 10); return; } } const a = rand(0, Math.PI * 2); const x = P.x + Math.sin(a) * 2.5, z = P.z + Math.cos(a) * 2.5; this.pos.set(x, this.g.world.floorBelow(x, P.y + 2, z, 8) || P.y, z); if (this.flying) this.pos.y += this.sp.hover; this.g.vfx?.burst('sparkle', this.pos, 10); }
   updateAwareness(dt, dist, toPlayer) {
     const pl = this.g.player; let range = this.sp.temperament === 'shy' ? 12 : 9.5;
     if (pl.crouch) range *= 0.45; else if (pl.sprinting) range *= 1.5;
