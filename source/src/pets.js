@@ -271,7 +271,8 @@ export class Pet {
     // move with simple ground following, little hops up blocks (cats can jump higher)
     if (this.speed > 0.05) {
       const nx = this.pos.x + Math.sin(this.yaw) * this.speed * dt, nz = this.pos.z + Math.cos(this.yaw) * this.speed * dt;
-      const f = w.floorBelow(nx, this.pos.y + (this.isDog ? 1.6 : 2.6), nz, 6);
+      // straight on if there is room (also under a low branch or ceiling), otherwise see whether it can be jumped
+      const level = !IS_SOLID[w.get(Math.floor(nx), Math.floor(this.pos.y + 0.55), Math.floor(nz))]; const f = w.floorBelow(nx, this.pos.y + (level ? 0.55 : this.isDog ? 1.6 : 2.6), nz, 6);
       const water = w.get(Math.floor(nx), SEA, Math.floor(nz)) === B.WATER && f <= SEA + 0.1;
       const fy = water ? SEA + 0.35 : f;
       const hot = fy > 0 && w.get(Math.floor(nx), Math.floor(fy - 0.5), Math.floor(nz)) === B.LAVA;
