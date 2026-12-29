@@ -72,7 +72,7 @@ export class Life {
     const p = this.p, g = this.g, P = g.player.pos, k = this.k; if (p.target || s.home) { if (k && k !== 'growl') this.end(); return; }
     // she hears monsters long before you see them, puts herself in between and growls
     if (s.foe && s.foeD < 18 && k !== 'growl' && p.mode !== 'stay' && this.ready('growl', 11)) return this.go('growl', { foe: s.foe, snd: 0.1 });
-    if (k === 'growl') return; if (s.thunder < 1.6 && k !== 'scared' && this.ready('scared', 14)) return this.go('scared', {}); if (s.weak && !s.foe && k !== 'lick' && this.near(P, 9) && this.ready('lick', 24)) return this.go('lick', {});
+    if (k === 'growl') return; if (s.thunder > 0 && s.thunder < 1.6 && k !== 'scared' && this.ready('scared', 14)) return this.go('scared', {}); if (s.weak && !s.foe && k !== 'lick' && this.near(P, 9) && this.ready('lick', 24)) return this.go('lick', {});
     if (this.away > 16 && k !== 'greet') { this.away = 0; return this.go('greet', {}); } if (!s.busy && this.wet > 0.6 && !s.rain && p.pos.y > SEA + 0.6 && k !== 'shake' && this.ready('shake', 8)) return this.go('shake', {});
     if (s.ball && k !== 'ball' && !(g.toys && g.toys.ball) && this.near(P, 9)) return this.go('ball', { hop: 0.4 });
   }
@@ -138,7 +138,7 @@ export class Life {
     if (dora && p.with && s.foe && s.foeD < 13 && (s.weak || s.hit) && !(p.lionT > 0) && this.ready('lion', 26)) { p.lionT = 13; if (k) this.end(); this.say('lion'); g.vfx.burst('success', tv.set(p.pos.x, p.pos.y + 0.6, p.pos.z), 26, { speed: 0.7 }); g.shake = Math.max(g.shake || 0, 0.25); p.target = s.foe; return; }
     if (p.target) { if (k) this.end(); return; } const roofed = s.rain && covered(w, p.pos.x, p.pos.y, p.pos.z);
     if (s.rain && !roofed && k !== 'shelter' && (dora || k !== 'perch') && this.ready('shelter', dora ? 5 : 14)) { const at = this.shelter(s, dora ? 15 : 9); if (at) return this.go('shelter', { at }); if (dora) return this.go('grumpy', {}); }
-    if (!s.rain && this.wet > 0.6 && k !== 'shake' && this.ready('shake', 9)) return this.go('shake', {}); if (s.thunder < 1.4 && k !== 'startle' && k !== 'perch' && this.ready('scared', 20)) return this.go('startle', {});
+    if (!s.rain && this.wet > 0.6 && k !== 'shake' && this.ready('shake', 9)) return this.go('shake', {}); if (s.thunder > 0 && s.thunder < 1.4 && k !== 'startle' && k !== 'perch' && this.ready('scared', 20)) return this.go('startle', {});
     // Hera sticks her nose in while she sleeps: bop
     const h = g.pets.hera; if ((k === 'nap' || p.sitT > 3) && h && h.root.visible && h.pos.distanceTo(p.pos) < 0.95 && this.ready('bop', 18)) return this.go('bop', { on: h, back: k === 'nap' ? this.o : null });
     void P;
@@ -221,7 +221,7 @@ export class DragonLife {
   // called while it is with you and has nothing to fight; idle: how long it has been standing about
   update(dt, s, idle, dist) {
     const d = this.d, g = d.g, P = PERS[d.pers], U = g.player.pos; this.clock += dt; this.t += dt; d.actT = this.t; if (d.injured || s.busy) { if (this.k && this.k !== 'dance') this.end(); if (d.injured) return null; }
-    if (s.thunder < 1.2 && this.ready('thunder', 16)) { if (d.pers === 'brave' || d.pers === 'proud') this.go('roarback'); else if (d.pers === 'shy') this.go('hide', { from: null }); }
+    if (s.thunder > 0 && s.thunder < 1.2 && this.ready('thunder', 16)) { if (d.pers === 'brave' || d.pers === 'proud') this.go('roarback'); else if (d.pers === 'shy') this.go('hide', { from: null }); }
     // something tasty in your hand gets its attention, its favourite food most of all
     const { FOODS } = d; if (s.hand && FOODS && FOODS[s.hand] && dist < 9 && !this.k && (d.pers === 'greedy' || s.hand === P.food || this.ready('beg', 12))) this.go('beg', { fav: s.hand === P.food });
     if (d.pers === 'shy' && s.foe && s.foeD < 14 && d.level < 4 && !s.weak && this.ready('hide', 20)) this.go('hide', { from: s.foe.pos });

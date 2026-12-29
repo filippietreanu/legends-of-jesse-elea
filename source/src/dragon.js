@@ -401,7 +401,7 @@ export class Dragon {
     const g = this.g; if (!FOODS[k]) return false; if (!g.inv.take(k)) { g.ui.toast(`You don't have any ${ITEMS[k].name}`, 'fail'); return false; } const n = this.name, fav = this.P.food === k, full = this.tum >= 5; this.tum += 1; const it = ITEMS[k].name;
     this.happyT = fav ? 5 : 3; g.audio.sfx('nibble', 0.6); setTimeout(() => { g.audio.sfx('nibble', 0.7); this.voice('show'); }, 250); this.jaw = 1; g.vfx.burst('hearts', this.center(tv).setY(this.pos.y + this.height + 0.3), fav ? 22 : 8); if (this.pers === 'greedy' || fav) this.snackT = 60;
     if (k === 'ember_core') g.vfx.burst('ember', this.center(tv), 16, { speed: 1 }); if (this.injured && k === 'golden_apple') this.restore(); else if (!this.injured) this.hp = Math.min(this.maxHp, this.hp + Math.ceil(this.maxHp * 0.3));
-    const before = this.stage; this.gainXP(FOODS[k]); this.love((fav ? 14 : k === 'golden_apple' || k === 'star_snack' ? 9 : 4) * (hand ? 1.25 : 1) * (full && !fav ? 0.25 : 1), 'feed');
+    if (hand && g.quests) g.quests.add('feed', 1); const before = this.stage; this.gainXP(FOODS[k]); this.love((fav ? 14 : k === 'golden_apple' || k === 'star_snack' ? 9 : 4) * (hand ? 1.25 : 1) * (full && !fav ? 0.25 : 1), 'feed');
     if (fav && !this.fav) { this.fav = true; g.ui.toast(`${it} is ${n}'s favourite food!`, 'bonus', g.itemIcon(k)); } else if (full && !fav) { g.audio.sfx('burp', this.P.voice); g.vfx.burst('smoke', this.mouth(tv), 3); g.ui.toast(`${n} is full up!`, '', g.itemIcon(k)); } else g.ui.toast(this.stage >= 2 ? `Yum! ${n} loves it` : `${n} grows a bit (+${FOODS[k]})`, 'bonus', g.itemIcon(k));
     if (fav && !this.air) this.life.go('dance'); if (before < 2 && this.pendingGrow) g.ui.hint(`${n} is ready to grow! Close the window to watch.`, 4000);
     return true;
@@ -819,7 +819,7 @@ ${d.pickColour ? `        <div style="font-weight:800;color:#c8d4ec;margin:14px 
   rescue(dt) {
     const g = this.g, P = g.player; if (this.whT > 0) this.whT -= dt; const falling = !g.riding && !P.onGround && P.vel.y < -9 && !P.inWater && !(g.armor && g.armor.flying) && !(g.chute && g.chute.open); this.fallT = falling ? (this.fallT || 0) + dt : 0; if (!falling || this.fallT < 0.55) return; const d = this.whistler; if (!d) return; const w = g.world, f = w.floorBelow(P.pos.x, P.pos.y, P.pos.z, 90); if (P.pos.y - Math.max(f, SEA) < 8) return; if (w.light && P.pos.y < H - 1 && (w.light.get(Math.floor(P.pos.x), Math.floor(P.pos.y + 1), Math.floor(P.pos.z)) & 15) < 14) return;
     if (d.life.k) d.life.end(); const vy = P.vel.y, vx = P.vel.x, vz = P.vel.z; d.with = true; d.leaveT = 0; d.swoop = null; if (d.mode === 'stay') d.mode = 'follow'; d.pos.set(P.pos.x, P.pos.y - 1.4, P.pos.z); d.h = d.yaw = P.yaw + Math.PI; d.vel.set(vx, vy, vz); d.vy = vy; d.air = true; d.onGround = false; d.tuckT = 0.4; d.over = 0.5; g.vehicles.mount(d); d.pitch = -0.7; d.vel.set(Math.sin(d.h) * 12, vy, Math.cos(d.h) * 12); d.safeT = 1;
-    g.audio.sfx('whoosh', 0.7); g.audio.sfx('flap', 0.6); g.shake = Math.max(g.shake || 0, 0.3); g.ui.toast(`${d.name} has got you!`, 'bonus', g.petIcon('dragon', d.color)); d.love(4, 'rescue', 40); if (g.quests) g.quests.add('catch', 1);
+    g.audio.sfx('whoosh', 0.7); g.audio.sfx('flap', 0.6); g.shake = Math.max(g.shake || 0, 0.3); g.ui.toast(`${d.name} has got you!`, 'bonus', g.petIcon('dragon', d.color)); d.love(4, 'rescue', 40); if (g.quests) g.quests.add('saved', 1);
   }
   update(dt) {
     const g = this.g; this.t += dt; if (g.state === 'play') this.rescue(dt);

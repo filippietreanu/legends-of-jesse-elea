@@ -64,7 +64,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, steady: false, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 // ?sandbox in the address keeps a test well away from anybody's real games
@@ -1588,7 +1588,7 @@ function buildPlates() {
       if (html) out.push({ pos, html, pr: 4 });
     }
     if (G.pets) for (const p of G.pets.list) {
-      if (!p.root.visible) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 13 || to.dot(camDir) < 0 || !aimedAt(G, p.pos, p.height || 0.8, (p.wide || 0.45) + 0.15)) continue; // only the pet you look at
+      if (!p.root.visible || p === G.riding) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 13 || to.dot(camDir) < 0 || !aimedAt(G, p.pos, p.height || 0.8, (p.wide || 0.45) + 0.15)) continue; // only the pet you look at
       const sub = p.tired ? 'resting zzz' : p.digging > 0 ? 'digging…' : p.napT > 1.5 ? 'napping zzz' : p.with ? (p.mode === 'attack' ? '⚔ attack' : p.mode === 'stay' ? 'staying' : '') : 'island cat';
       out.push({ pos, html: `<div class="card" style="border-color:${p.isDog ? '#ffb0c8' : '#ffd0a0'};font-size:var(--s3)">${p.name} <span style="color:#ff8ab0">♥</span>${sub ? `<span class="lv">${sub}</span>` : ''}</div>${p.with && p.hp < p.maxHp ? `<div class="hp${p.hp < p.maxHp * 0.3 ? ' low' : ''}" style="width:56px"><div style="width:${p.hp / p.maxHp * 100}%"></div></div>` : ''}`, pr: 1 });
     }

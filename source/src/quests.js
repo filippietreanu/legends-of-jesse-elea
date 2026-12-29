@@ -2,6 +2,7 @@
 import { ITEMS, RUNES, VEHICLES } from './blocks.js';
 import { mulberry32 } from './util.js';
 
+const dragonLv = (g) => Math.max(0, ...((g.pets && g.pets.list) || []).filter((p) => p.type === 'dragon' && p.stage >= 2).map((p) => p.level || 1));
 const POOL = [
   { id: 'catch', text: (n) => `Catch ${n} Voxling${n > 1 ? 's' : ''}`, n: [1, 3], reward: [['orb', 6], ['berry', 2]] },
   { id: 'battle', text: (n) => `Win ${n} battle${n > 1 ? 's' : ''}`, n: [2, 4], reward: [['power_potion', 1], ['health_potion', 1]] },
@@ -19,6 +20,10 @@ const POOL = [
   { id: 'fetch', text: (n) => `Play fetch with Hera ${n} times`, n: [2, 3], reward: [['berry', 3], ['star_snack', 1]], ok: (g) => g.inv.count('ball') > 0 && !!(g.pets && g.pets.hera && g.pets.hera.with) },
   { id: 'hide', text: () => 'Find Cousin Noah in hide and seek', n: [1, 1], reward: [['prism', 1], ['honey_cake', 1]], ok: (g) => !!(g.rangers && g.rangers.list.some((r) => r.d && r.d.key === 'noah')) },
   { id: 'ride', text: (n) => `Travel ${n} blocks in a vehicle`, n: [150, 300], reward: [['fuel', 12], ['energy_cell', 8]], ok: (g) => g.vehicles && (g.vehicles.list.length > 0 || VEHICLES.some((k) => g.inv.count(k) > 0)) },
+  { id: 'feed', text: (n) => `Feed your dragon from your hand ${n > 1 ? n + ' times' : ''}`.trim(), n: [1, 2], reward: [['star_snack', 1], ['berry', 3]], ok: (g) => !!(g.pets && g.pets.dragon) },
+  { id: 'trick', text: (n) => `Use ${n} flying tricks`, n: [3, 5], reward: [['star_snack', 1], ['energy_cell', 8]], ok: (g) => dragonLv(g) >= 2 },
+  { id: 'super', text: () => 'Fly faster than sound', n: [1, 1], reward: [['prism', 1], ['star_snack', 1]], ok: (g) => dragonLv(g) >= 5 },
+  { id: 'saved', text: () => 'Jump from high up and let your dragon catch you', n: [1, 1], reward: [['prism', 1], ['rune', 1]], ok: (g) => dragonLv(g) >= 5 },
 ];
 export class Quests {
   constructor(g) { this.g = g; this.day = 0; this.list = []; this.bonus = false; }

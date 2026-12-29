@@ -301,7 +301,7 @@ export class Vehicles {
     const g = this.g, P = g.player; if (g.riding) return;
     if (v.type === 'dragon' && !v.canRide) { g.ui.toast(`${v.name} can't carry you right now`, 'fail'); return; }
     g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;
-    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0; g.mountHint = g.playTime + 5; if (v.type === 'dragon') { v.swoop = null; if (v.life && v.life.k) v.life.end(); }
+    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0; g.mountHint = g.playTime + 4; if (v.type === 'dragon') { v.swoop = null; if (v.life && v.life.k) v.life.end(); }
     g.removeCompanion && g.removeCompanion();
     if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { g.audio.engine(v.type, true); g.audio.sfx('door'); }
     if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Craft → Repair`, 'fail');
@@ -377,7 +377,7 @@ export class Vehicles {
     if (g.riding !== v) return;
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
-    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * 30; P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
+    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.roll); P.bodyYaw = v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * (this.g.settings.steady ? 8 : 30); P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
     const pp = P.parts; const vd = v.def || {};
     if (vd.stand) { pp.legL.rotation.set(0, 0, 0); pp.legR.rotation.set(0, 0, 0); pp.armL.rotation.x = -0.9; pp.armR.rotation.x = -0.9; } // standing up in a chariot, holding the reins
     else if (vd.legsDown) { pp.legL.rotation.set(-0.55, 0, -0.32); pp.legR.rotation.set(-0.55, 0, 0.32); pp.armL.rotation.x = -0.75; pp.armR.rotation.x = -0.75; } // astride a horse

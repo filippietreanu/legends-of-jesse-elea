@@ -120,7 +120,7 @@ export class Net {
       case 'who': { const w = Object.assign({}, m.w); w.name = cleanName(w.name).slice(0, 12); w.color = this.freeColor(Math.abs(w.color | 0) % COLORS.length, rec); rec.who = Object.assign(rec.who, w); if (R) R.setWho(rec.who); this.broadcast({ t: 'who', i: rec.id, w: rec.who }, rec.id); this.changed(); break; }
       case 'hb': this.sees(rec, m); break;
       case 'b': this.applyBlocks(m.e); this.broadcast({ t: 'b', e: this.settle(m.e) }); break;
-      case 'fx': this.playFx(m); this.broadcast(m, rec.id); break;
+      case 'fx': m.i = rec.id; this.playFx(m); this.broadcast(m, rec.id); break;
       case 'say': m.i = rec.id; this.showSay(m); this.broadcast(m, rec.id); break;
       case 'mic': m.i = rec.id; rec.who.mic = m.on ? 1 : 0; this.setMic(rec.id, m.on); this.broadcast(m, rec.id); break;
       case 'v': m.i = rec.id; if (m.to === 0) this.voice.onSignal(rec.id, m.d); else this.sendTo(m.to, m); break;
@@ -261,7 +261,7 @@ export class Net {
   applyBlocks(e) { if (!Array.isArray(e)) return; this.applying = true; try { for (let i = 0; i + 3 < e.length; i += 4) if (this.g.world.setBlock(e[i], e[i + 1], e[i + 2], e[i + 3])) this.g.updateMapPixel(e[i], e[i + 2]); } finally { this.applying = false; } }
   // when two people change the same block at once, the island's owner has the last word
   settle(e) { const w = this.g.world, o = []; for (let i = 0; i + 3 < e.length; i += 4) o.push(e[i], e[i + 1], e[i + 2], w.get(e[i], e[i + 1], e[i + 2])); return o; }
-  fx(k, d) { if (!this.role || this.applying) return; this.send({ t: 'fx', k, d }); }
+  fx(k, d) { if (!this.role || this.applying) return; this.send({ t: 'fx', i: this.myId, k, d }); }
   playFx(m) {
     const c = this.g.combat, d = m.d; this.applying = true;
     try {
