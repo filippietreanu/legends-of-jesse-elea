@@ -438,7 +438,7 @@ export class Player {
     if (this.camDistCur > wantDist + 0.6) this.camDistCur = wantDist + 0.6;
     this.camPos.copy(tgt).addScaledVector(back, this.camDistCur);
     // never leave the camera buried inside foliage: step it toward the player until it is in the open
-    for (let k = 0; k < 8 && isLeaves(w.getF(this.camPos.x, this.camPos.y, this.camPos.z)) && this.camDistCur > 0.6; k++) { this.camDistCur -= 0.35; this.camPos.copy(tgt).addScaledVector(back, this.camDistCur); }
+    for (let k = 0, kn = this.g.riding ? 24 : 8; k < kn && isLeaves(w.getF(this.camPos.x, this.camPos.y, this.camPos.z)) && this.camDistCur > 0.6; k++) { this.camDistCur -= 0.35; this.camPos.copy(tgt).addScaledVector(back, this.camDistCur); }
     if (!Number.isFinite(this.camPos.x + this.camPos.y + this.camPos.z)) { this.camPos.copy(head).addScaledVector(back, 2.5); this.camInit = false; this.sideCur = undefined; }
     cam.position.copy(this.camPos);
     cam.lookAt(cam.position.x + dir.x, cam.position.y + dir.y, cam.position.z + dir.z); this.lean(cam, 0.16, dt);

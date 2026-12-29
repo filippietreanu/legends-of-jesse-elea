@@ -39,7 +39,9 @@ async def main():
             sheet('bond_pets', L, 4); await pg.evaluate("() => { FREEZE(false); for (const p of VOX.pets.list) p.lionT = 0; }")
         if 'tricks' in pick:
             L = []
+            only = os.environ.get('ONLY')
             for c, names in {'ember': ['Meteor Dive', 'Ring of Fire', 'Phoenix Flight'], 'frost': ['Ice Bridge', 'Blizzard', 'Icicle Rain'], 'gold': ['Lightning Dash', 'Thunder Ball', 'Thunderstorm'], 'forest': ['Healing Rain', 'Flower Trail', 'Leaf Twister'], 'star': ['Blink', 'Star Cloak', 'Shooting Stars']}.items():
+                if only and c not in only: continue
                 for i, n in enumerate(names):
                     await pg.evaluate(DRAG, [c, {}]); await pg.evaluate(RIDE, [11]); await pg.evaluate("([t]) => { VOX.sky.time = t; }", [0.78 if c in ('gold', 'star') or n == 'Ring of Fire' else 0.42])
                     if n == 'Ice Bridge': await pg.evaluate("() => { const G = VOX, w = G.world, d = G.riding; let at = null; for (let x = 24; x < 360 && !at; x += 4) for (let z = 40; z < 344; z += 4) { let all = true; for (let k = -4; k <= 34 && all; k += 2) if (w.get(x, 30, z + k) !== 5 || w.get(x, 31, z + k) === 5) all = false; if (all) { at = [x, z]; break; } } d.pos.set(at[0] + 0.5, 37, at[1] + 0.5); d.h = 0; G.player.yaw = Math.PI; }")
