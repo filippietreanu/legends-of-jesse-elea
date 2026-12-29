@@ -4,7 +4,7 @@
 import asyncio, atexit, json, math, os, shutil, sys, tempfile, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-DIST = os.path.join(HERE, '..', 'source', 'dist')
+DIST = os.path.join(HERE, '..', 'source', os.environ.get('GAME_DIST', 'dist'))
 # each run tests its own copy of the build, so the game can be rebuilt while a test is still running
 if 'GAME_URL' in os.environ: URL = os.environ['GAME_URL']
 else:

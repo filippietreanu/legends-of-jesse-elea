@@ -6,8 +6,8 @@ const $ = (id) => document.getElementById(id);
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 const esc = (s) => String(s || '').replace(/[<>&"]/g, '');
 const ISLES = { classic: 'Wild Isles', xmas: 'Christmas Isle', lava: 'Lava Kingdom', norse: 'Runeheim', egypt: 'Sunsand Egypt', dino: 'Dino Island', dracula: 'Transylvania' };
-export const MIC_ON = '<svg viewBox="0 0 24 24" class="mi on"><path d="M12 2.5a3.6 3.6 0 0 1 3.6 3.6v5.4a3.6 3.6 0 0 1-7.2 0V6.1A3.6 3.6 0 0 1 12 2.5z"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.8V21m-3.4 0h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-export const MIC_OFF = '<svg viewBox="0 0 24 24" class="mi off"><path d="M12 2.5a3.6 3.6 0 0 1 3.6 3.6v5.4a3.6 3.6 0 0 1-7.2 0V6.1A3.6 3.6 0 0 1 12 2.5z"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.8V21m-3.4 0h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 3.5 20 20.5" stroke="#ff6a78" stroke-width="2.6" stroke-linecap="round"/></svg>';
+export const MIC_ON = '<svg viewBox="0 0 24 24" class="mi mi1"><path d="M12 2.5a3.6 3.6 0 0 1 3.6 3.6v5.4a3.6 3.6 0 0 1-7.2 0V6.1A3.6 3.6 0 0 1 12 2.5z"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.8V21m-3.4 0h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+export const MIC_OFF = '<svg viewBox="0 0 24 24" class="mi mi0"><path d="M12 2.5a3.6 3.6 0 0 1 3.6 3.6v5.4a3.6 3.6 0 0 1-7.2 0V6.1A3.6 3.6 0 0 1 12 2.5z"/><path d="M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.8V21m-3.4 0h6.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 3.5 20 20.5" stroke="#ff6a78" stroke-width="2.6" stroke-linecap="round"/></svg>';
 // the microphone button: tap to leave it on, or hold it and talk
 export function wireMic(b, g) {
   let id = null; b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); if (id !== null) return; id = e.pointerId; try { b.setPointerCapture(id); } catch (x) { /* fine */ } g.net.voice.press(); });

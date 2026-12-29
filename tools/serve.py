@@ -1,6 +1,6 @@
 # A tiny web server that serves the built game the way GitHub Pages does (under /legends-of-jesse-elea/), for the app tests.
 import http.server, os, shutil, tempfile, threading
-SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'source', 'dist')
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'source', os.environ.get('GAME_DIST', 'dist'))
 class H(http.server.SimpleHTTPRequestHandler):
     extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.webmanifest': 'application/manifest+json', '.js': 'text/javascript'}
     def log_message(self, *a): pass

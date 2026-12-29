@@ -4,3 +4,4 @@ source/dist/
 *.pyc
 __pycache__/
 tools/out/
+source/dist*/
