@@ -15,19 +15,27 @@ const pack = (r, g, b) => (r << 4) | (g << 8) | (b << 12);
   for (const d of BLOCKS) { if (!d) continue; DIM[d.id] = d.kind === 'cube' ? (d.opaque ? 15 : d.cutout && d.name !== 'Glass' ? 1 : d.hot ? 3 : 0) : d.kind === 'liquid' ? 2 : 0; }
   for (const id of [B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE]) DIM[id] = 1;
   const set = (o) => { for (const [k, v] of Object.entries(o)) if (B[k] !== undefined) GLOW[B[k]] = pack(...v); };
+  // (the light drops by a fifth with every block, so a colour one step lower is a fifth weaker: 14, 12, 10 is a warm orange)
   set({
-    TORCH: [14, 10, 5], LANTERN: [15, 12, 7], LAVA: [15, 7, 2], CRYSTAL: [9, 7, 13], STAR: [15, 13, 7], LIGHTS: [8, 7, 6], LAMP_CYAN: [6, 14, 15], LAMP_PINK: [15, 8, 13], LAMP_GREEN: [8, 15, 8], LAMP_GOLD: [15, 12, 5],
-    MAGMA_ROCK: [9, 4, 1], MAGMA_BRICK: [6, 2, 1], FIRE_FLOWER: [9, 5, 2], GLOWSHROOM: [4, 9, 9], FROSTBLOOM: [4, 7, 9], GOLDEN_APPLE: [10, 8, 3], AMETHYST_CLUSTER: [7, 4, 9], AMETHYST: [3, 1, 4], POTION_FLASK: [6, 6, 8], RUNESTONE: [3, 7, 8],
-    COBALT_ORE: [1, 2, 4], SUN_ORE: [5, 4, 1], RUBY_ORE: [3, 0, 1], VERDITE_ORE: [0, 3, 1], EMBER_LEAVES: [5, 2, 1], CRATE: [4, 4, 3], GIFT: [4, 3, 2], TREASURE: [6, 5, 2], ORB_SHRINE: [4, 6, 7], ELDER_LOG: [1, 4, 3], TOMB_SEAL: [6, 4, 1], AMBER_ORE: [4, 2, 0], BOUNCE_PAD: [2, 3, 3], GOLD_BLOCK: [2, 2, 0], GOLD_TRIM: [2, 2, 0],
-    RB_RED: [6, 1, 1], RB_ORANGE: [6, 3, 1], RB_YELLOW: [6, 5, 1], RB_GREEN: [1, 6, 2], RB_BLUE: [1, 3, 6], RB_VIOLET: [4, 2, 6], CREST_BLOOM: [2, 5, 2], CREST_TIDE: [1, 3, 6], CREST_EMBER: [6, 3, 1], CREST_VOLT: [6, 5, 1], CREST_STONE: [4, 3, 2], CREST_GALE: [2, 6, 5], CREST_FROST: [3, 5, 6], CREST_SHADE: [4, 2, 6],
+    TORCH: [14, 12, 9], LANTERN: [15, 13, 10], LAVA: [15, 11, 6], CRYSTAL: [10, 8, 13], STAR: [15, 14, 11], LIGHTS: [9, 8, 7], LAMP_CYAN: [10, 14, 15], LAMP_PINK: [15, 10, 14], LAMP_GREEN: [10, 15, 10], LAMP_GOLD: [15, 14, 9],
+    MAGMA_ROCK: [10, 6, 2], MAGMA_BRICK: [7, 3, 0], FIRE_FLOWER: [11, 8, 5], GLOWSHROOM: [5, 10, 10], FROSTBLOOM: [6, 9, 10], GOLDEN_APPLE: [11, 10, 6], AMETHYST_CLUSTER: [8, 5, 10], AMETHYST: [4, 2, 5], POTION_FLASK: [7, 6, 8], RUNESTONE: [4, 8, 9],
+    COBALT_ORE: [1, 3, 5], SUN_ORE: [5, 4, 1], RUBY_ORE: [4, 1, 1], VERDITE_ORE: [1, 4, 2], EMBER_LEAVES: [6, 3, 1], CRATE: [5, 5, 4], GIFT: [5, 4, 3], TREASURE: [7, 6, 3], ORB_SHRINE: [5, 8, 8], ELDER_LOG: [2, 5, 4], TOMB_SEAL: [7, 5, 2], AMBER_ORE: [5, 3, 0], BOUNCE_PAD: [2, 4, 3], GOLD_BLOCK: [2, 2, 0], GOLD_TRIM: [2, 2, 0],
+    RB_RED: [8, 3, 3], RB_ORANGE: [8, 5, 2], RB_YELLOW: [8, 7, 3], RB_GREEN: [3, 8, 4], RB_BLUE: [3, 5, 8], RB_VIOLET: [6, 4, 8], CREST_BLOOM: [4, 7, 4], CREST_TIDE: [3, 5, 8], CREST_EMBER: [8, 5, 3], CREST_VOLT: [8, 7, 3], CREST_STONE: [6, 5, 4], CREST_GALE: [4, 8, 7], CREST_FROST: [5, 7, 8], CREST_SHADE: [6, 4, 8],
   });
 }
 
+// a light level from 0 to 1 as brightness (the shaders use the same curve)
+export const lvl = (l) => l / (4 - 3 * l);
+// what one lamp channel (0 to 15) is worth as light
+export const lampPower = (n) => (n > 0 ? Math.pow(0.8, 15 - n) : 0);
 let queue = new Int32Array(1 << 20);
 const room = (n) => { if (n > queue.length) { const q = new Int32Array(Math.max(n, queue.length * 2)); q.set(queue); queue = q; } };
 
 export class LightField {
-  constructor(world) { this.w = world; this.L = new Uint16Array(N); this.top = new Uint8Array(W * D); this.pending = []; this.onChange = null; this.ms = 0; }
+  constructor(world) { this.w = world; this.L = new Uint16Array(N); this.top = new Uint8Array(W * D); this.pending = []; this.onChange = null; this.ms = 0; this.virtual = new Map(); }
+  // lamps that are not blocks (a campfire, a brazier, the bulbs of a ride): r, g, b from 0 to 15, or nothing to take it away
+  setLamp(x, y, z, r = 0, g = 0, b = 0) { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (x < 0 || y < 0 || z < 0 || x >= W || y >= H || z >= D) return; const i = (x * D + z) * H + y, v = pack(Math.round(r), Math.round(g), Math.round(b)); if ((this.virtual.get(i) || 0) === v) return; if (v) this.virtual.set(i, v); else this.virtual.delete(i); this.touch(x, y, z); }
+  mixIn(i, v) { const o = this.L[i]; this.L[i] = (o & 15) | (Math.max(o & 0xf0, v & 0xf0)) | (Math.max(o & 0xf00, v & 0xf00)) | (Math.max(o & 0xf000, v & 0xf000)); }
   get(x, y, z) { if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return 15; if (y < 0) return 0; return this.L[(x * D + z) * H + y]; }
   // ---- the whole island
   build() {
@@ -39,7 +47,7 @@ export class LightField {
     }
     // daylight creeps in sideways wherever a column next door is roofed over
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { const c = x * D + z, a = top[c]; let hi = a; if (x > 0) hi = Math.max(hi, top[c - D]); if (x < W - 1) hi = Math.max(hi, top[c + D]); if (z > 0) hi = Math.max(hi, top[c - 1]); if (z < D - 1) hi = Math.max(hi, top[c + 1]); room(qn + hi - a); for (let y = a; y < hi; y++) queue[qn++] = c * H + y; }
-    this.spreadSky(qn, 0, 0, 0, W - 1, H - 1, D - 1); qn = 0; room(lamps.length); for (const i of lamps) { L[i] |= GLOW[data[i]]; queue[qn++] = i; } this.spreadLamps(qn, 0, 0, 0, W - 1, H - 1, D - 1); this.ms = performance.now() - t0; return this;
+    this.spreadSky(qn, 0, 0, 0, W - 1, H - 1, D - 1); qn = 0; room(lamps.length + this.virtual.size); for (const i of lamps) { L[i] |= GLOW[data[i]]; queue[qn++] = i; } for (const [i, v] of this.virtual) { this.mixIn(i, v); queue[qn++] = i; } this.spreadLamps(qn, 0, 0, 0, W - 1, H - 1, D - 1); this.ms = performance.now() - t0; return this;
   }
   spreadSky(tail, x0, y0, z0, x1, y1, z1) {
     const L = this.L, data = this.w.data; const whole = x0 === 0 && z0 === 0 && x1 === W - 1 && z1 === D - 1 && y0 === 0 && y1 === H - 1;
@@ -73,7 +81,7 @@ export class LightField {
     // and in from the sides
     const edge = (f) => { if (x0 > 0) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) f(((x0 - 1) * D + z) * H + y); if (x1 < W - 1) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) f(((x1 + 1) * D + z) * H + y); if (z0 > 0) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) f((x * D + z0 - 1) * H + y); if (z1 < D - 1) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) f((x * D + z1 + 1) * H + y); for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if (y0 > 0) f((x * D + z) * H + y0 - 1); if (y1 < H - 1) f((x * D + z) * H + y1 + 1); } };
     edge((i) => { if ((L[i] & 15) > 1) queue[qn++] = i; }); this.spreadSky(qn, x0, y0, z0, x1, y1, z1); qn = 0;
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const base = (x * D + z) * H; for (let y = y0; y <= y1; y++) { const g = GLOW[data[base + y]]; if (g) { L[base + y] |= g; queue[qn++] = base + y; } } } edge((i) => { if (L[i] > 31) queue[qn++] = i; }); this.spreadLamps(qn, x0, y0, z0, x1, y1, z1);
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const base = (x * D + z) * H; for (let y = y0; y <= y1; y++) { const g = GLOW[data[base + y]]; if (g) { L[base + y] |= g; queue[qn++] = base + y; } } } for (const [i, v] of this.virtual) { const y = i % H, c = (i - y) / H, z = c % D, x = (c - z) / D; if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && z >= z0 && z <= z1) { this.mixIn(i, v); queue[qn++] = i; } } edge((i) => { if (L[i] > 31) queue[qn++] = i; }); this.spreadLamps(qn, x0, y0, z0, x1, y1, z1);
     k = 0; let a0 = 1e9, a1 = -1, b0 = 1e9, b1 = -1, c0 = 1e9, c1 = -1; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const b = (x * D + z) * H + y0; for (let y = 0; y < sy; y++, k++) if (L[b + y] !== old[k]) { if (x < a0) a0 = x; if (x > a1) a1 = x; if (y < b0) b0 = y; if (y > b1) b1 = y; if (z < c0) c0 = z; if (z > c1) c1 = z; } }
     return a1 < 0 ? null : [a0, b0 + y0, c0, a1, b1 + y0, c1];
   }

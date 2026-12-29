@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLOCKS, B } from './blocks.js';
 import { mulberry32, clamp, shade, hexRgb } from './util.js';
 import { GLYPH } from './glyphs.js';
+import { repaint } from './paint.js';
 
 const S = 16;
 class Tex {
@@ -19,6 +20,8 @@ class Tex {
 }
 
 const gens = {};
+// painters can leave a height for every pixel here (0 low to 1 high), so that the relief is shaped rather than guessed from colour
+export const RELIEF = {};
 function dirtBase(t) {
   t.palette([0x7a5233, 0x86593a, 0x8f6342, 0x704a2e, 0x7f5636]);
   for (let i = 0; i < 9; i++) { const x = t.ri(16), y = t.ri(16); t.set(x, y, 0x5d3e25); }
@@ -545,9 +548,12 @@ gens.dino_egg = (t) => {
   for (const [x, y] of [[9, 5], [6, 9], [8, 14]]) t.set(x, y, 0x5a7a3a);
   t.set(6, 5, 0xffffff); t.set(6, 4, 0xffffff);
 };
+repaint(gens); // the calm palette (paint.js) takes over from the older painters above
 export const TEX_NAMES = Object.keys(gens);
 export const TEX_INDEX = {}; TEX_NAMES.forEach((n, i) => (TEX_INDEX[n] = i));
 export const TEX_DATA = {};
+// which way round a texture may be turned: 3 = any of the four ways, 2 = only upside down
+export const TURNS = new Uint8Array(256); for (const n of ['grass_top', 'dirt', 'sand', 'gravel', 'snow', 'ash', 'mud', 'clay', 'granite', 'obsidian', 'bedrock', 'leaves', 'pine_leaves', 'jungle_leaves', 'cherry_leaves', 'elder_leaves', 'ember_leaves', 'basalt_top', 'sandstone_top', 'cobble', 'marble', 'magma_rock']) TURNS[TEX_INDEX[n]] = 3; for (const n of ['stone', 'glacier', 'ice', 'mossy_cobble', 'basalt', 'oak_log', 'pine_log', 'cherry_log', 'jungle_log', 'birch_log']) TURNS[TEX_INDEX[n]] = 2;
 
 export function buildAtlas(renderer) {
   const layers = TEX_NAMES.length;
@@ -555,7 +561,7 @@ export function buildAtlas(renderer) {
   TEX_NAMES.forEach((name, i) => {
     const t = new Tex(1000 + i * 77);
     gens[name](t);
-    TEX_DATA[name] = t.d;
+    TEX_DATA[name] = t.d; if (t.h) RELIEF[name] = t.h;
     // texture rows are drawn top-down; flip so v=1 is the top of the face
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const si = (y * S + x) * 4, di = i * S * S * 4 + ((S - 1 - y) * S + x) * 4;
@@ -581,38 +587,45 @@ export function buildAtlas(renderer) {
   return tex;
 }
 
-// ---------- normal + gloss maps ----------
-// Each texture gets a matching layer: RGB = tangent-space normal from the pixel art's brightness
-// (plus a soft bevel on block edges), A = glossiness for the specular highlight.
-const GLOSS = { glacier: 0.72, ice_brick: 0.6, rainbow_red: 0.5, rainbow_orange: 0.5, rainbow_yellow: 0.5, rainbow_green: 0.5, rainbow_blue: 0.5, rainbow_violet: 0.5, runestone: 0.12, runestone_top: 0.12, cloud: 0.04, thatch: 0.03, dark_planks: 0.06, carved_wood: 0.1, ice: 0.8, glass: 0.85, crystal: 0.75, gold_block: 0.9, arena_tile: 0.42, arena_line: 0.34, candy: 0.6, candy_top: 0.6, gift: 0.32, gift_top: 0.32, lantern: 0.45, lantern_top: 0.3, star: 0.65, snow: 0.26, snow_side: 0.16, stone: 0.13, cobble: 0.1, mossy_cobble: 0.08, bricks: 0.09, dark_brick: 0.18, sandstone: 0.09, sandstone_top: 0.09, clay: 0.12, sand: 0.07, gravel: 0.09, planks: 0.07, crate: 0.12, crate_top: 0.1, canvas: 0.03, dirt: 0.02, grass_top: 0.1, grass_side: 0.05, cactus: 0.18, cactus_top: 0.18, leaves: 0.2, cherry_leaves: 0.18, pine_leaves: 0.2, snowy_pine: 0.22, lights: 0.4, bedrock: 0.05, amethyst: 0.8, marble: 0.35, polished_marble: 0.55, polished_granite: 0.45, granite: 0.2, basalt: 0.12, copper_block: 0.85, iron_block: 0.85, ruby_block: 0.85, verdite_block: 0.85, stone_bricks: 0.1, mossy_bricks: 0.08, bounce_top: 0.6, shrine: 0.3, shrine_top: 0.6, stained_red: 0.9, stained_blue: 0.9, stained_green: 0.9, stained_yellow: 0.9, stained_purple: 0.9, obsidian: 0.5, lava: 0.5, magma_rock: 0.25, magma_brick: 0.2, ash: 0.03, charred_log: 0.04, tnt_side: 0.18, tnt_top: 0.12, tnt_bottom: 0.12 };
-const NATURAL = new Set(['cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava']);
+// ---------- how each texture catches the light ----------
+// Every texture has a matching layer: red and green = the slope of its surface, taken from the painted relief (with a soft edge
+// round built blocks), blue = how metallic, alpha = how smooth. Rough things scatter light, smooth ones mirror the sky.
+const SMOOTH = {
+  ice: 0.86, glacier: 0.8, ice_brick: 0.7, glass: 0.92, crystal: 0.8, amethyst: 0.74, amethyst_cluster: 0.7, obsidian: 0.82, ruby_block: 0.82, verdite_block: 0.82, gold_block: 0.8, gold_trim: 0.8, iron_block: 0.68, copper_block: 0.6, bunker_steel: 0.46, chest_gold: 0.68, chest_gold_top: 0.68,
+  polished_granite: 0.72, polished_marble: 0.78, marble: 0.42, marble_pillar: 0.5, marble_pillar_top: 0.5, marble_column: 0.56, lapis_tile: 0.74, arena_tile: 0.56, arena_line: 0.5, star: 0.5, candy: 0.7, candy_top: 0.7, gift: 0.42, gift_top: 0.42, snow: 0.3, snow_side: 0.18, snow_brick: 0.36, snowman_face: 0.28,
+  stained_red: 0.84, stained_blue: 0.84, stained_green: 0.84, stained_yellow: 0.84, stained_purple: 0.84, lamp_cyan: 0.6, lamp_pink: 0.6, lamp_green: 0.6, lamp_gold: 0.6, lantern: 0.5, lantern_top: 0.5, water: 0.95, lava: 0.3, basalt: 0.3, basalt_top: 0.34, dark_brick: 0.34, bricks: 0.2, stone_bricks: 0.24, mossy_bricks: 0.18, stone: 0.16, cobble: 0.2, mossy_cobble: 0.16, granite: 0.26,
+  planks: 0.22, dark_planks: 0.26, carved_wood: 0.32, dock_plank: 0.12, bookshelf: 0.24, crate: 0.22, crate_top: 0.22, shrine: 0.4, shrine_top: 0.5, tomb_seal: 0.5, hieroglyph: 0.16, obelisk: 0.3, pyramid_stone: 0.2, sandstone_brick: 0.18, bone_side: 0.3, bone_top: 0.26, runestone: 0.26, runestone_top: 0.26, jungle_leaves: 0.42, leaves: 0.26, pine_leaves: 0.2, cherry_leaves: 0.2, palm_leaves: 0.34, elder_leaves: 0.32, fern_leaves: 0.26, cactus: 0.3, cactus_top: 0.3,
+  rainbow_red: 0.72, rainbow_orange: 0.72, rainbow_yellow: 0.72, rainbow_green: 0.72, rainbow_blue: 0.72, rainbow_violet: 0.72, bounce_top: 0.5, bounce_side: 0.4, clay: 0.14, mud: 0.5, mud_brick: 0.1, cloud: 0.04, tnt_side: 0.24, tnt_top: 0.2, tnt_bottom: 0.2, potion_flask: 0.8,
+};
+const METAL = { gold_block: 1, gold_trim: 1, iron_block: 1, copper_block: 1, bunker_steel: 0.75, chest_gold: 0.95, chest_gold_top: 0.95 };
+// ground that nature made has no edges round each block, so fields and beaches flow on
+const NATURAL = new Set(['cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava', 'mud', 'stone', 'granite', 'marble', 'basalt', 'basalt_top', 'farmland', 'glacier', 'ice', 'bedrock', 'magma_rock', 'obsidian']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
   const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
   const h = new Float32Array(S * S);
   TEX_NAMES.forEach((name, li) => {
-    const src = TEX_DATA[name]; const bevel = !flat.has(name) && !name.startsWith('crack') && name !== 'water';
-    const soft = NATURAL.has(name) ? 0.3 : 1; // ground blocks get a gentler edge so beaches and fields don't look tiled
+    const src = TEX_DATA[name]; const relief = RELIEF[name], bevel = !flat.has(name) && !name.startsWith('crack') && name !== 'water' && !NATURAL.has(name) && !name.includes('log');
     let mean = 0;
-    for (let i = 0; i < S * S; i++) { const l = (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255; h[i] = l; mean += l; }
+    for (let i = 0; i < S * S; i++) { const l = relief ? relief[i] : (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255; h[i] = l; mean += l; }
     mean /= S * S; let v = 0; for (let i = 0; i < S * S; i++) v += (h[i] - mean) ** 2; const sd = Math.sqrt(v / (S * S)) || 1;
-    const k = Math.min(1.6, 0.16 / sd); // even out bumpiness between busy and calm textures
+    const k = relief ? 1 : Math.min(1.2, 0.1 / sd); // even out bumpiness between busy and calm textures
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const i = y * S + x; let hh = (h[i] - mean) * k;
-      if (bevel) { const e = Math.min(x, y, S - 1 - x, S - 1 - y); hh -= (e === 0 ? 0.42 : e === 1 ? 0.1 : 0) * soft; }
+      if (bevel) { const e = Math.min(x, y, S - 1 - x, S - 1 - y); hh -= e === 0 ? 0.2 : 0; }
       h[i] = hh;
     }
-    let base = GLOSS[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.5 : name.endsWith('_ore') ? 0.14 : name.includes('log') ? 0.05 : 0.06;
-    const ore = name.endsWith('_ore') || name === 'crystal' || name === 'amethyst';
+    let base = SMOOTH[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.6 : name.endsWith('_ore') ? 0.2 : name.startsWith('cloth_') ? 0.06 : name.includes('log') ? 0.12 : 0.08;
+    const ore = name.endsWith('_ore') && name !== 'fossil_ore', shiny = METAL[name] || 0, metalOre = name === 'copper_ore' || name === 'iron_ore' || name === 'sun_ore';
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const H = (xx, yy) => h[Math.min(S - 1, Math.max(0, yy)) * S + Math.min(S - 1, Math.max(0, xx))];
+      const wrap = relief || NATURAL.has(name); const H = (xx, yy) => (wrap ? h[((yy + S) % S) * S + ((xx + S) % S)] : h[Math.min(S - 1, Math.max(0, yy)) * S + Math.min(S - 1, Math.max(0, xx))]);
       const dx = (H(x + 1, y) - H(x - 1, y)) * 0.5, dy = (H(x, y + 1) - H(x, y - 1)) * 0.5;
-      const str = 2.4; let nx = -dx * str, ny = dy * str, nz = 1; const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L; nz /= L;
+      const str = relief ? 1.35 : 1.9; let nx = -dx * str, ny = dy * str, nz = 1; const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L;
       const si = (y * S + x) * 4; const r = src[si] / 255, g = src[si + 1] / 255, b = src[si + 2] / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      let gl = base * (0.55 + (mx + mn) * 0.45);
-      if (ore && mx - mn > 0.3 && mx > 0.35) gl = Math.max(gl, 0.75); // metallic flecks glint
+      let gl = base * (0.72 + (mx + mn) * 0.28), me = shiny * (mx > 0.3 ? 1 : 0.4);
+      if (ore && mx - mn > 0.22 && mx > 0.35) { gl = Math.max(gl, 0.72); if (metalOre) me = 0.8; } // flecks of ore glint
       const di = li * S * S * 4 + ((S - 1 - y) * S + x) * 4;
-      out[di] = Math.round((nx * 0.5 + 0.5) * 255); out[di + 1] = Math.round((ny * 0.5 + 0.5) * 255); out[di + 2] = Math.round((nz * 0.5 + 0.5) * 255); out[di + 3] = Math.round(clamp(gl, 0, 1) * 255);
+      out[di] = Math.round((nx * 0.5 + 0.5) * 255); out[di + 1] = Math.round((ny * 0.5 + 0.5) * 255); out[di + 2] = Math.round(clamp(me, 0, 1) * 255); out[di + 3] = Math.round(clamp(gl, 0, 1) * 255);
     }
   });
   const t = new THREE.DataArrayTexture(out, S, S, layers);

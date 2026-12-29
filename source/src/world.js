@@ -22,6 +22,8 @@ function bilerp(c00, c10, c01, c11, tx, ty) { const o = []; for (let k = 0; k < 
 const GR = { cd: hexRgb(0x86b47a), cw: hexRgb(0x5aa676), wd: hexRgb(0x98c04c), ww: hexRgb(0x52b23c) };
 const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), ww: hexRgb(0x3f9e32) };
 
+// grass and leaves in quiet, natural greens instead of bright neon ones
+export const calm = (c) => [Math.min(255, c[0] * 0.7 + c[1] * 0.24 + 6), c[1] * 0.86, Math.min(255, c[2] * 0.82 + 5)];
 export class World {
   constructor(seed, theme = 'classic') {
     this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.egypt = theme === 'egypt'; this.dino = theme === 'dino'; this.digSite = null; this.rexValley = null; this.iglooVillage = null; this.nests = []; this.mammothBones = []; this.pyramid = null; this.sphinx = null; this.temple = null; this.egyptVillage = null; this.oases = []; this.nile = null; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
@@ -293,6 +295,7 @@ export class World {
         const K = b === BIOME.DESERT ? [0x8e, 0x8a, 0x52] : b === BIOME.AUTUMN ? [0xa8, 0xb0, 0x4a] : b === BIOME.CHERRY ? [0x48, 0xa0, 0x4c] : [0x5c, 0xae, 0x5e];
         g = mix(g, K, 0.6); f = mix(f, b === BIOME.AUTUMN ? [0xe0, 0xb8, 0x3a] : [0x3e, 0x8a, 0x4e], 0.5);
       }
+      g = calm(g); f = calm(f);
       const gl = linTint((Math.round(g[0]) << 16) | (Math.round(g[1]) << 8) | Math.round(g[2]));
       const fl = linTint((Math.round(f[0]) << 16) | (Math.round(f[1]) << 8) | Math.round(f[2]));
       this.grassTint.set(gl, i * 3); this.foliageTint.set(fl, i * 3);

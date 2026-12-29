@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { World, W, D, H, SEA, BIOME } from './world.js';
 import { buildAtlas, TEX_INDEX, TEX_DATA, itemIcon, petIcon } from './textures.js';
-import { createTerrainMaterials, setWaterLayer, setTerrainDetail, setLavaLayer, shared } from './materials.js';
+import { shared, teachMaterials } from './look.js';
+import { terrainMaterials, setTier } from './terrainmat.js';
+import { waterMaterial } from './watermat.js';
+import { Tracer } from './trace.js';
+import { lvl, lampPower } from './light.js';
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { Player } from './player.js';
@@ -99,7 +103,7 @@ const G = window.VOX = {
     see(id) { if (!this.seen.has(id)) { this.seen.add(id); G.ui.toast(`New sighting: ${SPECIES_BY_ID[id].name}`, 'good', G.ui.portraits.get(id)); } },
   },
 };
-try { const saved = store.get(SET_KEY); if (saved) Object.assign(G.settings, JSON.parse(saved)); else if (COARSE) Object.assign(G.settings, { quality: 'medium', viewDist: 128 }); } catch (e) { /* ignore */ }
+try { const saved = store.get(SET_KEY); if (saved) Object.assign(G.settings, JSON.parse(saved)); else if (COARSE) Object.assign(G.settings, { quality: 'medium', viewDist: 128 }); if (G.settings.quality === 'ultra') G.settings.quality = 'ray'; } catch (e) { /* ignore */ }
 const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 
@@ -111,8 +115,7 @@ async function boot() {
   catch (e) { document.getElementById('load-msg').textContent = 'Your browser could not start WebGL 2. Try the latest Chrome, Edge or Firefox.'; return; }
   G.renderer = renderer; renderer.info.autoReset = false;
   renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NoToneMapping; teachMaterials(); // (the last picture pass turns light into screen colours)
   const scene = (G.scene = new THREE.Scene());
   const camera = (G.camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 1800));
   camera.position.set(W / 2, 60, D / 2); scene.add(camera);
@@ -124,10 +127,10 @@ async function boot() {
   G.ui.tip('Tip: ' + tips[Math.floor(Math.random() * tips.length)]);
   G.ui.setLoading(0.02, 'Painting textures'); await frame();
   const atlas = buildAtlas(renderer);
-  G.mats = createTerrainMaterials(atlas); setWaterLayer(G.mats.water, TEX_INDEX.water); setLavaLayer(G.mats, TEX_INDEX.lava);
+  shared.uAtlas.value = atlas; shared.uNormAtlas.value = atlas.userData.norm; G.mats = { ...terrainMaterials(TEX_INDEX.lava), water: waterMaterial() };
   G.sky = new Sky(scene); G.sky.attachOcean(G.mats.water);
-  G.post = new Post(renderer, scene, camera);
-  G.vfx = new VFX(scene); G.lights = new LocalLights(scene);
+  G.post = new Post(renderer, scene, camera); G.post.sun = G.sky.sun;
+  G.vfx = new VFX(scene); G.lights = new LocalLights();
   computeBlockColors();
   const sv = loadSave(); G.saveData = sv;
   await createWorld(sv && Number.isFinite(sv.seed) ? sv.seed : (Math.random() * 2e9) | 0, sv, sv && sv.theme || 'classic');
@@ -188,7 +191,7 @@ async function prewarm() {
     } catch (e) { console.warn('prewarm models', e); }
     if (G.combat) { G.combat.sight.visible = true; G.combat.sight.position.copy(at); }
     G.camera.position.set(P.x, P.y + 45, P.z + 8); G.camera.lookAt(P.x, P.y + 40, P.z);
-    if (G.renderer.compileAsync) await G.renderer.compileAsync(G.scene, G.camera); else G.renderer.compile(G.scene, G.camera);
+    G.renderer.setRenderTarget(G.post.rt || null); if (G.renderer.compileAsync) await G.renderer.compileAsync(G.scene, G.camera); else G.renderer.compile(G.scene, G.camera);
     G.post.render(0.016, {});
     G.scene.remove(grp);
     for (const e of extra) e.dispose(); if (G.combat) G.combat.sight.visible = false;
@@ -196,13 +199,13 @@ async function prewarm() {
 }
 async function createWorld(seed, sv, theme = 'classic') {
   const ui = G.ui;
-  if (G.terrain) { G.scene.remove(G.terrain.group); G.terrain.group.traverse((o) => o.geometry && o.geometry.dispose()); }
+  if (G.terrain) { G.scene.remove(G.terrain.group); G.terrain.group.traverse((o) => o.geometry && o.geometry.dispose()); G.terrain.maps.dispose(); }
   G.world = new World(seed, theme);
   G.sky.setTheme && G.sky.setTheme(theme);
   await G.world.generate((p, m) => ui.setLoading(0.05 + p * 0.5, m));
   { const mine = !!(sv && sv.seed === seed); try { G.world.setupExtras(mine ? sv.extras : null, mine ? sv.edits : null); } catch (e) { console.warn('extras', e); G.world.extras = G.world.extras || { v: 1, sites: [], craters: [] }; } }
   if (sv && sv.seed === seed && sv.edits) G.world.applyEdits(sv.edits);
-  G.terrain = new Terrain(G.world, G.mats, G.scene);
+  G.terrain = new Terrain(G.world, G.mats, G.scene, G.renderer, topColor); if (G.tracer) { G.tracer.setWorld(G.world); G.terrain.tracer = G.tracer; } if (G.world.camp) campLamp();
   G.terrain.renderDist = G.settings.viewDist;
   ui.setLoading(0.42, 'Building terrain');
   await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z);
@@ -218,14 +221,16 @@ async function createWorld(seed, sv, theme = 'classic') {
 }
 
 // ---------------------------------------------------------------- settings
+// four looks: Low for old phones, Medium for phones and tablets, High for laptops, Ray Traced for strong graphics cards
 const PRESETS = {
-  low: { pr: 0.75, shadows: false, shadowSize: 1024, ext: 40, view: 112, bump: false, soft: 1, lights: 0 },
-  medium: { pr: 1.0, shadows: true, shadowSize: 1024, ext: 46, view: 144, bump: true, soft: 2, lights: 2 },
-  high: { pr: 1.25, shadows: true, shadowSize: 2048, ext: 56, view: 176, bump: true, soft: 2.6, lights: 4 },
-  ultra: { pr: 2.0, shadows: true, shadowSize: 4096, ext: 72, view: 224, bump: true, soft: 3, lights: 6 },
+  low: { tier: 0, pr: 0.8, shadows: false, shadowSize: 1024, ext: 40, view: 112 },
+  medium: { tier: 1, pr: 1.0, shadows: true, shadowSize: 1024, ext: 38, view: 144 },
+  high: { tier: 2, pr: 1.25, shadows: true, shadowSize: 2048, ext: 52, view: 176 },
+  ray: { tier: 3, pr: 1.0, shadows: true, shadowSize: 2048, ext: 48, view: 192 },
 };
+export const QUALITY = ['ray', 'high', 'medium', 'low']; const Q_NAME = { ray: 'Ray Traced', high: 'High', medium: 'Medium', low: 'Low' };
 G.renderScale = 1;
-function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.5, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
+function pixelRatioFor(q) { const dpr = window.devicePixelRatio || 1; return Math.max(0.45, Math.min(dpr, PRESETS[q].pr) * G.renderScale); }
 // settings that only need a class, a CSS variable or a number changed
 function applyExtras() {
   const s = G.settings; const B = document.body;
@@ -236,17 +241,14 @@ function applyExtras() {
 G.resetSettings = () => { const keep = { name: G.settings.name, color: G.settings.color }; G.settings = Object.assign({}, DEFAULTS, keep); store.set(SET_KEY, JSON.stringify(G.settings)); applySettings(); applyTouchMode(); G.ui.toast('Settings are back to normal', 'good'); };
 G.buzz = (p) => { try { if (G.settings.vibrate !== false && input.touch && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* not supported */ } };
 function applySettings(first = false) {
-  const s = G.settings, r = G.renderer;
-  r.setPixelRatio(pixelRatioFor(s.quality));
-  const pre = PRESETS[s.quality]; const shadows = pre.shadows;
-  if (r.shadowMap.enabled !== shadows || first) { r.shadowMap.enabled = shadows; G.scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
-  const ms = pre.shadowSize;
-  const sh = G.sky.sun.shadow; if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } }
-  const ext = pre.ext; const sc = sh.camera; sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
-  sh.radius = pre.soft; setTerrainDetail(G.mats, pre.bump);
-  if (G.lights) G.lights.setCount(pre.lights);
-  if (!first) G.post.setQuality(s.quality); else G.post.quality = s.quality, G.post.build();
-  G.terrain.renderDist = s.viewDist; G.scene.fog.near = s.viewDist * 0.42; G.scene.fog.far = s.viewDist * 0.98;
+  const s = G.settings, r = G.renderer; if (!PRESETS[s.quality]) s.quality = 'high'; if (s.quality === 'ray' && !Tracer.works(r)) s.quality = 'high';
+  r.setPixelRatio(pixelRatioFor(s.quality)); const pre = PRESETS[s.quality], sh = G.sky.sun.shadow, ms = pre.shadowSize, sc = sh.camera, ext = pre.ext;
+  if (r.shadowMap.enabled !== pre.shadows || first) { r.shadowMap.enabled = pre.shadows; G.scene.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => (m.needsUpdate = true)); }); }
+  if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } } sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
+  // the ray tracer is only built when it is wanted, and thrown away when it is not
+  if (s.quality === 'ray' && !G.tracer) { try { G.tracer = new Tracer(r); G.tracer.setWorld(G.world); } catch (e) { console.warn('ray tracing', e); G.tracer = null; s.quality = 'high'; return applySettings(first); } } else if (s.quality !== 'ray' && G.tracer) { G.tracer.dispose(); G.tracer = null; } G.terrain.tracer = G.post.tracer = G.lights.tracer = G.tracer || null;
+  G.post.quality = s.quality; G.post.build(); setTier(G.mats, pre.tier, G.post.rt.samples > 0);
+  G.terrain.renderDist = s.viewDist; G.sky.viewDist = s.viewDist;
   G.audio.setVolume('music', s.music); G.audio.setVolume('sfx', s.sfx);
   input.sens = s.sens; input.invertY = s.invertY;
   if (G.player) { G.player.fov = s.fov; G.player.autoJump = s.autoJump; }
@@ -254,7 +256,7 @@ function applySettings(first = false) {
   applyExtras();
   onResize();
 }
-G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.scene.fog.near = v * 0.42; G.scene.fog.far = v * 0.98; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
+G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.sky.viewDist = v; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
 function applyTouchMode(force) {
   const m = G.settings.touch; const on = m === 'on' || (m === 'auto' && (COARSE || force === true));
   G.touchUI.setEnabled(on); if (on) { exitLock(); document.getElementById('lockhint').classList.add('hidden'); }
@@ -264,7 +266,7 @@ G.fullscreen = () => { const el = document.documentElement; const f = el.request
 function onResize() {
   const r = G.renderer; if (!r) return;
   r.setSize(innerWidth, innerHeight); G.camera.aspect = innerWidth / innerHeight; G.camera.updateProjectionMatrix();
-  G.post.setSize(innerWidth, innerHeight); G.vfx.setScale(innerHeight * r.getPixelRatio());
+  G.post.setSize(); G.vfx.setScale(innerHeight * r.getPixelRatio());
 }
 
 // ---------------------------------------------------------------- map & block colors
@@ -274,11 +276,17 @@ function computeBlockColors() {
     if (!d || !d.tex) continue; const name = d.tex.top || d.tex.all; const data = TEX_DATA[name]; let r = 0, g = 0, b = 0, n = 0;
     for (let i = 0; i < 256; i++) { if (data[i * 4 + 3] < 10 && (d.cutout || d.kind === 'cross')) continue; r += data[i * 4]; g += data[i * 4 + 1]; b += data[i * 4 + 2]; n++; }
     let c = [r / n, g / n, b / n];
-    if (d.tint === 'grass') c = [c[0] * 0.55, c[1] * 0.82, c[2] * 0.42]; if (d.tint === 'foliage' || d.tint === 'birch') c = [c[0] * 0.4, c[1] * 0.7, c[2] * 0.32]; if (d.tint === 'pine') c = [c[0] * 0.3, c[1] * 0.5, c[2] * 0.36]; if (d.tint === 'autumn') c = [c[0] * 0.95, c[1] * 0.5, c[2] * 0.2];
+    d.meanLin = c.map((v) => Math.pow(v / 255, 2.2)); if (d.tint === 'grass') c = [c[0] * 0.56, c[1] * 0.72, c[2] * 0.34]; if (d.tint === 'foliage' || d.tint === 'birch') c = [c[0] * 0.44, c[1] * 0.6, c[2] * 0.26]; if (d.tint === 'pine') c = [c[0] * 0.3, c[1] * 0.46, c[2] * 0.32]; if (d.tint === 'autumn') c = [c[0] * 0.92, c[1] * 0.5, c[2] * 0.2];
     if (d.id === B.CHERRY_LEAVES) c = [236, 140, 178];
     G.blockColor[d.id] = new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255);
     d.mapColor = c;
   }
+}
+// the colour of one column of the island from above, for reflections in water
+const _tc = [0, 0, 0];
+function topColor(x, z) {
+  const w = G.world, base = (x * D + z) * H; let y = H - 1; while (y > 0 && (w.data[base + y] === B.AIR || IS_CROSS[w.data[base + y]])) y--; const b = w.data[base + y]; if (b === B.WATER) { _tc[0] = 14; _tc[1] = 58; _tc[2] = 74; return _tc; }
+  const d = BLOCKS[b], m = d.meanLin; if (!m) return d.mapColor || (_tc.fill(128), _tc); const T = d.tint === 'grass' ? w.grassTint : d.tint === 'foliage' || d.tint === 'birch' ? w.foliageTint : null; if (!T) return d.mapColor; const i = (x * D + z) * 3; for (let k = 0; k < 3; k++) _tc[k] = 255 * Math.pow((m[k] * T[i + k]) / 255, 1 / 2.2); return _tc;
 }
 function buildMapCanvas() {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = D; const c = cv.getContext('2d'); const img = c.createImageData(W, D); const w = G.world;
@@ -304,13 +312,14 @@ function buildCampfire() {
   for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.95), i % 2 ? logMat : charMat); l.rotation.y = (i * Math.PI) / 4; l.rotation.x = 0.25; l.position.y = 0.12; l.castShadow = true; grp.add(l); }
   for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; const s = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.2), new THREE.MeshLambertMaterial({ color: 0x8a8a8c })); s.position.set(Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55); s.rotation.y = a; grp.add(s); }
   const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.16, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.3, 0.35) })); core.position.y = 0.28; grp.add(core);
-  const light = new THREE.PointLight(0xff9a4a, 9, 16, 1.6); light.position.y = 0.9; grp.add(light);
-  G.scene.add(grp); G.campfire = { grp, light, core, pos: new THREE.Vector3(c.x + 0.5, c.y + 0.3, c.z + 0.5), t: 0 };
+  G.scene.add(grp); G.campfire = { grp, core, pos: new THREE.Vector3(c.x + 0.5, c.y + 0.3, c.z + 0.5), t: 0 };
 }
+// the fire lights up the camp (part of the island's light), and its flames flicker over it
+function campLamp() { const c = G.world.camp; G.world.light.setLamp(c.x, c.y, c.z, 15, 10, 5); }
 function updateCampfire(dt) {
   const f = G.campfire; f.t += dt; const fl = 0.85 + Math.sin(f.t * 13) * 0.08 + Math.sin(f.t * 7.3) * 0.07 + Math.random() * 0.05;
-  f.light.intensity = (G.sky.isNight ? 14 : 6) * fl; f.core.scale.setScalar(0.8 + fl * 0.4);
-  if (G.camera.position.distanceTo(f.pos) < 70) { if (Math.random() < 0.8) G.vfx.burst('ember', f.pos, 1, { speed: 0.5 }); if (Math.random() < 0.15) G.vfx.burst('smoke', tmpV.copy(f.pos).setY(f.pos.y + 0.5), 1); }
+  f.core.scale.setScalar(0.8 + fl * 0.4); const near = G.camera.position.distanceTo(f.pos); if (near < 40) G.lights.setExtra('camp', f.pos.x, f.pos.y + 0.7, f.pos.z, 0xff9a4a, 2.6 * fl - 1.2, 9); else G.lights.clearExtra('camp');
+  if (near < 70) { if (Math.random() < 0.8) G.vfx.burst('ember', f.pos, 1, { speed: 0.5 }); if (Math.random() < 0.15) G.vfx.burst('smoke', tmpV.copy(f.pos).setY(f.pos.y + 0.5), 1); }
 }
 
 // ---------------------------------------------------------------- save / load
@@ -1226,9 +1235,9 @@ function update(dt) {
     for (let i = G.regrow.length - 1; i >= 0; i--) { const r = G.regrow[i]; r.t -= dt; if (r.t < 0) { if (G.world.get(r.x, r.y, r.z) === B.BUSH_EMPTY) G.world.setBlock(r.x, r.y, r.z, B.BERRY_BUSH); G.regrow.splice(i, 1); } }
   }
   const focus = st === 'play' || st === 'battle' ? P.pos : G.world.camp;
-  const sk = G.sky.update(paused ? 0 : dt, tmpV.set(focus.x, focus.y, focus.z), cam);
+  const sk = G.sky.update(paused ? 0 : dt, tmpV.set(focus.x, focus.y, focus.z), cam, G.dayCount);
   if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
-  if (G.lights && G.started) G.lights.update(paused ? 0 : dt, G.world, focus, sk ? sk.night : 0);
+  heldLight(); if (G.lights) G.lights.update(paused ? 0 : dt, G.world, focus);
   if (G.started && (st === 'play')) G.audio.setMode(musicMode());
   G.terrain.update(cam.position);
   updateCampfire(dt);
@@ -1245,8 +1254,23 @@ function update(dt) {
   saveT += dt; if (saveT > 45 && st === 'play') { saveT = 0; save(); }
   G.net.tick(dt); if (G.pvp && G.started) safely('pvp', () => G.pvp.update(dt));
   autoQuality(dt, st);
-  G.renderer.toneMappingExposure = ((G.world.xmas ? 0.84 : 1.05) + sk.night * 0.55) * (G.settings.brightness || 1);
-  G.post.render(dt, { underwater: P.headInWater && (st === 'play' || st === 'battle'), night: sk.night, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night), sunColor: G.sky.u.uSunColor.value });
+  const wet = P.headInWater && (st === 'play' || st === 'battle');
+  G.post.render(dt, { underwater: wet, night: sk.night * 0.9, letterbox: st === 'battle', sunDir: G.sky.sunDir, sunUp: Math.max(0, Math.min(1, (G.sky.sunDir.y + 0.02) * 4)) * (1 - sk.night) * (1 - G.sky.weather.grey), exposure: eyes(cam, sk), brightness: G.settings.brightness || 1, bloom: 0.07 + sk.night * 0.05 });
+}
+
+// how wide open your eyes are: bright days, dim rooms and dark caves (they never quite make a cave as bright as day). They judge
+// by what is in view: the light where you stand and along a few lines ahead of you.
+const EYE_AT = [[0, 0], [0.28, 0], [-0.28, 0], [0, 0.18], [0, -0.16]];
+function eyes(cam, sk) {
+  const L = G.world.light, day = 0.05 + 0.95 * sk.day; let sum = 0, n = 0; const lightAt = (x, y, z) => { x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); if (y >= H || x < 0 || z < 0 || x >= W || z >= D) return day; if (y < 0) return 0; const v = L.L[(x * D + z) * H + y]; return Math.max(day * lvl((v & 15) / 15), 0.45 * lampPower(Math.max((v >> 4) & 15, (v >> 8) & 15, v >> 12))); };
+  const p = cam.position, here = Math.max(0, lightAt(p.x, p.y, p.z)); sum = here * 1.5; n = 1.5; const th = Math.tan((cam.fov * Math.PI) / 360), e = cam.matrixWorld.elements;
+  for (const [u, v] of EYE_AT) { const a = u * th * cam.aspect * 2, b = v * th * 2; let dx = -e[8] + e[0] * a + e[4] * b, dy = -e[9] + e[1] * a + e[5] * b, dz = -e[10] + e[2] * a + e[6] * b; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; for (const t of [2.5, 6, 12, 24]) { const q = lightAt(p.x + dx * t, p.y + dy * t, p.z + dz * t); if (q < 0 || IS_SOLID[G.world.get(Math.floor(p.x + dx * t), Math.floor(p.y + dy * t), Math.floor(p.z + dz * t))]) break; sum += q; n++; } }
+  const light = sum / n + 0.012; return Math.min(2.1, 0.66 * Math.pow(light * (G.world.xmas ? 1.2 : 1), -0.27));
+}
+// hold a torch, a lantern or a lamp and it lights your way
+const HAND_LIGHT = new Map([[B.TORCH, [0xffa050, 3.4, 12]], [B.LANTERN, [0xffc890, 3.8, 14]], [B.STAR, [0xffe0a0, 3, 12]], [B.LAMP_CYAN, [0x70e8ff, 3, 12]], [B.LAMP_PINK, [0xff80d8, 3, 12]], [B.LAMP_GREEN, [0x8aff80, 3, 12]], [B.LAMP_GOLD, [0xffd070, 3, 12]], [B.GLOWSHROOM, [0x70ffe8, 1.6, 8]], [B.CRYSTAL, [0xb890ff, 2, 9]]]);
+function heldLight() {
+  const k = G.started && (G.state === 'play' || G.state === 'battle') ? G.inv.selected() : null, h = k && k.startsWith('b:') && G.inv.count(k) > 0 ? HAND_LIGHT.get(+k.slice(2)) : null; if (!h) { G.lights.clearExtra('hand'); return; } const P = G.player, t = shared.uTime.value, f = 0.94 + 0.06 * Math.sin(t * 11 + Math.sin(t * 6.1) * 2); G.lights.setExtra('hand', P.pos.x + Math.sin(P.yaw || 0) * -0.4, P.pos.y + 1.5, P.pos.z + Math.cos(P.yaw || 0) * -0.4, h[0], h[1] * f, h[2]);
 }
 
 let aq = { t: 0, frames: 0, warm: 0, steps: 0, lastChange: 0, ceil: 1, ceilT: 0 };
@@ -1272,8 +1296,8 @@ function autoQuality(dt, st) {
   {
     {
     if (fps < 45 && G.renderScale <= 0.62) {
-      const order = ['ultra', 'high', 'medium', 'low']; const i = order.indexOf(G.settings.quality);
-      if (i < order.length - 1) { G.settings.quality = order[i + 1]; G.settings.viewDist = Math.min(G.settings.viewDist, PRESETS[order[i + 1]].view); aq.steps++; aq.warm = 0; aq.ceil = 1; G.renderScale = 0.85; applySettings(); store.set(SET_KEY, JSON.stringify(G.settings)); G.ui.toast(`Graphics set to ${order[i + 1]} for smoother play (change in Settings)`, ''); }
+      const order = QUALITY; const i = order.indexOf(G.settings.quality);
+      if (i < order.length - 1) { G.settings.quality = order[i + 1]; G.settings.viewDist = Math.min(G.settings.viewDist, PRESETS[order[i + 1]].view); aq.steps++; aq.warm = 0; aq.ceil = 1; G.renderScale = 0.85; applySettings(); store.set(SET_KEY, JSON.stringify(G.settings)); G.ui.toast(`Graphics set to ${Q_NAME[order[i + 1]]} for smoother play (you can change it in Settings)`, ''); }
     }
     }
   }

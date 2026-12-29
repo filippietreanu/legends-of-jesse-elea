@@ -5,10 +5,10 @@
 // ice, gold, polished stone and wet ground. The result is steadied over time, smoothed along surfaces, and used by everything.
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { shared, attach, LOOK } from './look.js';
+import { shared, attach, LOOK, REAL_CAMERA } from './look.js';
 import { BLOCKS, B } from './blocks.js';
 import { TEX_DATA } from './textures.js';
-import { GLOW } from './light.js';
+import { GLOW, lampPower } from './light.js';
 import { W, D, H } from './world.js';
 
 export const REACH = 15; // the furthest leap
@@ -43,6 +43,7 @@ vec4 mirrorTrace(vec3 p, vec3 r) {
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const HEAD = /* glsl */`
 #define TIER 3
+${REAL_CAMERA}
 ${LOOK}
 ${TRACE}
 uniform sampler2D uG; uniform mat4 uInv; uniform vec2 uPx; uniform float uFrame; varying vec2 vUv;
@@ -64,7 +65,7 @@ void main() {
   if (walk(o, d, 60.0, 36, t, hn, id, tint)) { vec3 q = o + d * t; float s = dot(hn, uSunDir) > 0.0 ? sunRay(q + hn * 0.02, uSunDir, 40) * cloudSun(q) : 0.0; gi = blockColour(q, hn, id) * lightAt(q, hn, s) + min(glowOf(id), vec3(2.5)); } else gi = skyAt(d) + uAmbMin; gi *= tint; if (p.y < SEA_Y - 0.1) gi *= 0.7;
   // one lamp nearby, picked by how much light it could give here
   vec3 lamp = vec3(0.0); float sum = 0.0, w = 0.0, k = rnd(5.0); int pick = -1;
-  for (int i = 0; i < ${LAMPS}; i++) { if (i >= uLampN) break; vec3 l = uLampPos[i].xyz - p; float d2 = dot(l, l), rr = uLampPos[i].w; float f = max(0.0, 1.0 - d2 / (rr * rr)); if (f <= 0.0) continue; float q = f * f / (1.0 + d2 * 0.12) * max(dot(n, l) * inversesqrt(d2) + 0.08, 0.0) * dot(uLampCol[i], vec3(0.34)); if (q <= 0.0) continue; sum += q; float c = q / sum; if (k < c) { pick = i; w = q; k /= c; } else k = (k - c) / (1.0 - c); }
+  for (int i = 0; i < ${LAMPS}; i++) { if (i >= uLampN) break; vec3 l = uLampPos[i].xyz - p; float d2 = dot(l, l), rr = uLampPos[i].w; float f = max(0.0, 1.0 - d2 / (rr * rr)); if (f <= 0.0) continue; float q = f * f / (1.0 + d2 * 0.06) * max(dot(n, l) * inversesqrt(d2) + 0.08, 0.0) * dot(uLampCol[i], vec3(0.34)); if (q <= 0.0) continue; sum += q; float c = q / sum; if (k < c) { pick = i; w = q; k /= c; } else k = (k - c) / (1.0 - c); }
   if (pick >= 0) { vec3 l = uLampPos[pick].xyz + (vec3(rnd(6.0), rnd(7.0), rnd(8.0)) - 0.5) * 0.3 - o; float dl = length(l); tint = vec3(1.0); if (!walk(o, l / dl, dl - 0.62, 32, t, hn, id, tint)) lamp = uLampCol[pick] / max(dot(uLampCol[pick], vec3(0.34)), 0.001) * sum * tint; }
   oA = vec4(min(gi, vec3(6.0)), sun); oB = vec4(min(lamp, vec3(8.0)) + extra, 0.0);
 }`;
@@ -74,6 +75,7 @@ void main() { vec3 p, n; float gloss, dist; gl_FragColor = vec4(0.0); if (!surfa
 // steady over time: find where this spot was on the last picture and mix the new light in
 const FS_TIME = /* glsl */`
 #define TIER 3
+${REAL_CAMERA}
 ${LOOK}
 uniform sampler2D uG, uG0, uA, uB, uA0, uB0; uniform mat4 uInv, uPrev; uniform vec3 uCam0; uniform vec2 uPx; varying vec2 vUv; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB;
 void main() {
@@ -116,8 +118,8 @@ export class Tracer {
   static works(r) { const gl = r.getContext(); return gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) >= Math.max(W, D) && !!r.extensions.has('EXT_color_buffer_float'); }
   constructor(renderer) {
     this.r = renderer; this.quad = new FullScreenQuad(); this.frame = 0; this.w = this.h = 0; this.ready = false; this.fresh = true; this.lamps = { n: { value: 0 }, pos: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }, col: { value: Array.from({ length: LAMPS }, () => new THREE.Color(0, 0, 0)) } };
-    this.inv = new THREE.Matrix4(); this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.cam0 = new THREE.Vector3(); this.vox = null; this.uVox = { value: null }; this.uPal = { value: null };
-    const own = { uVox: this.uVox, uPal: this.uPal, uInv: { value: this.inv }, uPx: { value: new THREE.Vector2() }, uFrame: { value: 0 }, uG: { value: null } }; this.own = own;
+    this.inv = new THREE.Matrix4(); this.prev = new THREE.Matrix4(); this.vp = new THREE.Matrix4(); this.cam0 = new THREE.Vector3(); this.vox = null; this.uVox = shared.uVox; this.uPal = shared.uPal;
+    const own = { uInv: { value: this.inv }, uPx: { value: new THREE.Vector2() }, uFrame: { value: 0 }, uG: { value: null } }; this.own = own;
     const mk = (fs, u, mrt) => { const m = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, depthTest: false, depthWrite: false, glslVersion: mrt ? THREE.GLSL3 : null }); m.uniforms = Object.assign({}, u); attach(m); return m; };
     this.mLight = mk(FS_LIGHT, { ...own, uLampN: this.lamps.n, uLampPos: this.lamps.pos, uLampCol: this.lamps.col }, true); this.mMirror = mk(FS_MIRROR, own); this.mTime = mk(FS_TIME, { uInv: own.uInv, uPx: own.uPx, uG: own.uG, uG0: { value: null }, uA: { value: null }, uB: { value: null }, uA0: { value: null }, uB0: { value: null }, uPrev: { value: this.prev }, uCam0: { value: this.cam0 } }, true); this.mSmooth = mk(FS_SMOOTH, { uPx: own.uPx, uG: own.uG, uA: { value: null }, uB: { value: null }, uStep: { value: 1 } }, true);
     this.pre = new THREE.ShaderMaterial({ vertexShader: PRE_VS, fragmentShader: PRE_FS, side: THREE.DoubleSide, blending: THREE.NoBlending }); this.pre.uniforms.uAtlas = shared.uAtlas; this.pre.uniforms.uNormAtlas = shared.uNormAtlas; this.clear = new THREE.Color(0, 0, 0);
@@ -139,6 +141,9 @@ export class Tracer {
           v[i] = m; } }
     }; sweep(1); sweep(-1);
   }
+  // blocks that change in one frame are put together and worked out once
+  touch(x, y, z) { const e = this.edit; if (!e) this.edit = [x, y, z, x, y, z]; else { e[0] = Math.min(e[0], x); e[1] = Math.min(e[1], y); e[2] = Math.min(e[2], z); e[3] = Math.max(e[3], x); e[4] = Math.max(e[4], y); e[5] = Math.max(e[5], z); } }
+  flush() { const e = this.edit; if (e) { this.edit = null; this.change(...e); } }
   change(x0, y0, z0, x1, y1, z1) {
     if (!this.ready) return; const R = REACH, a = [Math.max(0, x0 - R), Math.max(0, y0 - R), Math.max(0, z0 - R), Math.min(W - 1, x1 + R), Math.min(H - 1, y1 + R), Math.min(D - 1, z1 + R)], v = this.vox, data = this.world.data, solid = this.solid; const [ax, ay, az, bx, by, bz] = a;
     for (let x = ax; x <= bx; x++) for (let z = az; z <= bz; z++) { const b = (x * D + z) * H; for (let y = ay; y <= by; y++) v[b + y] = solid[data[b + y]] ? data[b + y] : 255 - R; } this.room(...a);
@@ -150,7 +155,7 @@ export class Tracer {
     this.solid = new Uint8Array(256); const d = new Float32Array(256 * 3 * 4); const TINT = { grass: [0.5, 0.78, 0.36], foliage: [0.4, 0.68, 0.3], birch: [0.5, 0.75, 0.36], pine: [0.3, 0.48, 0.34], autumn: [0.92, 0.5, 0.2] }; const stained = new Set([B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE]);
     for (const b of BLOCKS) {
       if (!b || !b.tex || b.kind !== 'cube') continue; this.solid[b.id] = 1; const t = b.tex, avg = (name) => { const q = TEX_DATA[name]; let r = 0, g = 0, l = 0, n = 0; for (let i = 0; i < 256; i++) { if (b.cutout && q[i * 4 + 3] < 128) continue; r += lin(q[i * 4]); g += lin(q[i * 4 + 1]); l += lin(q[i * 4 + 2]); n++; } return n ? [r / n, g / n, l / n] : [0.5, 0.5, 0.5]; }; const k = b.tint ? TINT[b.tint].map((v) => Math.pow(v, 1.9)) : [1, 1, 1];
-      const top = avg(t.top || t.all), side = avg(t.side || t.all), pass = b.id === B.GLASS ? 0 : stained.has(b.id) ? 0.5 : 1; for (let c = 0; c < 3; c++) { d[b.id * 4 + c] = top[c] * k[c]; d[(256 + b.id) * 4 + c] = side[c] * (b.id === B.GRASS ? 1 : k[c]); } d[b.id * 4 + 3] = d[(256 + b.id) * 4 + 3] = pass; const g = GLOW[b.id]; if (g) for (let c = 0; c < 3; c++) d[(512 + b.id) * 4 + c] = Math.pow(((g >> (4 + c * 4)) & 15) / 15, 1.8) * 0.8;
+      const top = avg(t.top || t.all), side = avg(t.side || t.all), pass = b.id === B.GLASS ? 0 : stained.has(b.id) ? 0.5 : 1; for (let c = 0; c < 3; c++) { d[b.id * 4 + c] = top[c] * k[c]; d[(256 + b.id) * 4 + c] = side[c] * (b.id === B.GRASS ? 1 : k[c]); } d[b.id * 4 + 3] = d[(256 + b.id) * 4 + 3] = pass; const g = GLOW[b.id]; if (g) for (let c = 0; c < 3; c++) d[(512 + b.id) * 4 + c] = lampPower((g >> (4 + c * 4)) & 15) * 0.8;
     }
     const t = new THREE.DataTexture(d, 256, 3, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; this.uPal.value = t;
   }
@@ -160,9 +165,11 @@ export class Tracer {
   }
   free() { for (const t of [...(this.g || []), this.raw, ...(this.hist || []), ...(this.tmp || []), this.mir]) if (t) t.dispose(); this.w = this.h = 0; }
   setLamps(list) { const L = this.lamps; L.n.value = Math.min(LAMPS, list.length); for (let i = 0; i < L.n.value; i++) { const e = list[i]; L.pos.value[i].set(e.x, e.y, e.z, e.r); L.col.value[i].setRGB(e.c[0], e.c[1], e.c[2]); } }
+  // everything solid takes part: blocks, creatures, people, rides (but not glows, water or glassy things)
+  mark(scene) { const seen = this.seen || (this.seen = new WeakMap()); scene.traverse((o) => { if (!o.isMesh || seen.get(o) === o.material) return; const m = o.material; seen.set(o, m); if (m && !m.transparent && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial || m.userData.terrain)) o.layers.enable(2); else o.layers.disable(2); }); }
   pass(mat, target) { this.r.setRenderTarget(target); this.quad.material = mat; this.quad.render(this.r); }
   render(scene, camera) {
-    if (!this.ready || !this.w) return; const r = this.r, f = this.frame++, G1 = this.g[f & 1], G0 = this.g[(f + 1) & 1], H1 = this.hist[f & 1], H0 = this.hist[(f + 1) & 1]; const keep = { layers: camera.layers.mask, auto: r.shadowMap.autoUpdate, ov: scene.overrideMaterial, bg: scene.background, tm: r.toneMapping, ac: r.autoClear, a: r.getClearAlpha() }; r.getClearColor(this.clear);
+    if (!this.ready || !this.w) return; this.mark(scene); const r = this.r, f = this.frame++, G1 = this.g[f & 1], G0 = this.g[(f + 1) & 1], H1 = this.hist[f & 1], H0 = this.hist[(f + 1) & 1]; const keep = { layers: camera.layers.mask, auto: r.shadowMap.autoUpdate, ov: scene.overrideMaterial, bg: scene.background, tm: r.toneMapping, ac: r.autoClear, a: r.getClearAlpha() }; r.getClearColor(this.clear);
     camera.updateMatrixWorld(); this.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); this.inv.copy(this.vp).invert(); if (this.fresh) { this.prev.copy(this.vp); this.cam0.copy(camera.position); }
     // who is where: distance and direction of every surface
     r.autoClear = true; r.shadowMap.autoUpdate = false; r.toneMapping = THREE.NoToneMapping; camera.layers.set(2); scene.overrideMaterial = this.pre; scene.background = null; r.setClearColor(0x000000, 0); r.setRenderTarget(G1); r.clear(); r.render(scene, camera); scene.overrideMaterial = keep.ov; scene.background = keep.bg; camera.layers.mask = keep.layers;

@@ -247,7 +247,7 @@ export class Monster {
 
 export class Monsters {
   constructor(g) { this.g = g; this.list = []; this.spawnT = 5; this.dawnMsg = false; this.WildDragon = WildDragon; this.SkyRaider = SkyRaider; }
-  get max() { return this.g.touchCapable && this.g.settings.quality !== 'ultra' ? 3 : 5; }
+  get max() { return this.g.touchCapable && this.g.settings.quality !== 'ray' ? 3 : 5; }
   enabled() { return this.g.settings.monsters !== false; }
   nearest(P, r, from) { let best = null, bd = r; for (const m of this.list) { if (!m.alive || m.def.dragon) continue; const d = Math.hypot(m.pos.x - P.x, m.pos.z - P.z); if (d < bd && Math.abs(m.pos.y - P.y) < 6) { bd = d; best = m; } } return best; }
   pickType(x, z) {

@@ -15,22 +15,30 @@ void main() {
   #ifdef CUT
   ${SWAY}
   #endif
-  vWPos = worldPosition.xyz; vNor = normal; vTUv = uv; vTint = aTint.rgb; vLit = aLight; vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5), aInfo.w); gl_Position = projectionMatrix * viewMatrix * worldPosition;
+  vWPos = worldPosition.xyz; vNor = normal; vTUv = uv; vTint = aTint.rgb; vLit = aLight; 
+  #ifdef CUT
+  vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5), aInfo.w);
+  #else
+  vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5) + 256.0 * floor(aInfo.x * 3.0 + 0.5), aInfo.w);
+  #endif
+  gl_Position = projectionMatrix * viewMatrix * worldPosition;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * (worldPosition + vec4(normal * 0.05, 0.0));
+  vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * (worldPosition + vec4(normal * 0.1, 0.0));
   #endif
 }`;
 export const NEAR_SUN = /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-#if TIER >= 2
-#define TAPS 8
-#else
-#define TAPS 4
-#endif
-// soft shadows close by: x = how much sun gets here, y = how sure we are (0 at the edge of the map)
-vec2 nearSun(vec4 sc, float soft) {
-  vec3 c = sc.xyz / sc.w; vec2 e2 = abs(c.xy * 2.0 - 1.0); float e = max(e2.x, e2.y); if (e >= 1.0 || c.z > 1.0) return vec2(1.0, 0.0); c.z -= 0.0007; float a = ign(gl_FragCoord.xy) * 6.2832, r = soft / directionalLightShadows[0].shadowMapSize.x, s = 0.0;
-  for (int i = 0; i < TAPS; i++) { float k = sqrt((float(i) + 0.5) / float(TAPS)), t = float(i) * 2.39996 + a; s += texture(directionalShadowMap[0], vec3(c.xy + vec2(cos(t), sin(t)) * k * r, c.z)); } return vec2(s / float(TAPS), 1.0 - smoothstep(0.86, 1.0, e));
+// soft, clean shadows close by (a tent filter, so no grain): x = how much sun gets here, y = how sure we are (0 at the edge of the map)
+vec2 nearSun(vec4 sc) {
+  vec3 c = sc.xyz / sc.w; vec2 e2 = abs(c.xy * 2.0 - 1.0); float e = max(e2.x, e2.y); if (e >= 1.0 || c.z > 1.0) return vec2(1.0, 0.0); float z = c.z - 0.00022; vec2 size = directionalLightShadows[0].shadowMapSize, px = 1.0 / size, uv = c.xy * size, base = floor(uv + 0.5); vec2 f = uv + 0.5 - base; base = (base - 0.5) * px; float s;
+  #define TAP(U, V) texture(directionalShadowMap[0], vec3(base + vec2(U, V) * px, z))
+  #if TIER >= 2
+  vec2 w0 = 4.0 - 3.0 * f, w2 = 1.0 + 3.0 * f, o0 = (3.0 - 2.0 * f) / w0 - 2.0, o1 = (3.0 + f) / 7.0, o2 = f / w2 + 2.0;
+  s = (w0.x * TAP(o0.x, o0.y) + 7.0 * TAP(o1.x, o0.y) + w2.x * TAP(o2.x, o0.y)) * w0.y + (w0.x * TAP(o0.x, o1.y) + 7.0 * TAP(o1.x, o1.y) + w2.x * TAP(o2.x, o1.y)) * 7.0 + (w0.x * TAP(o0.x, o2.y) + 7.0 * TAP(o1.x, o2.y) + w2.x * TAP(o2.x, o2.y)) * w2.y; s /= 144.0;
+  #else
+  vec2 w0 = 3.0 - 2.0 * f, w1 = 1.0 + 2.0 * f, o0 = (2.0 - f) / w0 - 1.0, o1 = f / w1 + 1.0; s = (w0.x * TAP(o0.x, o0.y) + w1.x * TAP(o1.x, o0.y)) * w0.y + (w0.x * TAP(o0.x, o1.y) + w1.x * TAP(o1.x, o1.y)) * w1.y; s /= 16.0;
+  #endif
+  return vec2(s, 1.0 - smoothstep(0.86, 1.0, e));
 }
 #endif
 `;
@@ -44,7 +52,7 @@ varying vec3 vTint, vWPos, vNor; varying vec4 vLit; varying vec2 vTUv; varying v
 // light ripples on the sea bed
 float ripples(vec2 p) { p *= 0.9; vec2 i = p; float c = 1.0, t = uTime * 0.55; for (int n = 0; n < 3; n++) { float k = t * (1.0 - 3.5 / float(n + 1)); i = p + vec2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + k) / 0.045), p.y / (cos(i.y + k) / 0.045))); } c = 1.17 - pow(c / 3.0, 1.4); return clamp(pow(abs(c), 7.0), 0.0, 1.6); }
 void main() {
-  float layer = vMisc.z; vec3 N = normalize(vNor), V = normalize(cameraPosition - vWPos), alb; float lava = 0.0;
+  float layer = floor(vMisc.z + 0.5), turned = floor(layer / 256.0); layer -= turned * 256.0; vec3 N = normalize(vNor), V = normalize(cameraPosition - vWPos), alb; float lava = 0.0;
   #ifdef LAVA_LAYER
   lava = 1.0 - step(0.5, abs(layer - float(LAVA_LAYER)));
   #endif
@@ -64,7 +72,7 @@ void main() {
   #if TIER >= 1
     vec4 nm = lava > 0.5 ? vec4(0.5, 0.5, 0.0, 0.45) : texture(uNormAtlas, vec3(vTUv, layer)); smoothK = nm.a; metal = nm.b;
     #ifndef CUT
-    { vec3 T = abs(G.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(G.z, 0.0, -G.x), Bt = abs(G.y) > 0.5 ? vec3(0.0, 0.0, -G.y) : vec3(0.0, 1.0, 0.0); vec2 m = (nm.xy * 2.0 - 1.0) * (1.0 - smoothstep(26.0, 60.0, length(vWPos - cameraPosition))); N = normalize(T * m.x + Bt * m.y + G * sqrt(max(0.0, 1.0 - dot(m, m)))); }
+    { vec3 T = abs(G.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(G.z, 0.0, -G.x), Bt = abs(G.y) > 0.5 ? vec3(0.0, 0.0, -G.y) : vec3(0.0, 1.0, 0.0); vec2 m = nm.xy * 2.0 - 1.0; m = turned < 0.5 ? m : turned < 1.5 ? vec2(m.y, -m.x) : turned < 2.5 ? -m : vec2(-m.y, m.x); m *= (1.0 - smoothstep(26.0, 60.0, length(vWPos - cameraPosition))); N = normalize(T * m.x + Bt * m.y + G * sqrt(max(0.0, 1.0 - dot(m, m)))); }
     #endif
   #endif
   float sky = vLit.x, ao = vMisc.x, open = smoothstep(0.92, 1.0, sky), up = smoothstep(0.4, 0.9, G.y);
@@ -76,23 +84,24 @@ void main() {
   if (uSnowK > 0.01) alb = mix(alb, vec3(0.82, 0.87, 0.95), uSnowK * open * up * smoothstep(0.35, 0.75, vnoise(vWPos.xz * 0.6) + uSnowK * 0.5));
   // ---- sun or moon
   #ifdef CUT
-  float ndl = G.y > 0.9 && abs(dFdx(vWPos.y)) + abs(dFdy(vWPos.y)) > 0.0001 && vMisc.w < 0.5 ? 0.62 + 0.3 * uSunDir.y : max(dot(N, uSunDir), 0.0);
+  bool plant = G.y > 0.9 && abs(dFdx(vWPos.y)) + abs(dFdy(vWPos.y)) > 0.0001; float inner = plant || gl_FrontFacing ? 1.0 : 0.32; // (looking into a tree, it is dark between the leaves)
+  float ndl = plant ? 0.62 + 0.3 * uSunDir.y : max(dot(N, uSunDir), 0.0);
   #else
   float ndl = max(dot(N, uSunDir), 0.0);
   #endif
   float sun = 0.0; vec3 amb, lamps;
   #if TIER == 3
   if (uRtOn > 0.5) {
-    Rt rt = rtLight(vWPos, G); sun = rt.sun; amb = rt.gi * mix(1.0, ao, 0.25); lamps = rt.lamp + lvl3(vLit.yzw) * uLampK * 0.1;
+    Rt rt = rtLight(vWPos, G); sun = rt.sun; amb = rt.gi * mix(1.0, ao, 0.25); lamps = lvl3(vLit.yzw) * uLampK * mix(ao, 1.0, 0.25); lamps = mix(rt.lamp + lamps * 0.32, lamps, smoothstep(15.0, 24.0, length(vWPos - cameraPosition)));
     #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-    vec2 q = nearSun(vDirectionalShadowCoord[0], 2.2); sun *= mix(1.0, q.x, q.y);
+    vec2 q = nearSun(vDirectionalShadowCoord[0]); sun *= mix(1.0, q.x, q.y);
     #endif
   } else
   #endif
   {
     if (dot(G, uSunDir) > 0.0 || ndl > 0.0) {
       #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-      vec2 q = nearSun(vDirectionalShadowCoord[0], TIER >= 2 ? 2.6 : 1.8); sun = q.x; if (q.y < 1.0) sun = mix(farSun(vWPos, G), q.x, q.y);
+      vec2 q = nearSun(vDirectionalShadowCoord[0]); sun = q.x; if (q.y < 1.0) sun = mix(farSun(vWPos, G), q.x, q.y);
       #else
       sun = farSun(vWPos, G);
       #endif
@@ -108,13 +117,13 @@ void main() {
   }
   vec3 diff = alb * (1.0 - metal); vec3 c = diff * (direct * ndl * mix(1.0, ao, 0.35) + amb + lamps + uAmbMin * ao + dyn);
   #ifdef CUT
-  { float bl = pow(max(dot(-V, uSunDir), 0.0), 4.0); c += diff * vec3(1.05, 1.0, 0.55) * direct * (0.10 + 0.75 * bl) * step(vMisc.y, 0.001); }
+  { float bl = pow(max(dot(-V, uSunDir), 0.0), 4.0); c += diff * vec3(1.05, 1.0, 0.55) * direct * (0.10 + 0.6 * bl) * step(vMisc.y, 0.001); c *= inner; }
   #endif
   // ---- shine
   #if TIER >= 1
   if (smoothK > 0.05) {
     vec3 F0 = mix(vec3(0.04), alb, metal); float rough = 1.0 - smoothK, a = max(rough * rough, 0.003); vec3 Hf = normalize(uSunDir + V); float nh = max(dot(N, Hf), 0.0), nv = max(dot(N, V), 0.02), vh = max(dot(V, Hf), 0.0); float d = nh * nh * (a * a - 1.0) + 1.0, D = a * a / (3.14159 * d * d); vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
-    c += direct * ndl * min(D * 0.25 / max(ndl * nv * 2.0 + 0.1, 0.1), 40.0) * F;
+    c += direct * ndl * min(D * 0.25 / max(ndl * nv * 2.0 + 0.1, 0.1), 2.0 + 40.0 * smoothK * smoothK * smoothK) * F;
     vec3 Fe = F0 + (max(vec3(smoothK), F0) - F0) * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N); vec3 env = mix(uIrrDown * 0.8, skyAt(R), smoothstep(-0.12, 0.12, R.y)) * lvl(sky) + lvl3(vLit.yzw) * uLampK * 0.5; float k = smoothK * smoothK;
     #if TIER == 3
     if (uRtOn > 0.5 && smoothK > 0.4) { vec2 uv = gl_FragCoord.xy * uRtScale; vec4 rr = texture2D(uRtR, uv + (N.xz - G.xz) * 0.02); env = mix(env, rr.rgb, rr.a * smoothstep(0.4, 0.55, smoothK)); }
@@ -127,10 +136,14 @@ void main() {
 }`;
 
 function make(cut) {
-  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, side: cut ? THREE.DoubleSide : THREE.FrontSide, defines: { TIER: 2 } }); m.uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights); attach(m); if (cut) m.defines.CUT = 1; m.forceSinglePass = true; return m;
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, side: cut ? THREE.DoubleSide : THREE.FrontSide, defines: { TIER: 2 } }); m.uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights); attach(m); if (cut) m.defines.CUT = 1; m.forceSinglePass = true; m.userData.terrain = true; return m;
 }
-export function terrainMaterials() {
-  const opaque = make(false), cutout = make(true); const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+// tier: 0 low, 1 medium, 2 high, 3 ray traced; soft: leaves and grass get smooth edges (needs a picture with extra samples)
+export function setTier(mats, tier, soft) {
+  for (const m of [mats.opaque, mats.cutout, mats.water]) { m.defines.TIER = tier; m.defines.FAR_STEPS = [7, 9, 14, 14][tier]; m.needsUpdate = true; } if (soft) mats.cutout.defines.SOFT_EDGE = 1; else delete mats.cutout.defines.SOFT_EDGE; mats.cutout.alphaToCoverage = !!soft;
+}
+export function terrainMaterials(lava) {
+  const opaque = make(false), cutout = make(true); opaque.shadowSide = THREE.FrontSide; if (lava !== undefined) opaque.defines.LAVA_LAYER = lava; const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   depth.onBeforeCompile = (s) => {
     for (const k of ['uAtlas', 'uTime', 'uWind']) s.uniforms[k] = shared[k];
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo; varying float vLayer; varying vec2 vTUv; uniform float uTime, uWind;').replace('#include <project_vertex>', `vLayer = floor(aInfo.z * 255.0 + 0.5); vTUv = uv; vec4 worldPosition = modelMatrix * vec4(transformed, 1.0); ${SWAY} vec4 mvPosition = viewMatrix * worldPosition; gl_Position = projectionMatrix * mvPosition;`);

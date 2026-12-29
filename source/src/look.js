@@ -10,17 +10,19 @@ const one = (r, g, b, a) => { const t = new THREE.DataTexture(new Uint8Array([r,
 const one3 = () => { const t = new THREE.Data3DTexture(new Uint8Array([255, 0, 0, 0]), 1, 1, 1); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 export const shared = {
   uTime: num(), uWind: num(1), uEmit: num(2.2), uAtlas: num(null), uNormAtlas: num(null),
-  uCloudTex: num(one(0, 0, 0, 255)), uCloudOffset: { value: new THREE.Vector2() }, uCloudScale: num(1 / 1600), uCloudShadow: num(0.5),
+  uCloudTex: num(one(0, 0, 0, 255)), uCloudOffset: { value: new THREE.Vector2() }, uCloudScale: num(1 / 1600), uCloudShadow: num(0.5), uCloudCut: num(0.6),
   uSunDir: v3(0, 1, 0), uSunCol: col(1, 1, 1), uSunReal: v3(0, 1, 0), uSunGlow: col(), uSkyTop: col(0.2, 0.4, 0.8), uSkyHor: col(0.6, 0.8, 1), uSkyGlow: col(1, 0.5, 0.2), uTwi: num(), uNight: num(),
   uIrrUp: col(0.5, 0.6, 0.8), uIrrSide: col(0.4, 0.45, 0.5), uIrrDown: col(0.2, 0.18, 0.14), uAmbMin: col(0.012, 0.014, 0.02), uLampK: num(1.5),
-  uFogFar: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(),
+  uFogFar: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(),
   uHeightTex: num(one(0, 0, 0, 255)), uTopTex: num(one(90, 120, 80, 255)), uLV: num(one3()), uDynN: num(0), uDynPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uDynCol: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
-  uRtOn: num(0), uRtA: num(one(0, 0, 0, 255)), uRtB: num(one(0, 0, 0, 255)), uRtR: num(one(0, 0, 0, 0)), uRtG: num(one(128, 128, 255, 0)), uRtSize: { value: new THREE.Vector2(1, 1) }, uRtScale: { value: new THREE.Vector2(1, 1) },
-  uWaterDeep: col(0.01, 0.05, 0.09), uWaterShallow: col(0.05, 0.32, 0.36),
+  uCamPos: v3(), uRtOn: num(0), uRtA: num(one(0, 0, 0, 255)), uRtB: num(one(0, 0, 0, 255)), uRtR: num(one(0, 0, 0, 0)), uRtG: num(one(128, 128, 255, 0)), uRtSize: { value: new THREE.Vector2(1, 1) }, uRtScale: { value: new THREE.Vector2(1, 1) },
+  uVox: num(null), uPal: num(null), uWaterDeep: col(0.01, 0.05, 0.09), uWaterShallow: col(0.05, 0.32, 0.36),
 };
 export const UNI = Object.keys(shared);
 export const attach = (s) => { for (const k of UNI) s.uniforms[k] = shared[k]; };
 
+// full-screen passes are drawn with a camera of their own: this gives them the real one
+export const REAL_CAMERA = 'uniform vec3 uCamPos;\n#define cameraPosition uCamPos\n';
 // ---- shader code shared by everything
 export const LOOK = /* glsl */`
 #ifndef LOOK_LIB
@@ -29,9 +31,9 @@ precision highp sampler3D;
 precision highp sampler2DArray;
 #define WSIZE vec3(${W}.0, ${H}.0, ${D}.0)
 #define SEA_Y ${(SEA + 0.875).toFixed(3)}
-uniform float uTime, uCloudScale, uCloudShadow, uTwi, uNight, uLampK, uFogFar, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uRtOn;
+uniform float uTime, uCloudScale, uCloudShadow, uCloudCut, uTwi, uNight, uLampK, uFogFar, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uUnder, uRtOn;
 uniform vec2 uCloudOffset, uRtSize, uRtScale;
-uniform vec3 uSunDir, uSunCol, uSunReal, uSunGlow, uSkyTop, uSkyHor, uSkyGlow, uIrrUp, uIrrSide, uIrrDown, uAmbMin;
+uniform vec3 uWaterDeep, uWaterShallow, uSunDir, uSunCol, uSunReal, uSunGlow, uSkyTop, uSkyHor, uSkyGlow, uIrrUp, uIrrSide, uIrrDown, uAmbMin;
 uniform sampler2D uCloudTex, uHeightTex, uTopTex, uRtA, uRtB, uRtR, uRtG;
 uniform sampler3D uLV;
 uniform int uDynN; uniform vec4 uDynPos[4]; uniform vec3 uDynCol[4];
@@ -40,7 +42,7 @@ float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 // a light level (0 to 1) as brightness: strong near the source, then fading away gently
 float lvl(float l) { return l / (4.0 - 3.0 * l); }
-vec3 lvl3(vec3 l) { return l / (4.0 - 3.0 * l); }
+vec3 lvl3(vec3 l) { return max(exp2((l - 1.0) * 4.829) - 0.0352, 0.0) * 1.036; } // each step away from a lamp keeps its colour and takes a fifth of its light
 // the colour of the air in a direction, without the sun itself
 vec3 skyAt(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0); float face = dot(normalize(d.xz + 1e-4), normalize(uSunReal.xz + 1e-4)) * 0.5 + 0.5; float f3 = face * face * face;
@@ -50,7 +52,7 @@ vec3 skyAt(vec3 d) {
 }
 // daylight from the whole sky (and light thrown back by the ground) on a surface facing n
 vec3 skyIrr(vec3 n) { vec3 c = n.y > 0.0 ? mix(uIrrSide, uIrrUp, n.y) : mix(uIrrSide, uIrrDown, -n.y); vec2 s = normalize(uSunReal.xz + 1e-4); return c + uSkyGlow * uTwi * max(dot(n.xz, s), 0.0) * 0.16 + vec3(0.7, 0.75, 1.0) * uBolt; }
-float cloudSun(vec3 p) { vec2 c = (p.xz + uSunDir.xz / max(uSunDir.y, 0.15) * (150.0 - p.y) + uCloudOffset) * uCloudScale; return 1.0 - texture2D(uCloudTex, c).r * uCloudShadow; }
+float cloudSun(vec3 p) { vec2 c = (p.xz + uSunDir.xz / max(uSunDir.y, 0.15) * (150.0 - p.y) + uCloudOffset) * uCloudScale; return 1.0 - smoothstep(uCloudCut - 0.02, uCloudCut + 0.07, texture2D(uCloudTex, c).r) * uCloudShadow; }
 // sunshine further away than the shadow map reaches: walk towards the sun over the shape of the island
 #ifndef FAR_STEPS
 #define FAR_STEPS 12
@@ -66,7 +68,8 @@ vec3 dynLight(vec3 p, vec3 n) {
 }
 // haze over distance, mist lying in the valleys, and the rim of what is drawn melting into the sky
 vec3 air(vec3 c, vec3 wp, float sky) {
-  vec3 v = wp - cameraPosition; float dist = length(v); vec3 d = v / max(dist, 0.001); float edge = smoothstep(uFogFar * 0.7, uFogFar, dist); float haze = 1.0 - exp(-dist * uHaze);
+  vec3 v = wp - cameraPosition; float dist = length(v);
+  if (uUnder > 0.5) { vec3 f = mix(uWaterShallow, uWaterDeep, 0.55) * (uIrrUp * 1.1 + uSunCol * max(uSunDir.y, 0.0) * 0.5 + uAmbMin) * (0.65 + 0.35 * v.y / max(dist, 0.01)); return mix(c * exp(-dist * vec3(0.12, 0.035, 0.022)), f, 1.0 - exp(-dist * 0.055)); } vec3 d = v / max(dist, 0.001); float edge = smoothstep(uFogFar * 0.7, uFogFar, dist); float haze = 1.0 - exp(-dist * uHaze);
   float k = 0.12, a = exp(-max(cameraPosition.y - uMistBase, 0.0) * k), b = exp(-max(wp.y - uMistBase, 0.0) * k); float dy = wp.y - cameraPosition.y; float dens = abs(dy) < 0.6 ? 0.5 * (a + b) : clamp((a - b) / (dy * k), 0.0, 1.0);
   float mist = 1.0 - exp(-uMist * dens * max(dist - 7.0, 0.0) * 0.014 * (0.75 + 0.5 * vnoise(wp.xz * 0.035 + uTime * 0.04))); float f = 1.0 - (1.0 - haze) * (1.0 - mist); f = max(edge, f * (0.12 + 0.88 * sky));
   return mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.4 + 0.02, d.z))), f);
@@ -75,7 +78,7 @@ vec3 air(vec3 c, vec3 wp, float sky) {
 struct Rt { vec3 gi; float sun; vec3 lamp; float ao; };
 Rt rtLight(vec3 wp, vec3 n) {
   vec2 uv = gl_FragCoord.xy * uRtScale, st = uv * uRtSize - 0.5, b = floor(st), f = st - b; float dist = length(wp - cameraPosition); vec4 A = vec4(0.0), B = vec4(0.0); float w = 0.0;
-  for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)); ivec2 q = ivec2(clamp(b + o, vec2(0.0), uRtSize - 1.0)); vec4 g = texelFetch(uRtG, q, 0); float k = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 0.02; k *= pow(max(dot(normalize(g.xyz * 2.0 - 1.0), n), 0.0), 6.0) + 0.002; k *= exp(-abs(g.w - dist) / (0.05 + dist * 0.02)) + 0.0005; A += texelFetch(uRtA, q, 0) * k; B += texelFetch(uRtB, q, 0) * k; w += k; }
+  for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)); ivec2 q = ivec2(clamp(b + o, vec2(0.0), uRtSize - 1.0)); vec4 g = texelFetch(uRtG, q, 0); float k = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 0.02; k *= pow(max(dot(normalize(g.xyz + vec3(0.0, 1e-5, 0.0)), n), 0.0), 6.0) + 0.002; k *= exp(-abs(g.w - dist) / (0.05 + dist * 0.02)) + 0.0005; A += texelFetch(uRtA, q, 0) * k; B += texelFetch(uRtB, q, 0) * k; w += k; }
   A /= w; B /= w; Rt r; r.gi = A.rgb; r.sun = A.a; r.lamp = B.rgb; r.ao = B.a; return r;
 }
 #endif
@@ -86,16 +89,18 @@ const C = THREE.ShaderChunk; let taught = false;
 export function teachMaterials() {
   if (taught) return; taught = true;
   C.lights_pars_begin = C.lights_pars_begin + '\n' + LOOK + `
+#ifndef PLAIN_LIGHT
 #define LOOK_LIT
 vec3 lookPos, lookNor; vec4 lookLV; Rt lookRt; bool lookRtOn;
 void lookInit(vec3 viewPos, vec3 n) { lookPos = cameraPosition + (vec4(-viewPos, 0.0) * viewMatrix).xyz; lookNor = normalize((vec4(n, 0.0) * viewMatrix).xyz); lookLV = texture(uLV, (lookPos + lookNor * 0.45 + vec3(0.0, 0.25, 0.0)) / WSIZE); if (lookPos.y > 95.0) lookLV = vec4(1.0, 0.0, 0.0, 0.0); lookRtOn = uRtOn > 0.5; if (lookRtOn) lookRt = rtLight(lookPos, lookNor); }
 float lookSun() { if (lookRtOn) return lookRt.sun * cloudSun(lookPos); float s = cloudSun(lookPos); s *= mix(1.0, smoothstep(0.0, 0.45, lookLV.r), 0.85); return s; }
+#endif
 `;
   const at = 'getDirectionalLightInfo( directionalLight, directLight );'; if (!C.lights_fragment_begin.includes(at)) console.warn('look: three.js changed its lights');
-  C.lights_fragment_begin = 'lookInit( vViewPosition, normal );\n' + C.lights_fragment_begin.replace(at, at + '\n\t\tdirectLight.color *= lookSun();');
+  C.lights_fragment_begin = '#ifdef LOOK_LIT\nlookInit( vViewPosition, normal );\n#endif\n' + C.lights_fragment_begin.replace(at, at + '\n#ifdef LOOK_LIT\n\t\tdirectLight.color *= lookSun();\n#endif');
   C.lights_fragment_end = `
-#if defined( RE_IndirectDiffuse )
-{ vec3 e; if (lookRtOn) e = lookRt.gi + lookRt.lamp + lvl3(lookLV.gba) * uLampK * 0.12; else e = skyIrr(lookNor) * lvl(lookLV.r) + lvl3(lookLV.gba) * uLampK; irradiance = (e + uAmbMin + dynLight(lookPos, lookNor)) * PI; }
+#if defined( RE_IndirectDiffuse ) && defined( LOOK_LIT )
+{ vec3 e; vec3 lf = lvl3(lookLV.gba) * uLampK; if (lookRtOn) e = lookRt.gi + mix(lookRt.lamp + lf * 0.32, lf, smoothstep(15.0, 24.0, length(vViewPosition))); else e = skyIrr(lookNor) * lvl(lookLV.r) + lf; irradiance = (e + uAmbMin + dynLight(lookPos, lookNor)) * PI; }
 #endif
 ` + C.lights_fragment_end;
   C.fog_fragment = `#ifdef LOOK_LIT
@@ -136,5 +141,6 @@ export class LightMaps {
     const gl = this.r.getContext(), p = this.r.properties.get(this.vTex); if (!p.__webglTexture) { this.vTex.needsUpdate = true; return; } const [ax, ay, az, bx, by, bz] = a, sx = bx - ax + 1, sy = by - ay + 1, sz = bz - az + 1; const out = new Uint8Array(sx * sy * sz * 4); let k = 0; for (let z = az; z <= bz; z++) for (let y = ay; y <= by; y++) { const o = (z * LX * LY + y * LX + ax) * 4; out.set(this.vData.subarray(o, o + sx * 4), k); k += sx * 4; }
     this.r.state.activeTexture(gl.TEXTURE0); this.r.state.bindTexture(gl.TEXTURE_3D, p.__webglTexture); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_3D, 0, ax, ay, az, sx, sy, sz, gl.RGBA, gl.UNSIGNED_BYTE, out); this.r.state.unbindTexture();
   }
+  dispose() { this.hTex.dispose(); this.cTex.dispose(); this.vTex.dispose(); }
   flush() { if (this.dirtyH) { this.dirtyH = false; this.hTex.needsUpdate = true; this.cTex.needsUpdate = true; } }
 }

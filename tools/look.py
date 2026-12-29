@@ -11,18 +11,18 @@ BUILD = """() => { const w = VOX.world, C = w.camp, out = {}; const set = (x, y,
 def spots(b):
     X, Y, Z = b['room']; s = {}
     if THEME == 'classic':
-        s = {'village': ([117, 43, 262, 99, 37, 246], 0.42), 'castle': ([203, 41, 150, 185, 47, 108], 0.95), 'forest': ([176, 36.5, 172, 170, 37, 186], 0.45), 'shore': ([80, 33.2, 170, 60, 31, 182], 0.4), 'sunset': ([68, 34, 206, 20, 33, 200], 0.735), 'camp': ([200, 37, 208, 189, 34, 193], 0.38), 'dawn': ([200, 41, 215, 230, 40, 195], 0.262)}
+        s = {'village': ([117, 43, 262, 99, 37, 246], 0.42), 'castle': ([206, 43, 146, 186, 48, 108], 0.95), 'forest': ([172, 38, 171, 160, 37, 190], 0.45), 'shore': ([80, 33.2, 170, 60, 31, 182], 0.4), 'sunset': ([68, 34, 206, 20, 33, 200], 0.735), 'camp': ([200, 37, 208, 189, 34, 193], 0.38), 'dawn': ([200, 41, 215, 230, 40, 195], 0.262)}
     s['room'] = ([X - 2.4, Y + 2.7, Z + 2.6, X + 3.2, Y + 1.7, Z - 2.6], 0.36); s['roomnight'] = ([X + 2.6, Y + 2.7, Z - 2.6, X - 2.4, Y + 1.4, Z + 2.4], 0.97)
     if b.get('cave'): x, g, z, dx, dz = b['cave']; s['cave'] = ([x - dx * 7 + dz * 1.5, g + 2.7, z - dz * 7 - dx * 1.5, x + dx * 6, g + 2, z + dz * 6], 0.45); s['incave'] = ([x + dx * 13, g + 2.4, z + dz * 13, x - dx * 6, g + 2.0, z - dz * 6], 0.45)
     return s
 async def main():
     async with async_playwright() as p:
-        b = await browser(p); pg, errs = await page(b, SW, SH, touch=True, settings={'quality': Q, 'viewDist': 176, 'minimap': False}, storage=save_at(THEME)); await cont(pg); await pg.evaluate(HIDE); built = await pg.evaluate(BUILD); print(built); done = []; t0 = time.time()
+        b = await browser(p); pg, errs = await page(b, SW, SH, touch=True, settings={'quality': Q, 'viewDist': 176, 'minimap': False}, storage=save_at(THEME)); await cont(pg); await pg.evaluate(HIDE); await pg.add_style_tag(content='#touch,#underwater,#pause,#lockhint{display:none!important}'); built = await pg.evaluate(BUILD); print(built); done = []; t0 = time.time()
         await pg.evaluate("() => { VOX.sky.paused = true; if (VOX.weather) VOX.weather.force('clear'); for (const p of VOX.pets.list) p.root.visible = false; }")
         for name, (cam, tod) in spots(built).items():
             if WANT and name not in WANT: continue
-            await pg.evaluate(CAM, cam); await pg.evaluate("([t, x, y, z]) => { VOX.sky.time = t; VOX.player.pos.set(x, y, z); VOX.player.vel.set(0, 0, 0); }", [tod, cam[0], cam[1] - 1.6, cam[2]])
-            await pg.evaluate("(n) => new Promise((ok) => { let k = 0; const f = () => { VOX.player.model.visible = false; for (const p of VOX.pets.list) p.root.visible = false; if (++k >= n) ok(); else requestAnimationFrame(f); }; f(); })", FRAMES + 2); await pg.screenshot(path=out(f'look_{TAG}_{name}')); done.append(name); print(name, round(time.time() - t0), 's', flush=True)
+            await pg.evaluate(CAM, cam); await pg.evaluate("([t, x, y, z]) => { VOX.sky.time = t; VOX.post.exposure = 0; VOX.player.pos.set(x, y, z); VOX.player.vel.set(0, 0, 0); }", [tod, cam[0], cam[1] - 1.6, cam[2]])
+            await pg.evaluate("(n) => new Promise((ok) => { let k = 0; const f = () => { VOX.player.model.visible = false; if (k < n - 1) VOX.post.exposure = 0; for (const p of VOX.pets.list) p.root.visible = false; if (++k >= n) ok(); else requestAnimationFrame(f); }; f(); })", FRAMES + 2); await pg.screenshot(path=out(f'look_{TAG}_{name}')); done.append(name); print(name, round(time.time() - t0), 's', flush=True)
         print('errors', errs[:4]); await b.close()
     from PIL import Image, ImageDraw
     cols = min(3, len(done)); w = 620 if cols == 3 else 900; ims = [Image.open(out(f'look_{TAG}_{n}')).convert('RGB') for n in done]; h = int(ims[0].height * w / ims[0].width); rows = (len(ims) + cols - 1) // cols; sheet = Image.new('RGB', (w * cols + 10 * (cols - 1), rows * (h + 10)), (10, 14, 26))

@@ -89,7 +89,7 @@ export class MegaNuke {
     // carve the crater into the island (your own changes inside it are replaced by the crater)
     const cols = new Set();
     carveCrater(w, c, null, (x, y, z, b, i) => { w.data[i] = b; if (w.edits.has(i)) w.edits.delete(i); cols.add(x * D + z); });
-    for (const col of cols) { const x = Math.floor(col / D), z = col % D; w.recomputeColumn(x, z); if (g.terrain) g.terrain.markDirty(x, z); g.updateMapPixel && g.updateMapPixel(x, z); }
+    let x0 = 1e9, z0 = 1e9, x1 = -1, z1 = -1; for (const col of cols) { const x = Math.floor(col / D), z = col % D; w.recomputeColumn(x, z); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); g.updateMapPixel && g.updateMapPixel(x, z); } if (g.terrain && x1 >= 0) g.terrain.changed(x0, z0, x1, z1);
     if (w.extras) { w.extras.craters.push(c); }
     // the flash, the fireball, the shockwave and the mushroom cloud
     g.post && g.post.flash && g.post.flash(1); g.audio.sfx('nuke', clamp(1.6 - pd / 160, 0.4, 1.4)); g.shake = Math.max(g.shake || 0, clamp(2.4 - pd / 70, 0.5, 2.2));

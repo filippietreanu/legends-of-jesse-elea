@@ -30,7 +30,7 @@ class Portraits {
   get(id, radiant = false) {
     const k = id + (radiant ? ':r' : ''); if (this.cache.has(k)) return this.cache.get(k);
     if (!this.r) return '';
-    const sp = SPECIES_BY_ID[id]; const mat = makeCreatureMaterial(); if (radiant) mat.userData.u.uRadiant.value = 1;
+    const sp = SPECIES_BY_ID[id]; const mat = makeCreatureMaterial(true); if (radiant) mat.userData.u.uRadiant.value = 1;
     const inst = instantiate(sp.id, sp.build, mat); const root = inst.root; root.rotation.y = -0.55;
     this.scene.add(root); root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(root); const c = box.getCenter(new THREE.Vector3()); const s = box.getSize(new THREE.Vector3());
@@ -271,7 +271,7 @@ export class UI {
     } else if (this.pauseTab === 'settings') {
       const st = this.setTab; const secs = [['graphics', '🖼️ Graphics'], ['sound', '🔊 Sound'], ['controls', '🕹️ Controls'], ['game', '🌍 Game']];
       let rows = '';
-      if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow')
+      if (st === 'graphics') rows = row('Quality', seg('quality', [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ray', 'Ray Traced']]), s.autoQuality ? 'Auto: adjusts itself to keep the game smooth' : '') + row('Auto quality', onOff('autoQuality', true), 'Lowers detail automatically if the game gets slow')
         + row('View distance', range('viewDist', 96, 240, 8, (v) => v + ' m')) + row('Field of view', range('fov', 60, 100, 1, (v) => v + '°')) + row('Brightness', range('brightness', 0.7, 1.5, 0.05, pct))
         + row('Camera shake', onOff('shake', true), 'Shakes the screen for big bangs') + row('Show FPS', onOff('fps'));
       else if (st === 'sound') rows = row('Music', range('music', 0, 1, 0.05, pct)) + row('Effects', range('sfx', 0, 1, 0.05, pct)) + row('Friends\' voices', range('voice', 0, 1, 0.05, pct), 'When you talk to each other while playing together') + (touchy ? row('Vibration', onOff('vibrate', true), 'Buzz when you get hit or catch a Voxling (Android)') : '');

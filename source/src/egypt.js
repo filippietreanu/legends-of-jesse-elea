@@ -9,7 +9,7 @@ import { frame, spot, findSite } from './structures.js';
 export const EGYPT_BIOME_NAMES = ['Turquoise Sea', 'Golden Shore', 'Nile Valley', 'Palm Groves', 'Papyrus Marsh', 'Acacia Savanna', 'Great Sand Sea', 'Rocky Desert', 'Sandstone Mesas', 'Red Cliffs', 'The Nile'];
 const TAU = Math.PI * 2;
 const lin = (hex) => { const [r, g, b] = hexRgb(hex); return [Math.round(srgbToLin(r) * 255), Math.round(srgbToLin(g) * 255), Math.round(srgbToLin(b) * 255)]; };
-const LUSH = lin(0x5cae3c), LUSH_F = lin(0x4a9a36);
+const LUSH = lin(0x709639), LUSH_F = lin(0x5f8431);
 
 // ---------------------------------------------------------------- the Nile: a wide river winding across the whole island
 export function makeNile(seed, W, D) {

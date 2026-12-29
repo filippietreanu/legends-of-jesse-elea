@@ -20,7 +20,7 @@ const FRAG = /* glsl */`
 #include <shadowmap_pars_fragment>
 ${LOOK}
 ${NEAR_SUN}
-uniform vec3 uWaterDeep, uWaterShallow; varying vec3 vWPos, vNor; varying vec4 vInfo, vLit;
+varying vec3 vWPos, vNor; varying vec4 vInfo, vLit;
 ${TRACE}
 vec2 slope(vec2 p, float t) { // two rolling swells, cross ripples and a little noise
   vec2 g = vec2(cos(p.x * 0.55 + p.y * 0.21 + t * 0.9), cos(p.y * 0.62 - p.x * 0.17 + t * 0.8)) * 0.045; g += vec2(cos(p.x * 1.7 + t * 1.9), sin(p.y * 1.5 + t * 1.6)) * 0.035; vec2 q = p * 1.3 + vec2(t * 0.35, -t * 0.28); float a = vnoise(q), b = vnoise(q + vec2(0.16, 0.0)), c = vnoise(q + vec2(0.0, 0.16)); g += vec2(b - a, c - a) * 0.42;
@@ -46,7 +46,7 @@ void main() {
   vec3 toCam = cameraPosition - vWPos; float dist = length(toCam); vec3 V = toCam / dist, G = normalize(vNor); bool top = vInfo.x > 0.5 && abs(G.y) > 0.5; float below = gl_FrontFacing ? 0.0 : 1.0; vec3 N = G; if (top) { vec2 s = slope(vWPos.xz, uTime) / (1.0 + dist * 0.012); N = normalize(vec3(-s.x, 1.0, -s.y)); } if (below > 0.5) N = -N;
   float sky = vLit.x, light = lvl(sky); float sun = cloudSun(vWPos);
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-  { vec2 q = nearSun(vDirectionalShadowCoord[0], 3.0); sun *= q.y < 1.0 ? mix(farSun(vWPos, G), q.x, q.y) : q.x; }
+  { vec2 q = nearSun(vDirectionalShadowCoord[0]); sun *= q.y < 1.0 ? mix(farSun(vWPos, G), q.x, q.y) : q.x; }
   #else
   sun *= farSun(vWPos, G);
   #endif
