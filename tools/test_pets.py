@@ -8,15 +8,16 @@ async def main():
     async with async_playwright() as p:
         b = await browser(p); pg, errs = await page(b, 1100, 620, storage=save_at('classic', companionOut=True)); await cont(pg); await pg.evaluate("() => { VOX.companionOut = true; if (!VOX.companion) VOX.respawnCompanion(); }")
         o = await pg.evaluate(OPEN, [7]); print('spot', o)
-        await pg.evaluate(TP, o); await pg.evaluate("() => { VOX.debug.giveDragon(); VOX.pets.summonCats(9999); }"); await pg.wait_for_timeout(600)
+        await pg.evaluate(TP, o); await pg.evaluate("() => { VOX.debug.giveDragon(); VOX.pets.summonCats(9999); }"); CALM = "() => { for (const p of VOX.pets.list) if (p.life) { if (p.life.k && p.life.end) p.life.end(); p.life.next = 1e9; } }"; await pg.evaluate(CALM); # (where they wait, without the things they get up to: those are checked in test_bond.py)
+        await pg.wait_for_timeout(600)
         await pg.screenshot(path=out('pets_wait'))
         for yaw in (0.3, 1.9, 3.6, 5.2):
             await pg.evaluate("([y]) => { VOX.player.yaw = y; VOX.player.pitch = -0.12; }", [yaw]); await pg.wait_for_timeout(300)
-            await pg.evaluate(FAST, [200]); r = await pg.evaluate(ANG); front = [x for x in r if x[1] < 62 and abs(x[3]) < 3.5]
+            await pg.evaluate(CALM); await pg.evaluate(FAST, [200]); r = await pg.evaluate(ANG); front = [x for x in r if x[1] < 62 and abs(x[3]) < 3.5]
             ok(f'turned to {yaw}: nobody in front', not front, r)
         await pg.wait_for_timeout(300); await pg.screenshot(path=out('pets_turned'))
         # walk forwards: they keep up and still stay clear
-        await pg.keyboard.down('KeyW'); await pg.wait_for_timeout(2500); await pg.keyboard.up('KeyW'); await pg.evaluate(FAST, [240]); r = await pg.evaluate(ANG)
+        await pg.keyboard.down('KeyW'); await pg.wait_for_timeout(2500); await pg.keyboard.up('KeyW'); await pg.evaluate(CALM); await pg.evaluate(FAST, [240]); r = await pg.evaluate(ANG)
         ok('after a walk they are all close by', all(x[2] < 10 for x in r), r); ok('and not in front', all(x[1] > 62 for x in r))
         # E: Hera only when you look at her
         hp = lambda: pg.evaluate("() => { const P = VOX.player.pos, n = VOX.pets.nearPet(P, 2.8); return n ? n.name : null; }")

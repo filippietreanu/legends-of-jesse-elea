@@ -3,6 +3,7 @@ import { BLOCKS, B } from './blocks.js';
 import { mulberry32, clamp, shade, hexRgb } from './util.js';
 import { GLYPH } from './glyphs.js';
 import { repaint } from './paint.js';
+import { paintDrac } from './drac/paint.js';
 
 const S = 16;
 class Tex {
@@ -549,6 +550,7 @@ gens.dino_egg = (t) => {
   t.set(6, 5, 0xffffff); t.set(6, 4, 0xffffff);
 };
 repaint(gens); // the calm palette (paint.js) takes over from the older painters above
+paintDrac(gens); // Transylvania's own blocks
 export const TEX_NAMES = Object.keys(gens);
 export const TEX_INDEX = {}; TEX_NAMES.forEach((n, i) => (TEX_INDEX[n] = i));
 export const TEX_DATA = {};
@@ -596,10 +598,11 @@ const SMOOTH = {
   stained_red: 0.84, stained_blue: 0.84, stained_green: 0.84, stained_yellow: 0.84, stained_purple: 0.84, lamp_cyan: 0.6, lamp_pink: 0.6, lamp_green: 0.6, lamp_gold: 0.6, lantern: 0.5, lantern_top: 0.5, water: 0.95, lava: 0.3, basalt: 0.3, basalt_top: 0.34, dark_brick: 0.34, bricks: 0.2, stone_bricks: 0.24, mossy_bricks: 0.18, stone: 0.16, cobble: 0.2, mossy_cobble: 0.16, granite: 0.26,
   planks: 0.22, dark_planks: 0.26, carved_wood: 0.32, dock_plank: 0.12, bookshelf: 0.24, crate: 0.22, crate_top: 0.22, shrine: 0.4, shrine_top: 0.5, tomb_seal: 0.5, hieroglyph: 0.16, obelisk: 0.3, pyramid_stone: 0.2, sandstone_brick: 0.18, bone_side: 0.3, bone_top: 0.26, runestone: 0.26, runestone_top: 0.26, jungle_leaves: 0.42, leaves: 0.26, pine_leaves: 0.2, cherry_leaves: 0.2, palm_leaves: 0.34, elder_leaves: 0.32, fern_leaves: 0.26, cactus: 0.3, cactus_top: 0.3,
   rainbow_red: 0.72, rainbow_orange: 0.72, rainbow_yellow: 0.72, rainbow_green: 0.72, rainbow_blue: 0.72, rainbow_violet: 0.72, bounce_top: 0.5, bounce_side: 0.4, clay: 0.14, mud: 0.5, mud_brick: 0.1, cloud: 0.04, tnt_side: 0.24, tnt_top: 0.2, tnt_bottom: 0.2, potion_flask: 0.8,
+  castle_window: 0.42, cosy_window: 0.4, stained_rose: 0.84, stained_moon: 0.84, iron_bars: 0.6, iron_fence: 0.6, chain: 0.6, roof_red: 0.24, roof_dark: 0.42, roof_wood: 0.12, castle_stone: 0.18, castle_dark: 0.3, limestone: 0.12, checker: 0.62, street: 0.3, paving: 0.26, runway: 0.24, runway_line: 0.3, carved_oak: 0.3, jack: 0.4, jack_top: 0.4, beech_log: 0.2,
 };
 const METAL = { gold_block: 1, gold_trim: 1, iron_block: 1, copper_block: 1, bunker_steel: 0.75, chest_gold: 0.95, chest_gold_top: 0.95 };
 // ground that nature made has no edges round each block, so fields and beaches flow on
-const NATURAL = new Set(['cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava', 'mud', 'stone', 'granite', 'marble', 'basalt', 'basalt_top', 'farmland', 'glacier', 'ice', 'bedrock', 'magma_rock', 'obsidian']);
+const NATURAL = new Set(['limestone', 'runway', 'cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava', 'mud', 'stone', 'granite', 'marble', 'basalt', 'basalt_top', 'farmland', 'glacier', 'ice', 'bedrock', 'magma_rock', 'obsidian']);
 function buildNormalAtlas(renderer) {
   const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
   const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
@@ -655,7 +658,9 @@ export function blockIcon(id) {
   if (iconCache['b' + id]) return iconCache['b' + id];
   const d = BLOCKS[id]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
   const t = d.tex; const top = t.top || t.all, side = t.side || t.all; const tint = d.tint ? TINT_ICON[d.tint] : null;
-  if (d.kind === 'cross') { g.drawImage(texCanvas(top, 1, tint, true), 8, 8, 48, 48); }
+  if (d.kind === 'cross' || d.kind === 'pane' || d.kind === 'hang') { g.drawImage(texCanvas(top, 1, tint, true), 8, 8, 48, 48); }
+  else if (d.kind === 'flat') { g.setTransform(1.75, -0.875, 1.75, 0.875, 4, 34); g.drawImage(texCanvas(top), 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
+  else if (d.kind === 'fence') { const q = texCanvas(top, 1), k = texCanvas(top, 0.72); for (const [x, w] of [[8, 11], [45, 11]]) { g.drawImage(q, x, 8, w, 50); g.drawImage(k, x + w - 3, 8, 3, 50); } for (const y of [19, 38]) { g.drawImage(q, 19, y, 26, 8); g.drawImage(k, 19, y + 6, 26, 2); } }
   else {
     g.setTransform(1.75, -0.875, 1.75, 0.875, 4, 18); g.drawImage(texCanvas(top, 1.0, tint), 0, 0);
     g.setTransform(1.75, 0.875, 0, 1.75, 4, 18); g.drawImage(texCanvas(side, 0.78, d.tint === 'grass' ? tint : (d.tint ? tint : null)), 0, 0);

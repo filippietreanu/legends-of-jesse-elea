@@ -12,14 +12,14 @@ export const DIM = new Uint8Array(256);
 export const GLOW = new Uint16Array(256);
 const pack = (r, g, b) => (r << 4) | (g << 8) | (b << 12);
 {
-  for (const d of BLOCKS) { if (!d) continue; DIM[d.id] = d.kind === 'cube' ? (d.opaque ? 15 : d.cutout && d.name !== 'Glass' ? 1 : d.hot ? 3 : 0) : d.kind === 'liquid' ? 2 : 0; }
-  for (const id of [B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE]) DIM[id] = 1;
+  for (const d of BLOCKS) { if (!d) continue; DIM[d.id] = d.kind === 'roof' ? 15 : d.kind === 'cube' ? (d.opaque ? 15 : d.cutout && d.name !== 'Glass' ? 1 : d.hot ? 3 : 0) : d.kind === 'liquid' ? 2 : 0; }
+  for (const id of [B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE, B.STAINED_ROSE, B.STAINED_MOON]) DIM[id] = 1;
   const set = (o) => { for (const [k, v] of Object.entries(o)) if (B[k] !== undefined) GLOW[B[k]] = pack(...v); };
   // (the light drops by a fifth with every block, so a colour one step lower is a fifth weaker: 14, 12, 10 is a warm orange)
   set({
     TORCH: [14, 12, 9], LANTERN: [15, 13, 10], LAVA: [15, 11, 6], CRYSTAL: [10, 8, 13], STAR: [15, 14, 11], LIGHTS: [9, 8, 7], LAMP_CYAN: [10, 14, 15], LAMP_PINK: [15, 10, 14], LAMP_GREEN: [10, 15, 10], LAMP_GOLD: [15, 14, 9],
     MAGMA_ROCK: [10, 6, 2], MAGMA_BRICK: [7, 3, 0], FIRE_FLOWER: [11, 8, 5], GLOWSHROOM: [5, 10, 10], FROSTBLOOM: [6, 9, 10], GOLDEN_APPLE: [11, 10, 6], AMETHYST_CLUSTER: [8, 5, 10], AMETHYST: [4, 2, 5], POTION_FLASK: [7, 6, 8], RUNESTONE: [4, 8, 9],
-    COBALT_ORE: [1, 3, 5], SUN_ORE: [5, 4, 1], RUBY_ORE: [4, 1, 1], VERDITE_ORE: [1, 4, 2], EMBER_LEAVES: [6, 3, 1], CRATE: [5, 5, 4], GIFT: [5, 4, 3], TREASURE: [7, 6, 3], ORB_SHRINE: [5, 8, 8], ELDER_LOG: [2, 5, 4], TOMB_SEAL: [7, 5, 2], AMBER_ORE: [5, 3, 0], BOUNCE_PAD: [2, 4, 3], GOLD_BLOCK: [2, 2, 0], GOLD_TRIM: [2, 2, 0],
+    COBALT_ORE: [1, 3, 5], SUN_ORE: [5, 4, 1], RUBY_ORE: [4, 1, 1], VERDITE_ORE: [1, 4, 2], EMBER_LEAVES: [6, 3, 1], CRATE: [5, 5, 4], GIFT: [5, 4, 3], TREASURE: [7, 6, 3], ORB_SHRINE: [5, 8, 8], ELDER_LOG: [2, 5, 4], TOMB_SEAL: [7, 5, 2], AMBER_ORE: [5, 3, 0], BOUNCE_PAD: [2, 4, 3], GOLD_BLOCK: [2, 2, 0], GOLD_TRIM: [2, 2, 0], CANDLES: [14, 11, 7], JACK_LANTERN: [14, 10, 5],
     RB_RED: [8, 3, 3], RB_ORANGE: [8, 5, 2], RB_YELLOW: [8, 7, 3], RB_GREEN: [3, 8, 4], RB_BLUE: [3, 5, 8], RB_VIOLET: [6, 4, 8], CREST_BLOOM: [4, 7, 4], CREST_TIDE: [3, 5, 8], CREST_EMBER: [8, 5, 3], CREST_VOLT: [8, 7, 3], CREST_STONE: [6, 5, 4], CREST_GALE: [4, 8, 7], CREST_FROST: [5, 7, 8], CREST_SHADE: [6, 4, 8],
   });
 }

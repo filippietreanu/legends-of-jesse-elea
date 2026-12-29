@@ -89,7 +89,7 @@ void main() {
   #if TIER >= 1
     vec4 nm = lava > 0.5 ? vec4(0.5, 0.5, 0.0, 0.45) : texture(uNormAtlas, vec3(vTUv, layer)); smoothK = nm.a; metal = nm.b;
     #ifndef CUT
-    { vec3 T = abs(G.y) > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(G.z, 0.0, -G.x), Bt = abs(G.y) > 0.5 ? vec3(0.0, 0.0, -G.y) : vec3(0.0, 1.0, 0.0); vec2 m = nm.xy * 2.0 - 1.0; m = turned < 0.5 ? m : turned < 1.5 ? vec2(m.y, -m.x) : turned < 2.5 ? -m : vec2(-m.y, m.x); m *= (1.0 - smoothstep(26.0, 60.0, length(vWPos - cameraPosition))); N = normalize(T * m.x + Bt * m.y + G * sqrt(max(0.0, 1.0 - dot(m, m)))); }
+    { vec3 T = abs(G.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(G.z, 0.0, -G.x)), Bt = cross(G, T); vec2 m = nm.xy * 2.0 - 1.0; m = turned < 0.5 ? m : turned < 1.5 ? vec2(m.y, -m.x) : turned < 2.5 ? -m : vec2(-m.y, m.x); m *= (1.0 - smoothstep(26.0, 60.0, length(vWPos - cameraPosition))); N = normalize(T * m.x + Bt * m.y + G * sqrt(max(0.0, 1.0 - dot(m, m)))); }
     #endif
   #endif
   float sky = vLit.x, ao = vMisc.x, open = smoothstep(0.92, 1.0, sky), up = smoothstep(0.4, 0.9, G.y);
@@ -150,6 +150,10 @@ void main() {
     #endif
     c += env * Fe * k * mix(0.55, 1.0, metal) * mix(ao, 1.0, 0.3);
   }
+  #endif
+  #ifndef CUT
+  // windows that light up when it gets dark: red in the castle, warm and yellow in the village
+  if (vMisc.w > 0.1 && vMisc.w < 0.45) { float w = tx.a * uWinK, f = 0.9 + 0.1 * sin(uTime * (3.1 + fract(floor(vWPos.x) * 0.37 + floor(vWPos.y) * 0.71 + floor(vWPos.z) * 0.53)) + floor(vWPos.x + vWPos.z)); c += w * f * (vMisc.w < 0.3 ? vec3(3.4, 0.36, 0.14) : vec3(3.2, 1.9, 0.72)) * (0.55 + alb * 1.4); }
   #endif
   c += alb * glow * uEmit * (1.0 + lava * (0.12 * sin(uTime * 1.7 + vWPos.x * 0.5 + vWPos.z * 0.3) + 0.25));
   gl_FragColor = vec4(air(c, vWPos, under > 0.5 ? 0.0 : sky), alpha);

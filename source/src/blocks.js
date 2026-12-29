@@ -23,6 +23,9 @@ export const B = {
   SANDSTONE_BRICK: 147, HIEROGLYPH: 148, LAPIS_TILE: 149, PALM_LOG: 150, PALM_LEAVES: 151, PAPYRUS: 152, MUD_BRICK: 153, TREASURE: 154, OBELISK: 155, PYRAMID_STONE: 156, TOMB_SEAL: 157, LOTUS: 158, TOMB_GLYPH: 159,
   SEASHELL: 160, DOCK_PLANK: 161,
   JUNGLE_LOG: 162, JUNGLE_LEAVES: 163, VINES: 164, MUD: 165, FOSSIL_ORE: 166, AMBER_ORE: 167, GIANT_FERN: 168, BONE_BLOCK: 169, FERN_LEAVES: 170, SNOW_BRICK: 171, BUNKER_STEEL: 172, HORSETAIL: 173, DINO_EGG: 174,
+  LIMESTONE: 175, ROOF_RED: 176, ROOF_DARK: 177, ROOF_WOOD: 178, PLASTER_WHITE: 179, PLASTER_BLUE: 180, PLASTER_YELLOW: 181, PLASTER_GREEN: 182, PLASTER_PINK: 183, FOLK_BAND: 184, TIMBER_WALL: 185, CARVED_OAK: 186,
+  CASTLE_STONE: 187, CASTLE_DARK: 188, CASTLE_WINDOW: 189, COSY_WINDOW: 190, STAINED_ROSE: 191, STAINED_MOON: 192, IRON_BARS: 193, FENCE_WOOD: 194, FENCE_IRON: 195, HAY: 196, SUNFLOWER_STALK: 197, SUNFLOWER: 198, GARLIC: 199, CANDLES: 200, CHAIN: 201, COBWEB: 202,
+  BANNER_RED: 203, IVY: 204, CARPET_RED: 205, BEECH_LOG: 206, STREET: 207, PAVING: 208, RUNWAY: 209, RUNWAY_LINE: 210, BLACK_ROSE: 211, EDELWEISS: 212, JACK_LANTERN: 213, FLOWER_BOX: 214, CHECKER: 215, FENCE_STONE: 216, ROOF_STRAW: 217,
 };
 
 const defs = [];
@@ -190,6 +193,49 @@ def(B.BUNKER_STEEL, { name: 'Bunker Steel', tex: { all: 'bunker_steel' }, hardne
 def(B.HORSETAIL, plant('Horsetail', 'horsetail', { drop: 'self', sway: 0.6 }));
 def(B.DINO_EGG, plant('Dino Egg', 'dino_egg', { drop: 'dino_egg', sway: 0, sound: 'glass', placeable: false, hardness: 0.15 }));
 
+// v1.19: Transylvania. Some of these are not plain cubes: roofs slope by themselves, fences and bars join up with what stands next to
+// them, banners and ivy hang on the wall behind them, and a carpet lies flat (see mesher.js)
+def(B.LIMESTONE, { name: 'Limestone', tex: { all: 'limestone' }, hardness: 1.2 });
+const roof = (name, tex, o = {}) => Object.assign({ name, kind: 'roof', opaque: false, ao: false, tex: { all: tex, bottom: 'dark_planks' }, hardness: 0.9 }, o);
+def(B.ROOF_RED, roof('Roof Tiles', 'roof_red'));
+def(B.ROOF_DARK, roof('Slate Roof', 'roof_dark'));
+def(B.ROOF_WOOD, roof('Wooden Shingles', 'roof_wood', { sound: 'wood', hardness: 0.7 }));
+def(B.ROOF_STRAW, roof('Straw Roof', 'thatch', { sound: 'grass', hardness: 0.4 }));
+for (const [k, n] of [['WHITE', 'White'], ['BLUE', 'Blue'], ['YELLOW', 'Yellow'], ['GREEN', 'Green'], ['PINK', 'Pink']]) def(B['PLASTER_' + k], { name: n + ' Painted Wall', tex: { all: 'plaster_' + k.toLowerCase() }, hardness: 0.8 });
+def(B.FOLK_BAND, { name: 'Folk Pattern Wall', tex: { side: 'folk_band', top: 'plaster_white', bottom: 'plaster_white' }, hardness: 0.8 });
+def(B.TIMBER_WALL, { name: 'Timber Wall', tex: { side: 'timber_wall', top: 'dark_planks', bottom: 'dark_planks' }, hardness: 0.8, sound: 'wood' });
+def(B.CARVED_OAK, { name: 'Carved Oak', tex: { side: 'carved_oak', top: 'dark_planks', bottom: 'dark_planks' }, hardness: 0.9, sound: 'wood' });
+def(B.CASTLE_STONE, { name: 'Castle Stone', tex: { all: 'castle_stone' }, hardness: 1.6 });
+def(B.CASTLE_DARK, { name: 'Dark Castle Stone', tex: { all: 'castle_dark' }, hardness: 1.7 });
+def(B.CASTLE_WINDOW, { name: 'Castle Window', tex: { side: 'castle_window', top: 'castle_stone', bottom: 'castle_stone' }, night: 1, hardness: 0.5, sound: 'glass' });
+def(B.COSY_WINDOW, { name: 'Cosy Window', tex: { side: 'cosy_window', top: 'plaster_white', bottom: 'plaster_white' }, night: 2, hardness: 0.4, sound: 'glass' });
+def(B.STAINED_ROSE, { name: 'Rose Window', opaque: false, cutout: true, tex: { all: 'stained_rose' }, emissive: 0.12, hardness: 0.3, sound: 'glass', ao: false, shine: 'rainbow' });
+def(B.STAINED_MOON, { name: 'Moon Window', opaque: false, cutout: true, tex: { all: 'stained_moon' }, emissive: 0.12, hardness: 0.3, sound: 'glass', ao: false, shine: 'moon' });
+def(B.IRON_BARS, { name: 'Iron Bars', kind: 'pane', opaque: false, cutout: true, ao: false, tex: { all: 'iron_bars' }, hardness: 1.6 });
+def(B.FENCE_WOOD, { name: 'Wooden Fence', kind: 'fence', opaque: false, ao: false, tex: { all: 'planks' }, hardness: 0.6, sound: 'wood' });
+def(B.FENCE_IRON, { name: 'Iron Fence', kind: 'pane', opaque: false, cutout: true, ao: false, tex: { all: 'iron_fence' }, hardness: 1.2 });
+def(B.FENCE_STONE, { name: 'Stone Railing', kind: 'fence', opaque: false, ao: false, tex: { all: 'castle_stone' }, wide: true, hardness: 1.2 });
+def(B.HAY, { name: 'Hay', tex: { side: 'hay', top: 'hay_top', bottom: 'hay_top' }, hardness: 0.4, sound: 'grass' });
+def(B.SUNFLOWER_STALK, plant('Sunflower Stalk', 'sunflower_stalk', { sway: 0.3, drop: null, placeable: false }));
+def(B.SUNFLOWER, plant('Sunflower', 'sunflower', { sway: 0.6, drop: 'self', placeable: true }));
+def(B.GARLIC, plant('Wild Garlic', 'garlic', { sway: 0.4, drop: 'garlic', placeable: false }));
+def(B.CANDLES, plant('Candles', 'candles', { sway: 0, emissive: 1, drop: 'self', hardness: 0.1 }));
+def(B.CHAIN, plant('Iron Chain', 'chain', { sway: 0, drop: 'self', hardness: 0.6, sound: 'stone', straight: true }));
+def(B.COBWEB, plant('Cobweb', 'cobweb', { sway: 0.12, drop: 'self', hardness: 0.05, sound: 'leaves' }));
+def(B.BANNER_RED, { name: 'Castle Banner', kind: 'hang', opaque: false, solid: false, cutout: true, ao: false, tex: { all: 'banner_red' }, hardness: 0.1, sound: 'leaves', sway: 0.25 });
+def(B.IVY, { name: 'Ivy', kind: 'hang', opaque: false, solid: false, cutout: true, ao: false, tex: { all: 'ivy' }, tint: 'foliage', hardness: 0.1, sound: 'leaves', sway: 0.2 });
+def(B.CARPET_RED, { name: 'Red Carpet', kind: 'flat', opaque: false, solid: false, ao: false, tex: { all: 'carpet_red' }, hardness: 0.1, sound: 'leaves' });
+def(B.BEECH_LOG, { name: 'Beech Log', tex: { top: 'birch_log_top', side: 'beech_log', bottom: 'birch_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.STREET, { name: 'Village Street', tex: { all: 'street' }, hardness: 1.1 });
+def(B.PAVING, { name: 'Park Paving', tex: { all: 'paving' }, hardness: 1.1 });
+def(B.RUNWAY, { name: 'Runway', tex: { all: 'runway' }, hardness: 1.2 });
+def(B.RUNWAY_LINE, { name: 'Runway Stripe', tex: { top: 'runway_line', side: 'runway', bottom: 'runway' }, hardness: 1.2 });
+def(B.BLACK_ROSE, plant('Black Rose', 'black_rose', { drop: 'self' }));
+def(B.EDELWEISS, plant('Edelweiss', 'edelweiss', { drop: 'self', sway: 0.4 }));
+def(B.JACK_LANTERN, { name: 'Pumpkin Lantern', tex: { side: 'jack', top: 'jack_top', bottom: 'jack_top' }, emissive: 0.9, hardness: 0.4, sound: 'wood' });
+def(B.FLOWER_BOX, { name: 'Flower Box', kind: 'hang', opaque: false, solid: false, cutout: true, ao: false, tex: { all: 'geraniums', side: 'dark_planks' }, sill: true, hardness: 0.1, sound: 'grass' });
+def(B.CHECKER, { name: 'Checkered Floor', tex: { all: 'checker' }, hardness: 1.2 });
+
 export const BLOCKS = defs;
 export const NUM_BLOCKS = defs.length;
 // fast lookup tables
@@ -208,7 +254,7 @@ for (const d of defs) {
 }
 export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES || b === B.PALM_LEAVES || b === B.JUNGLE_LEAVES || b === B.FERN_LEAVES;
 export const isCrate = (b) => b === B.CRATE || b === B.GIFT || b === B.TREASURE;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG || b === B.JUNGLE_LOG;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG || b === B.JUNGLE_LOG || b === B.BEECH_LOG;
 export const isRainbow = (b) => b >= B.RB_RED && b <= B.RB_VIOLET;
 // Items that are not blocks
 export const ITEMS = {

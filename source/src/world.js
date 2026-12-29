@@ -8,6 +8,8 @@ import { buildBeachClub } from './beachgen.js';
 import { DINO_BIOME_NAMES, raiseVolcano, carveRexValley, forcedBiome, jungleTree, bigJungleTree, treeFern, cycad, swampTree, araucaria, tidyDino } from './dino.js';
 import { pickSites, buildSites } from './towns.js';
 import { replayCrater } from './crater.js';
+import { generateDracula } from './drac/isle.js';
+import { BIOMES as DRAC_BIOME_NAMES } from './drac/plan.js';
 
 export const W = 384, D = 384, H = 96, SEA = 30;
 export const BIOME = { OCEAN: 0, BEACH: 1, MEADOW: 2, FOREST: 3, CHERRY: 4, AUTUMN: 5, DESERT: 6, TUNDRA: 7, MOUNTAIN: 8, SNOWPEAK: 9, RIVER: 10 };
@@ -26,7 +28,7 @@ const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), w
 export const calm = (c) => [Math.min(255, c[0] * 0.7 + c[1] * 0.22 + 4), c[1] * 0.9, Math.min(255, c[2] * 0.8 + 4)];
 export class World {
   constructor(seed, theme = 'classic') {
-    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.egypt = theme === 'egypt'; this.dino = theme === 'dino'; this.digSite = null; this.rexValley = null; this.iglooVillage = null; this.nests = []; this.mammothBones = []; this.pyramid = null; this.sphinx = null; this.temple = null; this.egyptVillage = null; this.oases = []; this.nile = null; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
+    this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.egypt = theme === 'egypt'; this.dino = theme === 'dino'; this.dracula = theme === 'dracula'; this.digSite = null; this.rexValley = null; this.iglooVillage = null; this.nests = []; this.mammothBones = []; this.pyramid = null; this.sphinx = null; this.temple = null; this.egyptVillage = null; this.oases = []; this.nile = null; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
     this.gyms = []; this.arenas = []; this.grand = null; this.village = null; this.goblin = null;
     this.K = { W, D, H, SEA, BIOME };
     this.data = new Uint8Array(W * D * H);
@@ -50,7 +52,7 @@ export class World {
   }
   getF(x, y, z) { return this.get(Math.floor(x), Math.floor(y), Math.floor(z)); }
   isSolid(x, y, z) { return IS_SOLID[this.get(x, y, z)] === 1; }
-  biomeName(b) { return (this.xmas ? XMAS_BIOME_NAMES : this.lava ? LAVA_BIOME_NAMES : this.norse ? NORSE_BIOME_NAMES : this.egypt ? EGYPT_BIOME_NAMES : this.dino ? DINO_BIOME_NAMES : BIOME_NAMES)[b]; }
+  biomeName(b) { return (this.xmas ? XMAS_BIOME_NAMES : this.lava ? LAVA_BIOME_NAMES : this.norse ? NORSE_BIOME_NAMES : this.egypt ? EGYPT_BIOME_NAMES : this.dino ? DINO_BIOME_NAMES : this.dracula ? DRAC_BIOME_NAMES : BIOME_NAMES)[b]; }
   // the arena/structure footprint containing (x, z), with a margin
   arenaAt(x, z, margin = 3) { for (const A of this.arenas) { const [u, v] = arenaLocal(A, x, z); if (Math.abs(u) <= A.HU + 1 + margin && Math.abs(v) <= A.HV + 1 + margin) return A; } return null; }
   biomeAt(x, z) { x = clamp(Math.floor(x), 0, W - 1); z = clamp(Math.floor(z), 0, D - 1); return this.biome[x * D + z]; }
@@ -123,6 +125,7 @@ export class World {
   }
 
   async generate(onProgress = () => {}) {
+    if (this.dracula) { this.noiseFlowers = new Simplex(mulberry32(this.seed)); await generateDracula(this, onProgress, yieldFrame); return; } // (Transylvania is made by hand, see drac/)
     const seed = this.seed, rng = mulberry32(seed);
     const nA = new Simplex(rng), nB = new Simplex(rng), nC = new Simplex(rng), nM = new Simplex(rng), nR = new Simplex(rng), nT = new Simplex(rng), nX = new Simplex(rng);
     this.noiseFlowers = nX;

@@ -121,7 +121,7 @@ export class Sky {
     const light = smoothstep(-0.16, 0.16, e), night = 1 - smoothstep(-0.25, -0.04, e), tw = clamp(1 - Math.abs(e - 0.02) / (e > 0.02 ? 0.3 : 0.24), 0, 1) ** 1.3;
     // ---- colours of the air
     const top = S.uSkyTop.value.copy(A.nTop).lerp(_c.copy(A.top).multiplyScalar(1.12), light * light), hor = S.uSkyHor.value.copy(A.nHor).lerp(_c.copy(A.hor).multiplyScalar(1.18), light); mixTo(top, _c.setRGB(0.1, 0.13, 0.36), tw * 0.35); mixTo(hor, _c.setRGB(0.62, 0.46, 0.46), tw * 0.4);
-    S.uSkyGlow.value.copy(A.glow).multiplyScalar(0.8 * (0.35 + 0.65 * smoothstep(-0.2, 0.05, e))); S.uTwi.value = tw * (1 - grey * 0.75); S.uNight.value = night;
+    S.uSkyGlow.value.copy(A.glow).multiplyScalar(0.8 * (0.35 + 0.65 * smoothstep(-0.2, 0.05, e))); S.uTwi.value = tw * (1 - grey * 0.75); S.uNight.value = night; S.uWinK.value = smoothstep(0.1, 0.75, night);
     if (grey > 0) { const g = (0.034 + 0.4 * light) * (1 - wx.dim * 0.5); mixTo(top, _c.setRGB(g * 0.8, g * 0.9, g * 1.08), grey * 0.9); mixTo(hor, _c.setRGB(g * 1.15, g * 1.24, g * 1.36), grey * 0.85); }
     // ---- the sun, redder the more air its light has to cross, or the moon
     const x = Math.max(e, 0) + 0.1, sun = _s.setRGB(Math.exp(-0.05 / x), Math.exp(-0.115 / x), Math.exp(-0.25 / x)).multiply(A.sun), up = smoothstep(-0.03, 0.12, e), clear = 1 - grey * 0.86; const useMoon = e < -0.035, ld = useMoon ? this.moonDir : this.sunDir;

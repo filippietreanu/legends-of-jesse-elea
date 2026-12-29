@@ -11,7 +11,7 @@ const one3 = () => { const t = new THREE.Data3DTexture(new Uint8Array([255, 0, 0
 export const shared = {
   uTime: num(), uWind: num(1), uEmit: num(2.2), uAtlas: num(null), uNormAtlas: num(null),
   uCloudTex: num(one(0, 0, 0, 255)), uCloudOffset: { value: new THREE.Vector2() }, uCloudScale: num(1 / 1600), uCloudShadow: num(0.5), uCloudCut: num(0.6),
-  uSunDir: v3(0, 1, 0), uSunCol: col(1, 1, 1), uSunReal: v3(0, 1, 0), uSunGlow: col(), uSkyTop: col(0.2, 0.4, 0.8), uSkyHor: col(0.6, 0.8, 1), uSkyGlow: col(1, 0.5, 0.2), uTwi: num(), uNight: num(),
+  uSunDir: v3(0, 1, 0), uSunCol: col(1, 1, 1), uSunReal: v3(0, 1, 0), uSunGlow: col(), uSkyTop: col(0.2, 0.4, 0.8), uSkyHor: col(0.6, 0.8, 1), uSkyGlow: col(1, 0.5, 0.2), uTwi: num(), uNight: num(), uWinK: num(),
   uIrrUp: col(0.5, 0.6, 0.8), uIrrSide: col(0.4, 0.45, 0.5), uIrrDown: col(0.2, 0.18, 0.14), uAmbMin: col(0.012, 0.014, 0.02), uLampK: num(1.5),
   uFogFar: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(),
   uHeightTex: num(one(0, 0, 0, 255)), uTopTex: num(one(90, 120, 80, 255)), uLV: num(one3()), uDynN: num(0), uDynPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uDynCol: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
@@ -31,7 +31,7 @@ precision highp sampler3D;
 precision highp sampler2DArray;
 #define WSIZE vec3(${W}.0, ${H}.0, ${D}.0)
 #define SEA_Y ${(SEA + 0.875).toFixed(3)}
-uniform float uTime, uCloudScale, uCloudShadow, uCloudCut, uTwi, uNight, uLampK, uFogFar, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uUnder, uRtOn;
+uniform float uTime, uCloudScale, uCloudShadow, uCloudCut, uTwi, uWinK, uNight, uLampK, uFogFar, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uUnder, uRtOn;
 uniform vec2 uCloudOffset, uRtSize, uRtScale;
 uniform vec3 uWaterDeep, uWaterShallow, uSunDir, uSunCol, uSunReal, uSunGlow, uSkyTop, uSkyHor, uSkyGlow, uIrrUp, uIrrSide, uIrrDown, uAmbMin;
 uniform sampler2D uCloudTex, uHeightTex, uTopTex, uRtA, uRtB, uRtR, uRtG;
