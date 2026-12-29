@@ -57,11 +57,13 @@ float cloudSun(vec3 p) { vec2 c = (p.xz + uSunDir.xz / max(uSunDir.y, 0.15) * (1
 #ifndef FAR_STEPS
 #define FAR_STEPS 12
 #endif
+#ifndef LOOK_VERT
 float farSun(vec3 p, vec3 n) {
   float hl = length(uSunDir.xz); if (hl < 0.03) return 1.0; vec2 dir = uSunDir.xz / hl; float rise = max(uSunDir.y, 0.02) / hl; p += n * 0.35; float lit = 1.0, t = 0.7 + ign(gl_FragCoord.xy) * 0.6;
   for (int i = 0; i < FAR_STEPS; i++) { float y = p.y + rise * t; if (y > 96.0) break; float g = texture2D(uHeightTex, (p.xz + dir * t) / WSIZE.xz).r * 255.0; lit = min(lit, (y - g + 0.45) / (0.35 + t * 0.045)); if (lit < 0.0) break; t = t * 1.3 + 0.55; }
   return smoothstep(0.0, 1.0, lit);
 }
+#endif
 // a few lights that move: a torch in your hand, dragon fire, bangs
 vec3 dynLight(vec3 p, vec3 n) {
   vec3 s = vec3(0.0); for (int i = 0; i < 4; i++) { if (i >= uDynN) break; vec3 l = uDynPos[i].xyz - p; float d2 = dot(l, l), r = uDynPos[i].w; float k = max(0.0, 1.0 - d2 / (r * r)); if (k <= 0.0) continue; s += uDynCol[i] * (k * k / (1.0 + d2 * 0.22)) * (0.35 + 0.65 * max(dot(n, l) * inversesqrt(d2 + 0.01), 0.0)); } return s;
@@ -75,12 +77,14 @@ vec3 air(vec3 c, vec3 wp, float sky) {
   return mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.4 + 0.02, d.z))), f);
 }
 // ray traced light, worked out at half size: pick the neighbours that belong to the same surface
+#ifndef LOOK_VERT
 struct Rt { vec3 gi; float sun; vec3 lamp; float ao; };
 Rt rtLight(vec3 wp, vec3 n) {
   vec2 uv = gl_FragCoord.xy * uRtScale, st = uv * uRtSize - 0.5, b = floor(st), f = st - b; float dist = length(wp - cameraPosition); vec4 A = vec4(0.0), B = vec4(0.0); float w = 0.0;
   for (int i = 0; i < 4; i++) { vec2 o = vec2(float(i & 1), float(i >> 1)); ivec2 q = ivec2(clamp(b + o, vec2(0.0), uRtSize - 1.0)); vec4 g = texelFetch(uRtG, q, 0); float k = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y) + 0.02; k *= pow(max(dot(normalize(g.xyz + vec3(0.0, 1e-5, 0.0)), n), 0.0), 6.0) + 0.002; k *= exp(-abs(g.w - dist) / (0.05 + dist * 0.02)) + 0.0005; A += texelFetch(uRtA, q, 0) * k; B += texelFetch(uRtB, q, 0) * k; w += k; }
   A /= w; B /= w; Rt r; r.gi = A.rgb; r.sun = A.a; r.lamp = B.rgb; r.ao = B.a; return r;
 }
+#endif
 #endif
 `;
 

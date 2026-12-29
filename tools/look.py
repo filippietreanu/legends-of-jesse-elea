@@ -18,7 +18,7 @@ def spots(b):
 async def main():
     async with async_playwright() as p:
         b = await browser(p); pg, errs = await page(b, SW, SH, touch=True, settings={'quality': Q, 'viewDist': 176, 'minimap': False}, storage=save_at(THEME)); await cont(pg); await pg.evaluate(HIDE); await pg.add_style_tag(content='#touch,#underwater,#pause,#lockhint{display:none!important}'); built = await pg.evaluate(BUILD); print(built); done = []; t0 = time.time()
-        await pg.evaluate("() => { VOX.sky.paused = true; if (VOX.weather) VOX.weather.force('clear'); for (const p of VOX.pets.list) p.root.visible = false; }")
+        await pg.evaluate("window.WX = '%s'" % os.environ.get('WX', 'clear')); await pg.evaluate("() => { VOX.sky.paused = true; if (VOX.weather) VOX.weather.force(WX); for (const p of VOX.pets.list) p.root.visible = false; for (let i = 0; i < 400; i++) VOX.weather.update(0.1, VOX.camera); }")
         for name, (cam, tod) in spots(built).items():
             if WANT and name not in WANT: continue
             await pg.evaluate(CAM, cam); await pg.evaluate("([t, x, y, z]) => { VOX.sky.time = t; VOX.post.exposure = 0; VOX.player.pos.set(x, y, z); VOX.player.vel.set(0, 0, 0); }", [tod, cam[0], cam[1] - 1.6, cam[2]])

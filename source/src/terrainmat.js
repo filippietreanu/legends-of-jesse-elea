@@ -26,6 +26,22 @@ void main() {
   vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * (worldPosition + vec4(normal * 0.1, 0.0));
   #endif
 }`;
+// what a mirror sees (medium and high): the ray is followed over the shape of the island
+export const MIRROR = /* glsl */`
+#if TIER == 1 || TIER == 2
+#if TIER == 2
+#define RS 26
+#else
+#define RS 13
+#endif
+// the shore mirrored in the water: follow the mirrored ray over the shape of the island
+vec4 mirror(vec3 p, vec3 r) {
+  float t = 0.35 + ign(gl_FragCoord.xy) * 0.5, last = 0.0; for (int i = 0; i < RS; i++) { vec3 q = p + r * t; if (q.y > 96.0 || q.x < 0.0 || q.z < 0.0 || q.x > WSIZE.x || q.z > WSIZE.z) break; float g = texture2D(uHeightTex, q.xz / WSIZE.xz).r * 255.0;
+    if (q.y < g - 0.2) { float a = last, b = t; for (int k = 0; k < 4; k++) { float m = 0.5 * (a + b); vec3 w = p + r * m; if (w.y < texture2D(uHeightTex, w.xz / WSIZE.xz).r * 255.0 - 0.2) b = m; else a = m; } q = p + r * b; vec3 c = texture2D(uTopTex, q.xz / WSIZE.xz).rgb; vec3 s = uSunCol * (0.2 + 0.45 * max(dot(-r, uSunDir), 0.0)) * cloudSun(q) + uIrrSide * 0.85; return vec4(mix(c * s, skyAt(r), 1.0 - exp(-b * uHaze)), 1.0 - smoothstep(uFogFar * 0.55, uFogFar * 0.8, b)); }
+    last = t; t = t * 1.2 + 0.35; } return vec4(0.0);
+}
+#endif
+`;
 export const NEAR_SUN = /* glsl */`
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
 // soft, clean shadows close by (a tent filter, so no grain): x = how much sun gets here, y = how sure we are (0 at the edge of the map)
@@ -46,6 +62,7 @@ const FRAG = /* glsl */`
 #include <common>
 #include <shadowmap_pars_fragment>
 ${LOOK}
+${MIRROR}
 ${NEAR_SUN}
 uniform sampler2DArray uAtlas, uNormAtlas; uniform float uEmit;
 varying vec3 vTint, vWPos, vNor; varying vec4 vLit; varying vec2 vTUv; varying vec4 vMisc;
@@ -68,7 +85,7 @@ void main() {
   #else
     float tm = vMisc.y > 0.0 ? 0.0 : tx.a; glow = vMisc.y > 0.0 ? tx.a * vMisc.y : 0.0; alb = tx.rgb * mix(vec3(1.0), vTint, tm);
   #endif
-  float smoothK = 0.0, metal = 0.0; vec3 G = N;
+  float smoothK = 0.0, metal = 0.0, pud = 0.0; vec3 G = N;
   #if TIER >= 1
     vec4 nm = lava > 0.5 ? vec4(0.5, 0.5, 0.0, 0.45) : texture(uNormAtlas, vec3(vTUv, layer)); smoothK = nm.a; metal = nm.b;
     #ifndef CUT
@@ -79,7 +96,7 @@ void main() {
   // big soft patches so that fields and beaches don't look tiled
   alb *= 0.95 + 0.1 * vnoise(vWPos.xz * 0.06 + vWPos.y * 0.03);
   #if TIER >= 1
-  if (uWet > 0.01) { float w = uWet * open * (0.45 + 0.55 * up); float pud = up * smoothstep(0.5, 0.72, vnoise(vWPos.xz * 0.31) * 0.75 + vnoise(vWPos.xz * 1.1) * 0.25) * uWet * open; alb *= 1.0 - 0.36 * w * (1.0 - metal); smoothK = mix(smoothK, 0.72, w * 0.7); smoothK = mix(smoothK, 0.97, pud); N = normalize(mix(N, G, pud)); if (pud > 0.2) { vec2 rp = vWPos.xz * 7.0; N = normalize(N + vec3(sin(rp.x + uTime * 5.0) * 0.02, 0.0, cos(rp.y * 1.1 - uTime * 6.0) * 0.02) * pud); } }
+  if (uWet > 0.01) { float w = uWet * open * (0.45 + 0.55 * up); pud = up * smoothstep(0.46, 0.66, vnoise(vWPos.xz * 0.31) * 0.75 + vnoise(vWPos.xz * 1.1) * 0.25) * uWet * open; alb *= 1.0 - 0.36 * w * (1.0 - metal); smoothK = mix(smoothK, 0.72, w * 0.7); smoothK = mix(smoothK, 0.97, pud); N = normalize(mix(N, G, pud)); if (pud > 0.2) { vec2 rp = vWPos.xz * 7.0; N = normalize(N + vec3(sin(rp.x + uTime * 5.0) * 0.02, 0.0, cos(rp.y * 1.1 - uTime * 6.0) * 0.02) * pud); } }
   #endif
   if (uSnowK > 0.01) alb = mix(alb, vec3(0.82, 0.87, 0.95), uSnowK * open * up * smoothstep(0.35, 0.75, vnoise(vWPos.xz * 0.6) + uSnowK * 0.5));
   // ---- sun or moon
@@ -124,7 +141,10 @@ void main() {
   if (smoothK > 0.05) {
     vec3 F0 = mix(vec3(0.04), alb, metal); float rough = 1.0 - smoothK, a = max(rough * rough, 0.003); vec3 Hf = normalize(uSunDir + V); float nh = max(dot(N, Hf), 0.0), nv = max(dot(N, V), 0.02), vh = max(dot(V, Hf), 0.0); float d = nh * nh * (a * a - 1.0) + 1.0, D = a * a / (3.14159 * d * d); vec3 F = F0 + (1.0 - F0) * pow(1.0 - vh, 5.0);
     c += direct * ndl * min(D * 0.25 / max(ndl * nv * 2.0 + 0.1, 0.1), 2.0 + 40.0 * smoothK * smoothK * smoothK) * F;
-    vec3 Fe = F0 + (max(vec3(smoothK), F0) - F0) * pow(1.0 - nv, 5.0); vec3 R = reflect(-V, N); vec3 env = mix(uIrrDown * 0.8, skyAt(R), smoothstep(-0.12, 0.12, R.y)) * lvl(sky) + lvl3(vLit.yzw) * uLampK * 0.5; float k = smoothK * smoothK;
+    vec3 Fe = F0 + (max(vec3(smoothK), F0) - F0) * pow(1.0 - nv, 5.0); Fe = max(Fe, vec3(0.15 * pud)); vec3 R = reflect(-V, N); vec3 env = mix(uIrrDown * 0.8, skyAt(R), smoothstep(-0.12, 0.12, R.y)) * lvl(sky) + lvl3(vLit.yzw) * uLampK * 0.5; float k = smoothK * smoothK;
+    #if TIER == 2
+    if (pud > 0.25) { R.y = abs(R.y) + 0.01; vec4 h = mirror(vWPos + vec3(0.0, 0.1, 0.0), normalize(R)); env = mix(env, h.rgb, h.a * smoothstep(0.25, 0.6, pud)); }
+    #endif
     #if TIER == 3
     if (uRtOn > 0.5 && smoothK > 0.4) { vec2 uv = gl_FragCoord.xy * uRtScale; vec4 rr = texture2D(uRtR, uv + (N.xz - G.xz) * 0.02); env = mix(env, rr.rgb, rr.a * smoothstep(0.4, 0.55, smoothK)); }
     #endif

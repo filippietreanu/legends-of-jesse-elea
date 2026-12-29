@@ -77,7 +77,7 @@ export function repaint(gens) {
   gens.oak_log_top = (t) => rings(t, 0xab8b5e, 0x9c7c51, 0x5f4933);
   gens.birch_log = (t) => { const a = noise(t, 5, 8), b = noise(t, 16); each((x, y) => t.set(x, y, shade(0xdbd7ce, 0.95 + a(x, y) * 0.08 + (b(x, y) - 0.5) * 0.04))); relief(t, (x, y) => 0.3 + a(x, y) * 0.1); for (let i = 0; i < 6; i++) { const x = t.ri(16), y = (i * 3 + t.ri(2)) % 16, l = 2 + t.ri(4); for (let k = 0; k < l; k++) { t.set((x + k) & 15, y, k === 0 || k === l - 1 ? 0x8b867e : 0x4b4843); t.h[y * S + ((x + k) & 15)] = 0.12; } } };
   gens.birch_log_top = (t) => rings(t, 0xcdbd97, 0xbfae87, 0xd6d2c9);
-  gens.cherry_log = (t) => { bark(t, [0x3d2a27, 0x48322e, 0x533b36, 0x5e453f], 4); for (let i = 0; i < 5; i++) { const x = t.ri(14), y = t.ri(16); t.set(x, y, 0x78584f); t.set(x + 1, y, 0x78584f); } };
+  gens.cherry_log = (t) => { bark(t, [0x4a3531, 0x563f3a, 0x624a44, 0x6e554e], 4); for (let i = 0; i < 5; i++) { const x = t.ri(14), y = t.ri(16); t.set(x, y, 0x866a61); t.set(x + 1, y, 0x866a61); } };
   gens.cherry_log_top = (t) => rings(t, 0xb8876b, 0xa8775c, 0x4c3631);
   gens.pine_log = (t) => bark(t, [0x382a1f, 0x433326, 0x4e3c2d, 0x594635]);
   gens.jungle_log = (t) => { bark(t, [0x463725, 0x51402c, 0x5d4b35, 0x68553d]); const a = noise(t, 4, 3); each((x, y) => { if (a(x, y) > 0.72) t.set(x, y, [0x4f6b38, 0x5a7841, 0x46602f][(x + y) % 3]); }); };

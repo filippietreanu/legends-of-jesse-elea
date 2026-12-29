@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rand, clamp } from './util.js';
 import { BIOME } from './world.js';
+import { attach, LOOK } from './look.js';
 
 class PointSystem {
   constructor(scene, max, blending) {
@@ -16,12 +17,14 @@ class PointSystem {
     g.setDrawRange(0, 0);
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uScale: { value: 600 }, uMax: { value: blending === THREE.AdditiveBlending ? 140 : 36 } }, transparent: true, depthWrite: false, blending,
-      vertexShader: `attribute vec3 aColor; attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; uniform float uScale; uniform float uMax;
-        void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z; vA = aAlpha * smoothstep(0.35, 2.4, d); gl_PointSize = clamp(aSize * uScale / d, 1.0, uMax); gl_Position = projectionMatrix * mv; }`,
+      // glows shine on their own; smoke, spray, snow and dust are lit by whatever light there is where they float
+      vertexShader: `${blending === THREE.AdditiveBlending ? '' : '#define LOOK_VERT\n' + LOOK} attribute vec3 aColor; attribute float aSize; attribute float aAlpha; varying vec3 vC; varying float vA; uniform float uScale; uniform float uMax;
+        void main(){ vC = aColor; ${blending === THREE.AdditiveBlending ? '' : 'vec4 l = position.y > 95.0 ? vec4(1.0, 0.0, 0.0, 0.0) : texture(uLV, position / WSIZE); vC *= skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(l.r) + uSunCol * 0.3 * smoothstep(0.75, 1.0, l.r) + lvl3(l.gba) * uLampK + dynLight(position, vec3(0.0, 1.0, 0.0)) + uAmbMin * 2.0;'} vec4 mv = modelViewMatrix * vec4(position, 1.0); float d = -mv.z; vA = aAlpha * smoothstep(0.35, 2.4, d); gl_PointSize = clamp(aSize * uScale / d, 1.0, uMax); gl_Position = projectionMatrix * mv; }`,
       fragmentShader: blending === THREE.AdditiveBlending
         ? `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float r = length(d); float a = smoothstep(0.5, 0.0, r); a = a * a; float core = smoothstep(0.18, 0.0, r); gl_FragColor = vec4(vC * (a + core * 1.5), 1.0) * vA; }`
         : `varying vec3 vC; varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; if (max(abs(d.x), abs(d.y)) > 0.42) discard; gl_FragColor = vec4(vC, vA); }`,
     });
+    if (blending !== THREE.AdditiveBlending) attach(this.mat);
     this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 5; scene.add(this.points); this.geo = g;
   }
   add(x, y, z, vx, vy, vz, life, size, r, g, b, grav = 0, drag = 0, wob = 0) {

@@ -8,6 +8,7 @@ import { Tracer } from './trace.js';
 import { lvl, lampPower } from './light.js';
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
+import { Weather } from './weather.js';
 import { Player } from './player.js';
 import { initInput, input, endFrame, requestLock, exitLock, down, hit } from './input.js';
 import { Spawner } from './creatures/spawner.js';
@@ -130,7 +131,7 @@ async function boot() {
   shared.uAtlas.value = atlas; shared.uNormAtlas.value = atlas.userData.norm; G.mats = { ...terrainMaterials(TEX_INDEX.lava), water: waterMaterial() };
   G.sky = new Sky(scene); G.sky.attachOcean(G.mats.water);
   G.post = new Post(renderer, scene, camera); G.post.sun = G.sky.sun;
-  G.vfx = new VFX(scene); G.lights = new LocalLights();
+  G.vfx = new VFX(scene); G.lights = new LocalLights(); G.weather = new Weather(G);
   computeBlockColors();
   const sv = loadSave(); G.saveData = sv;
   await createWorld(sv && Number.isFinite(sv.seed) ? sv.seed : (Math.random() * 2e9) | 0, sv, sv && sv.theme || 'classic');
@@ -1235,6 +1236,7 @@ function update(dt) {
     for (let i = G.regrow.length - 1; i >= 0; i--) { const r = G.regrow[i]; r.t -= dt; if (r.t < 0) { if (G.world.get(r.x, r.y, r.z) === B.BUSH_EMPTY) G.world.setBlock(r.x, r.y, r.z, B.BERRY_BUSH); G.regrow.splice(i, 1); } }
   }
   const focus = st === 'play' || st === 'battle' ? P.pos : G.world.camp;
+  if (P) G.weather.update(paused ? 0 : dt, cam);
   const sk = G.sky.update(paused ? 0 : dt, tmpV.set(focus.x, focus.y, focus.z), cam, G.dayCount);
   if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
   heldLight(); if (G.lights) G.lights.update(paused ? 0 : dt, G.world, focus);

@@ -199,6 +199,13 @@ export class Audio {
     const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 500; const g = c.createGain(); g.gain.value = 0.02;
     s.connect(f); f.connect(g); g.connect(this.sfxBus); s.start(); this.wind = { f, g };
   }
+  // the sound of rain: k from 0 (none) to 1 (pouring); softer under a roof
+  rain(k) {
+    if (!this.ctx) return; const c = this.ctx; if (!this.rn) { if (k < 0.02) return; const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900; const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; const g = c.createGain(); g.gain.value = 0.0001; s.connect(hp); hp.connect(lp); lp.connect(g); g.connect(this.sfxBus); s.start(); this.rn = { s, g, lp, k: 0 }; }
+    const r = this.rn; if (Math.abs(k - r.k) > 0.015) { r.k = k; r.g.gain.setTargetAtTime(Math.max(0.0001, k * 0.075), this.now, 0.4); r.lp.frequency.setTargetAtTime(1500 + k * 4200, this.now, 0.4); } else if (k <= 0 && r.k <= 0) { this.rn = null; r.g.gain.setTargetAtTime(0.0001, this.now, 0.3); setTimeout(() => { try { r.s.stop(); } catch (e) { /* stopped */ } }, 1500); }
+  }
+  // thunder rolling in from far away
+  thunder(delay = 0.5, v = 1) { if (!this.ctx) return; const t = this.now + delay; this.noise(t, 0.5, { f: 900, fTo: 160, vol: 0.16 * v, a: 0.01 }); this.noise(t + 0.12, 3.2, { f: 210, fTo: 60, vol: 0.34 * v, a: 0.15 }); this.noise(t + 0.9, 2.6, { f: 130, fTo: 50, vol: 0.2 * v, a: 0.5 }); }
   ambience(dt, o) {
     if (!this.ctx) return; this.ambT -= dt; this.windT = (this.windT || 0) - dt;
     if (this.windT <= 0) { this.windT = 0.3; const w = this.wind; const tgt = (o.high ? 0.055 : 0.022) + (o.ocean ? 0.02 : 0);
