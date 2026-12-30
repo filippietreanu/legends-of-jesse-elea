@@ -69,7 +69,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, steady: false, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, spooky: 'full', name: '', color: 0, voice: 1, brightness: 1, shake: true, steady: false, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 // ?sandbox in the address keeps a test well away from anybody's real games
@@ -271,7 +271,7 @@ function applySettings(first = false) {
   applyExtras();
   onResize();
 }
-G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.sky.viewDist = v; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
+G.setSetting = (k, v) => { G.settings[k] = v; if (k === 'spooky' && G.pets && G.pets.dragon && G.pets.dragon.C.bat) G.pets.dragon.buildModel(); if (k === 'peaceful' && G.started) { G.ui.toast(v ? 'Peaceful mode is on: monsters and wild dragons won\'t attack you' : 'Peaceful mode is off: watch out for monsters at night!', v ? 'good' : 'bonus'); if (v && G.wildDragons) G.wildDragons.calmAll(); } if (k === 'color' && G.player) G.player.buildModel(G.world && G.world.xmas); if (k === 'quality') { G.settings.autoQuality = false; G.renderScale = 1; aq.ceil = 1; } store.set(SET_KEY, JSON.stringify(G.settings)); if (k === 'quality') applySettings(); else if (k === 'viewDist') { G.terrain.renderDist = v; G.sky.viewDist = v; } else if (k === 'voice') { G.net.voice.setVolume(v); } else if (k === 'music' || k === 'sfx') G.audio.setVolume(k, v); else if (k === 'sens') input.sens = v; else if (k === 'invertY') input.invertY = v; else if (k === 'fov') G.player.fov = v; else if (k === 'autoJump') G.player.autoJump = v; else if (k === 'fps') document.getElementById('fps').classList.toggle('hidden', !v); else if (k === 'touch') applyTouchMode(); else if (k === 'autoQuality') { if (v) { aq.ceil = 1; } } else applyExtras(); };
 // "Test my graphics": fly round at every level, then keep the best one that stays smooth
 G.testGraphics = (after) => {
   const levels = QUALITY.slice().reverse().filter((q) => q !== 'ray' || (Tracer.works(G.renderer) && (!COARSE || G.settings.quality === 'ray')));
@@ -780,7 +780,7 @@ G.app = new App(G, {
       if (store.set(saveKey(to), raw)) { got.push(who); if (+n === o.slot || !last) last = to; if (sv.heroName) rememberPlayer(sv.heroName); }
     }
     if (last && !G.started) { setSlot(last); G.saveData = loadSave(); }
-    if (fresh && got.length && o.settings) { for (const k of ['music', 'sfx', 'sens', 'invertY', 'lefty', 'btnSize', 'color', 'peaceful', 'monsters']) if (k in o.settings) G.setSetting(k, o.settings[k]); }
+    if (fresh && got.length && o.settings) { for (const k of ['music', 'sfx', 'sens', 'invertY', 'lefty', 'btnSize', 'color', 'peaceful', 'monsters', 'spooky']) if (k in o.settings) G.setSetting(k, o.settings[k]); }
     return (got.length ? `Here now: ${got.join(', ')}. Tap <b>Back</b> to play!` : '') + (full.length ? ` No room for ${full.join(', ')}: delete a saved game first, then paste again.` : '') || 'There were no saved games in there.';
   },
 });

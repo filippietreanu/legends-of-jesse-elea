@@ -772,6 +772,13 @@ export function petIcon(id, variant = '') {
     g.fillStyle = '#2a2030'; g.fillRect(22, 24, 5, 5); g.fillRect(37, 24, 5, 5); g.fillStyle = '#fff'; g.fillRect(23, 24, 2, 2); g.fillRect(38, 24, 2, 2);
     g.fillStyle = '#c88a70'; g.fillRect(30, 29, 4, 4); g.fillStyle = '#6a4030'; g.fillRect(27, 37, 10, 2);
   } else if (id === 'dragon') {
+    if (variant === 'balaur') { // ears, red eyes and fangs
+      g.fillStyle = '#7a3050'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * 12, 34); g.lineTo(32 + s * 31, 14); g.quadraticCurveTo(32 + s * 27, 26, 32 + s * 31, 32); g.quadraticCurveTo(32 + s * 24, 32, 32 + s * 24, 42); g.closePath(); g.fill(); }
+      for (const [k, c0] of [[1, '#2f2740'], [0.62, '#b06a80']]) { g.fillStyle = c0; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * (15 - 8 * k), 24); g.quadraticCurveTo(32 + s * (15 + 1 * k), 24 - 22 * k, 32 + s * (19 + 2 * k), 24 - 23 * k); g.quadraticCurveTo(32 + s * (20 + 5 * k), 14, 32 + s * (15 + 5 * k), 27); g.closePath(); g.fill(); } }
+      circle(32, 34, 16, '#2f2740'); g.fillStyle = '#2f2740'; g.beginPath(); g.ellipse(32, 46, 11, 9, 0, 0, 6.3); g.fill(); g.fillStyle = '#6a5478'; g.beginPath(); g.ellipse(32, 50, 8, 5.5, 0, 0, 6.3); g.fill(); g.fillStyle = '#7a3050'; g.beginPath(); g.moveTo(28, 44); g.lineTo(32, 36); g.lineTo(36, 44); g.closePath(); g.fill();
+      for (const s of [-1, 1]) { g.save(); g.shadowColor = '#ff4030'; g.shadowBlur = 7; g.fillStyle = '#ff4a34'; g.beginPath(); g.ellipse(32 + s * 8, 32, 4.6, 3.6, s * 0.4, 0, 6.3); g.fill(); g.restore(); circle(32 + s * 8, 32, 1.5, '#2a0a10'); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(32 + s * 3, 50); g.lineTo(32 + s * 7, 50); g.lineTo(32 + s * 5, 58); g.closePath(); g.fill(); }
+      return (iconCache[key] = c.toDataURL());
+    }
     const [b, d, l, wg] = DRAGON_ICON[variant] || DRAGON_ICON.ember;
     g.fillStyle = wg; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * 10, 30); g.lineTo(32 + s * 31, 10); g.lineTo(32 + s * 27, 26); g.lineTo(32 + s * 30, 34); g.closePath(); g.fill(); }
     g.fillStyle = '#fff2d8'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(32 + s * 9, 16); g.lineTo(32 + s * 16, 3); g.lineTo(32 + s * 15, 17); g.closePath(); g.fill(); }

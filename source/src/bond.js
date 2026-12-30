@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { B, IS_SOLID, isLeaves } from './blocks.js';
 import { clamp, rand, randInt } from './util.js';
 import { W, D, H, SEA } from './world.js';
+import { BALAUR_TRICKS, balaurTricks } from './drac/balaur.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tv3 = new THREE.Vector3();
 
@@ -38,6 +39,7 @@ export const TRICKS = {
   gold: [{ k: 'dash', name: 'Lightning Dash', icon: 'dash', cd: 6, desc: 'Zips forward like a flash of lightning.' }, { k: 'field', name: 'Thunder Ball', icon: 'thunderball', cd: 15, desc: 'A crackling ball of lightning around you both.' }, { k: 'storm', name: 'Thunderstorm', icon: 'storm', cd: 26, desc: 'Calls a real storm. Lightning finds every monster around.' }],
   forest: [{ k: 'rain', name: 'Healing Rain', icon: 'healrain', cd: 20, desc: 'A warm green rain that makes everyone under it better.' }, { k: 'bloom', name: 'Flower Trail', icon: 'bloom', cd: 16, desc: 'Fly low and flowers, berries and crops grow behind you.' }, { k: 'twister', name: 'Leaf Twister', icon: 'twister', cd: 14, desc: 'A whirlwind of leaves that sweeps monsters off their feet.' }],
   star: [{ k: 'blink', name: 'Blink', icon: 'blink', cd: 5, desc: 'Gone! And there you are again, a good way further on.' }, { k: 'cloak', name: 'Star Cloak', icon: 'cloak', cd: 22, desc: 'You both turn into starlight, and monsters can\'t see you.' }, { k: 'starfall', name: 'Shooting Stars', icon: 'starfall', cd: 16, desc: 'Stars fall on monsters and send them to sleep.' }],
+  balaur: BALAUR_TRICKS,
 };
 export const trickOf = (color, k) => (TRICKS[color] || TRICKS.ember).findIndex((t) => t.k === k);
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -192,3 +194,4 @@ export class Tricks {
   }
   star(x, y, z, land) { const g = this.g, id = 'star' + (this.sn = ((this.sn || 0) + 1) % 12), c = [[2.4, 2, 0.8], [1.5, 1, 2.4], [0.8, 2, 2.3]][randInt(0, 2)]; g.shows.fall('star', x, y, z, { ox: rand(-18, 18), oz: rand(-18, 18), top: 40, size: rand(0.7, 1.1), T: 0.75, land, trail: (p) => { g.flightfx.ribbon(id, p, 0.7, c, 0.28); this.glow(p.x, p.y, p.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), 0.5, 0.3, c, 1.2, 0, 1); } }); }
 }
+Object.assign(Tricks.prototype, balaurTricks); // the Night Balaur's own three

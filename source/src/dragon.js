@@ -15,6 +15,7 @@ import { Nav, Escort, escortSpot, followers, inTheWay, aimedAt } from './nav.js'
 import { PERS, PERS_KEYS, TRICKS, BOND_NAME, levelOf, persFor, newPers } from './bond.js';
 import { DragonLife, poseAct } from './petlife.js';
 import { icon } from './icons.js';
+import { BALAUR, BALAUR_POWER, batHead, batWings, napCloud } from './drac/balaur.js';
 
 export const DRAGON_COLORS = {
   ember: { name: 'Ember Red', body: 0xd8402e, dark: 0x8a2018, belly: 0xffd070, belly2: 0xf0b050, wing: 0xff8a4a, wing2: 0xd85a2a, spike: 0xffe0a0, horn: 0xfff2d8, eye: 0xffe040, css: '#e04a32' },
@@ -22,6 +23,7 @@ export const DRAGON_COLORS = {
   forest: { name: 'Forest Green', body: 0x40a850, dark: 0x1e6a2a, belly: 0xf0e890, belly2: 0xd8d070, wing: 0x9ae870, wing2: 0x58b848, spike: 0xfff0a0, horn: 0xfff4d0, eye: 0xffe040, css: '#40a850' },
   gold: { name: 'Sunny Gold', body: 0xf0c030, dark: 0xb07a18, belly: 0xfff4c0, belly2: 0xffe090, wing: 0xffe080, wing2: 0xf0a830, spike: 0xffffff, horn: 0xffffff, eye: 0xff6a20, css: '#f0c030' },
   star: { name: 'Starry Purple', body: 0x7040b8, dark: 0x3a1e70, belly: 0xe0c0ff, belly2: 0xc8a0f0, wing: 0xb080ff, wing2: 0x8050d8, spike: 0xfff0ff, horn: 0xfff0ff, eye: 0x7fffd0, css: '#7040b8' },
+  balaur: BALAUR, // the Night Balaur only ever hatches from the black egg in Transylvania
 };
 // the wild dragons that guard Dragonfang: stormy grey-green with fiery eyes
 // v1.14: every colour of dragon has its own power (eggs on each island hatch into one kind; the World Tree egg lets you choose)
@@ -31,6 +33,7 @@ export const DRAGON_POWERS = {
   forest: { name: 'Healing', icon: '🌿', desc: 'Leafy breath, and while it is close by it slowly heals you and your pets.', rgb: [0.6, 2.4, 0.6], rgb2: [1.8, 2.8, 0.8], light: 0x8aff8a },
   gold: { name: 'Lightning', icon: '⚡', desc: 'Crackling lightning breath that hits extra hard and stuns monsters.', rgb: [2.6, 2.4, 0.6], rgb2: [3, 3, 1.6], light: 0xffe86a },
   star: { name: 'Stardust', icon: '✨', desc: 'Sparkly stardust breath that sends night monsters to sleep.', rgb: [1.6, 0.8, 3], rgb2: [2.6, 2, 3], light: 0xc89aff },
+  balaur: BALAUR_POWER,
 };
 // runes a dragon can wear (Pets): two slots. Each one tints its colours and gives it a new power
 export const DRAGON_RUNES = {
@@ -45,7 +48,7 @@ export function runeColors(C, runes) {
   return Object.assign({}, C, { body: mixHex(C.body, r1, 0.22), dark: mixHex(C.dark, r1, 0.2), wing: mixHex(C.wing, r1, 0.62), wing2: mixHex(C.wing2, r1, 0.55), belly: mixHex(C.belly, r2, 0.25), belly2: mixHex(C.belly2, r2, 0.25), spike: mixHex(C.spike, r2, 0.7), horn: mixHex(C.horn, r2, 0.55), eye: mixHex(C.eye, r2, 0.75) });
 }
 // which egg waits on top of each island's castle
-export const ISLE_EGG = { classic: 'forest', xmas: 'frost', lava: 'ember', norse: 'star', egypt: 'gold', dino: 'ember' };
+export const ISLE_EGG = { classic: 'forest', xmas: 'frost', lava: 'ember', norse: 'star', egypt: 'gold', dino: 'ember', dracula: 'balaur' };
 // upgrades you can buy for a dragon (Pets): three levels each
 export const DRAGON_UPS = {
   power: { name: 'Power', icon: '💥', desc: 'stronger breath and fireballs', cost: [[['ruby', 2], ['crystal', 2]], [['ruby', 3], ['sunstone', 3]]] },
@@ -119,14 +122,14 @@ export function dragonBuilder(C, st, o = {}) {
         for (const x of [-1, 0]) { const y = topAt(P, x, z); if (y < 0) continue; for (let i = 1; i <= h; i++) P.set(x, y + i, z, col); if (h > 1) for (let i = 1; i < h; i++) if (!P.has(x, y + i, z - 1)) P.set(x, y + i, z - 1, col); }
       }
     };
-    if (st > 0) spikeRow(body, zmin + 2, zmax - 3, T.spike, C.spike);
+    if (st > 0 && !C.bat) spikeRow(body, zmin + 2, zmax - 3, T.spike, C.spike);
     // ---- neck: a curved column of scales with a pale throat and spikes down the back
     const [na, nc, nb, nr0, nr1] = T.neck;
     const neck = m.part('neck', { parent: 'body', pivot: na });
     const NS = 14;
     for (let i = 0; i <= NS; i++) { const u = i / NS; const r = nr0 + (nr1 - nr0) * u; neck.ell(0, bez(na, nc, nb, u, 1), bez(na, nc, nb, u, 2), r, r, r, C.body); }
     neck.paint((x, y, z) => ((!neck.has(x, y - 1, z) || !neck.has(x, y, z + 1)) && Math.abs(x + 0.5) < nr1 * 0.75 ? C.belly : null));
-    for (let i = 1; i < NS && st > 0; i += 2) {
+    for (let i = 1; i < NS && st > 0 && !C.bat; i += 2) {
       const u = i / NS; const r = nr0 + (nr1 - nr0) * u; const ty = 2 * (1 - u) * (nc[1] - na[1]) + 2 * u * (nb[1] - nc[1]), tz = 2 * (1 - u) * (nc[2] - na[2]) + 2 * u * (nb[2] - nc[2]);
       const L = Math.hypot(ty, tz) || 1; const ny = tz / L, nz = -ty / L; const cy = bez(na, nc, nb, u, 1), cz = bez(na, nc, nb, u, 2);
       for (let k = 0; k < T.spike; k++) for (const x of [-1, 0]) neck.set(x, Math.round(cy + ny * (r + 0.6 + k)), Math.round(cz + nz * (r + 0.6 + k)), C.spike);
@@ -159,17 +162,17 @@ export function dragonBuilder(C, st, o = {}) {
       }
       // horns sweep back from the top of the head
       const hb = st === 0 ? 1 : st === 1 ? 1 : 2; const hz0 = Math.round(hz - hl * 0.25); let y0 = topAt(head, X(s, hb), hz0);
-      for (let k = 0; k < T.horn; k++) {
+      for (let k = 0; k < (C.bat ? 0 : T.horn); k++) {
         const x = X(s, hb + Math.round(k * (st === 0 ? 0 : 0.28))); const y = st === 0 ? y0 + 1 + k : y0 + Math.round(k * 0.55 - k * k * 0.015) + 1; const z = st === 0 ? hz0 - (k > 0 ? 1 : 0) : hz0 - k;
         const col = k === T.horn - 1 ? C.spike : C.horn; head.set(x, y, z, col);
         if (st > 0 && k < T.horn * 0.5) { head.set(x, y - 1, z, C.horn); if (st === 2) head.set(x - s, y, z, C.horn).set(x - s, y - 1, z, C.horn); }
         else if (st === 2 && k < T.horn - 1) head.set(x, y - 1, z, C.horn);
       }
       // little fin frills where ears would be (baby and young), cheek spikes when grown
-      if (T.frill) { const fz = Math.round(hz - hl * 0.35); const fx = side(ey, fz, s); head.set(fx + s, ey, fz, C.wing).set(fx + s, ey + 1, fz - 1, C.wing).set(fx + s * 2, ey + 1, fz - 1, C.wing2).set(fx + s, ey - 1, fz, C.wing2); }
+      if (C.bat) { /* it has ears instead (see balaur.js) */ } else if (T.frill) { const fz = Math.round(hz - hl * 0.35); const fx = side(ey, fz, s); head.set(fx + s, ey, fz, C.wing).set(fx + s, ey + 1, fz - 1, C.wing).set(fx + s * 2, ey + 1, fz - 1, C.wing2).set(fx + s, ey - 1, fz, C.wing2); }
       else { const fz = Math.round(hz - hl * 0.55); const fy = Math.round(hy - hh * 0.35); const fx = side(fy, fz, s); for (let k = 0; k < 3; k++) head.set(fx + s * (k > 1 ? 2 : 1), fy + (k > 0 ? 1 : 0), fz - k, k === 2 ? C.spike : C.wing2); }
     }
-    if (st > 0) spikeRow(head, Math.round(hz - hl), Math.round(hz - hl * 0.1), 1, C.spike);
+    if (st > 0 && !C.bat) spikeRow(head, Math.round(hz - hl), Math.round(hz - hl * 0.1), 1, C.spike);
     // ---- lower jaw (opens to breathe fire); grown-ups show two fangs
     const J = T.jaw;
     const jaw = m.part('jaw', { parent: 'head', pivot: [0, J.y1 + 0.5, J.z0] });
@@ -177,8 +180,8 @@ export function dragonBuilder(C, st, o = {}) {
     if (st > 0) { jaw.box(-sn.x, J.y0, J.z0, sn.x - 1, J.y0, J.z1, C.body); jaw.del(-sn.x, J.y0, J.z1).del(sn.x - 1, J.y0, J.z1); }
     if (st > 0) for (const s of [-1, 1]) head.set(X(s, sn.x - 1), sn.y0 - 1, sn.z1, 0xffffff);
     // ---- wings spread for flying: bony front edge with a thumb claw, finger bones and a scalloped membrane
-    const Wg = T.wing;
-    for (const s of [-1, 1]) {
+    const Wg = T.wing; if (C.bat) batWings(m, T, st, C);
+    for (const s of C.bat ? [] : [-1, 1]) {
       const x0 = Wg.x; const zf = Wg.z, zb = zf - Wg.chord; const tipZ = zf - Math.round(Wg.chord * 0.4);
       const wp = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s < 0 ? -x0 : x0, Wg.y, zf] });
       const wy = (k) => Wg.y + Math.round(Math.sin(k * Math.PI * 0.8) * Wg.span * 0.12);
@@ -239,14 +242,15 @@ export function dragonBuilder(C, st, o = {}) {
     const sy = Math.round(ty(Tl.z1)); const sc = Math.round(Tl.z1) - Math.ceil(Tl.spade);
     for (let x = -5; x <= 4; x++) for (let z = sc - 5; z <= sc + 5; z++) { const d = Math.abs(x + 0.5) + Math.abs(z - sc) * (z > sc ? 1.4 : 1); if (d <= Tl.spade + 0.5) { t2.set(x, sy, z, C.dark); if (d <= Tl.spade - 0.8) t2.set(x, sy + 1, z, C.dark); } }
     for (const P of [t1, t2]) { P.paint((x, y, z) => (!P.has(x, y - 1, z) && Math.abs(x + 0.5) < 1.2 && z > sc + 1 ? C.belly : null)); }
-    if (st > 0) { spikeRow(t1, tm, Math.round(Tl.z0) - 1, T.spike, C.spike); spikeRow(t2, sc + 3, tm - 1, Math.max(1, T.spike - 1), C.spike); }
+    if (st > 0 && !C.bat) { spikeRow(t1, tm, Math.round(Tl.z0) - 1, T.spike, C.spike); spikeRow(t2, sc + 3, tm - 1, Math.max(1, T.spike - 1), C.spike); }
+    if (C.bat) batHead(m, T, st, C);
   };
 }
 // the dragon egg: cream with colourful speckles; cracks spread with every tap
 function eggBuilder(crack, kind) {
   return (m) => {
     const e = m.part('egg', { pivot: [0, 0, 0] }); const C = kind && DRAGON_COLORS[kind];
-    e.ell(0, 6.5, 0, 4.6, 6.5, 4.6, C ? C.belly : 0xf2e6cc);
+    e.ell(0, 6.5, 0, 4.6, 6.5, 4.6, C ? (C.bat ? 0x1c1628 : C.belly) : 0xf2e6cc); if (C && C.bat) { e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.2 ? 0x2e2440 : h < 0.26 ? 0x5a1c34 : null; }); for (const s of [-1, 1]) for (const [x, y] of [[-2, 7], [-3, 8], [-2, 8]]) { let zz = 6; const X0 = s < 0 ? x : -x - 1; while (zz > 0 && !e.has(X0, y, zz)) zz--; e.set(X0, y, zz, 0xff3020, 1.5); } } else
     if (C) e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.16 ? C.body : h < 0.24 ? C.wing : h < 0.27 ? [C.eye, 0.6] : null; });
     else e.paint((x, y, z) => { const h = hash3(x + 7, y, z, 11); return h < 0.1 ? 0xe0603a : h < 0.17 ? 0x3a90e0 : h < 0.23 ? 0x50b050 : h < 0.27 ? 0xb070e0 : null; });
     if (crack > 0) {
@@ -330,7 +334,8 @@ export class Dragon {
   buildModel() {
     const g = this.g; const keep = this.root ? this.pos.clone() : null; const vis = this.root ? this.root.visible : true;
     if (this.root) g.scene.remove(this.root);
-    const inst = instantiate(`dragon_${this.color}_${this.stage}${this.runes.length ? '_' + this.runes.join('-') : ''}`, dragonBuilder(runeColors(this.C, this.runes), this.stage), this.mat);
+    const soft = this.C.bat && g.settings.spooky === 'gentle', base = soft ? { ...this.C, eye: 0xffd070 } : this.C; // (Spooky: Gentle gives it friendly amber eyes)
+    const inst = instantiate(`dragon_${this.color}${soft ? '_soft' : ''}_${this.stage}${this.runes.length ? '_' + this.runes.join('-') : ''}`, dragonBuilder(runeColors(base, this.runes), this.stage), this.mat);
     const sc = STAGES[this.stage].scale; this.root = inst.root; this.parts = inst.parts; this.mesh = inst.mesh; this.root.scale.setScalar(sc); this.root.rotation.order = 'YXZ';
     this.height = inst.height * sc; this.radius = [0.55, 0.95, 1.8][this.stage];
     if (keep) this.root.position.copy(keep); this.pos = this.root.position; this.root.rotation.y = this.yaw; this.root.visible = vis;
@@ -421,7 +426,7 @@ export class Dragon {
     if (this.growT <= 0) { this.growT = 0; u.uFlash.value = 0; this.happyT = 3; if (this.stage === 2 && !g._rideTip) { g._rideTip = true; g.ui.hint(`Walk up to ${this.name} and press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to fly! Hold click to breathe fire, right-click for fireballs.`, 9000); } }
     this.animate(dt);
   }
-  get might() { const S = this.owner && this.owner.sense; return this.P.fight.dmg * (1 + 0.06 * (this.level - 1)) * (this.pers === 'shy' && S && S.weak ? 1.7 : 1); }
+  get might() { const S = this.owner && this.owner.sense; return (this.C.bat ? (this.g.sky.isNight ? 1.4 : 0.9) : 1) * this.P.fight.dmg * (1 + 0.06 * (this.level - 1)) * (this.pers === 'shy' && S && S.weak ? 1.7 : 1); }
   // ---- fire
   stopBreath() { if (this.breathing) { this.breathing = false; this.g.audio.flame(false); } this.g.combat && this.g.combat.stopBreath(); }
   breathe(dt, on, aim) {
@@ -487,7 +492,7 @@ export class Dragon {
       if (d < 6 && !busy) { face = Math.atan2(dx, dz); this.sitT += dt; this.napT = 0; }
       else if (this.wanderTo) { goal = this.wanderTo; want = 1.4; if (Math.hypot(goal.x - this.pos.x, goal.z - this.pos.z) < 0.9) { this.wanderTo = null; this.wanderT = rand(6, 16); } }
       else if (this.wanderT < 0) { const a = rand(0, Math.PI * 2), r = rand(0, 4); this.wanderTo = { x: hs.x + Math.cos(a) * r, z: hs.z + Math.sin(a) * r }; }
-      else { this.sitT += dt; if (this.sitT > 10) this.napT += dt; }
+      else { this.sitT += dt; if (this.sitT > (this.C.bat ? (g.sky.isNight ? 1e9 : 5) : 10)) this.napT += dt; }
     } else if (busy) { this.sitT = 0; face = this.yaw; }
     else {
       if (this.mode === 'attack' && this.canFight()) { this.retargetT -= dt; if (this.retargetT <= 0 || (this.target && !this.target.alive)) { this.retargetT = 0.5; const had = this.target; this.target = this.pickTarget(); if (had && !had.alive && !this.target) { if (this.pers === 'proud' && !this.air) this.life.go('show'); else if (this.pers === 'cheeky' && !this.air) this.life.go('spin'); } } }
@@ -521,7 +526,7 @@ export class Dragon {
           const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z);
           const pf = floorAt(P.x, P.z, P.y); const playerUp = P.y - pf > 2.5; const overWater = w.get(Math.floor(this.pos.x), SEA, Math.floor(this.pos.z)) === B.WATER;
           fly = canFly && (this.stage === 2 ? (gd > 9 || playerUp || overWater || (esc.stuck && gd > 1) || (this.air && this.idleT < 2.5)) : (gd > 13 || overWater || (this.air && gd > 4)));
-          if (gd > 0.5) { goal = { x: gx, z: gz }; want = clamp(gd * 1.7, 0, d > 12 ? (fly ? 15 : 9) : (fly ? 8 : 5.5)) * M.walk; this.sitT = 0; this.napT = 0; } else { face = Math.atan2(dx, dz); this.sitT += dt; if (this.pers === 'sleepy' && this.sitT > 9) this.napT += dt; }
+          if (gd > 0.5) { goal = { x: gx, z: gz }; want = clamp(gd * 1.7, 0, d > 12 ? (fly ? 15 : 9) : (fly ? 8 : 5.5)) * M.walk; this.sitT = 0; this.napT = 0; } else { face = Math.atan2(dx, dz); this.sitT += dt; if ((this.pers === 'sleepy' && this.sitT > 9) || (this.C.bat && !g.sky.isNight && this.sitT > 12)) this.napT += dt; }
           if (fly) ty = Math.max(P.y + (this.stage === 2 ? 3 : 1.5), floorAt(this.pos.x, this.pos.z, this.pos.y) + (this.stage === 2 ? 3.5 : 2));
         }
       }
@@ -671,6 +676,7 @@ export class Dragon {
     const folded = fold > 0.88 && !!p.foldL; const sc = (b, on) => b.scale.setScalar(on ? 1 : 0.001);
     sc(p.wingL, !folded); sc(p.wingR, !folded); if (p.foldL) { sc(p.foldL, folded); sc(p.foldR, folded); const q = this.happyT > 0 ? Math.abs(S(t * 14)) * 0.2 : S(t * 1.3) * 0.02; p.foldR.rotation.z = q; p.foldL.rotation.z = -q; }
     const nap = this.napT > 1.5 ? Math.min(1, (this.napT - 1.5) * 1.5) : 0; const sit = !air && this.speed < 0.3 && (this.sitT > 2 || this.mode === 'stay' || this.injured) && !this.lunge && !this.act ? 1 : 0; const sk = (this._sit = damp(this._sit || 0, sit, 7, dt));
+    if (this.C.bat) this.batPose(dt, p, nap, air, ridden);
     const legRun = air ? 0 : run; const hang = air ? (this.speed < 6 || (vy < -1.5 && this.alt < 5) ? 0.2 : 1) : 0; const lg = (this._leg = damp(this._leg || 0, hang, 4, dt)) * (air ? 1 : 0), skim = this.skim > 0.1 && air ? 0.5 : 0;
     p.legFL.rotation.x = S(ph) * 0.6 * legRun + lg * (0.9 + tuck * 0.35) - nap * 1.2; p.legFR.rotation.x = S(ph + Math.PI) * 0.6 * legRun + lg * (0.9 + tuck * 0.35) - nap * 1.2;
     p.legBL.rotation.x = S(ph + Math.PI) * 0.6 * legRun + lg * (1 + tuck * 0.35) - skim - sk * 1.0 + nap * 1.2; p.legBR.rotation.x = S(ph) * 0.6 * legRun + lg * (1 + tuck * 0.35) - skim - sk * 1.0 + nap * 1.2;
@@ -684,6 +690,11 @@ export class Dragon {
     // eyes that blink, narrow in a fight and fall shut when it dozes off
     this.blinkT -= dt; if (this.blinkT <= 0) { this.blink = 0.15; this.blinkT = Math.random() < 0.2 ? 0.3 : rand(2, 6) * (this.pers === 'sleepy' ? 0.5 : 1); } if (this.blink > 0) this.blink -= dt; const eye = this.blink > 0 || nap > 0.4 ? 0.1 : Math.min(1 - 0.88 * this.shut, this.target ? 0.62 : this.happyT > 0.5 ? 0.6 : tuck > 0.5 ? 0.5 : this.pers === 'sleepy' ? 0.62 : 1); for (const [e, d] of [[p.eyeL, 1], [p.eyeR, -1]]) if (e) { e.scale.y = damp(e.scale.y, eye, 22, dt); if (this.stage === 0) e.position.z = e.userData.base.z - EYE_IN; else e.position.x = e.userData.base.x + d * EYE_IN; }
     const fu = this.mat.userData.u; if (fu.uFlash.value > 0 && this.growT <= 0 && !(this.g.cloakT > 0 && ridden)) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
+  }
+  // ears that never keep still, and at nap time it hangs upside down from a little black cloud
+  batPose(dt, p, nap, air, ridden) {
+    const t = this.t, k = (this.hangK = damp(this.hangK || 0, nap > 0.3 && !air && !ridden && !this.injured && this.stage < 3 ? 1 : 0, 2.4, dt)), I = this.root.children[0], sc = this.root.scale.x || 1, e = k * k * (3 - 2 * k); if (I) { I.rotation.z = Math.PI * e; I.position.y = (this.height * 1.02 + 0.55) * e / sc; } if (k > 0.02 && (!this.cloud || this.cloud.parent !== this.root)) { this.cloud = napCloud(); this.root.add(this.cloud); } if (this.cloud) { this.cloud.visible = k > 0.05; this.cloud.scale.setScalar((0.5 + this.stage * 0.35) * k / sc); this.cloud.position.set(Math.sin(t * 0.7) * 0.05, ((this.height * 1.02 + 0.62) * e + 0.12 + Math.sin(t * 1.3) * 0.04) / sc, 0); }
+    for (const [q, s] of [[p.earL, -1], [p.earR, 1]]) if (q) { const tw = Math.max(0, Math.sin(t * 1.7 + s) - 0.86) * 5; q.rotation.set((air ? -0.35 - this.tuck * 0.5 : 0.06) + Math.sin(t * 2.3 + s) * 0.05 - e * 0.25, tw * 0.3 * s, s * (0.05 + (this.happyT > 0 ? Math.abs(Math.sin(t * 8)) * 0.25 : 0) - tw * 0.2)); }
   }
   get poseCode() { return this.act ? ACTS.indexOf(this.act) + 1 : 0; }
   set poseCode(n) { const k = n > 0 ? ACTS[n - 1] || null : null; if (k !== this.act) { this.act = k; this.actT = 0; } }
@@ -705,6 +716,7 @@ export class DragonKeeper {
     if (g.eggPlaced) { const e = g.eggPlaced; this.egg = this.makeEgg(e.x, e.y, e.z, e.cracks || 0, e.kind); }
     // v1.14: every island's castle has a dragon egg of its own kind waiting in a nest on the roof
     const K = (w.sites || []).find((A) => A.site && A.site.k === 'castle' && A.eggSpot); const kind = ISLE_EGG[w.theme];
+    if (w.dracula && w.castle && !(g.dragonEggs && g.dragonEggs.dracula)) { const p = w.castle.spots.egg; this.isleEgg = this.makeEgg(p[0], p[1], p[2], 0, 'balaur'); this.isleEgg.root.rotation.z = Math.PI; this.isleEgg.root.scale.setScalar(1.35); this.isleEgg.hung = true; }
     if (K && kind && !(g.dragonEggs && g.dragonEggs[w.theme])) { const p = K.eggSpot; this.isleEgg = this.makeEgg(p.x, p.y, p.z, 0, kind); }
   }
   makeEgg(x, y, z, cracks, kind = null) {
@@ -772,7 +784,7 @@ export class DragonKeeper {
   hatch() {
     const g = this.g; const e = this.egg; const p = e.pos.clone(); this.dropEgg(e); this.egg = null; g.eggPlaced = null;
     g.audio.sfx('hatch'); g.audio.sfx('pop'); g.vfx.burst('success', tv.set(p.x, p.y + 0.6, p.z), 60, { speed: 1 }); g.vfx.burst('block', tv.set(p.x - 0.5, p.y, p.z - 0.5), 18, { color: [0.95, 0.9, 0.8] }); g.vfx.burst('hearts', tv.set(p.x, p.y + 1.2, p.z), 12);
-    const kind = e.kind && DRAGON_COLORS[e.kind] ? e.kind : null; const names = { ember: 'Blaze', frost: 'Frosty', forest: 'Leafy', gold: 'Zappy', star: 'Twinkle' };
+    const kind = e.kind && DRAGON_COLORS[e.kind] ? e.kind : null; const names = { ember: 'Blaze', frost: 'Frosty', forest: 'Leafy', gold: 'Zappy', star: 'Twinkle', balaur: 'Noctis' };
     const used = [g.pets.dragon, ...(g.pets.roost || [])].filter(Boolean).map((q) => q.pers); const d = new Dragon(g, { name: kind ? names[kind] : 'Sparky', color: kind || 'ember', fresh: true, used }); d.pos.set(p.x, p.y, p.z); d.pickColour = !kind; d.yaw = Math.atan2(g.player.pos.x - p.x, g.player.pos.z - p.z); d.happyT = 4;
     g.pets.addDragon(d); g.quests && g.quests.add('pet', 1); g.save && g.save();
     setTimeout(() => this.namePanel(d), 900);
@@ -798,7 +810,7 @@ export class DragonKeeper {
         <input id="dh-name" maxlength="14" value="${d.name}" autocomplete="off" style="width:100%;font-size:var(--s1);font-weight:800;padding:8px 10px;border-radius:10px;border:2px solid #4a5a80;background:#0e1628;color:#fff">
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">${NAME_IDEAS.map((n) => `<button class="btn small" data-nm="${n}">${n}</button>`).join('')}</div></div></div>
 ${d.pickColour ? `        <div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">Pick a colour</div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>` : `<div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">${d.power.icon} ${d.power.name} dragon</div><div style="font-size:var(--s3);color:#ffd0a0;font-weight:800">${d.power.desc}</div>`}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(DRAGON_COLORS).filter(([, c]) => !c.bat).map(([k, c]) => `<button class="btn small${d.color === k ? ' primary' : ''}" data-col="${k}"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;background:${c.css};margin-right:6px;vertical-align:-2px;border:2px solid #fff"></span>${c.name}</button>`).join('')}</div>` : `<div style="font-weight:800;color:#c8d4ec;margin:14px 0 6px">${d.power.icon} ${d.power.name} dragon</div><div style="font-size:var(--s3);color:#ffd0a0;font-weight:800">${d.power.desc}</div>`}
         <div class="zone" style="margin-top:14px;display:flex;gap:12px;align-items:center">${icon(d.P.icon, 'big')}<div><b style="font-size:var(--s2)">It is a ${d.P.name.toLowerCase()} one!</b><div style="color:var(--muted)">${d.P.line}</div></div></div>
         <div style="margin-top:12px;color:#9fb0cc;font-weight:700;font-size:var(--s3);line-height:1.5">Feed it, stroke it and take it on adventures. It grows up into a dragon you can fly, and the closer you get, the more tricks it learns.</div>
         <div class="menu"><button class="btn primary" id="dh-ok">Hello, ${d.name}!</button></div>`;
@@ -825,7 +837,7 @@ ${d.pickColour ? `        <div style="font-weight:800;color:#c8d4ec;margin:14px 
     const g = this.g; this.t += dt; if (g.state === 'play') this.rescue(dt);
     for (const e of [this.nestEgg, this.egg, this.isleEgg]) {
       if (!e) continue; e.wob = Math.max(0, e.wob - dt * 1.5); const k = e.cracks >= 3 ? 1 : e.wob;
-      e.root.rotation.z = Math.sin(this.t * (e.cracks >= 3 ? 24 : 14)) * 0.18 * k + (e === this.nestEgg || e === this.isleEgg ? Math.sin(this.t * 0.9) * 0.03 : 0);
+      e.root.rotation.z = Math.sin(this.t * (e.cracks >= 3 ? 24 : 14)) * 0.18 * k + (e === this.nestEgg || e === this.isleEgg ? Math.sin(this.t * 0.9) * 0.03 : 0) + (e.hung ? Math.PI : 0); if (e.hung) { const P = g.player.pos, a = Math.atan2(P.x - e.pos.x, P.z - e.pos.z); e.root.rotation.y += angleDiff(e.root.rotation.y, a) * Math.min(1, dt * 1.4); } // (the black one follows you with its eyes)
       if (Math.random() < dt * (e.cracks >= 2 ? 6 : 1.2)) g.vfx.burst('sparkle', tv.set(e.pos.x + rand(-0.4, 0.4), e.pos.y + rand(0.3, 1.1), e.pos.z + rand(-0.4, 0.4)), 1);
       if (e.hatchT > 0) { e.hatchT -= dt; if (e.hatchT <= 0) { this.hatch(); break; } }
     }

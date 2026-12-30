@@ -1,5 +1,6 @@
 import { hash3 } from '../util.js';
 import { BIOME as BI } from '../world.js';
+import { dracEvolutions, dracSpecies, VSPAWN_OLD } from './species_drac.js';
 
 export const TYPES = {
   bloom: { name: 'Bloom', color: '#5fd068', glyph: 'leaf' },
@@ -1953,13 +1954,15 @@ function makeEvolution(b, e) {
     id: e.id, name: e.name, types: e.types || b.types, rarity: Math.min(4, (b.rarity || 1) + 1),
     base: { hp: Math.round(st.hp * k), atk: Math.round(st.atk * k), def: Math.round(st.def * k), spd: Math.round(st.spd * (k - 0.06)) },
     catchRate: +(b.catchRate * 0.5).toFixed(3), moves: e.moves, size: +(b.size * (e.grow || 1.28)).toFixed(3), speed: b.speed * 1.05,
-    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), espawn: thin(b.espawn), dspawn: thin(b.dspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
+    spawn: thin(b.spawn), xspawn: thin(b.xspawn), lspawn: thin(b.lspawn), nspawn: thin(b.nspawn), espawn: thin(b.espawn), dspawn: thin(b.dspawn), vspawn: thin(b.vspawn), group: [1, 1], minLevel: e.level, evoFrom: b.id, evo: null, hover: b.hover ? b.hover * 1.1 : b.hover,
     cry: Object.assign({}, b.cry, { base: Math.round(b.cry.base * 0.78), len: b.cry.len * 1.2 }),
     desc: e.desc, build(m) { b.build(m); e.deco(m); },
   });
   b.evo = { to: e.id, level: e.level };
   return sp;
 }
+// ---- Transylvania's come after all the others, so that every number in the journal stays what it was
+{ const H = { BI, M, hsh, eyes, eyesFront, frontZ, topY, recolor, spikes, shag, mbox }; for (const s of dracSpecies(H)) SPECIES.push(s); for (const e of dracEvolutions(H)) EVOLUTIONS.push(e); const V = VSPAWN_OLD(BI); for (const s of SPECIES) if (V[s.id]) s.vspawn = V[s.id]; }
 for (const e of EVOLUTIONS) { const i = SPECIES.findIndex((x) => x.id === e.from); SPECIES.splice(i + 1, 0, makeEvolution(SPECIES[i], e)); }
 export const SPECIES_BY_ID = {}; SPECIES.forEach((s, i) => { s.index = i + 1; SPECIES_BY_ID[s.id] = s; });
 export const STARTERS = ['mossybara', 'cindermole', 'splatypus'];

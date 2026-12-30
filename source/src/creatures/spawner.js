@@ -23,7 +23,7 @@ export class Spawner {
       if (!c.alive) { this.list.splice(i, 1); continue; }
       c.update(dt);
     }
-    if (g.world.dino) this.rexTick(dt);
+    if (g.world.dino) this.rexTick(dt); if (g.world.dracula) this.maiaTick(dt);
     this.shadowT -= dt;
     if (this.shadowT < 0) { this.shadowT = 0.5; const cam = g.camera.position; for (const c of this.list) { const d = Math.hypot(c.pos.x - cam.x, c.pos.z - cam.z); c.setShadow(d < 32); } }
     this.sparkT -= dt;
@@ -44,7 +44,7 @@ export class Spawner {
       if (sp.lavaOnly && !w.lava) continue;
       if (sp.norseOnly && !w.norse) continue;
       if (sp.egyptOnly && !w.egypt) continue;
-      if (sp.dinoOnly && !w.dino) continue;
+      if (sp.dinoOnly && !w.dino) continue; if (sp.draculaOnly && !w.dracula) continue; if (sp.dawnOnly) continue; // (the golden bird has a time and a place of its own: see maiaTick)
       if (sp.rexOnly) continue; // Tyrannox only ever appears in Rex Valley (see rexTick)
       if (sp.needsStaff && !g.staffTaken) continue;
       if (sp.needsHero && !g.lavaHero) continue;
@@ -53,7 +53,7 @@ export class Spawner {
       if (sp.time === 'dusk' && tag === 'day') continue;
       if (sp.legendary && (this.list.some((c) => c.sp.legendary) || gy < SEA + (w.egypt ? 18 : 26))) continue;
       if (sp.minLevel && lvl0 + 2 < sp.minLevel) continue; // evolved Voxlings live where the wilds are tougher
-      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : w.norse ? (sp.nspawn || sp.spawn) : w.egypt ? sp.espawn || [] : w.dino ? sp.dspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
+      const e = (w.lava ? sp.lspawn || [] : xmas ? sp.xspawn || [] : w.norse ? (sp.nspawn || sp.spawn) : w.egypt ? sp.espawn || [] : w.dino ? sp.dspawn || [] : w.dracula ? sp.vspawn || [] : sp.spawn).find((s) => s[0] === biome); if (e) cands.push({ w: e[1] * (sp.time === 'dusk' && tag === 'night' ? 0.6 : 1), sp });
     }
     if (!cands.length) return;
     const sp = pickWeighted(cands).sp;
@@ -85,6 +85,12 @@ export class Spawner {
     // it stands guard beside its nest, on the valley floor towards the way in
     const L = Math.hypot(RV.ex, RV.ez) || 1; const x = RV.spot.x + (RV.ex / L) * 8, z = RV.spot.z + (RV.ez / L) * 8; const f = w.floorBelow(x, RV.spot.y + 6, z, 14);
     const c = new Creature(g, 'tyrannox', { level: lv, pos: new THREE.Vector3(x, (f > 0 ? f : RV.spot.y) + 0.1, z) }); c.heading = c.targetHeading = Math.atan2(RV.ex, RV.ez); this.list.push(c);
+  }
+  // Maiastra, the golden bird: at Moon Lake, at dawn, once the village has its bell back
+  maiaTick(dt) {
+    const g = this.g, w = g.world, L = w.moonLake; this.maiaT = (this.maiaT || 0) - dt; if (this.maiaT > 0) return; this.maiaT = 1.5; if (!L || !g.dracS || !g.dracS.me.q.bell || g.state !== 'play') return; const have = this.list.find((c) => c.sp.id === 'maiastra' && c.wild), t = g.sky.time, dawn = t > 0.2 && t < 0.36;
+    if (have) { if (!dawn && !have.busy && have.distToPlayer > 14) { g.vfx.burst('success', have.center(new THREE.Vector3()), 40, { speed: 1 }); this.remove(have); } return; } if (!dawn || g.journal.caught.has('maiastra')) return; const P = g.player.pos, d = Math.hypot(P.x - L.x, P.z - L.z); if (d > 85) return;
+    const c = new Creature(g, 'maiastra', { level: randInt(34, 40), pos: new THREE.Vector3(L.x + 0.5, L.y + 3.4, L.z + 0.5) }); this.list.push(c); g.vfx.burst('success', c.center(new THREE.Vector3()), 60, { speed: 1.2 }); g.audio.cry(c.sp); g.ui.toast('Somebody is singing over the lake…', 'bonus');
   }
   lure(P, n) {
     let made = 0;

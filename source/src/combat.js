@@ -189,9 +189,9 @@ export class Combat {
     this.breathTick = (this.breathTick || 0) - dt; if (this.breathTick > 0) return; this.breathTick = 0.12;
     const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < range + r && to.dot(dir) / (d || 1) > 0.88 - Math.min(0.25, r * 0.08); };
     if (by === 'player' && g.pvp) g.pvp.cone(from, dir, range);
-    const hit = Math.round((kind === 'gold' ? Math.ceil(power * 1.3) : power >= 2 ? Math.round(power) : 1) * (fx ? fx.mult : 1)); const cold = Math.max(kind === 'frost' ? 2.5 : kind === 'star' ? 2 : kind === 'gold' ? 0.6 : 0, fx ? fx.freeze : 0);
+    const hit = Math.round((kind === 'gold' ? Math.ceil(power * 1.3) : power >= 2 ? Math.round(power) : 1) * (fx ? fx.mult : 1)); const daze = kind === 'balaur' ? 1.3 : 0; const cold = Math.max(kind === 'frost' ? 2.5 : kind === 'star' ? 2 : kind === 'gold' ? 0.6 : 0, fx ? fx.freeze : 0);
     if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) {
-      m.hurt(hit, { from: from, by, fire: kind === 'ember' || !!(fx && fx.burn), freeze: cold, soft: true });
+      m.hurt(hit, { from: from, by, fire: kind === 'ember' || !!(fx && fx.burn), freeze: cold, soft: true }); if (daze && m.alive && !m.def.boss) m.stunT = Math.max(m.stunT || 0, daze);
       // a Storm Rune: the lightning jumps on to the next monster close by
       if (fx && fx.zap && Math.random() < 0.35) { const c0 = m.center(tv2).clone(); for (const o of g.monsters.list) if (o !== m && o.alive && !o.leaving && o.center(tv3).distanceTo(c0) < 8) { o.hurt(1, { from: c0, by, soft: true, freeze: 0.5 }); g.vfx.burst('sparkle', tv3, 6, { speed: 1 }); g.audio.sfx('fx_volt', 1.2); break; } }
     }
