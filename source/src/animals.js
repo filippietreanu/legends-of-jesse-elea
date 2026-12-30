@@ -7,6 +7,8 @@ import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { B, IS_SOLID, isLeaves } from './blocks.js';
 import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
 import { BIOME, W, D, SEA } from './world.js';
+import { BEASTS, mind, pose } from './drac/beasts.js';
+import { CASTLE, SHEEPFOLD, VILLAGE } from './drac/plan.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 function legs(m, pairs, x, h, w, col, foot) { for (const [n, lx, lz] of pairs) { const L = m.part(n, { parent: 'body', pivot: [lx + w / 2, h, lz + w / 2] }); L.box(lx, 0, lz, lx + w - 1, h, lz + w - 1, col); if (foot) L.box(lx, 0, lz, lx + w - 1, Math.min(1, h - 1), lz + w - 1, foot); } void x; }
@@ -155,6 +157,13 @@ function chariot(m) {
   };
   wheel('wheelL', -6); wheel('wheelR', 5);
 }
+// a Transylvanian hay cart: four painted wheels, ladder sides and a soft heap of hay to sit on
+function cart(m) {
+  const b = horseParts(m, HORSE_COATS[1], 11, 'chariot'), WD = 0x9a6a3a, WD2 = 0x6a4626, R = 0xc83a34, H1 = 0xe2bf5a, H2 = 0xc79f3c, H3 = 0xf4da86; b.box(-5, 7, -17, 4, 7, -2, WD); b.box(-4, 6, -16, 3, 6, -3, WD2);
+  for (let z = -17; z <= -2; z++) for (const x of [-6, 5]) { b.set(x, 8, z, WD2); b.set(x, 12, z, R); if (z % 3 === 0) for (let y = 9; y < 12; y++) b.set(x, y, z, WD); } for (let x = -5; x <= 4; x++) { b.set(x, 8, -18, WD2); b.set(x, 11, -18, R); if (x % 3 === 0) b.set(x, 9, -18, WD).set(x, 10, -18, WD); b.set(x, 8, -1, WD).set(x, 9, -1, WD); }
+  for (let x = -5; x <= 4; x++) for (let z = -16; z <= -5; z++) { const top = 8 + Math.round(3.4 * Math.cos(((x + 0.5) / 5.6) * 1.35) * Math.cos(((z + 10.5) / 7.2) * 1.2) + hash3(x, 1, z, 4) * 1.2); for (let y = 8; y <= top; y++) { const n = hash3(x, y, z, 7); b.set(x, y, z, n < 0.3 ? H2 : n > 0.75 ? H3 : H1); } } b.box(-4, 9, -4, 3, 9, -2, WD); b.box(-4, 10, -4, 3, 10, -3, 0xb8302a);
+  for (let z = -1; z <= 14; z++) { const y = 8 + Math.round((z + 1) * 3 / 15); b.set(-4, y, z, WD2).set(3, y, z, WD2); } const wheel = (n, x, zc, r) => { const P = m.part(n, { parent: 'body', pivot: [x + 0.5, r, zc + 0.5] }); for (let y = 0; y <= r * 2; y++) for (let z = zc - r; z <= zc + r; z++) { const dy = y - r, dz = z - zc, q = Math.hypot(dy, dz); if (q > r + 0.3) continue; const s = Math.atan2(dy, dz) / (Math.PI / 4), sp = Math.abs(s - Math.round(s)) * (Math.PI / 4) * q < 0.6; if (q >= r - 0.9) P.set(x, y, z, WD2); else if (q < 1.4) P.set(x, y, z, 0xffc83a); else if (sp) P.set(x, y, z, R); } }; wheel('wheelL', -8, -13, 5); wheel('wheelR', 7, -13, 5); wheel('wheelFL', -8, -3, 4); wheel('wheelFR', 7, -3, 4);
+}
 function rabbit(col) {
   return (m) => {
     const light = col === 0xf4f0ea ? 0xfffcf6 : 0xf2e6d4; const pink = 0xf6b8c4;
@@ -200,6 +209,8 @@ export const ANIMALS = {
   camel: { name: 'Camel', build: camel, size: 1.25, speed: 1.4, cry: 'moan', pitch: 0.55, flee: 4, w: 2, cam: 7.2, seat: [0, 1.32, -0.18], ride: [7, 10.5] },
   horse: { name: 'Horse', build: horse(HORSE_COATS[0]), size: 1.2, speed: 1.6, cry: 'neigh', pitch: 1, flee: 6, w: 2, cam: 7, seat: [0, 1.16, -0.07], ride: [8, 13.5], legsDown: true },
   chariot: { name: 'Chariot', build: chariot, size: 1.3, speed: 1.2, cry: 'neigh', pitch: 1.1, flee: 0, w: 0, cam: 8.5, seat: [0, 0.885, -0.55], ride: [7.5, 12.5], stand: true, park: true },
+  cart: { name: 'Hay Cart', build: cart, size: 1.15, speed: 1.2, cry: 'neigh', pitch: 0.9, flee: 0, w: 0, cam: 9.5, seat: [0, 0.72, -0.25], ride: [7, 11.5], park: true },
+  ...BEASTS,
   rabbit: { name: 'Rabbit', build: rabbit(0xb08860), size: 0.95, speed: 3, cry: 'squeak', pitch: 1.3, flee: 6.5, w: 2, hop: true, shy: true },
   crab: { name: 'Crab', build: crab, size: 1.0, speed: 1.9, cry: 'snip', pitch: 1, flee: 4.2, w: 2, shy: 'fast' }, // crabs only scuttle off if you run at them
 };
@@ -207,7 +218,8 @@ const TYPES = Object.keys(ANIMALS);
 const GRASSY = new Set([B.GRASS, B.SNOW_GRASS]);
 const PIG_SEAT = { seat: [0, 0.8, -0.05], cam: 5.5, half: [0.45, 0.6] };
 // each animal's favourite food (Glowberries work for everyone)
-const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates', crab: 'fish', horse: 'carrot', chariot: 'carrot' };
+const FAV = { chicken: 'wheat_seeds', cow: 'wheat', sheep: 'wheat', pig: 'carrot', rabbit: 'carrot', camel: 'dates', crab: 'fish', horse: 'carrot', chariot: 'carrot', cart: 'carrot' };
+for (const k in BEASTS) FAV[k] = BEASTS[k].fav;
 
 export class Animal {
   constructor(g, type, pos, o = {}) {
@@ -228,17 +240,20 @@ export class Animal {
   center(v) { return v.set(this.pos.x, this.pos.y + this.height * 0.5, this.pos.z); }
   // ---- what pressing E does
   action() {
-    const g = this.g, sel = g.inv.selected(); const feed = (sel === 'berry' || sel === FAV[this.type]) && g.inv.count(sel) > 0;
+    const g = this.g, sel = g.inv.selected(); const feed = !(this.def.park && !g.riding) && (sel === 'berry' || sel === FAV[this.type]) && g.inv.count(sel) > 0;
+    if (this.call && !this.led) return ['call', 'Come home with me!']; if (this.led) return ['pat', 'Good sheep!'];
     if (feed) return ['feed', `Feed the ${this.name.toLowerCase()} ${sel === 'berry' ? 'a Glowberry' : 'some ' + (sel === 'wheat_seeds' ? 'seeds' : sel)}`];
     if (this.type === 'chicken' && this.eggT <= 0) return ['egg', 'Collect the egg'];
     if (this.type === 'cow' && this.milkT <= 0) return ['milk', 'Milk the cow'];
     if (this.type === 'sheep' && !this.shorn) return ['shear', 'Shear the sheep'];
-    if ((this.type === 'pig' || this.def.ride) && !g.riding) return ['ride', this.type === 'chariot' ? 'Hop in the chariot!' : `Ride the ${this.type}!`];
+    if ((this.type === 'pig' || this.def.ride) && !g.riding) return ['ride', this.type === 'chariot' ? 'Hop in the chariot!' : this.type === 'cart' ? 'Hop on the hay cart!' : `Ride the ${this.type}!`];
     return ['pat', `Pat the ${this.name.toLowerCase()}`];
   }
   interact() {
     const g = this.g; const [a] = this.action(); const at = this.center(tv).clone(); this.happyT = 2; this.fleeT = 0; this.cry();
+    if (a === 'call') { this.call(); return; }
     if (a === 'feed') {
+      if (g.folk) g.folk.fed(this);
       g.inv.take(g.inv.selected()); g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 8); this.followT = 40;
       g.ui.toast(this.tame ? `The ${this.name.toLowerCase()} munches happily.` : g.homes && g.homes.base ? `The ${this.name.toLowerCase()} follows you! Lead it to your base and it will live there.` : `The ${this.name.toLowerCase()} follows you around for a while!`, 'good');
       if (this.type === 'chicken') this.eggT = Math.min(this.eggT, 8); if (this.type === 'cow') this.milkT = Math.min(this.milkT, 10); return;
@@ -261,11 +276,12 @@ export class Animal {
     if (this.shorn) { this.woolT -= dt; if (this.woolT <= 0) { this.shorn = false; this.build(); } }
     if (this.followT > 0) this.followT -= dt; if (this.parkT > 0) this.parkT -= dt;
     const P = g.player.pos, w = g.world; const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz);
-    let want = 0, face = null; const D0 = this.def;
+    let want = 0, face = null; const D0 = this.def; let M0 = null; if (D0.mind && this.dizzyT <= 0 && this.fleeT <= 0 && !(this.followT > 0)) M0 = mind(this, dt, d, dx, dz); else this.sit = this.up = this.howl = 0;
     if (this.dizzyT > 0) { this.dizzyT -= dt; if (Math.random() < dt * 6) g.vfx.burst('sparkle', tv.set(this.pos.x, this.pos.y + this.height + 0.2, this.pos.z), 1); }
     else if (this.fleeT > 0) { this.fleeT -= dt; const f = this.from || P; face = Math.atan2(this.pos.x - f.x, this.pos.z - f.z); want = D0.flee; }
+    else if (M0) { face = M0.face; want = M0.want; this.graze = 0; this.goal = null; }
     else if (this.followT > 0 && !g.riding) {
-      face = Math.atan2(dx, dz); want = d > 3 ? clamp(d, 0, 4.5) : 0;
+      face = Math.atan2(dx, dz); want = d > 3 ? clamp(d, 0, this.led ? 7.5 : 4.5) : 0;
       // led home: it moves in at your base for good
       const Hs = this.homeSpot(); if (!this.tame && Hs && g.homes && g.homes.base && Math.hypot(Hs.x - this.pos.x, Hs.z - this.pos.z) < 7) this.settle();
     } else if (g.state === 'play' && (D0.shy === 'fast' ? d < 5 && (g.player.sprinting || g.riding) : D0.shy && d < 6 && !g.player.crouch)) { face = Math.atan2(-dx, -dz); want = D0.flee * 0.8; }
@@ -277,7 +293,7 @@ export class Animal {
       if (this.goal) { const gx = this.goal.x - this.pos.x, gz = this.goal.z - this.pos.z; if (Math.hypot(gx, gz) < 0.6 || this.wanderT < -6) { this.goal = null; this.wanderT = rand(2, 7); this.graze = rand(1.5, 4); } else { face = Math.atan2(gx, gz); want = D0.speed; } }
       else if (this.wanderT < 0) { const r = Hs ? (Hs.r || 4) : 7; const cx = Hs ? Hs.x : this.pos.x, cz = Hs ? Hs.z : this.pos.z; const a = rand(0, Math.PI * 2), rr = rand(1, r); this.goal = { x: cx + Math.cos(a) * rr, z: cz + Math.sin(a) * rr }; }
       if (this.graze > 0) this.graze -= dt;
-      if (g.sky && g.sky.isNight && !this.goal) want = 0;
+      if (g.sky && g.sky.isNight && !this.goal && !D0.mind) want = 0;
       if (this.type === 'crab' && !this.goal && d < 4.5) face = Math.atan2(dx, dz) - Math.PI / 2; // crabs turn to look at you
     }
     if (face !== null) this.yaw += angleDiff(this.yaw, face) * Math.min(1, dt * 6);
@@ -305,7 +321,7 @@ export class Animal {
   seatWorld(out) { const s = this.def.seat || PIG_SEAT.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
   ride(dt, c) {
     const g = this.g, w = g.world; this.t += dt; const turn = angleDiff(this.h, c.yaw); this.h += turn * Math.min(1, dt * 3);
-    const top = this.def.ride ? this.def.ride[c.boost ? 1 : 0] : c.boost ? 8.5 : 5.5; const fx = Math.sin(this.h), fz = Math.cos(this.h);
+    const lucky = g.dracS && g.dracS.me.q.carter === 3 ? 1.22 : 1; const top = this.def.ride ? this.def.ride[c.boost ? 1 : 0] * lucky : c.boost ? 8.5 : 5.5; const fx = Math.sin(this.h), fz = Math.cos(this.h);
     this.speed = damp(this.speed, Math.max(0, c.fwd) * top + Math.min(0, c.fwd) * 2.5, 4, dt);
     const nx = clamp(this.pos.x + fx * this.speed * dt, 2, W - 2), nz = clamp(this.pos.z + fz * this.speed * dt, 2, D - 2); const f = w.floorBelow(nx, this.pos.y + 1.6, nz, 6);
     const wet = w.get(Math.floor(nx), Math.floor(f - 0.5), Math.floor(nz));
@@ -319,11 +335,12 @@ export class Animal {
   hurt() { /* animals never get hurt */ }
   animate(dt) {
     const p = this.parts, t = this.t; const run = clamp(this.speed / 3, 0, 1); const ph = t * (6 + Math.min(this.speed, 7) * 2.5);
-    if (p.wheelL) { this.wheelA = ((this.wheelA || 0) + this.speed * dt / (0.45 * this.def.size)) % (Math.PI * 2); p.wheelL.rotation.x = this.wheelA; p.wheelR.rotation.x = this.wheelA; }
+    if (p.wheelL) { this.wheelA = ((this.wheelA || 0) + this.speed * dt / (0.45 * this.def.size)) % (Math.PI * 2); p.wheelL.rotation.x = this.wheelA; p.wheelR.rotation.x = this.wheelA; if (p.wheelFL) p.wheelFL.rotation.x = p.wheelFR.rotation.x = this.wheelA * 1.25; }
     for (const [n, o] of [['legFL', 0], ['legBR', 0], ['legFR', Math.PI], ['legBL', Math.PI], ['legL', 0], ['legR', Math.PI]]) if (p[n]) p[n].rotation.x = Math.sin(ph + o) * 0.7 * run;
     const nib = this.graze > 0 && this.speed < 0.2 ? 1 : 0;
     if (p.head) { p.head.rotation.x = nib * (0.7 + Math.sin(t * 9) * 0.12) + (this.type === 'chicken' && this.speed > 0.2 ? Math.sin(ph * 2) * 0.2 : 0); p.head.rotation.z = this.dizzyT > 0 ? Math.sin(t * 9) * 0.3 : 0; }
     if (p.tail) p.tail.rotation.y = Math.sin(t * (this.happyT > 0 ? 12 : 3)) * 0.4;
+    if (this.def.mind) pose(this, p, dt);
     if (p.clawL) { const wave = this.happyT > 0 ? 0.45 + Math.sin(t * 13) * 0.35 : this.fleeT > 0 ? 0.35 : Math.pow(Math.max(0, Math.sin(t * 1.3)), 8) * 0.35; p.clawL.rotation.z = wave; p.clawR.rotation.z = this.happyT > 0 ? 0.45 + Math.sin(t * 13 + 1.6) * 0.35 : wave; p.clawL.rotation.y = -Math.sin(t * 5) * 0.06 * run; p.clawR.rotation.y = Math.sin(t * 5) * 0.06 * run; }
     if (this.happyT > 1.5 && this.onGround) this.pos.y += Math.max(0, Math.sin(t * 12)) * 0.02;
   }
@@ -347,7 +364,7 @@ export class Animals {
   // wild animals wander into the grassy places near you (never inside gyms or towns)
   trySpawn() {
     const g = this.g, w = g.world, P = g.player.pos; if (w.lava) return;
-    if (this.chariotSpawn()) return;
+    if (this.chariotSpawn()) return; if (w.dracula && this.dracSpawn()) return;
     const a = rand(0, Math.PI * 2), d = rand(26, 54); const x = Math.floor(P.x + Math.cos(a) * d), z = Math.floor(P.z + Math.sin(a) * d);
     if (x < 6 || z < 6 || x >= W - 6 || z >= D - 6 || w.arenaAt(x, z, 4)) return; const c = w.camp; if (Math.hypot(x - c.x, z - c.z) < 14) return;
     const gy = w.groundAt(x, z); const top = w.get(x, gy, z);
@@ -364,13 +381,25 @@ export class Animals {
       if (this.wild(kind) >= (kind === 'camel' ? 3 : 4)) return;
       const n = 1 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-2, 2), pz = z + 0.5 + rand(-2, 2); const f = w.floorBelow(px, gy + 3, pz, 6); if (f > 0) this.list.push(new Animal(g, kind, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * 5) })); } return;
     }
-    if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
+    if (!GRASSY.has(top) || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return; if (w.dracula && this.beastsAt(x, gy, z)) return;
     const b = w.biomeAt(x, z); if (!w.egypt && (b === BIOME.DESERT || b === BIOME.SNOWPEAK || b === BIOME.MOUNTAIN)) return;
     const r = Math.random(); let type = w.egypt ? (r < 0.4 ? 'chicken' : r < 0.7 ? 'cow' : r < 0.85 ? 'sheep' : 'camel') : b === BIOME.FOREST || b === BIOME.AUTUMN ? (r < 0.45 ? 'rabbit' : r < 0.7 ? 'pig' : 'chicken') : b === BIOME.TUNDRA ? (r < 0.6 ? 'sheep' : 'rabbit') : r < 0.26 ? 'chicken' : r < 0.46 ? 'cow' : r < 0.66 ? 'sheep' : r < 0.84 ? 'pig' : 'rabbit';
     // a little herd of horses grazes the open meadows (and the snowy ones too)
     if (b !== BIOME.FOREST && b !== BIOME.AUTUMN && Math.random() < 0.3 && this.wild('horse') < 4) type = 'horse';
     const n = type === 'chicken' || type === 'rabbit' ? 2 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < n; i++) { const px = x + 0.5 + rand(-1.5, 1.5), pz = z + 0.5 + rand(-1.5, 1.5); const f = w.floorBelow(px, gy + 3, pz, 6); if (f <= 0) continue; this.list.push(new Animal(g, type, new THREE.Vector3(px, f, pz), { color: Math.floor(Math.random() * (type === 'horse' ? 5 : 3)) })); }
+  }
+  // ---- Transylvania: who lives where. True when somebody has been put down
+  beastsAt(x, gy, z) {
+    const g = this.g, w = g.world, b = w.biomeAt(x, z), r = Math.random(), F = (px, pz) => w.floorBelow(px, gy + 3, pz, 7), put = (t, px, pz, o = {}) => { const f = F(px, pz); if (f <= 0) return null; const a = new Animal(g, t, new THREE.Vector3(px, f, pz), o); this.list.push(a); return a; }; if (w.castle && Math.hypot(x - CASTLE.x, z - CASTLE.z) < 44) return false; if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 52) return false;
+    const woods = b === BIOME.FOREST || b === BIOME.CHERRY || b === BIOME.AUTUMN, high = b === BIOME.MOUNTAIN || b === BIOME.TUNDRA; if (woods && r < 0.3 && this.wild('bear') < 1) { const m = put('bear', x + 0.5, z + 0.5); if (m) { const n = 1 + (Math.random() < 0.6 ? 1 : 0); for (let i = 0; i < n; i++) { const c = put('cub', x + 0.5 + rand(-2, 2), z + 0.5 + rand(-2, 2)); if (c) c.leader = m; } } return !!m; }
+    if ((woods || high) && r < (g.sky.isNight ? 0.75 : 0.5) && this.wild('wolf') < 1) { let L = null; const n = 3 + Math.floor(Math.random() * 2); for (let i = 0; i < n; i++) { const a = put('wolf', x + 0.5 + rand(-3, 3), z + 0.5 + rand(-3, 3)); if (a) { if (!L) L = a; else a.leader = L; } } return !!L; }
+    if ((woods || b === BIOME.MEADOW) && r < 0.85 && this.wild('stag') + this.wild('doe') < 3) { const L = put('stag', x + 0.5, z + 0.5); for (let i = 0; i < 2; i++) { const a = put('doe', x + 0.5 + rand(-3, 3), z + 0.5 + rand(-3, 3)); if (a) a.leader = L; } return !!L; } if ((woods || high) && this.wild('lynx') < 1) return !!put('lynx', x + 0.5, z + 0.5); if ((b === BIOME.RIVER || b === BIOME.MEADOW || b === BIOME.DESERT) && r < 0.6 && this.wild('stork') < 4) return !!put('stork', x + 0.5, z + 0.5); return false;
+  }
+  // the flock with its dogs, the storks on their nests and the carts have a place of their own
+  dracSpawn() {
+    const g = this.g, w = g.world, P = g.player.pos, V = w.romVillage, S = SHEEPFOLD, near = (x, z, a, b) => { const d = Math.hypot(P.x - x, P.z - z); return d > a && d < b; }; const add = (t, x, y, z, o) => { const f = w.floorBelow(x, y + 3, z, 8); if (f <= 0) return null; const a = new Animal(g, t, new THREE.Vector3(x, f, z), o); this.list.push(a); return a; }; if (near(S.x, S.z, 16, 84)) { const at = (t) => this.list.filter((a) => a.type === t && a.fold).length; if (at('sheepdog') < 2) { const a = add('sheepdog', S.x + 4, S.y + 1, S.z + at('sheepdog') * 3 - 1, {}); if (a) { a.fold = { x: S.x - 3, z: S.z, r: 11 }; return true; } } if (at('sheep') < 5) { const a = add('sheep', S.x - 3 + rand(-4, 4), S.y + 1, S.z + rand(-4, 4), {}); if (a) { a.fold = true; return true; } } }
+    if (V) for (const n of V.nests) if (near(n.x, n.z, 8, 84) && !this.list.some((a) => a.nest && Math.hypot(a.pos.x - n.x, a.pos.z - n.z) < 2)) { const a = new Animal(g, 'stork', new THREE.Vector3(n.x, n.y, n.z), { yaw: rand(0, 6.28) }); a.nest = true; this.list.push(a); return true; } return false;
   }
   wild(type) { let n = 0; for (const a of this.list) if (a.type === type && !a.tame) n++; return n; }
   // two chariots wait on the road outside the Egyptian village, ready to ride
@@ -382,16 +411,17 @@ export class Animals {
       const gy = w.groundAt(ix, iz); if (gy <= SEA + 1 || IS_SOLID[w.get(ix, gy + 1, iz)] || IS_SOLID[w.get(ix, gy + 2, iz)] || w.get(ix, gy, iz) === B.WATER) continue;
       list.push({ x: ix + 0.5, z: iz + 0.5, gy, yaw: Math.atan2(-A.ex, -A.ez) }); if (list.length >= 2) break;
     }
+    if (w.dracula) for (const [x, z, yaw] of [[182.5, 240.5, -Math.PI / 2], [162.5, 108.5, Math.PI / 2], [193.5, 187.5, 0]]) { const gy = w.groundAt(Math.floor(x), Math.floor(z)); list.push({ x, z, gy, yaw, kind: 'cart' }); }
     this._cs = { w, list }; return list;
   }
   chariotSpawn() {
     const g = this.g, P = g.player.pos; const spots = this.chariotSpots(); if (!spots.length) return false;
     for (const s of spots) {
       const d = Math.hypot(s.x - P.x, s.z - P.z); if (d > 84 || d < 18) continue;
-      if (this.list.some((a) => a.type === 'chariot' && Math.hypot(a.pos.x - s.x, a.pos.z - s.z) < 10)) continue;
-      if (this.wild('chariot') >= 2) return false;
+      const kind = s.kind || 'chariot'; if (this.list.some((a) => a.type === kind && Math.hypot(a.pos.x - s.x, a.pos.z - s.z) < 10)) continue;
+      if (this.wild(kind) >= 2) return false;
       const f = g.world.floorBelow(s.x, s.gy + 3, s.z, 6); if (f <= 0) continue;
-      this.list.push(new Animal(g, 'chariot', new THREE.Vector3(s.x, f, s.z), { yaw: s.yaw })); return true;
+      this.list.push(new Animal(g, kind, new THREE.Vector3(s.x, f, s.z), { yaw: s.yaw })); return true;
     }
     return false;
   }

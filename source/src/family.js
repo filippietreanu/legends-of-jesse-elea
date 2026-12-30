@@ -167,7 +167,7 @@ export class FamilyGames {
   cleanup(R) { const g = this.g; for (const m of R.meshes) g.scene.remove(m); g.scene.remove(R.beam); R.geo.dispose(); R.matNext.dispose(); R.matLater.dispose(); R.beam.geometry.dispose(); R.beam.material.dispose(); }
   // the next ring on the minimap and the island map
   drawMark(c, x, z, s = 3) { c.save(); c.translate(x, z); c.strokeStyle = '#000'; c.lineWidth = s * 0.9; c.beginPath(); c.arc(0, 0, s, 0, 6.3); c.stroke(); c.strokeStyle = '#ffd24a'; c.lineWidth = s * 0.5; c.stroke(); c.restore(); }
-  nextRing() { const R = this.dash; return R ? R.rings[R.i] : null; }
+  nextRing() { const R = this.dash; return R ? R.rings[R.i] : this.g.folk ? this.g.folk.now || null : null; }
 
   // ---------------------------------------------------------------- Auntie Harriet's baking and tea
   order() {

@@ -5,6 +5,7 @@ import { SPECIES, SPECIES_BY_ID, formForLevel } from './creatures/species.js';
 import { mulberry32, angleDiff, clamp, rand, damp } from './util.js';
 import { Face } from './life.js';
 import { GODS, godTeam, EGODS, egodTeam, EGYPT_FOLK, egyptTeam, BEACH_FOLK, beachTeam, DINO_FOLK, dinoTeam } from './npcs.js';
+import { folkPeople, folkBattle } from './drac/folk.js';
 import { GYMS, GYM_ORDER, FAMILY, XMAS_FOLK, FRIENDS, friendTeam, LAVA_FOLK, lavaTeam, magmawBuilder, NORSE_FOLK, norseTeam, frostbeardBuilder, leaderTeam, apprenticeTeam, leaderReward, kidTeam, championQueue, folkTeam, elfOutfit, leaderLevel } from './npcs.js';
 
 const OUTFITS = [
@@ -54,6 +55,7 @@ class NPC {
   refreshTeam() {
     const g = this.g, d = this.d, b = this.badges, xmas = g.world.xmas;
     if (this.kind === 'ranger') { const T = rangerTeam(d, g.world); this.team = T.team.map((m) => Object.assign(m, { species: formForLevel(m.species, m.level) })); this.level = T.level; this.reward = T.reward; return; }
+    if (this.kind === 'folk') { this.team = (d.battle ? folkBattle(d.battle, b) : []).map((m) => Object.assign(m, { species: formForLevel(m.species, m.level) })); this.level = this.team.length ? Math.round(this.team.reduce((s, m) => s + m.level, 0) / this.team.length) : 0; this.reward = { orb: 3, berry: 2, covrigi: 2 }; return; }
     if (this.kind === 'friend') { this.team = friendTeam(d.key, b); this.reward = Object.assign({}, FRIENDS[d.key].reward); if (b >= 4) this.reward.prism = 1; }
     if (this.kind === 'leader') { this.team = leaderTeam(this.type, b, xmas, g.world.dino); this.reward = leaderReward(b); }
     else if (this.kind === 'friend') { /* set above */ }
@@ -92,7 +94,7 @@ class NPC {
   get godsLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'god' && k.d.key !== 'zeus' && !k.defeated).length : 0; }
   get wardensLeft() { return this.g.rangers ? this.g.rangers.list.filter((k) => k.kind === 'warden' && !k.defeated).length : 0; }
   get boss() { return this.kind === 'magmaw' || this.kind === 'frostbeard' || this.kind === 'god' || this.kind === 'egod'; }
-  get canBattle() { if (this.kind === 'friend') return !this.d.noBattle && this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
+  get canBattle() { if (this.kind === 'folk') return !!this.d.battle && this.beatDay !== this.g.dayCount; if (this.kind === 'friend') return !this.d.noBattle && this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
   update(dt) {
     const g = this.g, P = g.player.pos; this.t += dt;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz); this.dist = d;
@@ -108,6 +110,7 @@ class NPC {
     p.torso.position.y = p.torso.userData.base.y + br; p.torso.rotation.z = this.shiftK * 0.025; p.torso.rotation.y = Math.sin(this.t * 0.4 + this.id) * 0.05; p.head.rotation.x = near ? clamp((this.pos.y - P.y) * 0.12, -0.4, 0.4) - 0.04 : Math.sin(this.t * 0.5) * 0.08; p.head.rotation.y = damp(p.head.rotation.y, to, 5, dt); p.head.rotation.z = near ? Math.sin(this.t * 0.9 + this.id) * 0.05 : 0; if (p.armL) { p.armL.rotation.z = -0.05 - Math.abs(br); p.armL.rotation.x = Math.sin(this.t * 1.1) * 0.06; }
     this.face.update(dt, { look: near ? clamp(to * 2, -1, 1) : undefined, talk: this.waveT > 0 || (g.state === 'battle' && g.battle.ranger === this && g.battle.talking) ? 1 : 0, happy: this.happyT > 0 }); if (this.happyT > 0) this.happyT -= dt;
     if ((this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
+    if (this.kind === 'folk' && !this.greeted && d < 9 && g.state === 'play') { this.greeted = true; this.waveT = 2; }
     if (!this.greeted && d < 9 && g.state === 'play' && !(g.riding && g.riding.isRide) && (this.canBattle || this.d.noBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.boss) && !this.locked && !this.defeated ? 'ready' : this.defeated && this.boss ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
@@ -204,6 +207,7 @@ export class Rangers {
     const DS = w.digSite, IV = w.iglooVillage, DF = DINO_FOLK;
     if (DS && DS.digby) { const p = DS.digby; this.list.push(new NPC(this.g, { id: DF.digby.id, kind: 'digby', name: 'Digby', display: DF.digby.name, label: 'Digby', x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: DS.yaw, seed: DF.digby.id, outfit: DF.digby.outfit, scale: DF.digby.scale, modelKey: 'dino_digby', lines: DF.digby.lines }, defeated.has(DF.digby.id))); }
     if (IV && IV.granny) { const p = IV.granny; this.list.push(new NPC(this.g, { id: DF.granny.id, kind: 'granny', name: 'Granny Tundra', display: DF.granny.name, label: 'Granny', x: p.x, y: snap(p.x, p.y, p.z), z: p.z, yaw: IV.yaw, seed: DF.granny.id, outfit: DF.granny.outfit, scale: DF.granny.scale, modelKey: 'dino_granny', lines: DF.granny.lines }, defeated.has(DF.granny.id))); }
+    this.list.push(...folkPeople(this.g, NPC));
     const Gb = w.goblin;
     if (Gb) this.list.push(new NPC(this.g, { id: 410, kind: 'goblin', name: 'Frostnip', display: 'Frostnip the Snow Goblin', x: Gb.goblin.x, y: Gb.goblin.y, z: Gb.goblin.z, yaw: Gb.yaw, seed: 410, outfit: XMAS_FOLK.goblin.outfit, scale: XMAS_FOLK.goblin.scale, modelKey: 'goblin', lines: XMAS_FOLK.goblin.lines }, defeated.has(410)));
   }

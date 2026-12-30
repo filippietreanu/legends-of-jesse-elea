@@ -127,7 +127,7 @@ export class Net {
       case 'pvb': m.from = rec.id; if (m.to === 0) { if (g.pvp) g.pvp.onMsg(m); } else this.sendTo(m.to, m); break;
       case 'mh': { const mon = g.monsters.list.find((x) => x.nid === m.id && x.alive); if (mon) mon.hurt(m.n, { from: m.f ? tv.set(m.f[0], m.f[1], m.f[2]).clone() : null, by: 'remote', who: rec.id, fire: m.fire, freeze: m.frz, knock: m.k, soft: m.soft }); break; }
       case 'away': if (R) R.away = !!m.on; m.i = rec.id; this.broadcast(m, rec.id); break;
-      case 'loaded': rec.inside = true; if (g.drac) g.drac.greet(rec.id); if (this.voice.on) this.voice.connect(rec.id); break;
+      case 'loaded': rec.inside = true; if (g.drac) g.drac.greet(rec.id); if (g.coasterKit) g.coasterKit.tell(); if (this.voice.on) this.voice.connect(rec.id); break;
       case 'bye': this.dropGuest(rec); break;
     }
   }
@@ -274,6 +274,8 @@ export class Net {
       else if (m.k === 'arm' && this.g.arms) this.g.arms.show(d);
       else if (m.k === 'ride' && this.g.rides) this.g.rides.net(m.i, d);
       else if (m.k === 'drac' && this.g.drac) this.g.drac.net(m.i, d);
+      else if (m.k === 'kit' && this.g.coasterKit) this.g.coasterKit.net(d);
+      else if (m.k === 'folk' && this.g.folk) this.g.folk.net(m.i, d);
       else if (m.k === 'trick' && this.g.tricks && d && Array.isArray(d.p)) this.g.tricks.show(d, this.remotes.get(m.i));
     } finally { this.applying = false; }
   }

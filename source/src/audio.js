@@ -193,6 +193,8 @@ export class Audio {
       case 'clack': this.noise(t, 0.05, { f: 900, fTo: 300, vol: 0.13 * p }); this.tone(150, t, 0.05, { vol: 0.07 * p, type: 'triangle', to: 90 }); break;
       case 'traintoot': for (const [f, d, L] of [[466, 0, 0.28], [466, 0.36, 0.75]]) for (const m of [1, 1.26, 1.5]) this.tone(f * m, t + d, L, { vol: 0.036 * p, type: 'square', lp: 1900, a: 0.03, verb: 0.35 }); break;
       case 'hissing': this.noise(t, 1.1, { f: 4600, fTo: 1500, ft: 'bandpass', q: 0.7, vol: 0.09 * p, a: 0.03 }); break;
+      case 'knock': for (let i = 0; i < 3; i++) { this.noise(t + i * 0.15, 0.05, { f: 900, fTo: 240, vol: 0.22 }); this.tone(190 - i * 8, t + i * 0.15, 0.08, { vol: 0.16, type: 'triangle', to: 120 }); } break;
+      case 'stamp': this.noise(t, 0.09, { f: 700, fTo: 120, vol: 0.3 }); this.tone(120, t, 0.12, { vol: 0.2, type: 'square', to: 60, lp: 500 }); [76, 83, 88].forEach((n, i) => this.tone(NOTE(n), t + 0.12 + i * 0.07, 0.4, { vol: 0.05, fm: 2.4, fmAmt: 0.2, verb: 0.4 })); break;
       case 'photo': this.noise(t, 0.035, { f: 5200, ft: 'highpass', vol: 0.2 }); this.noise(t + 0.075, 0.05, { f: 3400, ft: 'highpass', vol: 0.15 }); this.tone(1900, t + 0.02, 0.05, { vol: 0.03, type: 'square', lp: 4000 }); break;
       case 'bumpcar': this.noise(t, 0.16, { f: 900, fTo: 200, vol: 0.24 * p }); this.tone(150, t, 0.2, { vol: 0.2 * p, type: 'triangle', to: 70 }); this.tone(420, t + 0.02, 0.12, { vol: 0.05 * p, type: 'triangle', to: 260 }); break;
       case 'creak': this.tone(190 * p, t, 0.55, { vol: 0.045, type: 'sawtooth', to: 260 * p, lp: 1500, q: 7, vib: 17, vibAmt: 34, a: 0.06, verb: 0.3 }); break;

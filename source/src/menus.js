@@ -120,9 +120,13 @@ const RECIPES = [
   { cat: 'Houses', out: ['kit_castle', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 40], ['b:' + B.PLANKS, 12], ['b:' + B.GLASS, 4], [['b:' + B.CLOTH_RED, 'b:' + B.CLOTH_BLUE, 'fiber'], 2]], label: 'Castle' },
   { cat: 'Houses', out: ['kit_bunker', 1], need: [['iron', 8], [['b:' + B.COBBLE, 'b:' + B.STONE_BRICKS], 12], ['b:' + B.TORCH, 2]], label: 'Bunker' },
   { cat: 'Houses', out: ['kit_igloo', 1], need: [['b:' + B.SNOW_BRICK, 24], ['b:' + B.ICE, 2], [['fiber', 'b:' + B.CLOTH_WHITE], 4]], label: 'Igloo' },
+  { cat: 'Houses', out: ['kit_romhouse', 1], need: [['b:' + B.PLANKS, 24], [LOGS, 6], [['b:' + B.CLAY, 'b:' + B.COBBLE, 'b:' + B.STONE_BRICKS], 12], ['b:' + B.GLASS, 6], [FLOWERS, 3]], label: 'Transylvanian House' },
+  { cat: 'Houses', out: ['kit_towers', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 50], ['b:' + B.PLANKS, 12], ['b:' + B.GLASS, 4], ['b:' + B.TORCH, 2]], label: 'Castle Tower' },
   { cat: 'Houses', out: ['kit_garden', 1], need: [['b:' + B.PLANKS, 14], [FLOWERS, 4]], label: 'Pet Garden (fence)' },
   // ---- fun builds, toys, treats and more blocks
   { cat: 'Fun Builds', out: ['kit_bridge', 1], need: [['b:' + B.PLANKS, 20], [LOGS, 2], ['fiber', 4]], label: 'Bridge Kit' },
+  { cat: 'Fun Builds', out: ['kit_coaster', 1], need: [['iron', 10], ['b:' + B.PLANKS, 16], ['copper', 4]], label: 'Roller Coaster' },
+  { cat: 'Fun Builds', out: ['kit_church', 1], need: [[LOGS, 8], ['b:' + B.PLANKS, 30], ['b:' + B.GLASS, 6], [FLOWERS, 3]], label: 'Wooden Church' },
   { cat: 'Fun Builds', out: ['kit_treehouse', 1], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 10], ['b:' + B.PLANKS, 30], [LEAVES, 8], ['b:' + B.GLASS, 2]], label: 'Treehouse' },
   { cat: 'Fun Builds', out: ['kit_lighthouse', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 20], ['fiber', 12], [['b:' + B.LANTERN, 'sunstone'], 2], ['b:' + B.GLASS, 4]], label: 'Lighthouse' },
   { cat: 'Fun Builds', out: ['kit_bouncy', 1], need: [['copper', 4], ['fiber', 16], [FLOWERS, 4]], label: 'Bouncy Castle' },
@@ -296,6 +300,7 @@ export class Menus {
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
     for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
     for (const r of g.rangers.list) { if (r.kind !== 'friend') continue; c.fillStyle = r.d.noBattle ? '#ffb0d8' : r.canBattle ? '#7dffb2' : '#8a93a6'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(r.pos.x, r.pos.z, 4, 0, 6.3); c.fill(); c.stroke(); c.fillStyle = '#fff'; c.font = '900 9px "Nunito Game", sans-serif'; c.textAlign = 'center'; c.fillText(r.label || r.short.split(' ')[0], r.pos.x, r.pos.z - 7); }
+    for (const r of g.rangers.list) { if (r.kind !== 'folk') continue; const w = g.folk && g.folk.wants(r.d.key); c.fillStyle = w ? '#ffd23a' : '#7dffb2'; c.strokeStyle = '#000'; c.lineWidth = 1; c.beginPath(); c.arc(r.pos.x, r.pos.z, w ? 3.4 : 2.4, 0, 6.3); c.fill(); c.stroke(); if (w) { c.fillStyle = '#000'; c.font = '900 6px "Nunito Game", sans-serif'; c.textAlign = 'center'; c.fillText('!', r.pos.x, r.pos.z + 2.1); } }
     if (g.treasureHunt && g.treasureHunt.theme === g.world.theme && g.noah) g.noah.drawX(c, g.treasureHunt.x + 0.5, g.treasureHunt.z + 0.5, 5);
     { const q = g.family && g.family.nextRing(); if (q) g.family.drawMark(c, q.x, q.z, 5); }
     for (const r of g.rangers.list) { if (r.kind !== 'ranger') continue; c.save(); c.translate(r.pos.x, r.pos.z); c.rotate(Math.PI / 4); c.fillStyle = r.defeated ? '#8a93a6' : '#ff5f6d'; c.strokeStyle = '#000'; c.lineWidth = 1; c.fillRect(-3, -3, 6, 6); c.strokeRect(-3, -3, 6, 6); c.restore(); }

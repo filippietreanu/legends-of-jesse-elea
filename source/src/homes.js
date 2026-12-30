@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { B, IS_SOLID, ITEMS, isLeaves, isLog, BLOCKS } from './blocks.js';
 import { W, D, H, SEA } from './world.js';
 import { rand } from './util.js';
+import { ROM_DESIGNS, ROM_KITS } from './drac/kits.js';
 
 // w = width (across), d = depth (front to back), h = how tall it gets above the floor
 export const KITS = {
@@ -27,6 +28,8 @@ export const KITS = {
   // v1.14: your own castle, and a steel bunker deep underground (safe from the Mega Nuke!)
   kit_castle: { k: 'castle', name: 'Castle', house: true, w: 11, d: 11, h: 9, done: 'Climb the steps up to the battlements!' },
   kit_bunker: { k: 'bunker', name: 'Bunker', fun: true, w: 7, d: 11, h: 3, dig: 7, done: 'Go down the steps. Nothing can hurt you in a bunker, not even a Mega Nuke!' },
+  // Transylvania: a painted house, a wooden church, a castle tower and your own roller coaster
+  ...ROM_KITS,
 };
 const BY_K = Object.fromEntries(Object.entries(KITS).map(([item, v]) => [v.k, Object.assign({ item }, v)]));
 const tv = new THREE.Vector3();
@@ -43,6 +46,7 @@ function gable(put, hw, d, y0, roof, fill, over = 1) {
 // every design writes blocks with put(u, v, y, block): u across (0 = middle), v from the front wall (0) to the back,
 // y up from the floor (0 = the floor itself)
 const DESIGNS = {
+  ...ROM_DESIGNS,
   cabin(put, hash) {
     const hw = 3, d = 7;
     for (let u = -hw; u <= hw; u++) for (let v = 0; v < d; v++) put(u, v, 0, B.PLANKS);
@@ -272,7 +276,7 @@ export class Homes {
     this.list = (o && Array.isArray(o.list) ? o.list : []).filter((s) => BY_K[s.k]).map((s) => this.frame(s));
     this.base = o && o.base ? o.base : null; this.attach();
   }
-  toJSON() { return { base: this.base, list: this.list.map(({ k, ox, oz, fy, fx, fz }) => ({ k, ox, oz, fy, fx, fz })) }; }
+  toJSON() { return { base: this.base, list: this.list.map(({ k, ox, oz, fy, fx, fz, p, c, id }) => (p !== undefined || id ? { k, ox, oz, fy, fx, fz, p, c, id } : { k, ox, oz, fy, fx, fz })) }; }
   // turn a saved building into its world footprint
   frame(s) {
     const K = BY_K[s.k]; const rx = s.fz, rz = -s.fx; const hw = (K.w - 1) / 2; const over = s.k === 'garden' ? 0 : 1;
@@ -300,6 +304,7 @@ export class Homes {
   // ---------------------------------------------------------------- building
   place(item, bt) {
     const g = this.g, w = g.world, K = KITS[item]; if (!K) return false;
+    if (K.track && g.net && g.net.isGuest) { g.ui.toast('Only the island\'s owner can build a roller coaster here', 'fail'); return false; }
     if (this.jobs.length) { g.ui.toast('Hang on, still building the last one!', 'fail'); return false; }
     if (!bt || bt.ny !== 1) { g.ui.toast('Aim at the ground where you want to build it', 'fail'); return false; }
     if (K.pet && !this.base) { g.ui.toast('Build a house first: it becomes your base. Then build pet homes next to it!', 'fail'); return false; }
@@ -359,6 +364,7 @@ export class Homes {
       setTimeout(() => g.ui.hint('Build a Dog Kennel, a Cat House, a Dragon Roost or a Pet Garden next to it and your pets move in! (Craft → Houses)', 10000), 4500);
       this.attach(); g.quests && g.quests.add('craft', 1);
     } else if (K.house) g.ui.banner(`Your ${K.name} is ready!`, K.done || 'Another house for your base', 3400);
+    else if (K.track) { g.ui.banner(`${K.name} station built!`, K.done, 2600); if (g.coasterKit) g.coasterKit.opened(s); }
     else if (K.fun) {
       g.ui.banner(`${K.name} built!`, K.done || 'Have fun!', 3600); g.quests && g.quests.add('craft', 1);
       if (g.pets) for (const p of g.pets.list) if (p.with) p.happyT = 3;
