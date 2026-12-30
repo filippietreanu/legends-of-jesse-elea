@@ -127,7 +127,7 @@ export class Net {
       case 'pvb': m.from = rec.id; if (m.to === 0) { if (g.pvp) g.pvp.onMsg(m); } else this.sendTo(m.to, m); break;
       case 'mh': { const mon = g.monsters.list.find((x) => x.nid === m.id && x.alive); if (mon) mon.hurt(m.n, { from: m.f ? tv.set(m.f[0], m.f[1], m.f[2]).clone() : null, by: 'remote', who: rec.id, fire: m.fire, freeze: m.frz, knock: m.k, soft: m.soft }); break; }
       case 'away': if (R) R.away = !!m.on; m.i = rec.id; this.broadcast(m, rec.id); break;
-      case 'loaded': rec.inside = true; if (g.drac) g.drac.greet(rec.id); if (g.coasterKit) g.coasterKit.tell(); if (this.voice.on) this.voice.connect(rec.id); break;
+      case 'loaded': rec.inside = true; rec.insideAt = now(); if (g.drac) g.drac.greet(rec.id); if (g.coasterKit) g.coasterKit.tell(); if (this.voice.on) this.voice.connect(rec.id); break;
       case 'bye': this.dropGuest(rec); break;
     }
   }
@@ -306,9 +306,12 @@ export class Net {
   // once a second, even while the page is in the background: "I'm still here", and a check that everyone can see everyone
   beat() {
     if (!this.role && this.inc && this.link && now() - this.link.last > 15000) { this.link.close(); return; }
-    if (!this.role) return; const g = this.g, t = now(), up = !document.hidden; const seen = [...this.remotes.values()].filter((r) => r.has && t - r.seen < 3500).map((r) => r.id);
+    if (!this.role) { this.beatT = 0; return; } const g = this.g, t = now(), up = !document.hidden;
+    /* this page stood still for a while itself (a slow phone drawing a new island for the first time): that was no silence of the others */
+    const gap = this.beatT ? t - this.beatT - 1000 : 0; this.beatT = t; if (gap > 1500) { const later = (v) => Math.min(t, v + gap); if (this.link) this.link.last = later(this.link.last); for (const r of this.recs.values()) if (r.link) r.link.last = later(r.link.last); for (const r of this.remotes.values()) if (r.seen) r.seen = later(r.seen); }
+    const seen = [...this.remotes.values()].filter((r) => r.has && t - r.seen < 3500).map((r) => r.id);
     if (this.isHost) {
-      for (const r of [...this.recs.values()]) { if (r.link) { r.link.quick({ t: 'hb', time: Math.round(g.sky.time * 1e5) / 1e5, day: g.dayCount, s: seen }); if (up && t - r.link.last > 9000) { const l = r.link; this.guestLost(r); l.close(); } } else if (t - r.lostAt > 240000) this.dropGuest(r); }
+      for (const r of [...this.recs.values()]) { if (r.link) { r.link.quick({ t: 'hb', time: Math.round(g.sky.time * 1e5) / 1e5, day: g.dayCount, s: seen }); if (up && t - r.link.last > (r.inside && t - (r.insideAt || 0) > 40000 ? 9000 : 20000)) { /* (somebody who has only just arrived may be busy drawing the island) */ const l = r.link; this.guestLost(r); l.close(); } } else if (t - r.lostAt > 240000) this.dropGuest(r); }
       // I can't see a friend whose line is fine: ask them to say everything again
       for (const r of this.recs.values()) { const R = this.remotes.get(r.id); if (r.link && r.inside && up && R && !R.away && t - R.seen > 4000 && t - (r.askT || 0) > 4000) { r.askT = t; r.link.send({ t: 'again' }); } }
     } else if (this.link) { this.link.quick({ t: 'hb', s: seen, on: g.started && g.state !== 'loading' && up ? 1 : 0 }); if (up && t - this.link.last > 9000 && g.state !== 'loading' && !this.inc) this.hostLost(this.link); }
