@@ -17,8 +17,8 @@ export class Face {
   update(dt, o = {}) {
     const { lids, pupils, mouth } = this.p; if (!lids) return; this.t -= dt; if (this.t <= 0) { this.b = 0.15; this.t = Math.random() < 0.2 ? 0.28 : rand(1.8, 5.5); } if (this.b > 0) this.b -= dt;
     this.gt -= dt; if (this.gt <= 0) { this.gt = rand(1.2, 4); this.glance = Math.random() < 0.5 ? 0 : rand(-1, 1); } const want = o.look !== undefined ? clamp(o.look, -1, 1) : this.glance; this.lx = damp(this.lx, want, 14, dt);
-    const shut = o.asleep || this.b > 0 ? 1 : o.happy ? 0.42 : 0.001; lids.scale.set(1, shut, 0.12); if (pupils) { pupils.position.x = pupils.userData.base.x + this.lx * 0.45 / 14; pupils.scale.set(1, 1, 0.07); }
-    if (mouth) { const open = o.talk ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0043 + 1))) * o.talk : o.happy ? 0.55 : 0; this.m = damp(this.m, open, 22, dt); mouth.scale.set(1, Math.max(0.001, this.m), 0.1); }
+    const shut = o.asleep || this.b > 0 ? 1 : o.happy ? 0.42 : 0.001; lids.scale.set(1, shut, 1); if (pupils) { pupils.position.x = pupils.userData.base.x + this.lx * 0.45 / 14; pupils.scale.set(1, 1, 1); }
+    if (mouth) { const open = o.talk ? (0.35 + 0.65 * Math.abs(Math.sin(performance.now() * 0.011) * Math.sin(performance.now() * 0.0043 + 1))) * o.talk : o.happy ? 0.55 : 0; this.m = damp(this.m, open, 22, dt); mouth.scale.set(1, Math.max(0.001, this.m), 1); }
   }
 }
 // ---- walking, running, jumping, falling and swimming, for you and for your friends' figures

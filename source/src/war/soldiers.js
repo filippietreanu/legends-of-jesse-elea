@@ -12,7 +12,7 @@ export const RO = 0, OT = 1, VA = 2;
 const STEEL = 0xc4ccd8, STEEL2 = 0x8b94a4, MAIL = 0x848c9a, MAIL2 = 0x666e7c, GOLD = 0xf0b93a, BLUE = 0x1f4fa8, YEL = 0xf5c62c, RED = 0xc3242f, WHITE = 0xf6f2e8, TEAL = 0x17807e, GREEN = 0x2c7a45, WOOD = 0x7a5230, LEATHER = 0x6a4226;
 let LO = false; // the plain models have no fine patterns, so that their sides can be joined into big pieces
 const chain = (x, y, z) => (LO ? 0x757d8b : (x + y + z) & 1 ? MAIL : MAIL2);
-const base = { pack: false, style: 'none', boot: 0x3a2a1e };
+const base = { pack: false, style: 'none', boot: 0x3a2a1e, capped: true }; // (capped: something covers the head, so the hair stays below it)
 const each = (m, L, f) => { for (const n of L) f(m.byName[n], n === 'armL' || n === 'legL' ? -1 : 1); };
 // ---- helmets and hats
 const nasal = (m, c = STEEL, t = GOLD) => { const h = m.byName.head; h.box(-5, 21, -5, 4, 23, 4, c); h.box(-4, 24, -4, 3, 25, 3, c); h.box(-3, 26, -3, 2, 26, 2, c); h.box(-1, 27, -1, 0, 28, 0, t); h.box(-5, 21, -5, 4, 21, 4, t); h.box(-1, 18, 4, 0, 22, 4, c); h.box(-5, 15, -5, 4, 20, -3, MAIL); for (const s of [-1, 1]) h.box(M(-5, s), 15, -3, M(-5, s), 20, 1, MAIL); h.paint((x, y, z) => (y < 21 && (z < -2 || x === -5 || x === 4) && z < 2 ? chain(x, y, z) : null)); };

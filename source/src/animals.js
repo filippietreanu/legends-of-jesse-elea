@@ -4,6 +4,7 @@
 // A bonk from a sword just makes them dizzy and they run off; one of the big guns sends a wild one away in a puff of smoke.
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { ball, beady, lock } from './creatures/fine.js';
 import { B, IS_SOLID, isLeaves } from './blocks.js';
 import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
 import { BIOME, W, D, SEA } from './world.js';
@@ -33,6 +34,7 @@ function chicken(m) {
   h.box(-1, 6, 3, 0, 7, 3, 0xe02a2a); // wattle
   h.box(-1, 11, 1, 0, 11, 3, 0xe02a2a); h.set(-1, 12, 1, 0xe83030).set(0, 12, 1, 0xe83030).set(-1, 12, 3, 0xe83030).set(0, 12, 3, 0xe83030); // comb
   for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; h.set(x, 10, 3, 0x1a1420); h.set(x, 10, 2, 0xffffff, 0.2); }
+  beady(h, [1.7, 10.35, 3.15], [0.85, 0.1, 0.5], 0.56);
   for (const [n, lx] of [['legL', -2], ['legR', 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 3, 0.5] }); L.box(lx, 1, 0, lx, 2, 0, 0xffa020); L.box(lx - 1, 0, 1, lx + 1, 0, 1, 0xffa020); L.set(lx, 0, 0, 0xffa020).set(lx, 0, -1, 0xffa020); }
 }
 function cow(m) {
@@ -50,6 +52,7 @@ function cow(m) {
     const hx = s < 0 ? -4 : 3, hx2 = s < 0 ? -5 : 4; h.set(hx, 15, 9, 0xeee6d0).set(hx2, 15, 9, 0xeee6d0).set(hx2, 16, 9, 0xeee6d0).set(hx2, 17, 9, 0xd8ccb0); // horns
     h.box(hx, 13, 8, hx, 13, 9, s < 0 ? Bk : Wh).set(hx2, 13, 9, s < 0 ? Bk : Wh); // ears
   }
+  beady(h, [2.7, 13.7, 11.5], [0.72, 0.05, 0.7], 0.8, { lid: 0x4a3c38 });
   legs(m, [['legFL', -5, 4], ['legFR', 2, 4], ['legBL', -5, -8], ['legBR', 2, -8]], 0, 7, 3, Wh, 0x3a3030);
   const t = m.part('tail', { parent: 'body', pivot: [0, 13, -8] }); t.box(-1, 8, -9, 0, 13, -9, Wh); t.box(-1, 6, -9, 0, 7, -9, Bk);
 }
@@ -64,15 +67,17 @@ function sheep(shorn) {
     h.set(-1, 9, 9, 0x5a4a48).set(0, 9, 9, 0x5a4a48); h.del(-2, 9, 9).del(1, 9, 9);
     if (!shorn) { h.ell(-0.0, 13.8, 7, 2.6, 1.3, 2.3, wool); fluff(h, wool, 0xecebe2, 9); h.carve((x, y, z) => z > 9 || (y < 13 && z > 6)); rbox(h, -2, 9, 6, 1, 12, 9, F, false); for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; h.set(x, 12, 9, 0xf4f4f0).set(s < 0 ? -1 : 0, 12, 9, 0x1a1420); } h.set(-1, 9, 9, 0x5a4a48).set(0, 9, 9, 0x5a4a48); h.del(-2, 9, 9).del(1, 9, 9); }
     legs(m, [['legFL', -3, 3], ['legFR', 1, 3], ['legBL', -3, -4], ['legBR', 1, -4]], 0, 5, 2, F, 0x241c1a);
+    beady(h, [1.7, 12.1, 9.6], [0.66, 0.08, 0.75], 0.68, { iris: 0xf0d48a, not: 0xffffff, reach: 1.6 });
   };
 }
 function pig(m) {
   const P = 0xf6aab6, P2 = 0xf8c2ca, D = 0xe88898;
   const b = m.part('body', { pivot: [0, 7, 0] }); rbox(b, -4, 4, -6, 3, 10, 6, P); b.paint((x, y, z) => (y <= 4 ? P2 : null));
   const h = m.part('head', { parent: 'body', pivot: [0, 8, 6] }); rbox(h, -3, 5, 6, 2, 10, 10, P, false);
-  rbox(h, -2, 6, 11, 1, 8, 11, 0xff9aac, false); h.set(-1, 7, 11, 0xb05a6a).set(0, 7, 11, 0xb05a6a);
+  ball(h, 0, 7.4, 11.1, 2.05, 1.6, 1.05, 0xff9aac, { n: 14, r: 8, tip: 0xffb4c0 }); for (const x of [-0.78, 0.78]) ball(h, x, 7.5, 12.06, 0.33, 0.52, 0.2, 0x9a4656, { n: 8, r: 5 }); // a snout with two nostrils
   for (const s of [-1, 1]) { h.set(s < 0 ? -3 : 2, 9, 10, 0xffffff).set(s < 0 ? -2 : 1, 9, 10, 0x1a1420); h.box(s < 0 ? -3 : 1, 11, 8, s < 0 ? -2 : 2, 11, 9, D); h.box(s < 0 ? -3 : 1, 10, 10, s < 0 ? -2 : 2, 10, 10, D); }
   h.set(-3, 9, 10, 0xffffff).set(2, 9, 10, 0xffffff);
+  beady(h, [2.05, 9.35, 10.85], [0.4, 0.06, 0.9], 0.66, { lid: 0xe88898 });
   legs(m, [['legFL', -4, 3], ['legFR', 1, 3], ['legBL', -4, -6], ['legBR', 1, -6]], 0, 4, 3, P, 0xc07080);
   const t = m.part('tail', { parent: 'body', pivot: [0, 9, -6] }); t.set(-1, 9, -7, D).set(-1, 10, -8, D).set(0, 10, -8, D).set(0, 9, -8, D).set(0, 10, -7, D);
 }
@@ -87,6 +92,7 @@ function camel(m) {
   for (let k = 0; k < 6; k++) h.box(-1, 14 + k, 6 + Math.floor(k * 0.55), 0, 15 + k, 7 + Math.floor(k * 0.55), C);
   rbox(h, -2, 19, 8, 1, 22, 13, C, false); h.box(-1, 19, 13, 0, 20, 14, C3); h.set(-1, 20, 14, 0x3a2a1a).set(0, 20, 14, 0x3a2a1a); h.box(-1, 19, 14, 0, 19, 14, 0x8a5a3a);
   for (const s of [-1, 1]) { h.set(s < 0 ? -2 : 1, 21, 11, 0x1a1420).set(s < 0 ? -2 : 1, 22, 11, 0x3a2418); h.set(s < 0 ? -2 : 1, 23, 9, C2); }
+  beady(h, [1.9, 21.55, 11.6], [0.94, 0.06, 0.3], 0.72, { lid: 0x6a4a30, old: [0x1a1420, 0x3a2418] });
   h.box(-2, 20, 11, -2, 20, 13, 0xd8302a); h.box(1, 20, 11, 1, 20, 13, 0xd8302a); h.box(-1, 22, 11, 0, 22, 11, 0xd8302a);
   legs(m, [['legFL', -3, 3], ['legFR', 1, 3], ['legBL', -3, -6], ['legBR', 1, -6]], 0, 10, 2, C2, hoof);
   const t = m.part('tail', { parent: 'body', pivot: [0, 14, -7] }); t.set(-1, 13, -8, C2).set(-1, 12, -8, C2).set(-1, 11, -8, 0x5a4632);
@@ -112,6 +118,7 @@ function horseParts(m, k, oz, tack) {
   rbox(h, -2, 18, oz + 8, 1, 21, oz + 11, C, false); rbox(h, -2, 16, oz + 11, 1, 18, oz + 14, C, false);
   h.box(-2, 16, oz + 14, 1, 16, oz + 14, k.n); h.set(-2, 17, oz + 14, 0x1a1210).set(1, 17, oz + 14, 0x1a1210);
   for (const x of [-2, 1]) { h.set(x, 20, oz + 10, 0x1a1420).set(x, 20, oz + 9, 0xffffff); h.set(x, 22, oz + 8, C).set(x, 23, oz + 8, Dk); }
+  beady(h, [1.9, 20.6, oz + 10.5], [0.94, 0.04, 0.32], 0.74, { lid: k.d });
   if (k.star) h.set(-1, 20, oz + 11, white).set(0, 20, oz + 11, white).set(-1, 18, oz + 14, white).set(0, 18, oz + 14, white);
   for (const [y, z] of [[14, 4], [15, 4], [16, 5], [17, 5], [18, 6], [19, 7], [20, 7], [21, 7]]) { h.set(-1, y, oz + z, M).set(0, y, oz + z, M); h.set(-1, y + 1, oz + z, M); }
   h.set(-1, 22, oz + 9, M).set(0, 22, oz + 9, M);
@@ -176,9 +183,10 @@ function rabbit(col) {
     h.set(-1, 5, 4, light).set(0, 5, 4, light); h.set(-1, 6, 5, pink).set(0, 6, 5, pink);
     for (const s of [-1, 1]) {
       const x = s < 0 ? -2 : 1; h.set(x, 7, 4, 0x1a1420); h.set(x, 7, 3, 0x1a1420);
-      const ex = s < 0 ? -2 : 1; h.box(ex, 8, 2, ex, 12, 2, col); h.box(ex, 9, 3, ex, 11, 3, pink); h.set(ex, 12, 3, col); h.set(ex - s, 9, 2, col).set(ex - s, 10, 2, col);
+      const ex = s < 0 ? -2 : 1; h.box(ex, 8, 2, ex, 12, 2, col); h.box(ex, 9, 3, ex, 11, 3, pink); h.set(ex, 12, 3, col);
     }
-    for (const [n, lx, lz, long] of [['legFL', -2, 1, 0], ['legFR', 1, 1, 0], ['legBL', -2, -2, 1], ['legBR', 1, -2, 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 1.5, lz + 0.5] }); L.box(lx, 0, lz, lx, 1, lz, col); if (long) L.box(lx, 0, lz + 1, lx, 0, lz + 1, light); else L.set(lx, 0, lz + 1, light); }
+    beady(h, [1.75, 7.15, 3.95], [0.85, 0.1, 0.5], 0.64);
+    for (const [n, lx, lz, long] of [['legFL', -2, 1, 0], ['legFR', 1, 1, 0], ['legBL', -2, -2, 1], ['legBR', 1, -2, 1]]) { const L = m.part(n, { parent: 'body', pivot: [lx + 0.5, 1.5, lz + 0.5] }); L.box(lx, 0, lz, lx, 1, lz, col); if (long) L.box(lx, 0, lz + 1, lx, 0, lz + 1, light); else L.set(lx, 0, lz + 1, light); if (long) { ball(L, lx + 0.5, 0.55, lz + 1.0, 0.68, 0.55, 1.75, col, { n: 9 }); ball(L, lx + 0.5, 0.42, lz + 2.0, 0.6, 0.42, 0.85, light, { n: 9 }); } else { ball(L, lx + 0.5, 1.0, lz + 0.5, 0.62, 1.25, 0.66, col, { n: 9 }); ball(L, lx + 0.5, 0.42, lz + 0.95, 0.6, 0.44, 0.85, light, { n: 9 }); } }
   };
 }
 // a little beach crab: a speckled orange shell, eyes on stalks, two big claws and three legs on each side. It is built
@@ -188,7 +196,7 @@ function crab(m) {
   const b = m.part('body', { pivot: [0, 2, 0] });
   b.ell(0, 3, 0, 2.9, 1.8, 4.3, shell);
   b.paint((x, y, z) => (y <= 1 ? belly : y >= 4 && hash3(x, y, z, 5) < 0.22 ? dark : null));
-  for (const s of [-1, 1]) { const z = s < 0 ? -2 : 1, zo = s < 0 ? -3 : 2; b.box(2, 4, z, 2, 6, z, shell); b.box(2, 7, Math.min(z, zo), 3, 8, Math.max(z, zo), eye); b.set(3, 8, zo, 0xffffff, 0.25); }
+  for (const s of [-1, 1]) { const z = s < 0 ? -2 : 1, zo = s < 0 ? -3 : 2; b.box(2, 4, z, 2, 6, z, shell); ball(b, 2.9, 7.7, s * 2, 1.0, 1.05, 1.0, eye, { k: 11 }); ball(b, 3.55, 8.35, s * 2 + 0.25, 0.27, 0.27, 0.27, 0xffffff, { n: 6, r: 4, g: 0.5 }); void zo; }
   b.set(2, 3, -1, dark).set(2, 3, 0, dark); // a little mouth
   const mz = (s, z) => (s < 0 ? z : -1 - z); // mirror left to right
   for (const s of [-1, 1]) {

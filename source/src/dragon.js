@@ -8,6 +8,7 @@
 // Also here: Dragonfang, the wild dragons' sword, which sits in a stone at their lair (see monsters.js for the dragons).
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { bead } from './creatures/fine.js';
 import { B, IS_SOLID, ITEMS, isLeaves, RUNES, RUNE_COLOR } from './blocks.js';
 import { angleDiff, clamp, damp, rand, hash3 } from './util.js';
 import { W, D, H, SEA } from './world.js';
@@ -101,6 +102,7 @@ const bez = (a, c, b, u, i) => (1 - u) * (1 - u) * a[i] + 2 * (1 - u) * u * c[i]
 export function dragonBuilder(C, st, o = {}) {
   const T = STAGES[st];
   return (m) => {
+    m.kind = (x, y, z, c) => (c === C.horn || c === C.spike || c === 0xffffff ? 0 : 2); // horns, spikes and teeth are smooth, everything else has scales
     const X = (s, x) => (s < 0 ? -x - 1 : x);
     // ---- body: plated belly, darker scales along the back and a ridge of spikes
     const body = m.part('body', { pivot: [0, T.body[0][1], 0] });
@@ -148,15 +150,12 @@ export function dragonBuilder(C, st, o = {}) {
     const ey = T.eyeY;
     for (const s of [-1, 1]) {
       if (T.eyes === 'baby') {
-        // big round baby eyes on the front of the face: dark with a sparkle, coloured at the bottom
-        const E = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [X(s, 1) + (s < 0 ? 0 : 1), ey + 0.5, front(X(s, 1), ey) + 1] });
-        for (const [i, dy, col, gl] of [[1, 1, 0xffffff, 0.6], [2, 1, EYE_DARK, 0], [1, 0, EYE_DARK, 0], [2, 0, EYE_DARK, 0], [1, -1, C.eye, 0.35], [2, -1, C.eye, 0.35]]) {
-          const x = X(s, i); const y = ey + dy; E.set(x, y, front(x, y) + 1, col, gl);
-        }
+        // big round baby eyes on the front of the face
+        const E = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s * 1.95, ey + 0.4, 7.6] }); bead(E, s, [1.95, ey + 0.4, 6.72 + 0.78], [0.4, 0.04, 0.92], 1.3, { iris: C.eye, slit: true, wide: 0.66, glow: C.bat ? 0.4 : 0.12 });
       } else {
         const ez = Math.round(hz + hl * (st === 1 ? 0.5 : 0.42));
-        const E = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [side(ey, ez, s) + (s < 0 ? 0 : 1), ey + (st === 1 ? 1 : 0.5), ez] });
-        for (const z of [ez, ez - 1]) { const x = side(ey, z, s) + s; E.set(x, ey, z, st === 1 ? (z === ez ? C.eye : EYE_DARK) : z === ez ? C.eye : EYE_DARK, z === ez ? 0.95 : 0); if (st === 1) E.set(x, ey + 1, z, z === ez ? 0xffffff : C.eye, z === ez ? 0.5 : 0.95); }
+        const by = ey + (st === 1 ? 0.75 : 0.55), bx = hw * Math.sqrt(Math.max(0.1, 1 - ((by - hy) / hh) ** 2 - ((ez + 0.2 - hz) / hl) ** 2)) - (st === 1 ? 0.34 : 0.4), br = st === 1 ? 1.0 : 1.12, E = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s * (bx + 0.8), by, ez + 0.2] });
+        bead(E, s, [bx + 0.78, by, ez + 0.2], [0.84, 0.06, 0.54], br, { iris: C.eye, slit: true, glow: C.bat || C.wild ? 0.5 : 0.18 });
         // a brow ridge over each eye
         for (const z of [ez + 1, ez, ez - 1]) { const x = side(ey + (st === 1 ? 2 : 1), z, s); head.set(x + s, ey + (st === 1 ? 2 : 1), z, C.dark); }
       }

@@ -9,9 +9,15 @@ const VERT = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
 attribute vec4 aTint; attribute vec4 aInfo; attribute vec4 aLight; uniform float uTime, uWind;
+#ifdef COVER
+uniform float uCover; uniform vec3 uFoot;
+#endif
 varying vec3 vTint, vWPos, vNor; varying vec4 vLit; varying vec2 vTUv; varying vec4 vMisc;
 void main() {
   vec4 worldPosition = modelMatrix * vec4(position, 1.0);
+  #ifdef COVER
+  { float s = aInfo.x * 0.62; vec2 away = worldPosition.xz - uFoot.xz; float dd = length(away), st = smoothstep(0.85, 0.15, dd) * step(abs(uFoot.y - worldPosition.y), 1.3) * s; worldPosition.xz += away / max(dd, 0.05) * st * 0.75; worldPosition.y -= st * 0.55; worldPosition.y -= s * smoothstep(uCover * 0.62, uCover, length(worldPosition.xz - cameraPosition.xz)) + 0.02 * smoothstep(uCover * 0.8, uCover, length(worldPosition.xz - cameraPosition.xz)); }
+  #endif
   #ifdef CUT
   ${SWAY}
   #endif
@@ -19,7 +25,7 @@ void main() {
   #ifdef CUT
   vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5), aInfo.w);
   #else
-  vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5) + 256.0 * floor(aInfo.x * 3.0 + 0.5), aInfo.w);
+  vMisc = vec4(aTint.a, aInfo.y, floor(aInfo.z * 255.0 + 0.5) + 256.0 * floor(aInfo.x * 255.0 + 0.5), aInfo.w);
   #endif
   gl_Position = projectionMatrix * viewMatrix * worldPosition;
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
@@ -69,7 +75,7 @@ varying vec3 vTint, vWPos, vNor; varying vec4 vLit; varying vec2 vTUv; varying v
 // light ripples on the sea bed
 float ripples(vec2 p) { p *= 0.9; vec2 i = p; float c = 1.0, t = uTime * 0.55; for (int n = 0; n < 3; n++) { float k = t * (1.0 - 3.5 / float(n + 1)); i = p + vec2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + k) / 0.045), p.y / (cos(i.y + k) / 0.045))); } c = 1.17 - pow(c / 3.0, 1.4); return clamp(pow(abs(c), 7.0), 0.0, 1.6); }
 void main() {
-  float layer = floor(vMisc.z + 0.5), turned = floor(layer / 256.0); layer -= turned * 256.0; vec3 N = normalize(vNor), V = normalize(cameraPosition - vWPos), alb; float lava = 0.0;
+  float layer = floor(vMisc.z + 0.5), turned = floor(layer / 256.0); layer -= turned * 256.0; float edges = floor(turned * 0.25); turned -= edges * 4.0; float bend = floor(edges / 16.0); edges -= bend * 16.0; vec3 N = normalize(vNor), V = normalize(cameraPosition - vWPos), alb; float lava = 0.0;
   #ifdef LAVA_LAYER
   lava = 1.0 - step(0.5, abs(layer - float(LAVA_LAYER)));
   #endif
@@ -81,6 +87,7 @@ void main() {
     #else
     if (tx.a < 0.5) discard;
     #endif
+    bool twig = vMisc.w > 0.41 && vMisc.w < 0.47; if (twig) { vec2 q = vTUv * 2.0 - 1.0; if (dot(q, q) + (0.5 - dot(tx.rgb, vec3(0.3, 0.5, 0.2)) * 1.6) * 0.85 > 0.86) discard; }
     glow = step(0.9, tx.a) * vMisc.y; alb = tx.rgb * vTint;
   #else
     float tm = vMisc.y > 0.0 ? 0.0 : tx.a; glow = vMisc.y > 0.0 ? tx.a * vMisc.y : 0.0; alb = tx.rgb * mix(vec3(1.0), vTint, tm);
@@ -92,6 +99,12 @@ void main() {
     { vec3 T = abs(G.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(G.z, 0.0, -G.x)), Bt = cross(G, T); vec2 m = nm.xy * 2.0 - 1.0; m = turned < 0.5 ? m : turned < 1.5 ? vec2(m.y, -m.x) : turned < 2.5 ? -m : vec2(-m.y, m.x); m *= (1.0 - smoothstep(26.0, 60.0, length(vWPos - cameraPosition))); N = normalize(T * m.x + Bt * m.y + G * sqrt(max(0.0, 1.0 - dot(m, m)))); }
     #endif
   #endif
+  #ifndef CUT
+  if (edges > 0.5) { // where a block ends in the open its edge is a little round: light catches it, and it is worn a bit paler
+    vec2 fu = turned < 0.5 ? vTUv : turned < 1.5 ? vec2(vTUv.y, 1.0 - vTUv.x) : turned < 2.5 ? 1.0 - vTUv : vec2(1.0 - vTUv.y, vTUv.x); vec4 on = vec4(mod(edges, 2.0), mod(floor(edges * 0.5), 2.0), mod(floor(edges * 0.25), 2.0), floor(edges * 0.125)); float wd = bend < 0.5 ? 0.075 : bend < 1.5 ? 0.34 : 0.16, near = 1.0 - smoothstep(18.0, 46.0, length(vWPos - cameraPosition));
+    vec4 e = on * smoothstep(vec4(1.0 - wd), vec4(1.0), vec4(fu.x, 1.0 - fu.x, fu.y, 1.0 - fu.y)); vec2 b = vec2(e.x - e.y, e.z - e.w) * near; vec3 T = abs(G.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(G.z, 0.0, -G.x)), Bt = cross(G, T); N = normalize(N + (T * b.x + Bt * b.y) * (bend > 0.5 && bend < 1.5 ? 1.25 : 0.95)); alb *= 1.0 + (bend > 0.5 ? 0.05 : 0.16) * max(max(e.x, e.y), max(e.z, e.w)) * near * (1.0 - metal);
+  }
+  #endif
   float sky = vLit.x, ao = vMisc.x, open = smoothstep(0.92, 1.0, sky), up = smoothstep(0.4, 0.9, G.y);
   // big soft patches so that fields and beaches don't look tiled
   alb *= 0.95 + 0.1 * vnoise(vWPos.xz * 0.06 + vWPos.y * 0.03);
@@ -101,7 +114,7 @@ void main() {
   if (uSnowK > 0.01) alb = mix(alb, vec3(0.82, 0.87, 0.95), uSnowK * open * up * smoothstep(0.35, 0.75, vnoise(vWPos.xz * 0.6) + uSnowK * 0.5));
   // ---- sun or moon
   #ifdef CUT
-  bool plant = G.y > 0.9 && abs(dFdx(vWPos.y)) + abs(dFdy(vWPos.y)) > 0.0001; float inner = plant || gl_FrontFacing ? 1.0 : 0.32; // (looking into a tree, it is dark between the leaves)
+  bool plant = !twig && G.y > 0.9 && abs(dFdx(vWPos.y)) + abs(dFdy(vWPos.y)) > 0.0001; float inner = plant || twig || gl_FrontFacing ? 1.0 : 0.32; // (looking into a tree, it is dark between the leaves)
   float ndl = plant ? 0.62 + 0.3 * uSunDir.y : max(dot(N, uSunDir), 0.0);
   #else
   float ndl = max(dot(N, uSunDir), 0.0);
@@ -163,19 +176,19 @@ void main() {
   gl_FragColor = vec4(air(c, vWPos, under > 0.5 ? 0.0 : sky), alpha);
 }`;
 
-function make(cut) {
-  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, side: cut ? THREE.DoubleSide : THREE.FrontSide, defines: { TIER: 2 } }); m.uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights); attach(m); if (cut) m.defines.CUT = 1; m.forceSinglePass = true; m.userData.terrain = true; return m;
+function make(cut, cover) {
+  const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, lights: true, side: cut ? THREE.DoubleSide : THREE.FrontSide, defines: { TIER: 2 } }); m.uniforms = THREE.UniformsUtils.clone(THREE.UniformsLib.lights); attach(m); if (cut) m.defines.CUT = 1; if (cover) m.defines.COVER = 1; m.forceSinglePass = true; m.userData.terrain = true; return m;
 }
 // tier: 0 low, 1 medium, 2 high, 3 ray traced; soft: leaves and grass get smooth edges (needs a picture with extra samples)
 export function setTier(mats, tier, soft) {
-  for (const m of [mats.opaque, mats.cutout, mats.water]) { m.defines.TIER = tier; m.defines.FAR_STEPS = [10, 10, 14, 14][tier]; m.needsUpdate = true; } if (soft) mats.cutout.defines.SOFT_EDGE = 1; else delete mats.cutout.defines.SOFT_EDGE; mats.cutout.alphaToCoverage = !!soft;
+  for (const m of [mats.opaque, mats.cutout, mats.water, mats.cover]) { m.defines.TIER = tier; m.defines.FAR_STEPS = [10, 10, 14, 14][tier]; m.needsUpdate = true; } if (soft) mats.cutout.defines.SOFT_EDGE = 1; else delete mats.cutout.defines.SOFT_EDGE; mats.cutout.alphaToCoverage = !!soft;
 }
 export function terrainMaterials(lava) {
   const opaque = make(false), cutout = make(true); opaque.shadowSide = THREE.FrontSide; if (lava !== undefined) opaque.defines.LAVA_LAYER = lava; const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   depth.onBeforeCompile = (s) => {
     for (const k of ['uAtlas', 'uTime', 'uWind']) s.uniforms[k] = shared[k];
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo; varying float vLayer; varying vec2 vTUv; uniform float uTime, uWind;').replace('#include <project_vertex>', `vLayer = floor(aInfo.z * 255.0 + 0.5); vTUv = uv; vec4 worldPosition = modelMatrix * vec4(transformed, 1.0); ${SWAY} vec4 mvPosition = viewMatrix * worldPosition; gl_Position = projectionMatrix * mvPosition;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uAtlas; varying float vLayer; varying vec2 vTUv;').replace('#include <map_fragment>', 'if (texture(uAtlas, vec3(vTUv, vLayer)).a < 0.5) discard;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aInfo; varying float vLayer, vTwig; varying vec2 vTUv; uniform float uTime, uWind;').replace('#include <project_vertex>', `vLayer = floor(aInfo.z * 255.0 + 0.5); vTwig = aInfo.w; vTUv = uv; vec4 worldPosition = modelMatrix * vec4(transformed, 1.0); ${SWAY} vec4 mvPosition = viewMatrix * worldPosition; gl_Position = projectionMatrix * mvPosition;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uAtlas; varying float vLayer, vTwig; varying vec2 vTUv;').replace('#include <map_fragment>', 'vec4 lt = texture(uAtlas, vec3(vTUv, vLayer)); if (lt.a < 0.5) discard; if (vTwig > 0.41 && vTwig < 0.47) { vec2 q = vTUv * 2.0 - 1.0; if (dot(q, q) + (0.5 - dot(lt.rgb, vec3(0.3, 0.5, 0.2)) * 1.6) * 0.85 > 0.86) discard; }');
   };
-  depth.customProgramCacheKey = () => 'terrain-depth-v2'; return { opaque, cutout, depth };
+  depth.customProgramCacheKey = () => 'terrain-depth-v3'; return { opaque, cutout, depth, cover: make(true, true) };
 }

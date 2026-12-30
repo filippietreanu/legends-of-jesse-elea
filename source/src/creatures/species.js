@@ -1,6 +1,8 @@
+import { K, SKIN } from './voxmodel.js';
 import { hash3 } from '../util.js';
 import { BIOME as BI } from '../world.js';
 import { dracEvolutions, dracSpecies, VSPAWN_OLD } from './species_drac.js';
+import { ball, bead } from './fine.js';
 
 export const TYPES = {
   bloom: { name: 'Bloom', color: '#5fd068', glyph: 'leaf' },
@@ -119,13 +121,14 @@ export const ABILITIES = {
 const hsh = (x, y, z, s = 1) => hash3(x, y, z, s);
 const M = (x, s) => (s < 0 ? x : -x - 1); // mirror voxel coordinate (authored for left side)
 
-function eyes(m, parent, head, spots, col, hi = 0xffffff, glowEye = 0, glowHi = 0) {
-  // spots: array of [x,y,z] voxels for LEFT eye; mirrored for right
-  for (const s of [-1, 1]) {
-    const name = s < 0 ? 'eyeL' : 'eyeR';
-    const pv = spots[0]; const e = m.part(name, { parent, pivot: [s < 0 ? pv[0] + 0.5 : -pv[0] - 0.5, pv[1] + 0.5, pv[2] + 0.5], anim: { type: 'blink' } });
-    spots.forEach(([x, y, z], i) => { const X = M(x, s); head.del(X, y, z); e.set(X, y, z, i === spots.length - 1 && hi ? hi : col, i === spots.length - 1 && hi ? glowHi : glowEye); });
-  }
+// the eyes: round and shiny, set into the head where the cubes in `spots` are ([x, y, z] of the LEFT eye, the other one is its mirror image). They look the way
+// the head bulges at that place. A dark colour gives a button eye, a light one a coloured ring round a black pupil. hi: the spark of light in it
+function eyes(m, parent, head, spots, col, hi = 0xffffff, glowEye = 0, glowHi = 0, o = {}) {
+  const K = new Set(spots.map((p) => p.join())), has = (x, y, z) => head.has(x, y, z) || K.has([x, y, z].join()), d = [0, 0, 0], c = [0, 0, 0], lo = [1e9, 1e9, 1e9], hi3 = [-1e9, -1e9, -1e9];
+  for (const p of spots) { for (let k = 0; k < 3; k++) { c[k] += (p[k] + 0.5) / spots.length; lo[k] = Math.min(lo[k], p[k]); hi3[k] = Math.max(hi3[k], p[k] + 1); } for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) for (let k = -2; k <= 2; k++) if (!has(p[0] + i, p[1] + j, p[2] + k)) { const l = i * i + j * j + k * k || 1; d[0] += i / l; d[1] += j / l; d[2] += k / l; } }
+  d[1] *= 0.35; d[2] = Math.max(d[2], Math.hypot(d[0], d[1]) * 0.42); const l = Math.hypot(...d) || 1, big = Math.max(hi3[0] - lo[0], hi3[1] - lo[1], hi3[2] - lo[2]), r = o.r || (big > 2 ? big * 0.42 : big > 1 ? 0.84 : 0.64), q = 0.5 - r * 0.6, C = [-(c[0] + (d[0] / l) * q), c[1] + (d[1] / l) * q, c[2] + (d[2] / l) * q]; const R = (col >> 16) & 255, G = (col >> 8) & 255, bl = col & 255, dark = R * 0.3 + G * 0.59 + bl * 0.11 < 62;
+  for (const s of [-1, 1]) { const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent, pivot: [C[0] * s, C[1], C[2]], anim: { type: 'blink' } }); bead(e, s, C, [-d[0] / l, d[1] / l, d[2] / l], r, dark ? { pupil: col, spark: hi || undefined } : { iris: col, glow: Math.min(0.6, glowEye * 0.6), slit: o.slit, wide: o.wide, lid: o.lid, spark: hi && hi !== col ? hi : undefined }); }
+  void glowHi;
 }
 
 // frontmost voxel of a part along +z at (x, y) — handy for placing eyes and noses on round heads
@@ -168,10 +171,10 @@ export const SPECIES = [
       body.paint((x, y, z) => (y >= 10 || (y >= 8 && hsh(x, y, z) < 0.35 && Math.abs(x) >= 4)) ? mossC[Math.floor(hsh(x, y, z, 3) * 4)] : null);
       const head = m.part('head', { parent: 'body', pivot: [0, 9, 6], anim: { type: 'head' } });
       head.box(-4, 7, 5, 3, 13, 12, fur); head.carve((x, y, z) => (Math.abs(x + 0.5) > 3 && (y === 13 || y === 7) && (z === 12 || z === 5)));
-      head.box(-3, 7, 13, 2, 10, 14, snout); head.set(-2, 9, 14, dark).set(1, 9, 14, dark);
+      head.box(-3, 7, 13, 2, 10, 14, snout); for (const x of [-1.55, 1.55]) ball(head, x, 9.6, 14.9, 0.5, 0.36, 0.3, dark, { n: 8, r: 5 });
       head.paint((x, y, z) => (y === 13 && hsh(x, y, z) < 0.6 ? mossC[0] : null));
       head.box(-4, 13, 7, -3, 14, 8, furD); head.box(2, 13, 7, 3, 14, 8, furD);
-      eyes(m, 'head', head, [[-4, 11, 10], [-4, 12, 10]], dark, 0xffffff);
+      eyes(m, 'head', head, [[-4, 11, 12], [-4, 12, 12]], dark, 0xffffff);
       const fl = m.part('flower', { parent: 'head', pivot: [0, 14, 9], anim: { type: 'sway' } });
       fl.box(-2, 14, 8, 1, 14, 11, 0x5aa648); fl.box(-1, 15, 9, 0, 15, 10, 0xffd84a, 0.3);
       for (const [x, z] of [[-2, 9], [-2, 10], [1, 9], [1, 10], [-1, 8], [0, 8], [-1, 11], [0, 11]]) fl.set(x, 15, z, 0xffb6d0, 0.15);
@@ -407,7 +410,8 @@ export const SPECIES = [
       const head = m.part('head', { parent: 'body', pivot: [0, 16, 0], anim: { type: 'head' } });
       head.ell(0, 19.5, 0.5, 6, 5, 5, 0xf4f6ff); head.paint((x, y, z) => (z >= 3 ? 0xffffff : null));
       for (const s of [-1, 1]) {
-        for (let x = -4; x <= -2; x++) for (let y = 19; y <= 21; y++) head.set(M(x, s), y, 5, (x === -3 && y === 20) ? 0x302010 : 0xffd56a, (x === -3 && y === 20) ? 0 : 1);
+        for (let x = -4; x <= -2; x++) for (let y = 19; y <= 21; y++) if (!head.has(M(x, s), y, 4)) head.set(M(x, s), y, 4, 0xffffff);
+        { const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s * 2.5, 20.5, 5], anim: { type: 'blink' } }); bead(e, s, [2.5, 20.5, 4.5], [0.22, 0, 0.97], 1.75, { iris: 0xffd56a, glow: 0.45, wide: 0.44 }); }
         for (let y = 23; y <= 25; y++) head.set(M(-5, s), y, 0, 0x9fffd0, 0.6);
         const w = m.part(s < 0 ? 'wingL' : 'wingR', { parent: 'body', pivot: [s * 6, 14, 0], anim: { type: 'wing', side: s, amp: 0.25, speed: 2 } });
         for (let x = -16; x <= -6; x++) for (let y = 3; y <= 14; y++) { if (y < 3 + (x + 16) * 0.6) continue; const t = (-x - 6) / 10; const c = t < 0.35 ? 0xf0f4ff : t < 0.65 ? 0x9fffd0 : t < 0.85 ? 0x7dd8ff : 0xb58cff; w.set(M(x, s), y, (x + 16) % 3 === 0 ? -1 : 0, c, t > 0.35 ? 0.55 : 0); }
@@ -661,7 +665,7 @@ export const SPECIES = [
       body.ell(0, 6.5, 0, 5.2, 5, 5, rock[0]);
       body.paint((x, y, z) => { const h = hsh(x, y, z, 4); if (y >= 9 && (y >= 10 || h < 0.6)) return moss[Math.floor(h * 3)]; return rock[Math.floor(h * 4)]; });
       for (const [x, z] of [[-2, -1], [1, 1], [-1, 2]]) { const y = topY(body, x, z); if (y !== null) body.set(x, y + 1, z, x === 1 ? 0xffd24a : 0xff8ad0, 0.2); }
-      for (const [x, y] of [[-3, 7], [-2, 7], [1, 7], [2, 7]]) { const z = frontZ(body, x, y); if (z !== null) body.set(x, y, z, x === -2 || x === 1 ? 0xffffff : dark, 0); }
+      eyes(m, 'body', body, [[-3, 7, frontZ(body, -3, 7) ?? 4], [-2, 7, frontZ(body, -2, 7) ?? 4]], 0x9a6a34, 0xffffff, 0, 0, { r: 1.05, lid: rock[3] });
       for (const x of [-2, -1, 0, 1]) { const z = frontZ(body, x, 4); if (z !== null) body.set(x, 4, z, dark); }
       for (const x of [-3, 2]) { const z = frontZ(body, x, 4); if (z !== null) { body.set(x, 4, z + 1, tusk); body.set(x, 5, z + 1, tusk); } }
       for (const [n, x, z, ph] of [['legFL', -4, 2, 0], ['legFR', 2, 2, Math.PI], ['legBL', -4, -4, Math.PI], ['legBR', 2, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 2, z + 1], anim: { type: 'leg', phase: ph, amp: 0.5 } }); l.box(x, 0, z, x + 2, 2, z + 2, rock[3]); }
@@ -810,7 +814,7 @@ export const SPECIES = [
       head.set(-2, 3, 14, 0x1a2418).set(1, 3, 14, 0x1a2418); head.box(-1, 4, 11, 0, 4, 11, g3);
       for (let z = 9; z <= 14; z++) { const top = z % 2 === 0; head.set(-3, top ? 2 : 3, z, 0xffffff); head.set(2, top ? 3 : 2, z, 0xffffff); }
       head.set(-3, 3, 9, g1).set(2, 3, 9, g1);
-      for (const s of [-1, 1]) { const x = M(-3, s); head.box(Math.min(x, M(-2, s)), 6, 6, Math.max(x, M(-2, s)), 7, 7, g1); head.set(x, 7, 7, eye).set(M(-2, s), 7, 7, 0x1a1420); head.set(x, 6, 8, eye, 0.1); }
+      for (const s of [-1, 1]) { const x = M(-3, s); head.box(Math.min(x, M(-2, s)), 6, 6, Math.max(x, M(-2, s)), 7, 7, g1); } eyes(m, 'head', head, [[-3, 7, 7], [-2, 7, 7]], eye, 0xffffff, 0.3, 0, { r: 0.92, slit: true });
       for (const [n, x, z, ph] of [['legFL', -5, 3, 0], ['legFR', 3, 3, Math.PI], ['legBL', -5, -4, Math.PI], ['legBR', 3, -4, 0]]) { const l = m.part(n, { parent: 'body', pivot: [x + 1, 2, z + 1], anim: { type: 'leg', phase: ph, amp: 0.55 } }); l.box(x, 0, z, x + 1, 2, z + 1, g2); l.set(x + (x < 0 ? -1 : 2), 0, z + 1, g2); }
       const t = m.part('tail', { parent: 'body', pivot: [0, 3, -6], anim: { type: 'tail', amp: 0.45, speed: 3 } });
       for (let k = 0; k < 9; k++) { const w = k < 3 ? 2 : k < 6 ? 1 : 0; for (let x = -1 - w; x <= w; x++) for (let y = 2; y <= 3 + (k < 4 ? 1 : 0); y++) t.set(x, y - Math.floor(k / 4), -7 - k, y === 2 ? belly : g1); if (k % 2 === 0) t.set(-1, 4 + (k < 4 ? 1 : 0) - Math.floor(k / 4), -7 - k, g2).set(0, 4 + (k < 4 ? 1 : 0) - Math.floor(k / 4), -7 - k, g2); }
@@ -893,7 +897,7 @@ export const SPECIES = [
       for (let y = 5; y <= 10; y++) for (let x = -4; x <= 3; x++) { const w = y < 7 ? 2 + (y - 5) : y < 9 ? 4 : 3; if (Math.abs(x + 0.5) > w) continue; head.set(x, y, 2, Math.abs(x + 0.5) > w - 1 ? sk2 : sk); head.set(x, y, 1, sk2); }
       for (const s of [-1, 1]) { head.set(M(-3, s), 8, 1, 0xf0e0b0).set(M(-2, s), 8, 1, band); }
       head.box(-2, 9, 3, 1, 11, 5, sk); head.box(-1, 9, 6, 0, 10, 6, sk2); head.set(-1, 8, 6, 0xd8402a).set(0, 8, 6, 0xd8402a).set(-1, 7, 6, 0xd8402a);
-      for (const s of [-1, 1]) { head.set(M(-2, s), 11, 5, 0xffffff).set(M(-2, s), 10, 5, 0x1a1420).set(M(-1, s), 11, 5, 0xffe070, 0.3); }
+      for (const s of [-1, 1]) { void s; } eyes(m, 'head', head, [[-2, 10, 5], [-2, 11, 5]], 0xffd040, 0xffffff, 0.3, 0, { slit: true, r: 0.8 });
       for (let y = 5; y <= 9; y++) head.set(-1, y, 3, belly).set(0, y, 3, belly);
       const tail = m.part('tail', { parent: 'body', pivot: [3, 1, -3], anim: { type: 'tail', amp: 0.4, speed: 5 } }); tail.set(4, 1, -4, sk).set(5, 2, -4, band).set(5, 3, -5, sk);
     },
@@ -928,7 +932,7 @@ export const SPECIES = [
       const body = m.part('body', { pivot: [0, 0, 0], anim: { type: 'hover' } });
       body.ell(0, 0, 0, 3.8, 4.2, 5.0, fe); body.paint((x, y, z) => (z > 1 && y < 2 ? (hsh(x, y, z, 2) < 0.2 ? 0xe0d0b0 : chest) : hsh(x, y, z, 8) < 0.15 ? fe2 : null));
       const head = m.part('head', { parent: 'body', pivot: [0, 3.5, 3], anim: { type: 'head' } });
-      head.ell(0, 5, 4, 2.6, 2.4, 2.6, slate); for (const s of [-1, 1]) { head.set(M(-2, s), 4, 6, chest).set(M(-2, s), 3, 6, chest).set(M(-2, s), 5, 6, 0x1a1420); head.set(M(-3, s), 5, 5, gold, 0.6); }
+      head.ell(0, 5, 4, 2.6, 2.4, 2.6, slate); for (const s of [-1, 1]) { head.set(M(-2, s), 4, 6, chest).set(M(-2, s), 3, 6, chest); head.set(M(-3, s), 5, 5, gold, 0.6); } eyes(m, 'head', head, [[-2, 5, 6]], 0x1a1420, 0xffffff, 0, 0, { r: 0.72 });
       head.box(-1, 4, 7, 0, 5, 7, gold); head.box(-1, 3, 8, 0, 4, 8, 0x2a2a30); head.set(-1, 2, 8, 0x2a2a30).set(0, 2, 8, 0x2a2a30);
       for (let x = -5; x <= 4; x++) for (let y = 4; y <= 13; y++) { const d = Math.hypot(x + 0.5, y - 8.5); if (d <= 4.4) head.set(x, y, 1, d > 3.5 ? gold : 0xff6a1a, d > 3.5 ? 1 : 0.85); }
       head.set(-1, 6, 6, gold, 0.6).set(0, 6, 6, gold, 0.6).set(-1, 7, 6, 0xd8402a, 0.6);
@@ -1021,7 +1025,7 @@ export const SPECIES = [
         if (!shape(x, z)) continue; const p = x < -4 ? wl : x > 3 ? wr : body; const th = Math.abs(x + 0.5) < 4 ? 2 : 1;
         for (let y = 0; y <= th; y++) p.set(x, y, z, y === 0 ? under : hsh(x, 0, z, 3) < 0.14 ? coral : (x + z) % 5 === 0 ? topL : top);
       }
-      for (const s of [-1, 1]) { const x = M(-4, s); body.box(Math.min(x, M(-3, s)), 1, 7, Math.max(x, M(-3, s)), 1, 9, coral); body.set(M(-4, s), 2, 5, 0xfafafa).set(M(-4, s), 2, 4, 0x14101c); }
+      for (const s of [-1, 1]) { const x = M(-4, s); body.box(Math.min(x, M(-3, s)), 1, 7, Math.max(x, M(-3, s)), 1, 9, coral); } eyes(m, 'body', body, [[-4, 2, 5]], 0x14101c, 0xffffff, 0, 0, { r: 0.8 });
       body.box(-2, 1, 6, 1, 1, 6, 0x1a3a44);
       const t = m.part('tail', { parent: 'body', pivot: [0, 1, -7], anim: { type: 'tail', amp: 0.4, speed: 3 } });
       for (let z = -8; z >= -18; z--) t.set(-1, 1, z, z < -15 ? coral : top);
@@ -1039,7 +1043,7 @@ export const SPECIES = [
       body.ell(0, 0, 0, 4, 3.8, 4.6, ind);
       body.paint((x, y, z) => (y <= -2 ? belly : y >= 2 ? indL : hsh(x, y, z, 5) < 0.08 ? [glowS, 0.7] : null));
       for (let x = -3; x <= 2; x++) for (const y of [-2, -1]) { const fz = frontZ(body, x, y); if (fz === null) continue; body.set(x, y, fz, 0x14101c); if ((x + y + 10) % 2 === 0 && Math.abs(x + 0.5) < 2.6) body.set(x, y, fz + 1, 0xf4f4ff); }
-      for (const s of [-1, 1]) for (const [x, y, c, gl] of [[-3, 1, 0xfff6c8, 0.25], [-3, 2, 0xfff6c8, 0.25], [-2, 2, 0xfff6c8, 0.25], [-2, 1, 0x14101c, 0]]) { const X = M(x, s); const fz = frontZ(body, X, y); if (fz !== null) body.set(X, y, fz, c, gl); }
+      eyes(m, 'body', body, [[-3, 1, frontZ(body, -3, 1) ?? 3], [-2, 2, frontZ(body, -2, 2) ?? 4]], 0xfff0a8, 0xffffff, 0.5, 0, { r: 1.25, wide: 0.36 });
       const lure = m.part('lure', { parent: 'body', pivot: [-0.5, 4, 0], anim: { type: 'sway' } });
       for (const [y, z] of [[4, 0], [5, 0], [6, 1], [7, 2], [8, 3], [8, 4], [8, 5], [7, 6]]) lure.set(-1, y, z, indL);
       lure.box(-2, 5, 6, 0, 6, 7, lamp, 1.2); lure.set(-1, 4, 7, lamp, 1.2);
@@ -1140,8 +1144,7 @@ export const SPECIES = [
       const body = m.part('body', { pivot: [0, 3, 0], anim: { type: 'breathe' } });
       body.ell(0, 3.4, 0, 4.2, 1.8, 3.2, r1); body.paint((x, y) => (y < 3 ? belly : (x + 20) % 3 === 0 && y >= 4 ? r2 : null));
       for (const s of [-1, 1]) { body.set(M(-2, s), 5, 2, r2).set(M(-2, s), 6, 2, r2); }
-      const eL = m.part('eyeL', { parent: 'body', pivot: [-1.5, 7.5, 2.5], anim: { type: 'blink' } }); eL.set(-2, 7, 2, 0xffffff).set(-2, 8, 2, 0x14101c);
-      const eR = m.part('eyeR', { parent: 'body', pivot: [1.5, 7.5, 2.5], anim: { type: 'blink' } }); eR.set(1, 7, 2, 0xffffff).set(1, 8, 2, 0x14101c);
+      for (const q of [-1, 1]) { const e = m.part(q < 0 ? 'eyeL' : 'eyeR', { parent: 'body', pivot: [q * 1.5, 7.9, 2.6], anim: { type: 'blink' } }); bead(e, q, [1.5, 7.9, 2.6], [0.3, 0.05, 0.95], 0.9, { pupil: 0x14101c }); }
       for (const s of [-1, 1]) {
         const c = m.part(s < 0 ? 'clawL' : 'clawR', { parent: 'body', pivot: [s * 3.5, 3.5, 2.5], anim: { type: 'ear', amp: 0.5 } });
         c.set(M(-4, s), 3, 3, r1).set(M(-5, s), 4, 4, r1); mbox(c, s, -7, 4, 5, -5, 6, 6, claw); mbox(c, s, -7, 4, 7, -6, 4, 7, claw); c.set(M(-7, s), 6, 7, claw);
@@ -1987,3 +1990,7 @@ export function makeMon(speciesId, level, opts = {}) {
   return { uid: Math.random().toString(36).slice(2, 10), species: speciesId, level, xp: 0, hp: st.hp, radiant: !!opts.radiant, caughtAt: Date.now(), moves: movesAt(sp, level) };
 }
 export function monStats(mon) { return statsFor(SPECIES_BY_ID[mon.species], mon.level); }
+
+// what every Voxling is covered in (see K in voxmodel.js)
+const COAT = { fur: 'mossybara cindermole mudsnout frostlop thornhog jinglehoof frostpup sparkit fennix cinderbat mammoss sabrekit cavebruin bigfoot fennaflare infernabat bloomybara magmole boltail brambleback bogboar blizzlop frostfang jinglestag mammothor sabrefang lupling lunupus tufflynx barzelle shardstag geostag cloudewe splatypus torrentypus coilmoth stormmoth', scales: 'snappadile crocolossus cobrette cobraja raptorix trikeet stegobloom longneckle ankylock frillzap rexlet tyrannox triceroar rexorus ignaroc finnick', hide: 'pterowing radiawing hippuddle', feathers: 'aurowl waddlefrost emperfrost propellid cyclonid ibisu solarion maiastra pufflet puffjarl', stone: 'trundle boulderoll magmallow moltenmound obsidillo basaltitan gargolet gargolord', wet: 'runebug runescarab scarabix sunscarab prismite prismaria puffbub pufflord jellybell rayglide glimmangler lumawhale turtide octopop crabbit orcalot finblade leapfin narwhisk glaciwhisk plesiodon scorchsnail geyserell wispwick candelume', leaf: 'twinklefir evergleam solflora usturel usturion', cloth: 'giftling parcelord weavelet haystomp', skin: 'capling fungrove covrigel' };
+for (const k in COAT) for (const id of COAT[k].split(' ')) SKIN.set(id, K[k]);

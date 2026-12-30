@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, W, D, H, SEA, BIOME } from './world.js';
-import { buildAtlas, TEX_INDEX, TEX_DATA, itemIcon, petIcon } from './textures.js';
+import { TEX_NAMES, buildAtlas, TEX_INDEX, TEX_DATA, itemIcon, petIcon } from './textures.js';
 import { FlightFX } from './flightfx.js';
 import { Shows } from './trickfx.js';
 import { Tricks } from './bond.js';
@@ -11,6 +11,8 @@ import { waterMaterial } from './watermat.js';
 import { Tracer } from './trace.js';
 import { lvl, lampPower } from './light.js';
 import { Bench, GpuTimer, NAME as Q_NAME } from './bench.js';
+import { LOOKS } from './mesher.js';
+import { FINE_ON } from './creatures/voxmodel.js';
 import { Terrain } from './terrain.js';
 import { Sky } from './sky.js';
 import { Weather } from './weather.js';
@@ -229,9 +231,9 @@ async function createWorld(seed, sv, theme = 'classic') {
   { const mine = !!(sv && sv.seed === seed); try { G.world.setupExtras(mine ? sv.extras : null, mine ? sv.edits : null); } catch (e) { console.warn('extras', e); G.world.extras = G.world.extras || { v: 1, sites: [], craters: [] }; } }
   if (sv && sv.seed === seed && sv.edits) G.world.applyEdits(sv.edits);
   G.terrain = new Terrain(G.world, G.mats, G.scene, G.renderer, topColor); if (G.tracer) { G.tracer.setWorld(G.world); G.terrain.tracer = G.tracer; } if (G.world.camp) campLamp();
-  G.terrain.renderDist = G.settings.viewDist;
+  G.terrain.renderDist = G.settings.viewDist; G.terrain.cover.set(...PRESETS[G.settings.quality].cover);
   ui.setLoading(0.42, 'Building terrain');
-  await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z); G.sky.whole = true;
+  const texJob = G.mats.opaque.uniforms.uAtlas.value.userData.job; texJob.hurry = true; await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z); G.sky.whole = true; if (texJob.i < TEX_NAMES.length) { ui.setLoading(0.98, 'Painting the blocks'); await Promise.race([texJob.done, new Promise((r) => setTimeout(r, 5000))]); } texJob.hurry = false;
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
@@ -248,10 +250,10 @@ async function createWorld(seed, sv, theme = 'classic') {
 // ---------------------------------------------------------------- settings
 // four looks: Low for old phones, Medium for phones and tablets, High for laptops, Ray Traced for strong graphics cards
 const PRESETS = {
-  low: { tier: 0, pr: 0.8, shadows: false, shadowSize: 1024, ext: 40, view: 112 },
-  medium: { tier: 1, pr: 1.0, shadows: true, shadowSize: 1024, ext: 38, view: 144 },
-  high: { tier: 2, pr: 1.25, shadows: true, shadowSize: 2048, ext: 52, view: 176 },
-  ray: { tier: 3, pr: 1.0, shadows: true, shadowSize: 2048, ext: 48, view: 192 },
+  low: { tier: 0, pr: 0.8, shadows: false, shadowSize: 1024, ext: 40, view: 112, cover: [0, 0], leaves: 1 },
+  medium: { tier: 1, pr: 1.0, shadows: true, shadowSize: 1024, ext: 38, view: 144, cover: [17, 1], leaves: 2, twigs: 42 },
+  high: { tier: 2, pr: 1.25, shadows: true, shadowSize: 2048, ext: 52, view: 176, cover: [30, 2.2], leaves: 2, twigs: 84 },
+  ray: { tier: 3, pr: 1.0, shadows: true, shadowSize: 2048, ext: 48, view: 192, cover: [30, 2.2], leaves: 2, twigs: 84 },
 };
 const QUALITY = ['ray', 'high', 'medium', 'low'];
 G.renderScale = 1;
@@ -273,8 +275,8 @@ function applySettings(first = false) {
   if (sh.mapSize.x !== ms) { sh.mapSize.set(ms, ms); if (sh.map) { sh.map.dispose(); sh.map = null; } } sc.left = -ext; sc.right = ext; sc.top = ext; sc.bottom = -ext; sc.updateProjectionMatrix();
   // the ray tracer is only built when it is wanted, and thrown away when it is not
   if (s.quality === 'ray' && !G.tracer) { try { G.tracer = new Tracer(r); G.tracer.setWorld(G.world); } catch (e) { console.warn('ray tracing', e); G.tracer = null; s.quality = 'high'; return applySettings(first); } } else if (s.quality !== 'ray' && G.tracer) { G.tracer.dispose(); G.tracer = null; } G.terrain.tracer = G.post.tracer = G.lights.tracer = G.tracer || null;
-  G.post.quality = s.quality; G.post.build(); setTier(G.mats, pre.tier, G.post.rt.samples > 0);
-  G.terrain.renderDist = s.viewDist; G.sky.viewDist = s.viewDist;
+  G.post.quality = s.quality; G.post.build(); setTier(G.mats, pre.tier, G.post.rt.samples > 0); G.sky.setPlain(pre.tier === 0);
+  G.terrain.renderDist = s.viewDist; G.sky.viewDist = s.viewDist; G.terrain.cover.set(pre.cover[0] * (COARSE ? 0.75 : 1), pre.cover[1] * (COARSE ? 0.8 : 1)); G.terrain.twigR = (pre.twigs || 0) * (COARSE ? 0.7 : 1); FINE_ON.value = pre.tier > 0 ? 1 : 0; if (LOOKS.leaves !== pre.leaves) { LOOKS.leaves = pre.leaves; G.terrain.redo(); }
   G.audio.setVolume('music', s.music); G.audio.setVolume('sfx', s.sfx);
   input.sens = s.sens; input.invertY = s.invertY;
   if (G.player) { G.player.fov = s.fov; G.player.autoJump = s.autoJump; }
@@ -1324,7 +1326,7 @@ function update(dt) {
   if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
   heldLight(); if (G.lights) G.lights.update(paused ? 0 : dt, G.world, focus);
   if (G.started && (st === 'play')) G.audio.setMode(musicMode());
-  G.terrain.update(cam.position); if (G.glass && G.started) safely('glass', () => { G.glass.update(paused ? 0 : dt); G.panes.update(paused ? 0 : dt); });
+  G.terrain.update(cam.position, G.player && G.started ? G.player.pos : null); if (G.glass && G.started) safely('glass', () => { G.glass.update(paused ? 0 : dt); G.panes.update(paused ? 0 : dt); });
   updateCampfire(dt);
   G.vfx.ambient(dt, G); G.vfx.update(paused ? 0 : dt); G.flightfx.update(paused ? 0 : dt, cam); G.shows.update(paused ? 0 : dt);
   G.audio.ambience(dt, { night: G.sky.isNight, birds: !G.sky.isNight, high: P.pos.y > SEA + 30, ocean: G.world.biomeAt(P.pos.x, P.pos.z) <= 1 });

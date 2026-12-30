@@ -112,7 +112,7 @@ void main() {
 }`;
 const PRE_FS = /* glsl */`
 precision highp sampler2DArray; uniform sampler2DArray uAtlas, uNormAtlas; varying vec3 vN, vP; varying vec2 vT; varying vec2 vI;
-void main() { bool cut = vI.y > 0.02 && vI.y < 0.98; if (cut && texture(uAtlas, vec3(vT, vI.x)).a < 0.5) discard; float gloss = vI.y < 0.02 ? texture(uNormAtlas, vec3(vT, vI.x)).a : 0.0; if (!cut && !gl_FrontFacing) discard; vec3 n = normalize(vN); gl_FragColor = vec4(n * (0.5 + 0.5 * gloss), length(vP - cameraPosition)); }`;
+void main() { bool cut = vI.y > 0.02 && vI.y < 0.98; if (cut) { vec4 lt = texture(uAtlas, vec3(vT, vI.x)); if (lt.a < 0.5) discard; if (vI.y > 0.41 && vI.y < 0.47) { vec2 q = vT * 2.0 - 1.0; if (dot(q, q) + (0.5 - dot(lt.rgb, vec3(0.3, 0.5, 0.2)) * 1.6) * 0.85 > 0.86) discard; } } float gloss = vI.y < 0.02 ? texture(uNormAtlas, vec3(vT, vI.x)).a : 0.0; if (!cut && !gl_FrontFacing) discard; vec3 n = normalize(vN); gl_FragColor = vec4(n * (0.5 + 0.5 * gloss), length(vP - cameraPosition)); }`;
 
 const lin = (v) => Math.pow(v / 255, 2.2);
 export class Tracer {
@@ -167,7 +167,7 @@ export class Tracer {
   free() { for (const t of [...(this.g || []), this.raw, ...(this.hist || []), ...(this.tmp || []), this.mir]) if (t) t.dispose(); this.w = this.h = 0; }
   setLamps(list) { const L = this.lamps; L.n.value = Math.min(LAMPS, list.length); for (let i = 0; i < L.n.value; i++) { const e = list[i]; L.pos.value[i].set(e.x, e.y, e.z, e.r); L.col.value[i].setRGB(e.c[0], e.c[1], e.c[2]); } }
   // everything solid takes part: blocks, creatures, people, rides (but not glows, water or glassy things)
-  mark(scene) { const seen = this.seen || (this.seen = new WeakMap()); scene.traverse((o) => { if (!o.isMesh || seen.get(o) === o.material) return; const m = o.material; seen.set(o, m); if (m && !m.transparent && !m.userData.crowd && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial || m.userData.terrain)) o.layers.enable(2); else o.layers.disable(2); }); }
+  mark(scene) { const seen = this.seen || (this.seen = new WeakMap()); scene.traverse((o) => { if (!o.isMesh || seen.get(o) === o.material) return; const m = o.material; seen.set(o, m); if (m && !m.transparent && !m.userData.crowd && !o.userData.cover && (m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial || m.userData.terrain)) o.layers.enable(2); else o.layers.disable(2); }); }
   pass(mat, target) { this.r.setRenderTarget(target); this.quad.material = mat; this.quad.render(this.r); }
   render(scene, camera) {
     if (!this.ready || !this.w) return; this.mark(scene); const r = this.r, f = this.frame++, G1 = this.g[f & 1], G0 = this.g[(f + 1) & 1], H1 = this.hist[f & 1], H0 = this.hist[(f + 1) & 1]; const keep = { layers: camera.layers.mask, auto: r.shadowMap.autoUpdate, ov: scene.overrideMaterial, bg: scene.background, tm: r.toneMapping, ac: r.autoClear, a: r.getClearAlpha() }; r.getClearColor(this.clear);

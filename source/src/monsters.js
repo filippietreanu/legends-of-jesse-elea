@@ -2,6 +2,7 @@
 // and Hera; they poof into sparkles when beaten and leave useful bits behind. They melt away at sunrise.
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { bead, beady } from './creatures/fine.js';
 import { B, IS_SOLID, ITEMS, RUNES } from './blocks.js';
 import { BIOME, SEA, W, D, H } from './world.js';
 import { angleDiff, clamp, damp, rand, randInt } from './util.js';
@@ -15,9 +16,10 @@ export const MAKERS = {}; // monsters with a mind of their own (drac/vamps.js) s
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
+  m.kind = (x, y, z, c) => (c === 0x3d2c62 || c === 0x4e3a80 ? 1 : 0); // it is fluffy
   body.paint((x, y, z) => (y < 2 ? 0x2a1f46 : y > 7 && ((x * 3 + z) & 3) === 0 ? 0x4e3a80 : null));
   for (const s of [-1, 1]) {
-    const x0 = s < 0 ? -3 : 1; body.box(x0, 5, 4, x0 + 1, 6, 4, 0xfff6d8); body.set(s < 0 ? x0 + 1 : x0, 5, 4, 0xffcf2a, 0.9);
+    const x0 = s < 0 ? -3 : 1; bead(body, s, [1.95, 5.9, 3.3], [0.3, -0.06, 0.95], 1.5, { iris: 0xffcf2a, glow: 0.3, white: 0xfff6d8, wide: 0.44 });
     body.set(s < 0 ? x0 : x0 + 1, 7, 4, 0x1a1030).set(s < 0 ? x0 + 1 : x0, 7, 4, 0x1a1030).set(s < 0 ? x0 - 1 : x0 + 2, 8, 3, 0x1a1030);
   }
   body.box(-1, 3, 4, 0, 3, 4, 0x1a1030); body.set(-2, 4, 4, 0x1a1030).set(1, 4, 4, 0x1a1030);
@@ -42,7 +44,7 @@ function snowgrump(m) {
   const body = m.part('body', { pivot: [0, 5, 0] });
   body.ell(0, 5, 0, 5, 5, 5, 0xf2f6ff); body.ell(0, 12.5, 0, 3.8, 3.6, 3.8, 0xf6f9ff);
   body.paint((x, y, z) => (y >= 9 && y <= 9 ? 0x2a6ad8 : null)); body.box(2, 6, 4, 2, 9, 4, 0x2a6ad8);
-  for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; body.set(x, 13, 4, 0x22222a).set(s < 0 ? x - 1 : x + 1, 14, 3, 0x22222a); }
+  for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; body.set(s < 0 ? x - 1 : x + 1, 14, 3, 0x22222a).set(x, 14, 4, 0x22222a); } beady(body, [1.45, 13.25, 3.55], [0.35, 0, 0.94], 0.68, { old: [], pupil: 0x1c1c24 });
   body.box(-1, 12, 4, 0, 12, 6, 0xff8a2a); body.box(-2, 10, 3, 1, 10, 3, 0x22222a);
   for (const y of [3, 5, 7]) body.set(-1, y, 5, 0x22222a);
   body.box(-3, 16, -3, 2, 16, 2, 0x3a7aff); body.box(-2, 17, -2, 1, 17, 1, 0x3a7aff); body.box(-1, 18, -1, 0, 18, 0, 0xffffff);
@@ -55,7 +57,7 @@ function cinderimp(m) {
   const body = m.part('body', { pivot: [0, 5, 0] });
   body.ell(0, 5.5, 0, 3.6, 4.4, 3.4, 0xff7a1a, 0.55);
   body.paint((x, y, z) => (y < 4 ? [0xffb02a, 0.7] : y > 7 && ((x + z) & 1) ? [0xff5a14, 0.5] : null));
-  for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; body.set(x, 6, 3, 0x2a1008).set(x, 7, 3, 0x2a1008); }
+  for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; void x; } beady(body, [1.5, 6.8, 2.85], [0.4, 0.04, 0.92], 0.95, { old: [], pupil: 0x240a06 });
   body.box(-1, 4, 3, 0, 4, 3, 0x2a1008); body.set(-2, 5, 3, 0x2a1008).set(1, 5, 3, 0x2a1008);
   const fl = m.part('flame', { parent: 'body', pivot: [0, 9, 0] });
   for (const [x, y, z, c] of [[-1, 10, 0, 0xffd040], [0, 10, 0, 0xffd040], [-1, 11, 0, 0xffe880], [0, 11, -1, 0xffd040], [-1, 12, -1, 0xfff2b0], [-2, 10, -1, 0xff9a2a], [1, 10, -1, 0xff9a2a], [-2, 11, -2, 0xffc040], [1, 11, -2, 0xffc040]]) fl.set(x, y, z, c, 0.95);

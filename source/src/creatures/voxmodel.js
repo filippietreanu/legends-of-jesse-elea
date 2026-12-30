@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { hash3, hexRgb, srgbToLin } from '../util.js';
 import { attach } from '../look.js';
+import { meshSmooth } from './smooth.js';
+import { disc, mixHex } from './fine.js';
 
 const key = (x, y, z) => ((x + 128) << 16) | ((y + 128) << 8) | (z + 128);
 export class Part {
@@ -79,23 +81,61 @@ export function meshPart(part, scale) {
 
 // a soft rim highlight so Voxlings and people stand out from the scenery (shared by every creature material)
 export const RIM = { value: 0.45 };
+// the fine structure of fur, cloth and so on: 1 on, 0 off (low quality)
+export const FINE_ON = { value: 1 };
+const FINE = /* glsl */`
+float fh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec3 fineSkin(vec3 c) {
+  if (uFine < 0.5 || vKind < 0.5) return c; float d = length(vViewPosition), k = 1.0 - smoothstep(7.0, 20.0, d); int m = int(vKind + 0.5); if (m == 6) fineSpec = 0.9; else if (m == 11) fineSpec = 0.55; else if (m == 5) fineSpec = 0.17; else if (m == 2) fineSpec = 0.32; if (k < 0.01) return c;
+  vec3 an = abs(cross(dFdx(vObj), dFdy(vObj))), q = vObj; vec2 u = an.y > an.x && an.y > an.z ? q.xz : an.x > an.z ? q.zy : q.xy; float s = 1.0;
+  if (m == 1) { u.x += sin(u.y * 0.9) * 0.3; s = 0.76 + 0.3 * fn(vec2(u.x * 4.6, u.y * 0.95)) + 0.22 * fn(vec2(u.x * 9.0, u.y * 1.9 + 7.0)); }
+  else if (m == 2) { vec2 g = u * vec2(1.05, 1.25); g.x += mod(floor(g.y), 2.0) * 0.5; vec2 f = fract(g) - vec2(0.5, 1.0); float e = length(f * vec2(1.0, 0.86)); s = mix(1.1, 0.74, smoothstep(0.52, 0.86, e)) * (0.95 + 0.1 * fh(floor(g))); fineSpec *= 1.0 - smoothstep(0.5, 0.8, e) * 0.8; }
+  else if (m == 3) { vec2 g = u * vec2(0.8, 0.62); g.x += mod(floor(g.y), 2.0) * 0.5; vec2 f = fract(g) - vec2(0.5, 1.0); float e = length(f * vec2(1.1, 0.9)); s = mix(1.07, 0.8, smoothstep(0.55, 0.95, e)) * (0.96 + 0.08 * fn(vec2(f.x * 16.0, g.y * 2.0))); }
+  else if (m == 4) { s = 0.965 + 0.05 * sin(u.x * 15.7) * sin(u.y * 15.7) + 0.1 * (fn(u * vec2(0.9, 0.4)) - 0.5); }
+  else if (m == 5) { u.x += sin(u.y * 0.6) * 0.25; float a = fn(vec2(u.x * 3.6, u.y * 0.3)); s = 0.74 + 0.36 * a + 0.2 * fn(vec2(u.x * 8.5, u.y * 0.5 + 3.0)); fineSpec *= a * 1.6; }
+  else if (m == 6) { s = 0.95 + 0.1 * fn(vec2(u.x * 9.0, u.y * 0.6)); }
+  else if (m == 7) { s = 0.985 + 0.03 * fn(u * 3.0); }
+  else if (m == 8) { float a = fn(u * 1.3), b = fn(u * 2.9 + 5.0); s = 0.84 + 0.2 * smoothstep(0.02, 0.16, abs(a - 0.5)) + 0.12 * b; }
+  else if (m == 9) { s = 0.8 + 0.24 * fn(u * 0.9) + 0.2 * fn(u * 3.4); }
+  else if (m == 10) { float a = abs(fract(u.y * 0.55 + abs(fract(u.x * 0.25) - 0.5)) - 0.5); s = 0.9 + 0.16 * smoothstep(0.04, 0.12, a) + 0.06 * fn(u * 4.0); }
+  else if (m == 11) { s = 0.93 + 0.12 * fn(u * vec2(0.7, 1.6)); }
+  return c * mix(1.0, s, k);
+}
+`;
 // plain: simple studio light, for the little pictures in the menus
 export function makeCreatureMaterial(plain = false) {
-  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uRim: RIM, uSoot: { value: 0 } };
+  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uRim: RIM, uSoot: { value: 0 }, uFine: FINE_ON };
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.userData.u = u;
   if (plain) m.defines = { PLAIN_LIGHT: 1 };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u); attach(s);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow, vKind; varying vec3 vObj;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = floor(aGlow * 0.125 + 0.001); vGlow = aGlow - vKind * 8.0; vObj = position * 14.0;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; uniform float uRim; uniform float uSoot; varying float vGlow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uRadiant > 0.5) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = vec3(c.b * 1.05 + c.r * 0.2, c.r * 0.85 + 0.06, c.g * 0.9 + c.b * 0.15); }\nif (uSoot > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * 0.16 + 0.006), uSoot);')
+      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; uniform float uRim; uniform float uSoot; uniform float uFine; varying float vGlow, vKind; varying vec3 vObj; float fineSpec;')
+      .replace('#include <lights_lambert_pars_fragment>', '#include <lights_lambert_pars_fragment>\n' + FINE)
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfineSpec = 0.0; diffuseColor.rgb = fineSkin(diffuseColor.rgb);\nif (uRadiant > 0.5) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = vec3(c.b * 1.05 + c.r * 0.2, c.r * 0.85 + 0.06, c.g * 0.9 + c.b * 0.15); }\nif (uSoot > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * 0.16 + 0.006), uSoot);')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow * (1.0 - uSoot) + uFlashColor * uFlash;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0) * uRim;\n#ifdef LOOK_LIT\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim * (skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * 1.4 + lvl3(lookLV.gba) * uLampK);\n#else\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim;\n#endif\n}');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0) * uRim;\n#ifdef LOOK_LIT\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim * (skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * 1.4 + lvl3(lookLV.gba) * uLampK);\n#else\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim;\n#endif\n#ifdef LOOK_LIT\nif (fineSpec > 0.01) { vec3 vw = normalize(vViewPosition), sd = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float hl = pow(max(dot(normalize(normal), normalize(vw + sd)), 0.0), mix(18.0, 60.0, fineSpec)); reflectedLight.directDiffuse += uSunCol * hl * fineSpec * 0.5 * lvl(lookLV.r) + mix(vec3(0.6), diffuseColor.rgb, 0.5) * skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * fineSpec * 0.35 * pow(1.0 - abs(dot(normalize(normal), vw)), 2.0); }\n#endif\n}');
   };
-  m.customProgramCacheKey = () => 'creature-v4';
+  m.customProgramCacheKey = () => 'creature-v5';
   return m;
+}
+
+// What a figure is made of. Every kind has its own fine structure, drawn by the graphics chip close to the camera: strands of fur, rows of scales,
+// feathers, woven cloth, hair, polished metal, skin, thick hide, stone, bark and leaves. A builder can say it itself (m.kind = number or function),
+// otherwise it follows from the name of the model.
+export const K = { plain: 0, fur: 1, scales: 2, feathers: 3, cloth: 4, hair: 5, metal: 6, skin: 7, hide: 8, stone: 9, leaf: 10, wet: 11 };
+export const SKIN = new Map(); // species id → kind (species.js)
+const BY_NAME = [[/^animal_(chicken|duck|stork|rooster|goose|gull|owl|penguin|ibis)|^gull/, K.feathers], [/^animal_(fish|croc|turtle|frog|crab)|dolphin|whale|orca|shark/, K.wet], [/^animal_(elephant|hippo|rhino)|^war_elephant|^mon_(grumble|cinder)/, K.hide], [/^animal_|^dog_|^cat_/, K.fur], [/^dragon_egg/, K.stone], [/^dragon_|^mon_wilddragon|^mon_ptero/, K.scales], [/^mon_mummy|cape|^balloon/, K.cloth], [/^mon_/, K.skin]];
+const CUBES = /^veh_|^proj_|^prop_|tnt|_statue|statue_|dragonfang|sun_staff|bobber|^fx_|crate|chest/; // these stay as they were built
+const kindFor = (key) => { if (SKIN.has(key)) return SKIN.get(key); for (const [re, k] of BY_NAME) if (re.test(key)) return k; return K.plain; };
+// eyes: every little group of cubes in a part that blinks is one eye, and gets a glint, a second small one, and a lighter ring below
+function shineEyes(p) {
+  const left = new Map(p.vox); while (left.size) { const [k0, v0] = left.entries().next().value, q = [v0], g = []; left.delete(k0); while (q.length) { const v = q.pop(); g.push(v); for (const [k, w] of [...left]) if (Math.abs(w[0] - v[0]) + Math.abs(w[1] - v[1]) + Math.abs(w[2] - v[2]) === 1) { left.delete(k); q.push(w); } }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z1 = -1e9; for (const v of g) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0] + 1); y0 = Math.min(y0, v[1]); y1 = Math.max(y1, v[1] + 1); z1 = Math.max(z1, v[2] + 1); } const w = x1 - x0, h = y1 - y0, r = Math.min(w, h), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, c = g[0][3], o = { on: p, z: z1 }; if (g.length > 60) continue;
+    disc(p, cx, cy - h * 0.2, 0.02, w * 0.3, h * 0.2, mixHex(c, 0x9ad0ff, 0.34), { n: 10, ...o }); disc(p, cx + w * 0.12, cy + h * 0.2, 0.035, 0.16 * r + 0.1, 0.17 * r + 0.12, 0xffffff, { n: 9, g: 0.5, ...o }); disc(p, cx - w * 0.17, cy - h * 0.12, 0.035, 0.07 * r + 0.05, 0.07 * r + 0.05, 0xffffff, { n: 7, g: 0.3, ...o }); }
 }
 
 const geoCache = new Map();
@@ -107,7 +147,7 @@ function mergeSkinned(parts, scale) {
   parts.forEach((p, k) => {
     const g = p.geo, n = g.attributes.position.count; const px = p.pivot[0] * scale, py = p.pivot[1] * scale, pz = p.pivot[2] * scale;
     // round the light over each part a little, as if its edges were soft, and let it get lighter towards the top
-    { const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, b = p.box, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, cz = (b.min.z + b.max.z) / 2, rx = Math.max(0.001, b.max.x - cx), ry = Math.max(0.001, b.max.y - cy), rz = Math.max(0.001, b.max.z - cz), soft = Math.min(1, Math.min(rx, ry, rz) / (scale * 2)) * 0.42;
+    { const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, b = p.box, cx = (b.min.x + b.max.x) / 2, cy = (b.min.y + b.max.y) / 2, cz = (b.min.z + b.max.z) / 2, rx = Math.max(0.001, b.max.x - cx), ry = Math.max(0.001, b.max.y - cy), rz = Math.max(0.001, b.max.z - cz), soft = p.geo.userData.round ? 0 : Math.min(1, Math.min(rx, ry, rz) / (scale * 2)) * 0.42;
       for (let i = 0; i < n; i++) { const x = N[i * 3] + ((P[i * 3] - cx) / rx) * soft, y = N[i * 3 + 1] + ((P[i * 3 + 1] - cy) / ry) * soft, z = N[i * 3 + 2] + ((P[i * 3 + 2] - cz) / rz) * soft, l = Math.hypot(x, y, z) || 1; N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l; const f = 0.9 + 0.15 * ((P[i * 3 + 1] + py - lo) / tall); C[i * 3] *= f; C[i * 3 + 1] *= f; C[i * 3 + 2] *= f; } }
     const P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, L = g.attributes.aGlow.array, I = g.index.array;
     for (let i = 0; i < n; i++) { pos[(vo + i) * 3] = P[i * 3] + px; pos[(vo + i) * 3 + 1] = P[i * 3 + 1] + py; pos[(vo + i) * 3 + 2] = P[i * 3 + 2] + pz; si[(vo + i) * 4] = k + 1; sw[(vo + i) * 4] = 1; }
@@ -126,7 +166,8 @@ function entryFor(cacheKey, buildFn) {
   let entry = geoCache.get(cacheKey);
   if (!entry) {
     const mb = new ModelBuilder(); buildFn(mb);
-    const parts = mb.parts.map((p) => { const geo = meshPart(p, mb.scale); geo.computeBoundingBox(); return { name: p.name, parent: p.parent, pivot: p.pivot, anim: p.anim, geo, box: geo.boundingBox.clone() }; });
+    const cubes = mb.hard ?? CUBES.test(cacheKey), kn = mb.kind ?? kindFor(cacheKey), kind = typeof kn === 'function' ? kn : () => kn; if (!cubes) for (const p of mb.parts) if (p.anim && p.anim.type === 'blink' && !p.fine) shineEyes(p);
+    const parts = mb.parts.map((p) => { const geo = cubes || p.hard ? meshPart(p, mb.scale) : meshSmooth(p, mb.scale, { steps: mb.round, kind }); geo.computeBoundingBox(); return { name: p.name, parent: p.parent, pivot: p.pivot, anim: p.anim, geo, box: geo.boundingBox.clone() }; });
     let minY = 1e9, maxY = -1e9, maxR = 0;
     for (const p of mb.parts) for (const v of p.vox.values()) { minY = Math.min(minY, v[1]); maxY = Math.max(maxY, v[1] + 1); maxR = Math.max(maxR, Math.abs(v[0]) + 1, Math.abs(v[2]) + 1); }
     entry = { parts, merged: mergeSkinned(parts, mb.scale), scale: mb.scale, height: (maxY - Math.min(0, minY)) * mb.scale, radius: maxR * mb.scale };

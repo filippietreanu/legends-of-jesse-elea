@@ -4,6 +4,7 @@ import { W, D, H } from './world.js';
 import { LightField } from './light.js';
 import { LightMaps } from './look.js';
 import { FarIsland } from './far.js';
+import { Cover } from './cover.js';
 
 const NCX = W / CS, NCZ = D / CS;
 function releaseArray() { this.array = null; }
@@ -18,6 +19,7 @@ function toGeometry(g, old) {
   geo.setAttribute('aLight', new THREE.BufferAttribute(g.light.slice(0, g.n * 4), 4, true));
   const idx = g.n > 65535 ? g.index.slice(0, g.ni) : new Uint16Array(g.index.subarray(0, g.ni));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.userData.all = g.ni; geo.userData.plain = g.plain ?? g.ni; // (plain: everything but the twigs)
   geo.computeBoundingSphere(); geo.computeBoundingBox();
   // the GPU keeps its own copy; dropping the CPU arrays after upload saves a lot of memory on phones
   for (const k in geo.attributes) geo.attributes[k].onUpload(releaseArray);
@@ -29,19 +31,21 @@ export class Terrain {
   // topColor(x, z): the colour of the island seen from above, for reflections
   constructor(world, mats, scene, renderer, topColor) {
     this.world = world; this.mats = mats; this.scene = scene; this.maps = new LightMaps(renderer); this.topColor = topColor; this.tracer = null;
-    this.group = new THREE.Group(); scene.add(this.group);
+    this.group = new THREE.Group(); scene.add(this.group); this.cover = new Cover(world, this.group, mats.cover);
     this.chunks = new Array(NCX * NCZ).fill(null);
     this.dirty = new Set();
     this.geos = [new Geo(8192), new Geo(8192), new Geo(2048)];
-    this.renderDist = 176;
+    this.renderDist = 176; this.twigR = 60;
     world.light = new LightField(world).build(); this.maps.build(world.light, world, topColor);
-    this.far = null; world.onChange = (x, y, z) => { this.markDirty(x, z); if (this.far) this.far.touch(x, z); world.light.touch(x, y, z); if (this.tracer) this.tracer.touch(x, y, z); };
+    this.far = null; world.onChange = (x, y, z) => { this.markDirty(x, z); this.cover.touch(x, z); if (this.far) this.far.touch(x, z); world.light.touch(x, y, z); if (this.tracer) this.tracer.touch(x, y, z); };
   }
   // many blocks changed at once without telling (a crater): x0…z1 is the box around them
   changed(x0, z0, x1, z1) {
     const L = this.world.light, b = L.relight(Math.max(0, x0 - 16), 0, Math.max(0, z0 - 16), Math.min(W - 1, x1 + 16), H - 1, Math.min(D - 1, z1 + 16)); if (b) this.maps.change(...b);
-    for (let x = Math.max(0, x0 - 16); x < Math.min(W, x1 + 24); x += 8) for (let z = Math.max(0, z0 - 16); z < Math.min(D, z1 + 24); z += 8) this.markDirty(x, z); if (this.tracer) this.tracer.change(x0, 0, z0, x1, H - 1, z1); if (this.far) this.far.box(x0, z0, x1, z1);
+    for (let x = Math.max(0, x0 - 16); x < Math.min(W, x1 + 24); x += 8) for (let z = Math.max(0, z0 - 16); z < Math.min(D, z1 + 24); z += 8) this.markDirty(x, z); if (this.tracer) this.tracer.change(x0, 0, z0, x1, H - 1, z1); if (this.far) this.far.box(x0, z0, x1, z1); this.cover.box(x0, z0, x1, z1);
   }
+  // everything has to be built again (another way of drawing leaves, for example)
+  redo() { for (let k = 0; k < this.chunks.length; k++) if (this.chunks[k]) this.dirty.add(k); }
   buildChunk(cx, cz) {
     const k = cx * NCZ + cz; meshChunk(this.world, cx, cz, this.geos);
     let c = this.chunks[k];
@@ -92,14 +96,16 @@ export class Terrain {
   relight() {
     const L = this.world.light; if (!L.pending.length) return; for (const b of L.flush(2)) { this.maps.change(...b); const [x0, , z0, x1, , z1] = b; for (let cx = Math.max(0, Math.floor((x0 - 1) / CS)); cx <= Math.min(NCX - 1, Math.floor((x1 + 1) / CS)); cx++) for (let cz = Math.max(0, Math.floor((z0 - 1) / CS)); cz <= Math.min(NCZ - 1, Math.floor((z1 + 1) / CS)); cz++) this.dirty.add(cx * NCZ + cz); }
   }
-  update(camPos) {
-    let n = 0; this.relight(); this.maps.flush(); if (this.tracer) this.tracer.flush();
+  update(camPos, foot) {
+    let n = 0; this.cover.update(camPos, foot); this.relight(); this.maps.flush(); if (this.tracer) this.tracer.flush();
     for (const k of this.dirty) { this.buildChunk(Math.floor(k / NCZ), k % NCZ); this.dirty.delete(k); if (++n >= 3) break; }
     const rd2 = (this.renderDist + 24) ** 2; if (this.far) this.far.update(camPos, this.renderDist + 24);
     for (const c of this.chunks) {
       if (!c) continue;
       const dx = c.center.x - camPos.x, dz = c.center.z - camPos.z; const vis = dx * dx + dz * dz < rd2;
       for (const m of c.meshes) if (m) m.visible = vis;
+      // twigs only on the trees near you: far away you cannot see them, but the graphics chip would have to draw them all the same
+      const t = c.meshes[1]; if (vis && t) { const u = t.geometry.userData; if (u.plain < u.all) { const on = dx * dx + dz * dz < (this.twigR + (c.twig ? 5 : 0)) ** 2; if (on !== c.twig || t.geometry.drawRange.count === Infinity) { c.twig = on; t.geometry.setDrawRange(0, on ? u.all : u.plain); } } }
     }
   }
 }

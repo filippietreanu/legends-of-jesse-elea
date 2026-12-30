@@ -13,7 +13,7 @@ export const shared = {
   uCloudTex: num(one(0, 0, 0, 255)), uCloudOffset: { value: new THREE.Vector2() }, uCloudScale: num(1 / 1600), uCloudShadow: num(0.5), uCloudCut: num(0.6),
   uSunDir: v3(0, 1, 0), uSunCol: col(1, 1, 1), uSunReal: v3(0, 1, 0), uSunGlow: col(), uSkyTop: col(0.2, 0.4, 0.8), uSkyHor: col(0.6, 0.8, 1), uSkyGlow: col(1, 0.5, 0.2), uTwi: num(), uNight: num(), uWinK: num(),
   uIrrUp: col(0.5, 0.6, 0.8), uIrrSide: col(0.4, 0.45, 0.5), uIrrDown: col(0.2, 0.18, 0.14), uAmbMin: col(0.012, 0.014, 0.02), uLampK: num(1.5),
-  uFogFar: num(170), uEdge: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(),
+  uFogFar: num(170), uEdge: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(), uCover: num(24), uFoot: v3(0, -99, 0),
   uHeightTex: num(one(0, 0, 0, 255)), uTopTex: num(one(90, 120, 80, 255)), uLV: num(one3()), uDynN: num(0), uDynPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uDynCol: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
   uCamPos: v3(), uRtOn: num(0), uRtA: num(one(0, 0, 0, 255)), uRtB: num(one(0, 0, 0, 255)), uRtR: num(one(0, 0, 0, 0)), uRtG: num(one(128, 128, 255, 0)), uRtSize: { value: new THREE.Vector2(1, 1) }, uRtScale: { value: new THREE.Vector2(1, 1) },
   uVox: num(null), uPal: num(null), uWaterDeep: col(0.01, 0.05, 0.09), uWaterShallow: col(0.05, 0.32, 0.36),

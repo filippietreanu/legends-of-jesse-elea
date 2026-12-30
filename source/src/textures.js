@@ -5,6 +5,7 @@ import { mulberry32, clamp, shade, hexRgb } from './util.js';
 import { GLYPH } from './glyphs.js';
 import { repaint } from './paint.js';
 import { paintDrac } from './drac/paint.js';
+import { finer, HD } from './hd.js';
 
 const S = 16;
 class Tex {
@@ -558,27 +559,19 @@ export const TEX_DATA = {};
 // which way round a texture may be turned: 3 = any of the four ways, 2 = only upside down
 export const TURNS = new Uint8Array(256); for (const n of ['grass_top', 'dirt', 'sand', 'gravel', 'snow', 'ash', 'mud', 'clay', 'granite', 'obsidian', 'bedrock', 'leaves', 'pine_leaves', 'jungle_leaves', 'cherry_leaves', 'elder_leaves', 'ember_leaves', 'basalt_top', 'sandstone_top', 'cobble', 'marble', 'magma_rock']) TURNS[TEX_INDEX[n]] = 3; for (const n of ['stone', 'glacier', 'ice', 'mossy_cobble', 'basalt', 'oak_log', 'pine_log', 'cherry_log', 'jungle_log', 'birch_log']) TURNS[TEX_INDEX[n]] = 2;
 
+// The atlas is 64 × 64 for every texture. At first each painted pixel simply becomes a small square, which takes no time at all, so that the game can
+// start; then every texture is drawn again in full detail (hd.js), a few at a time, while the title screen or the loading screen is up.
 export function buildAtlas(renderer) {
-  const layers = TEX_NAMES.length;
-  const data = new Uint8Array(S * S * 4 * layers);
+  const layers = TEX_NAMES.length, N = S * HD, data = new Uint8Array(N * N * 4 * layers), flat = flatOnes();
   TEX_NAMES.forEach((name, i) => {
     const t = new Tex(1000 + i * 77);
     gens[name](t);
     TEX_DATA[name] = t.d; if (t.h) RELIEF[name] = t.h;
     // texture rows are drawn top-down; flip so v=1 is the top of the face
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const si = (y * S + x) * 4, di = i * S * S * 4 + ((S - 1 - y) * S + x) * 4;
-      data[di] = t.d[si]; data[di + 1] = t.d[si + 1]; data[di + 2] = t.d[si + 2]; data[di + 3] = t.d[si + 3];
-    }
+    const o = new Uint32Array(data.buffer, i * N * N * 4, N * N), q = new Uint32Array(t.d.buffer); for (let y = 0; y < N; y++) { const r = ((y / HD) | 0) * S, w = (N - 1 - y) * N; for (let x = 0; x < N; x++) o[w + x] = q[r + ((x / HD) | 0)]; }
   });
-  const tex = new THREE.DataArrayTexture(data, S, S, layers);
-  tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  tex.needsUpdate = true;
+  const make = (d, srgb) => { const t = new THREE.DataArrayTexture(d, N, N, layers); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
+  const tex = make(data, true), norm = new Uint8Array(N * N * 4 * layers), nt = make(norm, false); tex.userData.norm = nt; for (let i = 0; i < layers; i++) for (let k = 0, o = i * N * N * 4; k < N * N; k++, o += 4) { norm[o] = norm[o + 1] = 128; norm[o + 3] = 20; }
   // per-block face layers
   for (const d of BLOCKS) {
     if (!d || !d.tex) continue;
@@ -586,9 +579,13 @@ export function buildAtlas(renderer) {
     const top = t.top || t.all, side = t.side || t.all, bottom = t.bottom || t.all;
     d.layers = [TEX_INDEX[side], TEX_INDEX[side], TEX_INDEX[top], TEX_INDEX[bottom], TEX_INDEX[t.front || side], TEX_INDEX[side]]; // +x -x +y -y +z -z
   }
-  tex.userData.norm = buildNormalAtlas(renderer);
+  const one = (i) => { const name = TEX_NAMES[i], f = finer(TEX_DATA[name], RELIEF[name] || null, name, !flat.has(name), i + 5); const o = new Uint32Array(data.buffer, i * N * N * 4, N * N), q = new Uint32Array(f.px.buffer); for (let y = 0; y < N; y++) o.set(q.subarray(y * N, y * N + N), (N - 1 - y) * N); catchLight(norm, i, name, f.px, f.h, flat.has(name)); };
+  // hurry: with a loading screen up there is no need to be polite
+  const job = { i: 0, hurry: false, done: null }; tex.userData.job = job; job.done = (async () => { let t0 = performance.now(), slice = 9; for (; job.i < layers; job.i++) { one(job.i); const t1 = performance.now(); if (t1 - t0 > slice) { await new Promise((r) => setTimeout(r, job.hurry ? 0 : 4)); t0 = performance.now(); slice = job.hurry ? 60 : Math.max(9, Math.min(200, (t0 - t1) * 0.3)); /* (a slow device gets bigger bites, or it would take minutes) */ } } tex.needsUpdate = true; nt.needsUpdate = true; return true; })();
   return tex;
 }
+// textures of plants, bars and other things that are not a full block: they don't repeat
+const flatOnes = () => { const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v); for (const n of TEX_NAMES) if (n.endsWith('leaves')) flat.delete(n); return flat; };
 
 // ---------- how each texture catches the light ----------
 // Every texture has a matching layer: red and green = the slope of its surface, taken from the painted relief (with a soft edge
@@ -604,48 +601,29 @@ const SMOOTH = {
 const METAL = { gold_block: 1, gold_trim: 1, iron_block: 1, copper_block: 1, bunker_steel: 0.75, chest_gold: 0.95, chest_gold_top: 0.95 };
 // ground that nature made has no edges round each block, so fields and beaches flow on
 const NATURAL = new Set(['limestone', 'runway', 'cloud', 'sand', 'grass_top', 'grass_side', 'dirt', 'snow', 'snow_side', 'gravel', 'clay', 'sandstone_top', 'ash', 'lava', 'mud', 'stone', 'granite', 'marble', 'basalt', 'basalt_top', 'farmland', 'glacier', 'ice', 'bedrock', 'magma_rock', 'obsidian']);
-function buildNormalAtlas(renderer) {
-  const flat = new Set(); for (const d of BLOCKS) if (d && d.tex && (d.cutout || d.kind !== 'cube')) for (const v of Object.values(d.tex)) flat.add(v);
-  const layers = TEX_NAMES.length; const out = new Uint8Array(S * S * 4 * layers);
-  const h = new Float32Array(S * S);
-  TEX_NAMES.forEach((name, li) => {
-    const src = TEX_DATA[name]; const relief = RELIEF[name], bevel = !flat.has(name) && !name.startsWith('crack') && name !== 'water' && !NATURAL.has(name) && !name.includes('log');
-    let mean = 0;
-    for (let i = 0; i < S * S; i++) { const l = relief ? relief[i] : (src[i * 4] * 0.299 + src[i * 4 + 1] * 0.587 + src[i * 4 + 2] * 0.114) / 255; h[i] = l; mean += l; }
-    mean /= S * S; let v = 0; for (let i = 0; i < S * S; i++) v += (h[i] - mean) ** 2; const sd = Math.sqrt(v / (S * S)) || 1;
-    const k = relief ? 1 : Math.min(1.2, 0.1 / sd); // even out bumpiness between busy and calm textures
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const i = y * S + x; let hh = (h[i] - mean) * k;
-      if (bevel) { const e = Math.min(x, y, S - 1 - x, S - 1 - y); hh -= e === 0 ? 0.2 : 0; }
-      h[i] = hh;
-    }
-    let base = SMOOTH[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.6 : name.endsWith('_ore') ? 0.2 : name.startsWith('cloth_') ? 0.06 : name.includes('log') ? 0.12 : 0.08;
-    const ore = name.endsWith('_ore') && name !== 'fossil_ore', shiny = METAL[name] || 0, metalOre = name === 'copper_ore' || name === 'iron_ore' || name === 'sun_ore';
-    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-      const wrap = relief || NATURAL.has(name); const H = (xx, yy) => (wrap ? h[((yy + S) % S) * S + ((xx + S) % S)] : h[Math.min(S - 1, Math.max(0, yy)) * S + Math.min(S - 1, Math.max(0, xx))]);
-      const dx = (H(x + 1, y) - H(x - 1, y)) * 0.5, dy = (H(x, y + 1) - H(x, y - 1)) * 0.5;
-      const str = relief ? 1.35 : 1.9; let nx = -dx * str, ny = dy * str, nz = 1; const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L;
-      const si = (y * S + x) * 4; const r = src[si] / 255, g = src[si + 1] / 255, b = src[si + 2] / 255; const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      let gl = base * (0.72 + (mx + mn) * 0.28), me = shiny * (mx > 0.3 ? 1 : 0.4);
-      if (ore && mx - mn > 0.22 && mx > 0.35) { gl = Math.max(gl, 0.72); if (metalOre) me = 0.8; } // flecks of ore glint
-      const di = li * S * S * 4 + ((S - 1 - y) * S + x) * 4;
-      out[di] = Math.round((nx * 0.5 + 0.5) * 255); out[di + 1] = Math.round((ny * 0.5 + 0.5) * 255); out[di + 2] = Math.round(clamp(me, 0, 1) * 255); out[di + 3] = Math.round(clamp(gl, 0, 1) * 255);
-    }
-  });
-  const t = new THREE.DataArrayTexture(out, S, S, layers);
-  t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.NoColorSpace;
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return t;
+function catchLight(out, li, name, src, relief, isFlat) {
+  const N = S * HD, h = new Float32Array(N * N), painted = !!RELIEF[name], bevel = !isFlat && !name.startsWith('crack') && name !== 'water' && !NATURAL.has(name) && !name.includes('log') && !name.endsWith('leaves'); let mean = 0;
+  for (let i = 0; i < N * N; i++) mean += relief[i]; mean /= N * N; let v = 0; for (let i = 0; i < N * N; i++) v += (relief[i] - mean) ** 2; const sd = Math.sqrt(v / (N * N)) || 1, k = painted ? 1 : Math.min(1.2, 0.1 / sd); // even out bumpiness between busy and calm textures
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let hh = (relief[y * N + x] - mean) * k; if (bevel) { const e = Math.min(x, y, N - 1 - x, N - 1 - y); if (e < 3) hh -= 0.16 * (1 - e / 3); } h[y * N + x] = hh; }
+  let base = SMOOTH[name]; if (base === undefined) base = name.startsWith('crest_') ? 0.6 : name.endsWith('_ore') ? 0.2 : name.startsWith('cloth_') ? 0.06 : name.includes('log') ? 0.12 : 0.08;
+  const ore = name.endsWith('_ore') && name !== 'fossil_ore', shiny = METAL[name] || 0, metalOre = name === 'copper_ore' || name === 'iron_ore' || name === 'sun_ore', wrap = !isFlat, str = painted ? 2.7 : 3.4, M = N - 1;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const xl = wrap ? (x + M) % N : Math.max(0, x - 1), xr = wrap ? (x + 1) % N : Math.min(M, x + 1), yu = wrap ? (y + M) % N : Math.max(0, y - 1), yd = wrap ? (y + 1) % N : Math.min(M, y + 1);
+    const dx = (h[y * N + xr] - h[y * N + xl]) * 0.5, dy = (h[yd * N + x] - h[yu * N + x]) * 0.5; let nx = -dx * str, ny = dy * str; const L = Math.hypot(nx, ny, 1); nx /= L; ny /= L;
+    const si = (y * N + x) * 4, r = src[si] / 255, g = src[si + 1] / 255, b = src[si + 2] / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); let gl = base * (0.72 + (mx + mn) * 0.28), me = shiny * (mx > 0.3 ? 1 : 0.4);
+    if (ore && mx - mn > 0.22 && mx > 0.35) { gl = Math.max(gl, 0.72); if (metalOre) me = 0.8; } // flecks of ore glint
+    const di = li * N * N * 4 + ((N - 1 - y) * N + x) * 4; out[di] = Math.round((nx * 0.5 + 0.5) * 255); out[di + 1] = Math.round((ny * 0.5 + 0.5) * 255); out[di + 2] = Math.round(clamp(me, 0, 1) * 255); out[di + 3] = Math.round(clamp(gl, 0, 1) * 255);
+  }
 }
 
 // ---------- UI icons ----------
 const TINT_ICON = { grass: 0x7fc85a, foliage: 0x5fae3e, autumn: 0xe8892e, pine: 0x4a7f55, birch: 0x80b860 };
+const iconTex = new Map(); // (the last few textures in full detail: one block often needs the same one three times)
 function texCanvas(name, f = 1, tint = null, forceCut = false) {
-  const c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d'); const img = g.createImageData(S, S); const src = TEX_DATA[name];
-  const tr = tint ? hexRgb(tint) : null; const isCut = forceCut || name.includes('leaves') || name === 'tall_grass' || name === 'fern' || name === 'glass' || name === 'lights' || name === 'snowy_pine';
-  for (let i = 0; i < S * S; i++) {
+  const N = S * HD, c = document.createElement('canvas'); c.width = c.height = N;
+  const isCut = forceCut || name.includes('leaves') || name === 'tall_grass' || name === 'fern' || name === 'glass' || name === 'lights' || name === 'snowy_pine'; let src = iconTex.get(name); if (!src) { src = finer(TEX_DATA[name], RELIEF[name] || null, name, !forceCut, TEX_INDEX[name] + 5).px; if (iconTex.size > 6) iconTex.clear(); iconTex.set(name, src); }
+  const g = c.getContext('2d'), img = g.createImageData(N, N), tr = tint ? hexRgb(tint) : null;
+  for (let i = 0; i < N * N; i++) {
     let r = src[i * 4], gg = src[i * 4 + 1], b = src[i * 4 + 2], a = src[i * 4 + 3];
     const tintMask = tr && (isCut || a > 128);
     if (tintMask) { r = r * tr[0] / 255; gg = gg * tr[1] / 255; b = b * tr[2] / 255; }
@@ -657,23 +635,18 @@ function texCanvas(name, f = 1, tint = null, forceCut = false) {
 const iconCache = {};
 export function blockIcon(id) {
   if (iconCache['b' + id]) return iconCache['b' + id];
-  const d = BLOCKS[id]; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.imageSmoothingEnabled = false;
+  const d = BLOCKS[id], c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; const T = (...m) => g.setTransform(...m.map((v) => v * 2)), put = (q) => g.drawImage(q, 0, 0, S, S); T(1, 0, 0, 1, 0, 0);
   const t = d.tex; const top = t.top || t.all, side = t.side || t.all; const tint = d.tint ? TINT_ICON[d.tint] : null;
-  if (d.kind === 'cross' || d.kind === 'pane' || d.kind === 'hang') { g.drawImage(texCanvas(top, 1, tint, true), 8, 8, 48, 48); }
-  else if (d.kind === 'flat') { g.setTransform(1.75, -0.875, 1.75, 0.875, 4, 34); g.drawImage(texCanvas(top), 0, 0); g.setTransform(1, 0, 0, 1, 0, 0); }
+  if (d.kind === 'cross' || d.kind === 'pane' || d.kind === 'hang') g.drawImage(texCanvas(top, 1, tint, true), 8, 8, 48, 48);
+  else if (d.kind === 'flat') { T(1.75, -0.875, 1.75, 0.875, 4, 34); put(texCanvas(top)); }
   else if (d.kind === 'fence') { const q = texCanvas(top, 1), k = texCanvas(top, 0.72); for (const [x, w] of [[8, 11], [45, 11]]) { g.drawImage(q, x, 8, w, 50); g.drawImage(k, x + w - 3, 8, 3, 50); } for (const y of [19, 38]) { g.drawImage(q, 19, y, 26, 8); g.drawImage(k, 19, y + 6, 26, 2); } }
-  else {
-    g.setTransform(1.75, -0.875, 1.75, 0.875, 4, 18); g.drawImage(texCanvas(top, 1.0, tint), 0, 0);
-    g.setTransform(1.75, 0.875, 0, 1.75, 4, 18); g.drawImage(texCanvas(side, 0.78, d.tint === 'grass' ? tint : (d.tint ? tint : null)), 0, 0);
-    g.setTransform(1.75, -0.875, 0, 1.75, 32, 32); g.drawImage(texCanvas(side, 0.6, d.tint ? tint : null), 0, 0);
-    g.setTransform(1, 0, 0, 1, 0, 0);
-  }
+  else { T(1.75, -0.875, 1.75, 0.875, 4, 18); put(texCanvas(top, 1.0, tint)); T(1.75, 0.875, 0, 1.75, 4, 18); put(texCanvas(side, 0.78, tint)); T(1.75, -0.875, 0, 1.75, 32, 32); put(texCanvas(side, 0.6, tint)); }
   return (iconCache['b' + id] = c.toDataURL());
 }
 export function itemIcon(key) {
   if (key.startsWith('b:')) return blockIcon(+key.slice(2));
   if (iconCache[key]) return iconCache[key];
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); if (hasArmIcon(key)) { armIcon(g, key); return (iconCache[key] = c.toDataURL()); }
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); g.scale(2, 2); if (hasArmIcon(key)) { armIcon(g, key); return (iconCache[key] = c.toDataURL()); }
   // a glossy solid orb with a star on the front and a little gem on top (no rings)
   const orb = (hi, mid, low, starCol, starEdge, gemCol, seamCol) => {
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(33, 57, 16, 4, 0, 0, Math.PI * 2); g.fill();

@@ -2,6 +2,7 @@
 // All characters here are original to Voxlings.
 import { clamp, mulberry32 } from './util.js';
 import { GYM_ORDER } from './structures.js';
+import { bead } from './creatures/fine.js';
 
 export const leaderLevel = (badges) => Math.round(6 + badges * 2.2);
 
@@ -237,7 +238,7 @@ export function frostbeardBuilder(m) {
   const head = m.part('head', { parent: 'torso', pivot: [0, 23, 0.5] });
   head.box(-4, 23, -3, 3, 30, 3, skin);
   head.box(-5, 25, -4, 4, 31, -3, beard[1]); head.box(-4, 31, -3, 3, 31, 2, beard[0]); head.box(-5, 26, -3, -5, 30, 1, beard[1]); head.box(4, 26, -3, 4, 30, 1, beard[1]);
-  for (const sd of [-1, 1]) { head.set(M(-3, sd), 27, 4, 0xffffff).set(M(-2, sd), 27, 4, 0x24346a); head.set(M(-4, sd), 28, 4, beard[0]).set(M(-3, sd), 28, 4, beard[0]).set(M(-2, sd), 29, 4, beard[0]); head.set(M(-4, sd), 26, 4, 0xb8d8f0); }
+  for (const sd of [-1, 1]) { bead(head, sd, [2.15, 27.5, 3.75], [0.16, 0, 0.98], 1.12, { iris: 0x4a9ae8, white: 0xffffff, wide: 0.42 }); head.set(M(-4, sd), 28, 4, beard[0]).set(M(-3, sd), 28, 4, beard[0]).set(M(-2, sd), 29, 4, beard[0]); head.set(M(-4, sd), 26, 4, 0xb8d8f0); }
   head.box(-1, 25, 4, 0, 26, 5, skinD); head.set(-1, 24, 6, skinD).set(0, 24, 6, skinD);
   // the beard: a great snowy waterfall with icicles at the tips
   head.box(-4, 19, 3, 3, 24, 5, beard[1]); head.box(-5, 20, 2, 4, 25, 3, beard[2]); head.box(-3, 16, 4, 2, 19, 6, beard[0]); head.box(-2, 14, 5, 1, 16, 6, beard[1]);

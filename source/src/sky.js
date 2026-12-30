@@ -2,6 +2,8 @@
 // sunrise and sunset, stars, northern lights, clouds that catch the light, a rainbow after rain, and the sea around the island.
 // Everything here ends up in the shared numbers of look.js, so blocks, water, creatures and haze always agree with the sky.
 import * as THREE from 'three';
+import { Part } from './creatures/voxmodel.js';
+import { meshSmooth } from './creatures/smooth.js';
 import { shared, attach, LOOK } from './look.js';
 import { Simplex } from './noise.js';
 import { mulberry32, smoothstep, clamp } from './util.js';
@@ -64,36 +66,35 @@ export class Sky {
     this.buildClouds(); this.buildOcean();
   }
   // ---------------------------------------------------------------- clouds
+  // Big soft heaps, each a handful of balls run together and pulled smooth, flat underneath and billowing on top. A map of where the air is thick says
+  // where they stand and how big they are; the same map throws their shadows on the ground. In bad weather there are more of them and they grow together.
   buildClouds() {
-    const n = new Simplex(mulberry32(4242)), data = new Uint8Array(G * G), cells = []; const at = (i, j) => { const v = n.fbm2(i * 0.09, j * 0.09, 3) + n.noise2(i * 0.35, j * 0.35) * 0.12; return clamp(v * 0.5 + 0.5, 0, 1); };
-    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const v = at(i, j); data[j * G + i] = v * 255; if (v > 0.44) cells.push([i, j, v]); }
-    cells.sort((a, b) => b[2] - a[2]); this.cells = cells; // thickest first: how many are drawn depends on the weather
-    const tex = new THREE.DataTexture(data, G, G, THREE.RedFormat, THREE.UnsignedByteType);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
-    shared.uCloudTex.value = tex; shared.uCloudScale.value = 1 / (G * CELL);
-    this.cu = { uWhite: { value: new THREE.Color(1, 1, 1) }, uDark: { value: new THREE.Color() }, uSunLit: { value: new THREE.Color() } };
-    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false,
-      vertexShader: 'varying vec3 vP, vN; varying float vH; void main() { vec4 p = modelMatrix * instanceMatrix * vec4(position, 1.0); vP = p.xyz; vN = normal; vH = position.y / 4.0 + 0.5; gl_Position = projectionMatrix * viewMatrix * p; }',
+    const n = new Simplex(mulberry32(4242)), data = new Uint8Array(G * G), val = new Float32Array(G * G); const at = (i, j) => { const v = n.fbm2(i * 0.09, j * 0.09, 3) + n.noise2(i * 0.35, j * 0.35) * 0.12; return clamp(v * 0.5 + 0.5, 0, 1); };
+    for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const v = at(i, j); data[j * G + i] = v * 255; val[j * G + i] = v; }
+    const tex = new THREE.DataTexture(data, G, G, THREE.RedFormat, THREE.UnsignedByteType); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true; shared.uCloudTex.value = tex; shared.uCloudScale.value = 1 / (G * CELL);
+    const V = (i, j) => val[((j + G) % G) * G + ((i + G) % G)], tops = []; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const v = V(i, j); if (v < 0.46) continue; let top = true; for (let b = -2; b <= 2 && top; b++) for (let a = -2; a <= 2; a++) if ((a || b) && V(i + a, j + b) > v) { top = false; break; } if (top) tops.push([i, j, v]); }
+    tops.sort((a, b) => b[2] - a[2]); this.tops = tops; this.cu = { uWhite: { value: new THREE.Color(1, 1, 1) }, uDark: { value: new THREE.Color() }, uSunLit: { value: new THREE.Color() } };
+    const vs = (solid) => `uniform float uTime; varying vec3 vP, vN; varying float vH; float cn(vec3 p) { return sin(p.x * 1.7 + sin(p.z * 1.3) * 1.5) * sin(p.y * 1.9 + p.x * 0.6) * sin(p.z * 1.5 + sin(p.y * 1.1) * 1.2); }
+      void main() { vec3 q = position; float w = cn(q * 0.62 + instanceMatrix[3].xyz * 0.13) * 0.55 + cn(q * 1.5 + instanceMatrix[3].zyx * 0.1) * 0.24; q += normal * w * smoothstep(-0.2, 1.4, q.y); vec4 p = modelMatrix * instanceMatrix * vec4(q, 1.0); vec2 o = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).xz - cameraPosition.xz; p.xz += mod(o + ${(G * CELL) / 2}.0, ${G * CELL}.0) - ${(G * CELL) / 2}.0 - o; /* (the sky repeats: every heap stands where it is closest to you) */ vP = p.xyz; vN = normalize(mat3(instanceMatrix) * normal); vH = q.y; gl_Position = projectionMatrix * viewMatrix * p; }`;
+    const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, vertexShader: vs(false),
       fragmentShader: `${LOOK}
         uniform vec3 uWhite, uDark, uSunLit; varying vec3 vP, vN; varying float vH;
-        void main() { vec3 v = vP - cameraPosition; float dist = length(v); vec3 d = v / dist; float hang = clamp((vP.y - 146.0) / 13.0, 0.0, 1.0); float nl = max(dot(vN, uSunDir), 0.0); float through = pow(max(dot(d, uSunDir), 0.0), 8.0);
-          vec3 c = mix(uDark, uWhite, 0.25 + 0.75 * hang) + uSunLit * (nl * 0.5 + 0.16 * hang + through * 0.55 * (1.0 - hang * 0.5)); float far = smoothstep(240.0, 1150.0, dist); c = mix(c, skyAt(d), far * 0.92); gl_FragColor = vec4(c, 0.9 * (1.0 - smoothstep(700.0, 1300.0, dist))); }` });
-    attach(mat); Object.assign(mat.uniforms, this.cu); this.cloudMat = mat;
-    const geo = new THREE.BoxGeometry(CELL, 4, CELL); this.cloudGroup = new THREE.Group(); this.scene.add(this.cloudGroup); this.cloudOrigin = new THREE.Vector2(W / 2 - (G * CELL) / 2, D / 2 - (G * CELL) / 2);
+        void main() { vec3 v = vP - cameraPosition; float dist = length(v); vec3 d = v / dist, N = normalize(vN); float lump = vnoise(vP.xz * 0.21 + vP.y * 0.17) * 0.6 + vnoise(vP.xy * 0.47 + vP.z * 0.31) * 0.4; N = normalize(N + (lump - 0.5) * 0.5); float hang = clamp(vH / 5.0, 0.0, 1.0), nl = dot(N, uSunDir) * 0.5 + 0.5, through = pow(max(dot(d, uSunDir), 0.0), 8.0), edge = abs(dot(normalize(vN), d));
+          vec3 c = mix(uDark, uWhite, 0.18 + 0.52 * hang + 0.3 * (N.y * 0.5 + 0.5)) + uSunLit * (nl * nl * 0.62 + 0.1 * hang + through * (1.0 - edge) * 1.1); c *= 0.93 + 0.12 * lump; float far = smoothstep(240.0, 1150.0, dist); c = mix(c, skyAt(d), far * 0.9);
+          gl_FragColor = vec4(c, smoothstep(0.05, 0.42, edge + (lump - 0.5) * 0.25) * 0.97 * (1.0 - smoothstep(760.0, 1300.0, dist))); }` });
+    attach(mat); Object.assign(mat.uniforms, this.cu); this.cloudMat = mat; this.cloudGroup = new THREE.Group(); this.scene.add(this.cloudGroup); this.cloudOrigin = new THREE.Vector2(W / 2 - (G * CELL) / 2, D / 2 - (G * CELL) / 2);
     // drawn twice: first only its depth, then its colour, so that you never see the inside of a cloud
-    const solid = new THREE.MeshBasicMaterial({ colorWrite: false, fog: false }); const both = (im) => { im.frustumCulled = false; im.renderOrder = 1.2; const d = new THREE.InstancedMesh(geo, solid, im.count); d.instanceMatrix = im.instanceMatrix; d.frustumCulled = false; d.renderOrder = 1.1; solid.transparent = true; this.cloudGroup.add(d, im); im.userData.solid = d; };
-    const m4 = new THREE.Matrix4(); this.flat = []; this.puffy = []; const puffs = cells.filter(([, , v]) => v > 0.66);
-    for (let copy = 0; copy < 2; copy++) {
-      const im = new THREE.InstancedMesh(geo, mat, cells.length); cells.forEach(([i, j, v], k) => { const th = 1 + Math.min(1.6, Math.max(0, v - 0.6) * 10); m4.makeScale(1, th, 1); m4.setPosition(i * CELL + CELL / 2 - copy * G * CELL, 0, j * CELL + CELL / 2); im.setMatrixAt(k, m4); }); both(im); this.flat.push(im);
-      // puffy tops on the thickest parts, so that clouds billow rather than lie flat
-      const pf = new THREE.InstancedMesh(geo, mat, puffs.length); puffs.forEach(([i, j, v], k) => { const th = 1 + Math.min(1.6, (v - 0.6) * 10); const ph = 0.5 + Math.min(0.9, (v - 0.66) * 7); const sc = 0.62 + ((i * 7 + j * 13) % 5) * 0.05; m4.makeScale(sc, ph, sc); m4.setPosition(i * CELL + CELL / 2 - copy * G * CELL + (((i + j) % 3) - 1) * CELL * 0.12, 2 * th + 2 * ph - 0.4, j * CELL + CELL / 2 + (((i * 3 + j) % 3) - 1) * CELL * 0.12); pf.setMatrixAt(k, m4); }); both(pf); this.puffy.push(pf);
-    }
-    this.puffs = puffs; this.cloudGroup.position.set(this.cloudOrigin.x, CLOUD_Y, this.cloudOrigin.y); this.cloudShift = 0; this.setCover(0.2);
+    const solid = new THREE.ShaderMaterial({ vertexShader: vs(true), fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }', colorWrite: false, fog: false, transparent: true }); solid.uniforms = { uTime: { value: 0 } };
+    this.heaps = []; const R = mulberry32(77), KINDS = 5; for (let k = 0; k < KINDS; k++) { const balls = 5 + k, B0 = []; for (let b = 0; b < balls; b++) { const u = (b / (balls - 1)) * 2 - 1, r = 2.2 + R() * 1.6 - Math.abs(u) * 1.1; B0.push([u * (4.2 + k * 0.7), r * 0.42, (R() - 0.5) * 3.4, r * 1.25, r, r * 1.15]); } B0.push([0, 0.6, 0, 5.4 + k * 0.6, 1.5, 3.1]); const heap = (f) => { const p = new Part('cloud', { pivot: [0, 0, 0] }); for (const e of B0) p.ell(...e.map((v) => v / f), 0xffffff); p.carve((x, y) => y < 0); p.round = f > 1 ? 3 : 5; return meshSmooth(p, f); }, g = heap(1); const cap = Math.ceil(tops.length / KINDS + 1), im = new THREE.InstancedMesh(g, mat, cap), d = new THREE.InstancedMesh(g, solid, cap); d.instanceMatrix = im.instanceMatrix; im.frustumCulled = d.frustumCulled = false; im.renderOrder = 1.2; d.renderOrder = 1.1; im.userData.solid = d; im.userData.make = heap; im.userData.fine = g; this.cloudGroup.add(d, im); this.heaps.push(im); }
+    this.cloudGroup.position.set(this.cloudOrigin.x, CLOUD_Y, this.cloudOrigin.y); this.cloudShift = 0; this.setCover(0.2);
   }
+  // old phones get clouds with a quarter of the faces
+  setPlain(on) { if (on === !!this.plain) return; this.plain = on; for (const im of this.heaps) { const u = im.userData; if (on && !u.low) u.low = u.make(1.8); im.geometry = u.solid.geometry = on ? u.low : u.fine; } }
   // 0 = a few clouds, 1 = the whole sky covered
   setCover(c) {
-    if (Math.abs(c - (this.cover ?? -1)) < 0.004) return; this.cover = c; const cut = 0.62 - c * 0.18; shared.uCloudCut.value = cut; let lo = 0, hi = this.cells.length; while (lo < hi) { const m = (lo + hi) >> 1; if (this.cells[m][2] > cut) lo = m + 1; else hi = m; }
-    for (const im of this.flat) im.count = im.userData.solid.count = lo; for (const pf of this.puffy) pf.count = pf.userData.solid.count = Math.min(this.puffs.length, lo);
+    if (Math.abs(c - (this.cover ?? -1)) < 0.004) return; this.cover = c; const cut = 0.62 - c * 0.18; shared.uCloudCut.value = cut; const n = this.heaps.map(() => 0), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    this.tops.forEach(([i, j, v], k) => { const t = clamp((v - cut + 0.02) / 0.16, 0, 1); if (t <= 0) return; const im = this.heaps[k % this.heaps.length], z = (2.6 + 5.4 * Math.sqrt(t)) * (0.85 + ((i * 7 + j * 3) % 7) * 0.05); q.setFromAxisAngle(up, ((i * 13 + j * 29) % 16) * 0.39); s.set(z, z * (0.72 + ((i + j) % 3) * 0.1), z); p.set(i * CELL + CELL / 2, ((i * 5 + j * 11) % 9) * 2.4 - 6, j * CELL + CELL / 2); im.setMatrixAt(n[k % this.heaps.length]++, m4.compose(p, q, s)); });
+    this.heaps.forEach((im, k) => { im.count = im.userData.solid.count = n[k]; im.instanceMatrix.needsUpdate = true; });
   }
   // ---------------------------------------------------------------- the open sea
   buildOcean() {

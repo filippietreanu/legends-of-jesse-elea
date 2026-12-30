@@ -1,20 +1,27 @@
 import { Cape } from './war/cape.js';
 import * as THREE from 'three';
-import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { instantiate, makeCreatureMaterial, K } from './creatures/voxmodel.js';
+import { fineFace, fineHair, fineWear, bow } from './creatures/faces.js';
 import { Face, Held, poseBody } from './life.js';
 import { input, down, hit } from './input.js';
 import { B, IS_SOLID, BLOCKS, isLeaves } from './blocks.js';
 import { clamp, damp, lerp, angleDiff, shade } from './util.js';
 import { W, D, H } from './world.js';
+import { bead } from './creatures/fine.js';
 
 const M = (x, s) => (s < 0 ? x : -x - 1);
 // jacket colours players can pick (others see you in yours when playing together)
 export const PLAYER_COLORS = [0x2a9d8f, 0xe8403a, 0x3a6ad8, 0xf0b020, 0x9a4ad8, 0xff7ab0, 0x40b850, 0xff8a30];
 const DEFAULT_OUTFIT = { skin: 0xf2c8a0, jacket: 0x2a9d8f, jacketD: 0x1f7a70, pants: 0x3a4a5e, boot: 0x6b4a2e, hair: 0x5a3a24, hat: 0xc8a06a, hatD: 0x9a7448, scarf: 0xf08a3a, style: 'explorer', pack: true };
+// skin, hair, cloth, leather or metal: told from the colour of each cube
+const ch = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255], near = (a, b, d) => { const p = ch(a), q = ch(b); return Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) + Math.abs(p[2] - q[2]) < d; };
+function peopleKind(P) { const memo = new Map(), metalHat = ['viking', 'greek', 'helmet', 'circlet', 'laurel', 'diadem', 'seacrown'].includes(P.style); return (x, y, z, c, name) => { const key = c * 4 + (name === 'head' ? 1 : name === 'torso' ? 2 : 0); let k = memo.get(key); if (k !== undefined) return k; const [r, g, b] = ch(c); k = near(c, P.skin, 60) ? K.skin : name === 'head' && P.hair !== undefined && near(c, P.hair, 60) ? K.hair : name === 'head' && P.beard && near(c, P.beard, 50) ? K.hair : (metalHat && name === 'head' && (c === P.hat || c === P.hatD)) || (r > 225 && g > 180 && g < 220 && b < 110) || (Math.abs(r - g) < 14 && b - r < 22 && b >= r && r > 120 && r < 190) ? K.metal : near(c, P.boot, 46) || near(c, 0x6e4626, 40) || near(c, 0x8a5a34, 40) || near(c, 0x5a3e2a, 40) ? K.hide : K.cloth; memo.set(key, k); return k; }; }
 export function humanBuilder(o = {}) {
   const P = Object.assign({}, DEFAULT_OUTFIT, o);
   return (m) => {
     const { skin, jacket, jacketD, pants, boot, hair } = P;
+    m.kind = peopleKind(P);
+    m.round = 3;
     const torso = m.part('torso', { pivot: [0, 8, 0], anim: { type: 'torso' } });
     const shirt = P.shirt || 0xe8e0c8;
     torso.box(-4, 8, -2, 3, 15, 1, jacket);
@@ -42,47 +49,21 @@ export function humanBuilder(o = {}) {
     }
     if (P.cape) { torso.box(-4, 3, -3, 3, 15, -3, P.cape); torso.paint((x, y, z) => (z === -3 && (y === 3 || x === -4 || x === 3) ? (P.capeD || P.cape) : null)); }
     const head = m.part('head', { parent: 'torso', pivot: [0, 16, 0], anim: { type: 'phead' } });
+    head.round = P.beast ? 3 : 6;
     head.box(-4, 16, -4, 3, 23, 3, skin);
     head.paint((x, y, z) => (z <= -2 || y >= 22 || ((x === -4 || x === 3) && y >= 19 && z <= 1) ? hair : null));
-    const hs = P.hairStyle || 'short';
-    if (hs === 'long') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 12, -4, -5, 22, 0, hair); head.box(4, 12, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); }
-    if (hs === 'messy') { for (const [x, z] of [[-3, -1], [0, 1], [2, -2], [-1, -3], [1, 2], [-4, 0], [3, 0], [-2, 2]]) head.set(x, 24, z, hair); head.box(-4, 21, 3, 3, 21, 3, hair); head.set(-3, 20, 3, hair).set(1, 20, 3, hair); }
-    if (hs === 'bun') head.box(-2, 23, -4, 1, 25, -1, hair);
+    const hs = P.hairStyle || 'short', hatted = P.style && !['none', 'goggles', 'headband', 'circlet', 'laurel', 'diadem', 'seacrown'].includes(P.style);
     if (hs === 'wig') {
       // a straight black bob with a fringe, cut level at the shoulders, with little gold beads at the ends
       head.box(-5, 15, -5, 4, 24, -4, hair); head.box(-5, 15, -3, -5, 24, 1, hair); head.box(4, 15, -3, 4, 24, 1, hair); head.box(-4, 24, -4, 3, 24, 3, hair); head.box(-4, 22, 4, 3, 23, 4, hair); head.set(-5, 23, 2, hair).set(4, 23, 2, hair);
       for (let x = -5; x <= 4; x += 2) head.set(x, 15, -5, 0xffd24a, 0.3); head.set(-5, 15, 1, 0xffd24a, 0.3).set(4, 15, 1, 0xffd24a, 0.3);
     }
-    if (hs === 'braids') { head.box(-4, 11, -5, 3, 22, -5, hair); head.box(-5, 15, -4, -5, 22, 0, hair); head.box(4, 15, -4, 4, 22, 0, hair); head.box(-4, 21, 3, 3, 21, 3, hair); for (const sd of [-1, 1]) { for (let y = 9; y <= 18; y++) head.set(M(-5, sd), y, 1 + (y % 2), hair); head.set(M(-5, sd), 8, 1, P.clip || 0xffd24a); } }
-    if (hs === 'hero') {
-      // swept-up hair with a little quiff at the front and a few lighter strands catching the sun
-      const hl = shade(hair, 1.22);
-      head.box(-4, 24, -4, 3, 24, 2, hair); head.box(-3, 25, -3, 2, 25, 1, hair); head.box(-4, 22, 4, 1, 24, 4, hair); head.box(-3, 25, 2, 0, 25, 4, hair); head.set(-2, 26, 3, hair).set(-1, 26, 4, hair).set(-3, 26, 2, hair);
-      head.box(-4, 21, 4, -3, 21, 4, hair); head.box(-4, 16, -5, 3, 23, -5, hair); head.box(-5, 18, -4, -5, 23, -1, hair); head.box(4, 18, -4, 4, 23, -1, hair);
-      for (const [x, y, z] of [[-2, 25, 0], [1, 24, -2], [-1, 26, 4], [-3, 24, 1], [0, 25, 3], [2, 24, 1]]) head.set(x, y, z, hl);
-    }
-    if (hs === 'spiky') for (const [x, z, h] of [[-3, -2, 3], [0, -1, 4], [2, 1, 3], [-2, 2, 2], [1, -3, 3], [-4, 1, 2], [3, -2, 2]]) head.box(x, 24, z, x, 23 + h, z, hair);
-    if (P.clip) head.box(2, 22, 2, 3, 23, 3, P.clip);
+    if (P.clip && !hatted && hs !== 'wig' && hs !== 'braids') bow(head, P.clip);
     if (P.ears === 'pointy') for (const sd of [-1, 1]) { head.box(M(-5, sd), 19, 0, M(-5, sd), 21, 1, skin); head.set(M(-6, sd), 21, 0, skin).set(M(-6, sd), 22, 0, skin); }
-    // the face: eyes with whites and coloured irises, eyebrows, a nose, a smile, rosy cheeks and ears
-    const brow = shade(hair, 0.8);
-    for (const sd of [-1, 1]) {
-      head.box(M(-3, sd), 19, 3, M(-3, sd), 20, 3, 0xf8f6f2); head.box(M(-2, sd), 19, 3, M(-2, sd), 20, 3, 0xf8f6f2);
-      head.set(M(-3, sd), 21, 3, brow).set(M(-2, sd), 21, 3, brow); head.set(M(-4, sd), 18, 3, P.cheek || 0xf0a890);
-      head.box(M(-5, sd), 18, 0, M(-5, sd), 19, 0, skin); head.set(M(-5, sd), 18, 0, shade(skin, 0.9));
-    }
-    if (!P.beast) {
-      // eyes that look about, eyelids and a mouth: thin plates just in front of the face (life.js moves them)
-      const pu = m.part('pupils', { parent: 'head', pivot: [0, 20, 4] }), li = m.part('lids', { parent: 'head', pivot: [0, 21, 4.08] }), mo = m.part('mouth', { parent: 'head', pivot: [0, 17.95, 4.02] });
-      for (const sd of [-1, 1]) { pu.set(M(-2, sd), 20, 4, P.eye || 0x2a2030).set(M(-2, sd), 19, 4, P.iris || 0x4a7ac8); for (const x of [-3, -2]) for (const y of [19, 20]) li.set(M(x, sd), y, 4, shade(skin, y === 19 ? 0.8 : 0.93)); }
-      mo.set(-1, 17, 4, 0x7a2c30).set(0, 17, 4, 0x7a2c30); if (P.beard) mo.vox.clear(), mo.set(-1, 17, 5, 0x5a2420).set(0, 17, 5, 0x5a2420);
-    }
-    head.set(-1, 18, 3, shade(skin, 0.9)).set(0, 18, 3, shade(skin, 0.9)); head.set(-1, 17, 3, shade(skin, 0.66)).set(0, 17, 3, shade(skin, 0.66)); head.set(-2, 18, 3, shade(skin, 0.86)).set(1, 18, 3, shade(skin, 0.86));
-    if (hs === 'short' || hs === 'messy' || hs === 'spiky') { head.box(-4, 21, 3, -2, 21, 3, hair); head.set(-4, 20, 3, hair); head.box(-4, 22, 4, 1, 22, 4, hair); head.set(-4, 21, 4, hair); }
-    if (P.beard) {
-      const bd = P.beard; head.box(-4, 16, 3, 3, 18, 3, bd); head.box(-4, 16, 0, -4, 19, 2, bd); head.box(3, 16, 0, 3, 19, 2, bd); head.box(-3, 14, 3, 2, 16, 4, bd); head.box(-2, 13, 4, 1, 14, 4, bd);
-      head.set(-1, 17, 3, 0x6a4030).set(0, 17, 3, 0x6a4030); head.box(-3, 18, 4, 2, 18, 4, P.mustache || bd);
-    }
+    // the face and the hair are finer than the cubes (faces.js)
+    if (!P.beast && !(P.armor && P.armor.suit)) fineFace(m, P);
+    if (!P.beast && !P.armor) fineHair(m, P, hatted || P.capped);
+    if (P.beard) { const bd = P.beard; head.box(-4, 16, 0, -4, 18, 3, bd); head.box(3, 16, 0, 3, 18, 3, bd); head.box(-3, 16, 3, 2, 16, 3, bd); head.box(-3, 15, 2, 2, 15, 3, bd); head.box(-4, 16, 3, -3, 17, 3, bd); head.box(2, 16, 3, 3, 17, 3, bd); }
     if (P.style === 'explorer') {
       head.box(-6, 23, -6, 5, 23, 5, P.hat); head.carve((x, y, z) => y === 23 && Math.abs(x + 0.5) > 5 && Math.abs(z + 0.5) > 5);
       head.box(-4, 24, -4, 3, 26, 3, P.hat); head.box(-4, 24, -4, 3, 24, 3, P.hatD);
@@ -160,6 +141,7 @@ export function humanBuilder(o = {}) {
     if (P.armband) for (const n of ['armL', 'armR']) { const a = m.byName[n]; a.paint((x, y) => (y === 13 ? P.armband : y === 8 ? P.armband : null)); }
     if (P.beast) beastHead(m.byName.head, P);
     if (P.armor) armorOverlay(m, P.armor);
+    fineWear(m, P);
     if (P.extra) P.extra(m); // anything else someone wears
   };
 }
@@ -179,7 +161,7 @@ function beastHead(H, P) {
     H.box(-2, 17, 3, 1, 20, 4, fur); H.box(-2, 17, 5, 1, 19, 6, fur); H.box(-1, 17, 7, 0, 18, 7, fur); H.set(-1, 19, 7, 0x0a0a0e).set(0, 19, 7, 0x0a0a0e); H.box(-1, 18, 8, 0, 18, 8, 0x0a0a0e);
     H.box(-2, 17, 5, 1, 17, 6, furL); H.set(-1, 16, 4, 0xd8402a);
     for (const sd of [-1, 1]) {
-      H.set(M(-3, sd), 20, 3, gold, 0.3).set(M(-2, sd), 20, 3, 0xffb020, 0.6).set(M(-4, sd), 20, 2, gold, 0.3).set(M(-2, sd), 21, 3, gold, 0.3);
+      bead(H, sd, [2.25, 20.5, 2.95], [0.5, 0.05, 0.86], 0.98, { iris: 0xffb020, glow: 0.3, slit: true, lid: gold });
       for (let y = 24; y <= 29; y++) { const w = y < 26 ? 3 : y < 28 ? 2 : 1; for (let k = 0; k < w; k++) { H.set(M(-4 + k, sd), y, -1, fur); H.set(M(-4 + k, sd), y, 0, k === w - 1 || y === 29 ? fur : 0x6a4a5a); } }
     }
     lappets(gold, lap); H.box(-4, 23, -4, 3, 23, 2, fur);
@@ -188,7 +170,7 @@ function beastHead(H, P) {
     H.box(-4, 16, -3, 3, 22, 3, fur); H.carve((x, y, z) => (y === 22 || y === 16) && (x === -4 || x === 3) && (z === -3 || z === 3));
     H.box(-2, 16, 4, 1, 18, 4, furL); H.set(-1, 18, 5, 0xff8aa0).set(0, 18, 5, 0xff8aa0); H.set(-1, 16, 5, furL).set(0, 16, 5, furL);
     for (const sd of [-1, 1]) {
-      H.set(M(-3, sd), 19, 4, 0x6aff8a, 0.6).set(M(-2, sd), 19, 4, 0x1a1420).set(M(-3, sd), 20, 4, 0x6aff8a, 0.6).set(M(-2, sd), 20, 4, 0x1a1420).set(M(-4, sd), 20, 3, gold, 0.25);
+      bead(H, sd, [2.2, 19.9, 3.45], [0.3, 0.02, 0.95], 1.15, { iris: 0x6aff8a, glow: 0.3, slit: true, lid: gold });
       for (let y = 23; y <= 26; y++) { const w = 27 - y; for (let k = 0; k < Math.min(3, w); k++) H.set(M(-4 + k, sd), y, 0, k === 1 && y < 25 ? 0xff9ab0 : fur); }
       H.set(M(-5, sd), 18, 0, gold, 0.5).set(M(-5, sd), 17, 0, gold, 0.5);
     }
@@ -196,7 +178,7 @@ function beastHead(H, P) {
   } else if (P.beast === 'ibis') {
     const fe = 0x1e2236, feL = 0x2e3450, bk = 0x26262e;
     H.box(-3, 17, -3, 2, 22, 2, fe); H.box(-2, 16, -2, 1, 16, 1, fe); H.carve((x, y, z) => y === 22 && (x === -3 || x === 2) && (z === -3 || z === 2));
-    for (const sd of [-1, 1]) H.set(M(-3, sd), 20, 1, 0xffffff).set(M(-3, sd), 20, 2, 0x1a1420);
+    for (const sd of [-1, 1]) bead(H, sd, [2.6, 20.5, 2.1], [0.82, 0.05, 0.55], 0.8, { iris: 0xfff0c0, wide: 0.6, lid: 0xffd24a });
     for (const [z, y0] of [[3, 19], [4, 19], [5, 18], [6, 18], [7, 17], [8, 17], [9, 16], [10, 16]]) { H.set(-1, y0, z, bk).set(0, y0, z, bk); if (z < 6) H.set(-1, y0 + 1, z, bk).set(0, y0 + 1, z, bk); }
     H.set(-1, 15, 11, bk).set(0, 15, 11, bk); H.set(-1, 20, 3, feL).set(0, 20, 3, feL);
     lappets(lap, gold); H.box(-3, 23, -3, 2, 23, 2, fe);
@@ -206,7 +188,7 @@ function beastHead(H, P) {
   } else if (P.beast === 'falcon') {
     const fe = 0x3a4256, cheek = 0xf0ece0, stripe = 0x1a1e2a;
     H.box(-4, 16, -3, 3, 22, 3, fe); H.carve((x, y, z) => (y === 22 || y === 16) && (x === -4 || x === 3) && (z === -3 || z === 3));
-    for (const sd of [-1, 1]) { H.set(M(-4, sd), 17, 3, cheek).set(M(-3, sd), 17, 3, cheek).set(M(-4, sd), 18, 3, cheek); H.set(M(-3, sd), 18, 3, stripe).set(M(-3, sd), 19, 3, stripe); H.set(M(-3, sd), 20, 3, 0xffd040, 0.4).set(M(-2, sd), 20, 3, 0x1a1420).set(M(-2, sd), 21, 3, 0xffd040, 0.4); }
+    for (const sd of [-1, 1]) { H.set(M(-4, sd), 17, 3, cheek).set(M(-3, sd), 17, 3, cheek).set(M(-4, sd), 18, 3, cheek); H.set(M(-3, sd), 18, 3, stripe).set(M(-3, sd), 19, 3, stripe); bead(H, sd, [2.3, 20.4, 3.4], [0.42, 0.02, 0.9], 1.0, { iris: 0xffc020, glow: 0.2, wide: 0.6, lid: stripe }); }
     H.box(-1, 19, 4, 0, 19, 4, 0xffd040); H.box(-1, 18, 4, 0, 18, 5, 0x2a2a30); H.box(-1, 17, 5, 0, 17, 6, 0x2a2a30); H.set(-1, 16, 6, 0x2a2a30).set(0, 16, 6, 0x2a2a30);
     lappets(gold, lap); H.box(-4, 23, -3, 3, 23, 3, fe);
     // the blazing sun disc with a golden cobra in front

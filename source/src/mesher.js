@@ -1,4 +1,4 @@
-import { B, BLOCKS, IS_OPAQUE, IS_AO } from './blocks.js';
+import { B, BLOCKS, IS_OPAQUE, IS_AO, isLeaves, isLog } from './blocks.js';
 import { W, D, H } from './world.js';
 import { hash3 } from './util.js';
 import { DIM } from './light.js';
@@ -24,6 +24,11 @@ export class Geo {
     this.light[q] = lit[0]; this.light[q + 1] = lit[1]; this.light[q + 2] = lit[2]; this.light[q + 3] = lit[3];
     this.n++;
   }
+  // takes over everything another one has
+  append(o) {
+    this.ensure(o.n, o.ni); const n = this.n, m = o.n; this.pos.set(o.pos.subarray(0, m * 3), n * 3); this.nor.set(o.nor.subarray(0, m * 3), n * 3); this.uv.set(o.uv.subarray(0, m * 2), n * 2);
+    for (const k of ['tint', 'info', 'light']) this[k].set(o[k].subarray(0, m * 4), n * 4); for (let i = 0; i < o.ni; i++) this.index[this.ni + i] = o.index[i] + n; this.n += m; this.ni += o.ni;
+  }
   quad(flip) {
     const b = this.n - 4, i = this.ni, ix = this.index;
     if (flip) { ix[i] = b + 1; ix[i + 1] = b + 2; ix[i + 2] = b + 3; ix[i + 3] = b + 1; ix[i + 4] = b + 3; ix[i + 5] = b; }
@@ -47,7 +52,7 @@ const PINE = [44, 84, 54];
 // Runeheim's birches turn gold rather than red
 const GOLDEN = [[238, 196, 52], [226, 172, 34], [246, 214, 84], [214, 160, 40], [204, 184, 60]].map((c) => c.map((v) => Math.round(Math.pow(v / 255, 2.2) * 255)));
 
-// aInfo.w says what a face is: 0 a solid block, 255 a solid block under water, 100 leaves and plants, 150 the same under water
+// aInfo.w says what a face is: 0 a solid block, 255 a solid block under water, 100 leaves and plants, 112 a twig of leaves, 150 plants under water
 // The chunk and one block around it are first copied into a small padded box, so that looking at a neighbour is one step in an array.
 const P = CS + 2, PY = H + 2, SX = P * PY, SZ = PY, PB = new Uint8Array(P * P * PY), PL = new Uint16Array(P * P * PY), LIT = [255, 0, 0, 0], AO = [0, 0, 0, 0];
 const step = (v) => v[0] * SX + v[1] + v[2] * SZ, DI = FACES.map((f) => step(f.n)), DU = FACES.map((f) => step(f.U)), DV = FACES.map((f) => step(f.V));
@@ -108,6 +113,24 @@ function roof(g, i, lx, y, lz, d) {
   side(SX, c2, c1); side(-SX, c0, c3); side(SZ, c3, c2); side(-SZ, c1, c0); if (!IS_OPAQUE[PB[i - 1]]) { bestLit([i - 1, i + SX - 1, i - SX - 1, i + SZ - 1, i - SZ - 1]); face(g, lx, y, lz, [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], under, 190); }
 }
 const joins = (b) => IS_OPAQUE[b] || KIND[b] === 5 || KIND[b] === 6;
+// Trees are not cubes. The corners of leaf blocks are pulled towards the middle of the tree (where eight blocks meet, away from the empty ones) and
+// pushed about a little, always the same way for the same corner, so that crowns get round and lumpy and no gap opens between two blocks.
+const LEAF = new Uint8Array(256); for (const d of BLOCKS) if (d && isLeaves(d.id)) LEAF[d.id] = 1;
+// how round the free edges of a block are: 0 a little (stones, planks), 1 like a tree trunk, 2 soft (earth, sand, snow)
+const EDGE = new Uint8Array(256); for (const d of BLOCKS) if (d) EDGE[d.id] = isLog(d.id) ? 1 : ['grass', 'sand', 'snow', 'dirt'].includes(d.sound) ? 2 : 0;
+const LV = [0, 0, 0]; export const LOOKS = { leaves: 2 }; // how fluffy: 0 cubes, 1 round, 2 round with twigs sticking out
+function leafPos(i0, wx, wy, wz, seed) { // i0: the block of which this is the lowest corner (so the eight blocks round the corner are i0 and the ones before it)
+  let dx = 0, dy = 0, dz = 0, n = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) { const q = PB[i0 - a * SX - b - c * SZ]; if (LEAF[q] || IS_OPAQUE[q]) { dx += a ? -1 : 1; dy += b ? -1 : 1; dz += c ? -1 : 1; n++; if (!LEAF[q]) { LV[0] = LV[1] = LV[2] = 0; return LV; } } }
+  if (n === 8 || n === 0) { LV[0] = LV[1] = LV[2] = 0; return LV; } const k = 0.085, h = hash3(wx, wy, wz, seed + 77), h2 = hash3(wz, wx, wy, seed + 91); LV[0] = dx * k + (h - 0.5) * 0.22; LV[1] = dy * k * 0.9 + (h2 - 0.5) * 0.2; LV[2] = dz * k + (((h * 7.31) % 1) - 0.5) * 0.22; return LV;
+}
+// little twigs with leaves on, standing out of the crown. They come last in the piece of land they belong to, so that they can be left out far away (terrain.js)
+const TW = new Geo(4096);
+function twigs(g, i, lx, y, lz, wx, wz, seed, tr, tg, tb, layer, sway) {
+  let ox = 0, oy = 0, oz = 0, n = 0, wood = 0; for (let f = 0; f < 6; f++) { const q = PB[i + DI[f]]; if (LEAF[q]) continue; if (IS_OPAQUE[q]) { wood++; continue; } ox += FACES[f].n[0]; oy += FACES[f].n[1]; oz += FACES[f].n[2]; n++; } if (!n) return;
+  const l = Math.hypot(ox, oy, oz) || 1; ox /= l; oy /= l; oz /= l; let best = PL[i], v = -1; for (let f = 0; f < 6; f++) { const q = PB[i + DI[f]]; if (LEAF[q] || IS_OPAQUE[q]) continue; const u = PL[i + DI[f]], s = (u & 15) * 4 + ((u >> 4) & 15); if (s > v) { v = s; best = u; } } LIT[0] = (best & 15) * 17; LIT[1] = ((best >> 4) & 15) * 17; LIT[2] = ((best >> 8) & 15) * 17; LIT[3] = (best >> 12) * 17;
+  for (let k = 0; k < 2; k++) { const h1 = hash3(wx, y * 2 + k, wz, seed + 5), h2 = hash3(wz, wx, y * 2 + k, seed + 6), h3 = (h1 * 13.7) % 1, a = h1 * 6.283 + k * 1.57, t = (h2 - 0.5) * 1.1, r = 0.62 + h3 * 0.2, ux = Math.cos(a), uz = Math.sin(a), vx = -Math.sin(a) * Math.sin(t), vy = Math.cos(t), vz = Math.cos(a) * Math.sin(t), cx = lx + 0.5 + ox * 0.3 + (h3 - 0.5) * 0.3, cy = y + 0.5 + oy * 0.28 + (h2 - 0.5) * 0.25, cz = lz + 0.5 + oz * 0.3 + (h1 - 0.5) * 0.3; const nx = ox * 0.8, ny = Math.max(oy, -0.2) * 0.8 + 0.42, nz = oz * 0.8, nl = 127 / (Math.hypot(nx, ny, nz) || 1), m = 0.92 + h3 * 0.16; g.ensure(4, 6);
+    for (let c = 0; c < 4; c++) { const p = CU[c] * 2 - 1, q = CV[c] * 2 - 1; g.v(cx + (ux * p + vx * q) * r, cy + vy * q * r, cz + (uz * p + vz * q) * r, nx * nl, ny * nl, nz * nl, CU[c] * 255, CV[c] * 255, Math.min(255, tr * m), Math.min(255, tg * m), Math.min(255, tb * m), 235, sway, 0, layer, 112, LIT); } g.quad(false); }
+}
 function shape(go, gc, i, lx, y, lz, d, tr, tg, tb) {
   const k = KIND[d.id], layer = d.layers[0]; if (k === 4) { roof(go, i, lx, y, lz, d); return; } TINT3[0] = tr; TINT3[1] = tg; TINT3[2] = tb; packLit(i); if (DIM[d.id] >= 15) bestLit([i + 1, i + SX, i - SX, i + SZ, i - SZ]);
   const E = joins(PB[i + SX]), Wt = joins(PB[i - SX]), S = joins(PB[i + SZ]), N = joins(PB[i - SZ]);
@@ -124,7 +147,7 @@ function shape(go, gc, i, lx, y, lz, d, tr, tg, tb) {
   for (const w of [0.52, 0.48]) face(gc, lx, y, lz, w > 0.5 ? [[0, 0, w], [1, 0, w], [1, 1, w], [0, 1, w]] : [[1, 0, w], [0, 0, w], [0, 1, w], [1, 1, w]], layer, 240, 0, 100, sway);
 }
 export function meshChunk(world, cx, cz, geos) {
-  const [go, gc, gw] = geos; go.n = go.ni = gc.n = gc.ni = gw.n = gw.ni = 0; const x0 = cx * CS, z0 = cz * CS, seed = world.seed, tint = [255, 255, 255]; fill(world, x0, z0);
+  const [go, gc, gw] = geos; go.n = go.ni = gc.n = gc.ni = gw.n = gw.ni = 0; TW.n = TW.ni = 0; const x0 = cx * CS, z0 = cz * CS, seed = world.seed, tint = [255, 255, 255]; fill(world, x0, z0);
   for (let lx = 0; lx < CS; lx++) for (let lz = 0; lz < CS; lz++) {
     const x = x0 + lx, z = z0 + lz, col = x * D + z, pc = ((lx + 1) * P + lz + 1) * PY + 1; let top = H - 1; while (top > 0 && PB[pc + top] === B.AIR) top--;
     for (let y = 0; y <= top; y++) {
@@ -148,15 +171,19 @@ export function meshChunk(world, cx, cz, geos) {
       else if (d.tint === 'autumn') { const T = world.norse ? GOLDEN : AUTUMN, a = T[Math.floor(hash3(x >> 2, y >> 1, z >> 2, seed + 9) * T.length)]; tint[0] = a[0]; tint[1] = a[1]; tint[2] = a[2]; } else tint[0] = tint[1] = tint[2] = 255;
       const tr = Math.min(255, tint[0] * vr) | 0, tg = Math.min(255, tint[1] * vr) | 0, tb = Math.min(255, tint[2] * vr) | 0, emit = Math.round(d.emissive * 255);
       if (d.kind === 'cube') {
-        const g = d.cutout ? gc : go, sway = Math.round(d.sway * 255), drop = d.liquidTop && PB[i + 1] !== b ? d.liquidTop : 0;
+        const g = d.cutout ? gc : go, sway = Math.round(d.sway * 255), drop = d.liquidTop && PB[i + 1] !== b ? d.liquidTop : 0, soft = LEAF[b] && LOOKS.leaves > 0;
         for (let f = 0; f < 6; f++) {
           const n = i + DI[f], nb = PB[n]; if (IS_OPAQUE[nb]) continue; if (nb === b && (d.cutout || d.liquidTop)) continue; if (y === 0 && f === 3) continue; const F = FACES[f], U = DU[f], V = DV[f], layer = d.layers[f]; let fr = tr, fg = tg, fb = tb; if (b === B.GRASS && f === 3) fr = fg = fb = 255; g.ensure(4, 6);
           for (let k = 0; k < 4; k++) { if (!d.ao) { AO[k] = 3; continue; } const u = CU[k] ? U : -U, v = CV[k] ? V : -V, s1 = IS_AO[PB[n + u]], s2 = IS_AO[PB[n + v]]; AO[k] = s1 && s2 ? 0 : 3 - (s1 + s2 + IS_AO[PB[n + u + v]]); }
           // natural ground is turned a different way in every block, so that no pattern repeats across a field
           const kind = d.cutout ? (nb === B.WATER ? 150 : 100) : nb === B.WATER ? 255 : d.night && f !== 2 && f !== 3 ? (d.night === 1 ? 60 : 90) + ((PL[n] & 15) + 1 < (PL[i - DI[f]] & 15) ? 10 : 0) : 0 /* + 10: this is the side in the room */, turns = TURNS[layer], rot = turns ? Math.floor(hash3(x * 3 + f, y, z * 5 + f, seed + 21) * 4) & turns : 0;
-          for (let k = 0; k < 4; k++) { const c = F.c[k], q = (k + rot) & 3; g.v(lx + c[0], y + c[1] - (c[1] ? drop : 0), lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[q] * 255, CV[q] * 255, fr, fg, fb, AO_LUT[AO[k]], d.cutout ? sway : rot * 85, emit, layer, kind, corner(n, CU[k] ? U : -U, CV[k] ? V : -V)); }
+          if (soft) { for (let k = 0; k < 4; k++) { const c = F.c[k], q = (k + rot) & 3, L = leafPos(i + c[0] * SX + c[1] + c[2] * SZ, x + c[0], y + c[1], z + c[2], seed), ex = L[0], ey = L[1], ez = L[2], w = 0.62, nl = 127 / Math.hypot(F.n[0] - ex * 5 * w, F.n[1] - ey * 5 * w + 0.12, F.n[2] - ez * 5 * w); corner(n, CU[k] ? U : -U, CV[k] ? V : -V); g.v(lx + c[0] + ex, y + c[1] + ey, lz + c[2] + ez, (F.n[0] - ex * 5 * w) * nl, (F.n[1] - ey * 5 * w + 0.12) * nl, (F.n[2] - ez * 5 * w) * nl, CU[q] * 255, CV[q] * 255, fr, fg, fb, AO_LUT[AO[k]], sway, emit, layer, kind, LIT); } g.quad(AO[0] + AO[2] < AO[1] + AO[3]); continue; }
+          // an edge with nothing behind it and nothing next to it catches the light (bits: right, left, top, bottom)
+          const free = d.cutout ? 0 : (!IS_OPAQUE[PB[i + U]] && !IS_OPAQUE[PB[n + U]] ? 1 : 0) | (!IS_OPAQUE[PB[i - U]] && !IS_OPAQUE[PB[n - U]] ? 2 : 0) | (!IS_OPAQUE[PB[i + V]] && !IS_OPAQUE[PB[n + V]] ? 4 : 0) | (!IS_OPAQUE[PB[i - V]] && !IS_OPAQUE[PB[n - V]] ? 8 : 0);
+          for (let k = 0; k < 4; k++) { const c = F.c[k], q = (k + rot) & 3; g.v(lx + c[0], y + c[1] - (c[1] ? drop : 0), lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[q] * 255, CV[q] * 255, fr, fg, fb, AO_LUT[AO[k]], d.cutout ? sway : rot + free * 4 + (free ? EDGE[b] * 64 : 0), emit, layer, kind, corner(n, CU[k] ? U : -U, CV[k] ? V : -V)); }
           g.quad(AO[0] + AO[2] < AO[1] + AO[3]);
         }
+        if (soft && LOOKS.leaves > 1 && PB[i + 1] !== B.WATER) twigs(TW, i, lx, y, lz, x, z, seed, tr, tg, tb, d.layers[0], sway);
       } else if (KIND[b] > 3) shape(go, gc, i, lx, y, lz, d, tr, tg, tb);
       else if (d.kind === 'cross') {
         const layer = d.layers[0], ox = d.straight ? 0 : (hash3(x, y, z, seed + 1) - 0.5) * 0.3, oz = d.straight ? 0 : (hash3(x, y, z, seed + 2) - 0.5) * 0.3, hgt = d.straight ? 1 : b === B.TALL_GRASS || b === B.FERN ? 0.72 + hash3(x, y, z, seed + 3) * 0.3 : 0.92, s = Math.round(d.sway * 255), aoB = IS_AO[PB[i - 1]] ? 150 : 220, wet = PB[i + 1] === B.WATER ? 150 : 100, L = PL[i]; LIT[0] = (L & 15) * 17; LIT[1] = ((L >> 4) & 15) * 17; LIT[2] = ((L >> 8) & 15) * 17; LIT[3] = (L >> 12) * 17;
@@ -167,4 +194,5 @@ export function meshChunk(world, cx, cz, geos) {
       }
     }
   }
+  gc.plain = gc.ni; if (TW.n) gc.append(TW);
 }

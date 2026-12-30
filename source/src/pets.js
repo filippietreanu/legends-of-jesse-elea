@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { Nav, Escort, escortSpot, followers, aimedAt } from './nav.js';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
+import { ball, bead, lock } from './creatures/fine.js';
 import { angleDiff, clamp, damp, rand, randInt } from './util.js';
 import { B, ITEMS, IS_SOLID, RUNES, RUNE_COLOR } from './blocks.js';
 import { SEA, W, D } from './world.js';
@@ -43,7 +44,7 @@ function dogBuilder(C, runes) {
     head.ell(0, 11.2, 7, 2.9, 2.7, 2.7, C.fur);
     head.box(-1, 9, 9, 0, 10, 12, C.light); head.box(-2, 9, 9, 1, 9, 11, C.light);
     head.set(-1, 10, 12, C.nose).set(0, 10, 12, C.nose);
-    for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; let z = 12; while (z > 0 && !head.has(x, 12, z)) z--; head.set(x, 13, z, C.fur); const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [x + 0.5, 12.5, z + 1.5], anim: { type: 'blink' } }); e.set(x, 12, z + 1, C.eye); }
+    for (const s of [-1, 1]) { const x = s < 0 ? -2 : 1; let z = 12; while (z > 0 && !head.has(x, 12, z)) z--; head.set(x, 13, z, C.fur); const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s * 1.4, 12.3, 9.8], anim: { type: 'blink' } }); bead(e, s, [1.4, 12.3, 9.0 + 0.78], [0.36, 0.06, 0.92], 0.76, { iris: 0x6a3e1c, pupil: C.eye }); }
     const jaw = m.part('jaw', { parent: 'head', pivot: [0, 9, 8] }); jaw.box(-1, 8, 8, 0, 8, 11, C.light); jaw.set(-2, 8, 8, C.fur).set(1, 8, 8, C.fur);
     const tongue = m.part('tongue', { parent: 'jaw', pivot: [0, 9, 9] }); tongue.box(-1, 9, 9, 0, 9, 12, 0xf08090); tongue.set(-1, 8, 13, 0xe86a7a).set(0, 8, 13, 0xe86a7a).set(-1, 9, 13, 0xf08090).set(0, 9, 13, 0xf08090);
     for (const s of [-1, 1]) {
@@ -67,10 +68,10 @@ function catBuilder(C) {
     const head = m.part('head', { parent: 'body', pivot: [0, 8.4, 4] });
     head.ell(0, 9.8, 5.6, 3.8, 3.2, 3.1, C.fur);
     if (C.stripes) head.paint((x, y, z) => (y >= 11 && (x === -1 || x === 0) ? C.furD : y >= 11 && z >= 6 && (x === -3 || x === 2) ? C.furD : (Math.abs(x + 0.5) > 3 && y === 9 ? C.furD : null)));
-    head.box(-2, 7, 8, 1, 8, 8, C.light); head.set(-3, 7, 7, C.light).set(2, 7, 7, C.light); head.box(-1, 7, 9, 0, 7, 9, C.light); head.set(-1, 8, 9, C.nose).set(0, 8, 9, C.nose);
+    head.box(-2, 7, 8, 1, 8, 8, C.light); head.set(-3, 7, 7, C.light).set(2, 7, 7, C.light); head.box(-1, 7, 9, 0, 7, 9, C.light); head.set(-1, 8, 9, C.light).set(0, 8, 9, C.light); ball(head, 0, 8.72, 9.65, 0.66, 0.42, 0.42, C.nose, { n: 9, r: 5 }); for (const x of [-1, 1]) for (const [dy, dx] of [[0.05, 0.1], [-0.3, 0]]) lock(head, [x * 1.1, 8.15 + dy, 9.5], [x * (3.5 + dx), 8.3 + dy * 3, 9.3], [0, 0.2, 0.1], 0.055, 0.03, 0xffffff, { r: 3, n: 4 }); // a small nose and whiskers
     for (const s of [-1, 1]) {
       const X = (x) => (s < 0 ? x : -x - 1); let ez = 10; while (ez > 0 && !head.has(X(-2), 9, ez)) ez--; let eo = 10; while (eo > 0 && !head.has(X(-3), 9, eo)) eo--;
-      const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s < 0 ? -2 : 2, 10, ez + 1.5], anim: { type: 'blink' } }); for (const y of [9, 10]) { e.set(X(-2), y, ez + 1, 0x17110c); e.set(X(-3), y, eo + 1, C.eye, 0.34); }
+      const e = m.part(s < 0 ? 'eyeL' : 'eyeR', { parent: 'head', pivot: [s * 1.8, 10.2, 9], anim: { type: 'blink' } }); void ez; void eo; bead(e, s, [1.75, 10.15, 7.95 + 0.78], [0.3, 0.02, 0.95], 1.12, { iris: C.eye, slit: true });
       const r = m.part(s < 0 ? 'earL' : 'earR', { parent: 'head', pivot: [s * 2.5, 12, 5.5] });
       for (const [x, y, z] of [[-4, 12, 5], [-3, 12, 5], [-2, 12, 5], [-4, 12, 6], [-2, 12, 6], [-4, 13, 5], [-3, 13, 5], [-4, 13, 6], [-4, 14, 5]]) r.set(X(x), y, z, y === 14 && !C.stripes ? C.furD : C.fur); r.set(X(-3), 12, 6, 0xf0a0b0).set(X(-3), 13, 6, 0xf0a0b0);
     }
