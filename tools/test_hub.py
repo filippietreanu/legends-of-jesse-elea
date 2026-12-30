@@ -12,7 +12,7 @@ async def main():
         await pg.evaluate("() => { const u = VOX.ui, h = u.hud; h.q.length = 0; h.cur = null; h.gap = 0; u.toast('First message', 'good'); u.toast('Second message'); u.banner('A big title', 'with a line'); u.hint('A tip for later'); u.toast('First message', 'good'); u.badgeCard('hero_medal', 'A treasure', 'yours'); }"); seen = []; many = 0
         for _ in range(260):
             t = await pg.evaluate("() => { const e = document.getElementById('say'); return [document.querySelectorAll('#say').length, e.classList.contains('show') ? e.textContent.trim() : '']; }"); many = max(many, t[0])
-            if t[1] and (not seen or seen[-1] != t[1]): seen.append(t[1])
+            if t[1] and 'Welcome back' not in t[1] and 'New sighting' not in t[1] and (not seen or seen[-1] != t[1]): seen.append(t[1])  # the greeting can still be there, and a new Voxling can walk past
             if any('tip for later' in x for x in seen): break
             await pg.wait_for_timeout(200)
         ok('one message at a time', many == 1); ok('the important ones first, each once', 'treasure' in seen[0] and 'big title' in seen[1] and sum('First' in x for x in seen) == 1 and any('Second' in x for x in seen) and 'tip' in seen[-1], seen)

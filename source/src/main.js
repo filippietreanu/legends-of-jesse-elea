@@ -1677,7 +1677,7 @@ function buildPlates() {
       out.push({ pos, html: `<div class="card" style="border-color:${p.isDog ? '#ffb0c8' : '#ffd0a0'};font-size:var(--s3)">${p.name} <span style="color:#ff8ab0">♥</span>${sub ? `<span class="lv">${sub}</span>` : ''}</div>${p.with && p.hp < p.maxHp ? `<div class="hp${p.hp < p.maxHp * 0.3 ? ' low' : ''}" style="width:56px"><div style="width:${p.hp / p.maxHp * 100}%"></div></div>` : ''}`, pr: 1 });
     }
     for (const m of G.monsters.list) {
-      if (!m.alive) continue; const pos = new THREE.Vector3(m.pos.x, m.pos.y + m.height + 0.3, m.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 16 || to.dot(camDir) < 0) continue;
+      if (!m.alive || ((m.def.boss || m.type === 'batmother') && document.body.classList.contains('boss'))) continue; /* (its name is on the big bar already) */ const pos = new THREE.Vector3(m.pos.x, m.pos.y + m.height + 0.3, m.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 16 || to.dot(camDir) < 0) continue;
       out.push({ pos, html: `<div class="card" style="border-color:#b08aff;font-size:var(--s3)">${m.name}</div><div class="hp${m.hp < m.def.hp * 0.35 ? ' low' : ''}" style="width:60px"><div style="width:${Math.max(0, m.hp / m.def.hp) * 100}%"></div></div>`, pr: 2.2 });
     }
     if (G.net.active) for (const r of G.net.remotes.values()) {
