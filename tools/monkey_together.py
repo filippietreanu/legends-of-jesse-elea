@@ -22,7 +22,10 @@ async def main():
             for pg, n in ((A, 'the owner'), (B, 'the friend')):
                 await pg.evaluate("async () => { await MK.back(); const G = VOX; for (let k = 0; k < 6 && G.riding; k++) { G.input.pressed.add('KeyE'); G.debug.step(0.5); await new Promise((r) => setTimeout(r, 60)); } if (G.riding) G.vehicles.dismount(true); if (G.chute) G.chute.clear(); G.health.hp = 20; G.health.down = 0; G.input.keys.clear(); G.setSetting('monsters', false); G.monsters.list.forEach((m) => { m.alive = false; }); const c = G.world.camp; G.player.pos.set(c.x + 4, c.y + 1.1, c.z + 5); G.player.vel.set(0, 0, 0); if (G.state !== 'play') await MK.back(); }"); bad = await pg.evaluate("() => MK.bad"); ok(f'{n}: no trouble', not bad, bad[:3])
             await A.wait_for_timeout(9000); await both_see(A, B, ok, 'afterwards', 25)
-            ha, hb = await A.evaluate(HASH), await B.evaluate(HASH); why = ''
+            for k in range(6):  # a cannonball that lands at this very moment is seen a little later by the friend
+                ha, hb = await A.evaluate(HASH), await B.evaluate(HASH); why = ''
+                if ha == hb: break
+                print('    not the same yet', k, await A.evaluate("() => [VOX.world.hurt.size, VOX.army ? VOX.army.phase : '']"), await B.evaluate("() => [VOX.world.hurt.size, VOX.army ? VOX.army.phase : '']"), flush=True); await A.wait_for_timeout(6000)
             if ha != hb: ca = await A.evaluate("() => window._cols"); cb = await B.evaluate("() => window._cols"); D = [i for i in range(len(ca)) if ca[i] != cb[i]]; cells = [[i // 384, i % 384] for i in D[:6]]; Q = "([L]) => L.map(([x, z]) => { const o = []; for (let y = 0; y < 96; y++) o.push(VOX.world.get(x, y, z)); return o; })"; qa, qb = await A.evaluate(Q, [cells]), await B.evaluate(Q, [cells]); why = f'{len(D)} columns differ: ' + '; '.join(f'{c}: ' + ', '.join(f'y{y} {x}/{w}' for y, (x, w) in enumerate(zip(u, v)) if x != w)[:120] for c, u, v in zip(cells, qa, qb))
             ok('the island is the same for both, block for block', ha == hb, why); r = await asyncio.gather(*[pg.evaluate("() => { const w = VOX.world.edits; return w.size; }") for pg in (A, B)]); print('    changed blocks:', r)
             ok('no errors', not ea and not eb, (ea + eb)[:4]); bad = ok.done(); await b.close(); return bad

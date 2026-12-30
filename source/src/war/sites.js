@@ -21,7 +21,10 @@ export function pickWar(w, edits) {
   return { v: 1, nest: best(NESTS, 9), shed: best(SHEDS, 7), terrace: busy(TERRACE.x, TERRACE.z, 8) < 30 ? 1 : 0, summit: busy(SUMMIT.x, SUMMIT.z, 8) < 30 ? 1 : 0 };
 }
 export function buildWar(w, S, edits) {
-  const own = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) own.add((edits[k] - (edits[k] % H)) / H);
+  // the battlefield came later than some houses: what stood there when it was first laid out is written down once (first column, how many), so that
+  // the ground stays the same for ever, whatever you build or dig there afterwards, and is the same for a friend
+  if (!Array.isArray(S.fo)) { const L = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) { const c = (edits[k] - (edits[k] % H)) / H, z = c % D, x = (c - z) / D; if (x > 84 && x < 190 && z > 142 && z < 216) L.add(c); } S.fo = []; for (const c of [...L].sort((a, b) => a - b)) { const n = S.fo.length; if (n && S.fo[n - 2] + S.fo[n - 1] === c) S.fo[n - 1]++; else S.fo.push(c, 1); } }
+  const own = new Set(); for (let k = 0; k + 1 < S.fo.length; k += 2) for (let i = 0; i < Math.min(S.fo[k + 1], D); i++) own.add(S.fo[k] + i);
   const M = new Mason(w), at = (x, z) => { let y = H - 1; while (y > 1) { const b = w.get(x, y, z); if (b !== B.AIR && !isLeaves(b) && !isLog(b) && !IS_CROSS[b] && b !== B.COBWEB) break; y--; } return y; }; const area = (x0, z0, x1, z1) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (x >= 0 && z >= 0 && x < W && z < D) w.recomputeColumn(x, z); }; w.war = { s: S };
   // whole trees go, not half of them: every trunk that starts inside a circle, and all that hangs on it
   const fell = (cx, cz, r) => {
