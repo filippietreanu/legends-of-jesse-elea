@@ -8,6 +8,7 @@ import { W, D, H, SEA } from './world.js';
 import { input } from './input.js';
 import { DRAGON_POWERS } from './dragon.js';
 import { ARM_WEAPONS } from './drac/arms.js';
+import { batBuilder } from './drac/models.js';
 
 export const WEAPONS = {
   sword_wood: { kind: 'melee', dmg: 3, reach: 3.3, rate: 0.42, power: 0.55 },
@@ -112,6 +113,7 @@ export class Combat {
   }
   noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k].name}s! Make more in Craft`, 'fail', g.itemIcon(k)); } }
   swing(wd) {
+    { const f = this.g.camera.getWorldDirection(tv3); this.swat(this.g.player.pos, Math.atan2(f.x, f.z), wd.reach, 1.1); }
     const g = this.g, P = g.player; P.heldSwing = 1; P.throwT = 0.3; g.audio.sfx('swing');
     if (wd.wave) this.fireWave();
     const eye = tv.set(P.pos.x, P.pos.y + 1.2, P.pos.z); const dir = g.camera.getWorldDirection(tv2).setY(0).normalize();
@@ -288,6 +290,7 @@ export class Combat {
     else if (kind === 'bolt') mesh = new THREE.Mesh(this.geo.bolt, o.tracer ? this.mat.tracer : this.mat.bolt);
     else if (kind === 'pebble') mesh = new THREE.Mesh(this.geo.pebble, this.mat.pebble);
     else if (kind === 'firework') mesh = new THREE.Mesh(this.geo.spark, this.mat.firework);
+    else if (kind === 'batling') { const inst = instantiate('proj_batling', batBuilder(false), this.rocketMat); mesh = inst.root; mesh.scale.setScalar(0.55); o = { ...o, flap: inst.parts }; }
     else mesh = new THREE.Mesh(this.geo.ball, this.mat[kind] || this.mat.snowball);
     mesh.position.copy(from); g.scene.add(mesh);
     const grav = kind === 'pebble' ? 20 : kind === 'snowball' ? 16 : kind === 'firework' ? 4 : kind === 'bomb' ? 22 : 0;
@@ -295,6 +298,10 @@ export class Combat {
     const p = Object.assign({ kind, pos: mesh.position, vel: vel.clone(), mesh, life: kind === 'firework' ? rand(1.0, 1.4) : kind === 'bomb' ? 12 : 3.5, grav, trailT: 0, spin: rand(-8, 8) }, o);
     this.proj.push(p); return p;
   }
+  // the Count's little bats: they come after the nearest player, but not very cleverly
+  batHome(p, dt) { const g = this.g; let T = null, bd = 30; if (g.state === 'play' && !(g.health.down > 0)) { const d = p.pos.distanceTo(g.player.pos); if (d < bd) { bd = d; T = g.player.pos; } } if (g.net && g.net.role) for (const r of g.net.remotes.values()) if (r.has) { const d = p.pos.distanceTo(r.pos); if (d < bd) { bd = d; T = r.pos; } } if (!T) return; const sp = 6.2; tv3.set(T.x - p.pos.x, T.y + 1 - p.pos.y, T.z - p.pos.z).normalize().multiplyScalar(sp); const k = 1 - Math.exp(-1.7 * dt); p.vel.lerp(tv3, k); p.vel.y += Math.sin(p.life * 9 + p.spin) * dt * 7; }
+  // swat them out of the air (any sword will do)
+  swat(P, yaw, reach, half) { let n = 0; for (let i = this.proj.length - 1; i >= 0; i--) { const p = this.proj[i]; if (p.kind !== 'batling') continue; const dx = p.pos.x - P.x, dz = p.pos.z - P.z, d = Math.hypot(dx, dz); if (d > reach + 0.5 || Math.abs(p.pos.y - P.y - 1) > 2.4) continue; let a = Math.atan2(dx, dz) - yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (d > 0.8 && Math.abs(a) > half + 0.25) continue; this.g.vfx.burst('smoke', p.pos, 7, { color: [0.4, 0.32, 0.5] }); this.g.audio.sfx('poof', 1.4); this.kill(i); n++; } return n; }
   firework() {
     const g = this.g; if (!g.inv.take('firework')) return; const P = g.player.pos;
     const from = tv.set(P.x + rand(-0.3, 0.3), P.y + 1.4, P.z + rand(-0.3, 0.3)).clone();
@@ -309,6 +316,7 @@ export class Combat {
       if (p.kind === 'firework' && (done || p.vel.y < 4)) { this.fireworkBurst(p.pos, p.col); this.kill(i); continue; }
       const sp = p.vel.length(); const steps = Math.max(1, Math.ceil(sp * dt / 0.35)); const sdt = dt / steps;
       for (let s = 0; s < steps && !done; s++) {
+        if (p.kind === 'batling' && s === 0) this.batHome(p, dt);
         p.vel.y -= p.grav * sdt; p.pos.addScaledVector(p.vel, sdt);
         const x = Math.floor(p.pos.x), y = Math.floor(p.pos.y), z = Math.floor(p.pos.z); const b = w.get(x, y, z);
         if (p.kind === 'freeze' && b === B.WATER) { this.freezeWater(x, y, z); done = true; hitPos = p.pos; break; }
@@ -336,6 +344,7 @@ export class Combat {
         else if (p.kind === 'fireball') { if (p.trailT <= 0) { p.trailT = 0.03; g.vfx.burst('ember', p.pos, 1, { speed: 0.4 }); } }
         else if (p.kind === 'sunball') { if (p.trailT <= 0) { p.trailT = 0.016; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.6, 0.6), rand(-0.6, 0.6), rand(-0.6, 0.6), rand(0.25, 0.45), rand(0.16, 0.26), 3, 2.3, 0.7, 0, 1.5); } p.mesh.scale.setScalar(1.5 + Math.sin(p.life * 30) * 0.25); }
         else if (p.kind === 'firework') { if (p.trailT <= 0) { p.trailT = 0.02; g.vfx.glow.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.6, 0.6), rand(-2, -0.5), rand(-0.6, 0.6), rand(0.3, 0.6), 0.1, 3, 2.2, 1, 3, 1); } }
+        else if (p.kind === 'batling') { p.mesh.rotation.set(0, Math.atan2(p.vel.x, p.vel.z), 0); const q = Math.sin(p.life * 26 + p.spin) * 0.85; if (p.flap) { p.flap.wingL.rotation.z = -q; p.flap.wingR.rotation.z = q; } }
         else { p.mesh.rotation.x += p.spin * dt; p.mesh.rotation.y += p.spin * dt * 0.7; }
         continue;
       }
@@ -375,6 +384,8 @@ export class Combat {
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(at) < reach) this.dizzy(c, 8, at); }
   }
   kill(i) { const p = this.proj[i]; this.g.scene.remove(p.mesh); this.proj.splice(i, 1); }
+  // a firework that is just there, for a party (nobody has to light it)
+  fireworkAt(x, y, z) { this.fireworkBurst(new THREE.Vector3(x, y, z), [[3, 0.6, 1.4], [0.6, 2.6, 3], [3, 2.6, 0.6], [1, 3, 1], [2.4, 1, 3]][Math.floor(Math.random() * 5)]); }
   fireworkBurst(pos, col) {
     const g = this.g; const n = 140; g.audio.sfx('pop');
     for (let i = 0; i < n; i++) { const u = rand(-1, 1), a = rand(0, Math.PI * 2), r = Math.sqrt(1 - u * u); const s = rand(5, 8); const c = Math.random() < 0.25 ? [3, 3, 3] : col; g.vfx.glow.add(pos.x, pos.y, pos.z, Math.cos(a) * r * s, u * s, Math.sin(a) * r * s, rand(1.0, 1.7), rand(0.12, 0.2), c[0], c[1], c[2], 3.5, 1.4); }
@@ -401,6 +412,7 @@ export class Combat {
     g.audio.sfx('fuse');
   }
   safeCell(x, y, z) {
+    if (this.g.drac && this.g.drac.guarded(x, y, z)) return false;
     const g = this.g, w = g.world; if (w.arenaAt(x, z, 1)) return false; const c = w.camp; if ((x - c.x) ** 2 + (z - c.z) ** 2 < 64) return false;
     const H0 = g.pets && g.pets.home; if (H0 && (x - H0.x) ** 2 + (z - H0.z) ** 2 < 16) return false;
     for (const r of g.rangers.list) if ((x - r.home.x) ** 2 + (z - r.home.z) ** 2 < 16) return false;

@@ -113,14 +113,10 @@ export class World {
   }
   // segment clearance for camera
   rayClear(ox, oy, oz, dx, dy, dz, maxDist, throughLeaves = false) {
-    let x = ox, y = oy, z = oz, travelled = 0;
-    for (let k = 0; k < 8; k++) {
-      const h = this.raycast(x, y, z, dx, dy, dz, maxDist - travelled, true);
-      if (!h) return maxDist;
-      if (!IS_SOLID[h.b]) return maxDist;
-      if (throughLeaves && isLeaves(h.b)) { const step = h.t + 0.02; x += dx * step; y += dy * step; z += dz * step; travelled += step; if (travelled >= maxDist) return maxDist; continue; }
-      return travelled + h.t;
-    }
+    // only solid blocks count: a carpet, a chain or a cobweb is no wall (and there may well be a floor behind it)
+    let x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz), t = 0; const sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1, tdx = dx === 0 ? Infinity : Math.abs(1 / dx), tdy = dy === 0 ? Infinity : Math.abs(1 / dy), tdz = dz === 0 ? Infinity : Math.abs(1 / dz);
+    let tmx = dx === 0 ? Infinity : dx > 0 ? (x + 1 - ox) * tdx : (ox - x) * tdx, tmy = dy === 0 ? Infinity : dy > 0 ? (y + 1 - oy) * tdy : (oy - y) * tdy, tmz = dz === 0 ? Infinity : dz > 0 ? (z + 1 - oz) * tdz : (oz - z) * tdz;
+    for (let i = 0; i < 400; i++) { const b = this.get(x, y, z); if (IS_SOLID[b] && !(throughLeaves && isLeaves(b))) return t; if (tmx < tmy && tmx < tmz) { t = tmx; tmx += tdx; x += sx; } else if (tmy < tmz) { t = tmy; tmy += tdy; y += sy; } else { t = tmz; tmz += tdz; z += sz; } if (t > maxDist) return maxDist; }
     return maxDist;
   }
 

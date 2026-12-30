@@ -35,7 +35,7 @@ export class Arms {
   }
   // everything in a wedge in front of you: half the angle, in radians. Returns how many were hit
   wedge(reach, half, dmg, o = {}) {
-    const g = this.g, P = g.player.pos, yaw = this.aimYaw(); let n = 0; for (const m of g.monsters.list) { if (!m.alive || m.leaving) continue; const dx = m.pos.x - P.x, dz = m.pos.z - P.z, d = Math.hypot(dx, dz) - m.radius; if (d > reach || Math.abs(m.pos.y + m.height * 0.5 - P.y - 1) > 2.6 + m.height * 0.4) continue; if (d > 0.4 && Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > half) continue; this.hit(m, dmg, o); n++; }
+    const g = this.g, P = g.player.pos, yaw = this.aimYaw(); let n = g.combat.swat(P, yaw, reach, half); for (const m of g.monsters.list) { if (!m.alive || m.leaving) continue; const dx = m.pos.x - P.x, dz = m.pos.z - P.z, d = Math.hypot(dx, dz) - m.radius; if (d > reach || Math.abs(m.pos.y + m.height * 0.5 - P.y - 1) > 2.6 + m.height * 0.4) continue; if (d > 0.4 && Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) > half) continue; this.hit(m, dmg, o); n++; }
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; const dx = c.pos.x - P.x, dz = c.pos.z - P.z, d = Math.hypot(dx, dz) - c.radius; if (d < reach && Math.abs(c.pos.y - P.y) < 2.5 && (d < 0.4 || Math.abs(angleDiff(yaw, Math.atan2(dx, dz))) < half)) { g.combat.dizzy(c, 7, P); n++; if (n > 3) break; } }
     if (!n && g.animals && half < 1.2) { const a = g.animals.inFront(tv.set(P.x, P.y + 1.2, P.z), tv2.set(Math.sin(yaw), 0, Math.cos(yaw)), reach); if (a) { g.animals.bonk(a, P); n++; } } return n;
   }

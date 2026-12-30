@@ -9,7 +9,9 @@ import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 let NID = 1;
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider'];
+// the order is what friends' games go by, so new ones only ever go at the end
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider', 'vampire', 'vampire_lady', 'vampire_young', 'count'];
+export const MAKERS = {}; // monsters with a mind of their own (drac/vamps.js) say here how they are made
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
   body.ell(0, 5, 0, 4.6, 4.3, 4.4, 0x3d2c62);
@@ -257,6 +259,7 @@ export class Monsters {
     if (w.xmas) return Math.random() < 0.65 ? 'snowgrump' : 'gloomlet';
     if (w.norse) { const r = Math.random(); return r < 0.4 ? 'snowgrump' : r < 0.7 ? 'grumblestone' : 'gloomlet'; }
     if (w.egypt) { const sandy = b === BIOME.DESERT || b === BIOME.TUNDRA || b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK; const r = Math.random(); return r < (sandy ? 0.65 : 0.3) ? 'mummy' : r < 0.82 ? 'gloomlet' : 'grumblestone'; }
+    if (w.dracula) { const C = w.castle && w.castle.yard, near = C ? Math.hypot(x - C.x, z - C.z) : 999, r = Math.random(); if (r < (near < 95 ? 0.85 : 0.45) * (this.g.settings.spooky === 'gentle' ? 0.6 : 1)) return ['vampire', 'vampire_lady', 'vampire_young'][Math.floor(Math.random() * 3)]; }
     const rocky = b === BIOME.MOUNTAIN || b === BIOME.SNOWPEAK || b === BIOME.DESERT || b === BIOME.TUNDRA;
     return Math.random() < (rocky ? 0.55 : 0.25) ? 'grumblestone' : 'gloomlet';
   }
@@ -271,7 +274,8 @@ export class Monsters {
     const gy = w.groundAt(x, z); if (gy <= SEA) return; const top = w.get(x, gy, z);
     if (top === B.WATER || top === B.LAVA || IS_SOLID[w.get(x, gy + 1, z)] || IS_SOLID[w.get(x, gy + 2, z)]) return;
     if (Math.abs(gy - P.y) > 18) return;
-    const type = this.pickType(x, z); const m = new Monster(g, type, new THREE.Vector3(x + 0.5, gy + 1 + (MONSTERS[type].fly || 0), z + 0.5));
+    if (w.safe && w.safe.some((s) => Math.hypot(x - s.x, z - s.z) < s.r)) return; // nobody prowls about in the village or the park
+    const type = this.pickType(x, z), at = new THREE.Vector3(x + 0.5, gy + 1 + (MONSTERS[type].fly || 0), z + 0.5); const m = MAKERS[type] ? MAKERS[type](g, at) : new Monster(g, type, at);
     this.list.push(m); g.vfx.burst('smoke', m.center(tv), 6, { color: [0.4, 0.32, 0.55] });
   }
   update(dt) {
@@ -334,17 +338,17 @@ export class Monsters {
   clearNear(pos, r) { for (const m of this.list) if (m.alive && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
   clear() { for (const m of this.list) m.dispose(); this.list = []; }
   // ---- playing together: the host runs the monsters and tells everyone else where they are
-  netList() { const r2 = (v) => Math.round(v * 100) / 100; return this.list.filter((m) => m.alive).map((m) => [m.nid, TYPES.indexOf(m.type), r2(m.pos.x), r2(m.pos.y), r2(m.pos.z), r2(m.yaw), m.hp, (m.burnT > 0 ? 1 : 0) | (m.freezeT > 0 ? 2 : 0), m.def.hp]); }
+  netList() { const r2 = (v) => Math.round(v * 100) / 100; return this.list.filter((m) => m.alive).map((m) => [m.nid, TYPES.indexOf(m.type), r2(m.pos.x), r2(m.pos.y), r2(m.pos.z), r2(m.yaw), m.hp, (m.burnT > 0 ? 1 : 0) | (m.freezeT > 0 ? 2 : 0) | (m.bits ? m.bits() : 0), m.def.hp]); }
   applyNet(l) {
     const g = this.g; const seen = new Set();
     for (const [nid, ti, x, y, z, yaw, hp, fl] of l) {
       seen.add(nid); let m = this.list.find((q) => q.nid === nid);
-      if (!m) { const tp = TYPES[ti] || 'gloomlet'; m = tp === 'wilddragon' ? new WildDragon(g, new THREE.Vector3(x, y, z)) : tp === 'pteroraider' ? new SkyRaider(g, new THREE.Vector3(x, y, z)) : new Monster(g, tp, new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
-      if (!m.alive) continue; m.netPos = (m.netPos || new THREE.Vector3()).set(x, y, z); m.netYaw = yaw; m.hp = hp; m.burnT = fl & 1 ? 1 : 0; m.freezeT = fl & 2 ? 1 : 0;
+      if (!m) { const tp = TYPES[ti] || 'gloomlet'; m = tp === 'wilddragon' ? new WildDragon(g, new THREE.Vector3(x, y, z)) : tp === 'pteroraider' ? new SkyRaider(g, new THREE.Vector3(x, y, z)) : MAKERS[tp] ? MAKERS[tp](g, new THREE.Vector3(x, y, z)) : new Monster(g, tp, new THREE.Vector3(x, y, z)); m.nid = nid; m.proxy = true; this.list.push(m); }
+      if (!m.alive) continue; m.netPos = (m.netPos || new THREE.Vector3()).set(x, y, z); m.netYaw = yaw; m.hp = hp; m.burnT = fl & 1 ? 1 : 0; m.freezeT = fl & 2 ? 1 : 0; if (m.onBits) m.onBits(fl);
     }
     for (const m of this.list) if (m.alive && !seen.has(m.nid)) { m.alive = false; m.leaving = 0.35; }
   }
-  netGone(nid, die) { const m = this.list.find((q) => q.nid === nid); if (!m || !m.alive) return; m.alive = false; m.leaving = 0.35; const c = m.center(tv); if (die) { this.g.audio.sfx('poof'); this.g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); this.g.vfx.burst('success', c, 26, { speed: 0.7 }); } else this.g.vfx.burst('smoke', c, 6); }
+  netGone(nid, die) { const m = this.list.find((q) => q.nid === nid); if (!m || !m.alive) return; m.alive = false; m.leaving = 0.35; const c = m.center(tv); if (die) { this.g.audio.sfx('poof'); this.g.vfx.burst('smoke', c, 10, { color: [0.5, 0.42, 0.62] }); this.g.vfx.burst('success', c, 26, { speed: 0.7 }); } else this.g.vfx.burst('smoke', c, 6); if (m.onGone) m.onGone(die); }
   // you beat a monster on a friend's island: the prize is yours
   netKill(type) {
     const g = this.g, def = MONSTERS[type]; if (!def) return;
