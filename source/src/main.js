@@ -1303,7 +1303,7 @@ function update(dt) {
   G.audio.ambience(dt, { night: G.sky.isNight, birds: !G.sky.isNight, high: P.pos.y > SEA + 30, ocean: G.world.biomeAt(P.pos.x, P.pos.z) <= 1 });
   // HUD
   if (st === 'play' || st === 'battle' || paused) {
-    G.ui.hotbar(); G.ui.team(); G.ui.clock(); G.ui.badgesHud(); G.ui.minimap(dt); G.ui.biome(G.world.biomeAt(P.pos.x, P.pos.z));
+    G.ui.hotbar(); G.ui.team(); G.ui.clock(); G.ui.badgesHud(); G.ui.minimap(dt); G.ui.biome(G.world.biomeAt(P.pos.x, P.pos.z), G.world.placeAt ? G.world.placeAt(P.pos.x, P.pos.y, P.pos.z) : null);
     G.health.hud(); G.ui.petsHud(); G.ui.questsHud(); G.ui.vehHud(); G.ui.tricksHud();
     plateT -= dt; if (plateT < 0 || st === 'battle') { plateT = 0.05; plates = buildPlates(); }
     G.ui.nameplates(plates, cam, innerWidth, innerHeight); G.ui.friends(cam, innerWidth, innerHeight);

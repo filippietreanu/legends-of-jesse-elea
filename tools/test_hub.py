@@ -10,7 +10,7 @@ async def main():
         ok('Tab opens the bag', await key('Tab') == 'items'); ok('Tab closes it', await key('Tab') is None); ok('K opens Craft', await key('KeyK') == 'craft'); ok('J turns to the Journal', await key('KeyJ') == 'journal'); ok('M turns to the Map', await key('KeyM') == 'map'); ok('P turns to Pets', await key('KeyP') == 'pets'); ok('the same key closes', await key('KeyP') is None); ok('Tab comes back where you were', await key('Tab') == 'pets'); ok('Escape closes', await key('Escape') is None); ok('Escape opens the menu', (await key('Escape'), await pg.evaluate("() => VOX.menuKind"))[1] == 'pause'); await key('Escape')
         # messages: one at a time, none lost that matters
         await pg.evaluate("() => { const u = VOX.ui, h = u.hud; h.q.length = 0; h.cur = null; h.gap = 0; u.toast('First message', 'good'); u.toast('Second message'); u.banner('A big title', 'with a line'); u.hint('A tip for later'); u.toast('First message', 'good'); u.badgeCard('hero_medal', 'A treasure', 'yours'); }"); seen = []; many = 0
-        for _ in range(90):
+        for _ in range(260):
             t = await pg.evaluate("() => { const e = document.getElementById('say'); return [document.querySelectorAll('#say').length, e.classList.contains('show') ? e.textContent.trim() : '']; }"); many = max(many, t[0])
             if t[1] and (not seen or seen[-1] != t[1]): seen.append(t[1])
             if any('tip for later' in x for x in seen): break

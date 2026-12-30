@@ -56,7 +56,7 @@ async def new_game(pg, theme='classic', starter=2, name='Jesse', url=None, prese
     await until(pg, "() => !document.getElementById('starter').classList.contains('hidden')", 400); await pg.wait_for_timeout(700)
     await pg.evaluate("([n]) => document.querySelector('#starter-cards .scard:nth-child(' + n + ') button').click()", [starter])
     await until(pg, "() => VOX.state === 'play'", 90); await pg.wait_for_timeout(1200); await pg.evaluate("() => { VOX.input.onLockChange = null; }") # (losing the mouse pauses the game: right for people, a nuisance here)
-    if not presents: await pg.evaluate("() => { for (const k of ['gift16','gift18','gift19','gift111','gift112','gift114','gift120','gift130']) VOX[k] = true; VOX.dracS.me.q.gift = 1; }")
+    if not presents: await pg.evaluate("() => { for (const k of ['gift16','gift18','gift19','gift111','gift112','gift114','gift120','gift130']) VOX[k] = true; if (VOX.dracS) VOX.dracS.me.q.gift = 1; }")
     await pg.evaluate("() => { VOX.sky.time = 0.36; }")
 # continue the saved game from the title
 async def cont(pg, url=None):

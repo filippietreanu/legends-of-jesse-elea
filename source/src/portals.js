@@ -1,4 +1,4 @@
-// Dragon portals: five glowing rings float in a circle high above the camp of every island, one for each of the other
+// Dragon portals: glowing rings float in a circle high above the camp of every island, one for each of the other
 // islands. Fly your grown-up dragon through a ring and you swoop straight out of the matching ring over that island;
 // turn round and fly back through it and you are home again. Only dragons can pass: the magic is in their wings.
 // Nothing here changes the world's blocks: the rings are just lights in the sky, placed the same way every time.

@@ -355,7 +355,9 @@ export class Pets {
     for (const p of this.list) { if (p.with) p.place(this.g.player.pos, p.isDog ? 2 : 2.4); else { p.goHomeNow(); p.yaw = p.id === 'dora' ? 2 : -1; } }
   }
   // the pet you're looking at (never one that just happens to stand nearby)
-  nearPet(P, r = 2.8) { let best = null, bd = 1e9; for (const p of this.list) { if (!p.root.visible) continue; const d = p.pos.distanceTo(P); const big = p.wide || 0.45; if (d < r + big && d < bd && aimedAt(this.g, p.pos, p.height || 0.8, big + 0.2)) { bd = d; best = p; } } return best; }
+  nearPet(P, r = 2.8) { let best = null, bd = 1e9; for (const p of this.list) { if (!p.root.visible) continue; const d = p.pos.distanceTo(P); const big = p.wide || 0.45; if (d < r + big && d < bd && aimedAt(this.g, p.pos, p.height || 0.8, big + 0.2)) { bd = d; best = p; } }
+    if (best && !best.injured && this.g.monsters && this.g.monsters.list.some((m) => m.alive && m.pos.distanceTo(P) < 9)) return null; // (nobody gets stroked in the middle of a fight, but a hurt pet can always be helped)
+    return best; }
   calmNear(pos) { return this.hera.has('rune_calm') && this.hera.with && this.hera.root.visible && this.hera.pos.distanceTo(pos) < 12; }
   speedBoost() { const h = this.hera; return h.has('rune_swift') && h.with && h.root.visible && h.pos.distanceTo(this.g.player.pos) < 12 ? 1.15 : 1; }
   shield() { return this.hera.has('rune_shield') && this.hera.with && this.hera.canFight() && this.hera.pos.distanceTo(this.g.player.pos) < 16; }

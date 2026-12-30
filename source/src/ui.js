@@ -182,8 +182,8 @@ export class UI {
     const g = this.g, s = g.sky, h = s.hour, hh = Math.floor(h), mm = Math.floor((h - hh) * 60 / 10) * 10; const c = `${icon('coin')}<span>${g.coins | 0}</span>`; if (c !== this._cc) { this._cc = c; $('coins').innerHTML = c; }
     const t = `${icon(s.isNight ? 'moon' : 'sun')}<span>Day ${g.dayCount} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}</span>`; if (t !== this._ck) { $('clock').innerHTML = t; this._ck = t; }
   }
-  biome(b) {
-    if (b === this.lastBiome) return; const first = this.lastBiome === -1; this.lastBiome = b; const bn = this.g.world.biomeName(b); $('biome-label').textContent = bn; this.hud.note('area', 4.5);
+  biome(b, place) {
+    if (place) b = place[0]; if (b === this.lastBiome) return; const first = this.lastBiome === -1; this.lastBiome = b; const bn = place ? place[1] : this.g.world.biomeName(b); $('biome-label').textContent = bn; this.hud.note('area', 4.5);
     if (!this._biomeSeen || this._bw !== this.g.world) { this._biomeSeen = new Set(); this._bw = this.g.world; } if (!first && this.g.state === 'play' && !this._biomeSeen.has(b)) this.banner(bn, 'A new place!', 2400); this._biomeSeen.add(b);
   }
   minimap(dt) {
