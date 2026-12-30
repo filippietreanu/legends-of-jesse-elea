@@ -153,7 +153,11 @@ void main() {
   #endif
   #ifndef CUT
   // windows that light up when it gets dark: red in the castle, warm and yellow in the village
-  if (vMisc.w > 0.1 && vMisc.w < 0.45) { float w = tx.a * uWinK, f = 0.9 + 0.1 * sin(uTime * (3.1 + fract(floor(vWPos.x) * 0.37 + floor(vWPos.y) * 0.71 + floor(vWPos.z) * 0.53)) + floor(vWPos.x + vWPos.z)); c += w * f * (vMisc.w < 0.3 ? vec3(3.4, 0.36, 0.14) : vec3(3.2, 1.9, 0.72)) * (0.55 + alb * 1.4); }
+  if (vMisc.w > 0.1 && vMisc.w < 0.45) {
+    bool castle = vMisc.w < 0.3; // from the room you see the bright day outside, from the garden the light in the room
+    if (vMisc.w > (castle ? 0.255 : 0.372)) c += tx.a * (1.0 - uWinK) * (uSkyHor * 0.95 + uSunCol * 0.14) * (0.62 + alb * 0.9);
+    else { float w = tx.a * uWinK, f = 0.9 + 0.1 * sin(uTime * (3.1 + fract(floor(vWPos.x) * 0.37 + floor(vWPos.y) * 0.71 + floor(vWPos.z) * 0.53)) + floor(vWPos.x + vWPos.z)); c += w * f * (castle ? vec3(3.4, 0.36, 0.14) : vec3(3.2, 1.9, 0.72)) * (0.55 + alb * 1.4); }
+  }
   #endif
   c += alb * glow * uEmit * (1.0 + lava * (0.12 * sin(uTime * 1.7 + vWPos.x * 0.5 + vWPos.z * 0.3) + 0.25));
   gl_FragColor = vec4(air(c, vWPos, under > 0.5 ? 0.0 : sky), alpha);

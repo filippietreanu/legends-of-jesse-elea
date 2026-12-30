@@ -153,7 +153,7 @@ export function meshChunk(world, cx, cz, geos) {
           const n = i + DI[f], nb = PB[n]; if (IS_OPAQUE[nb]) continue; if (nb === b && (d.cutout || d.liquidTop)) continue; if (y === 0 && f === 3) continue; const F = FACES[f], U = DU[f], V = DV[f], layer = d.layers[f]; let fr = tr, fg = tg, fb = tb; if (b === B.GRASS && f === 3) fr = fg = fb = 255; g.ensure(4, 6);
           for (let k = 0; k < 4; k++) { if (!d.ao) { AO[k] = 3; continue; } const u = CU[k] ? U : -U, v = CV[k] ? V : -V, s1 = IS_AO[PB[n + u]], s2 = IS_AO[PB[n + v]]; AO[k] = s1 && s2 ? 0 : 3 - (s1 + s2 + IS_AO[PB[n + u + v]]); }
           // natural ground is turned a different way in every block, so that no pattern repeats across a field
-          const kind = d.cutout ? (nb === B.WATER ? 150 : 100) : nb === B.WATER ? 255 : d.night && f !== 2 && f !== 3 ? (d.night === 1 ? 60 : 90) : 0, turns = TURNS[layer], rot = turns ? Math.floor(hash3(x * 3 + f, y, z * 5 + f, seed + 21) * 4) & turns : 0;
+          const kind = d.cutout ? (nb === B.WATER ? 150 : 100) : nb === B.WATER ? 255 : d.night && f !== 2 && f !== 3 ? (d.night === 1 ? 60 : 90) + ((PL[n] & 15) + 1 < (PL[i - DI[f]] & 15) ? 10 : 0) : 0 /* + 10: this is the side in the room */, turns = TURNS[layer], rot = turns ? Math.floor(hash3(x * 3 + f, y, z * 5 + f, seed + 21) * 4) & turns : 0;
           for (let k = 0; k < 4; k++) { const c = F.c[k], q = (k + rot) & 3; g.v(lx + c[0], y + c[1] - (c[1] ? drop : 0), lz + c[2], F.n[0] * 127, F.n[1] * 127, F.n[2] * 127, CU[q] * 255, CV[q] * 255, fr, fg, fb, AO_LUT[AO[k]], d.cutout ? sway : rot * 85, emit, layer, kind, corner(n, CU[k] ? U : -U, CV[k] ? V : -V)); }
           g.quad(AO[0] + AO[2] < AO[1] + AO[3]);
         }

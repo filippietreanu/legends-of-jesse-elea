@@ -26,7 +26,7 @@ export const B = {
   JUNGLE_LOG: 162, JUNGLE_LEAVES: 163, VINES: 164, MUD: 165, FOSSIL_ORE: 166, AMBER_ORE: 167, GIANT_FERN: 168, BONE_BLOCK: 169, FERN_LEAVES: 170, SNOW_BRICK: 171, BUNKER_STEEL: 172, HORSETAIL: 173, DINO_EGG: 174,
   LIMESTONE: 175, ROOF_RED: 176, ROOF_DARK: 177, ROOF_WOOD: 178, PLASTER_WHITE: 179, PLASTER_BLUE: 180, PLASTER_YELLOW: 181, PLASTER_GREEN: 182, PLASTER_PINK: 183, FOLK_BAND: 184, TIMBER_WALL: 185, CARVED_OAK: 186,
   CASTLE_STONE: 187, CASTLE_DARK: 188, CASTLE_WINDOW: 189, COSY_WINDOW: 190, STAINED_ROSE: 191, STAINED_MOON: 192, IRON_BARS: 193, FENCE_WOOD: 194, FENCE_IRON: 195, HAY: 196, SUNFLOWER_STALK: 197, SUNFLOWER: 198, GARLIC: 199, CANDLES: 200, CHAIN: 201, COBWEB: 202,
-  BANNER_RED: 203, IVY: 204, CARPET_RED: 205, BEECH_LOG: 206, STREET: 207, PAVING: 208, RUNWAY: 209, RUNWAY_LINE: 210, BLACK_ROSE: 211, EDELWEISS: 212, JACK_LANTERN: 213, FLOWER_BOX: 214, CHECKER: 215, FENCE_STONE: 216, ROOF_STRAW: 217,
+  BANNER_RED: 203, IVY: 204, CARPET_RED: 205, BEECH_LOG: 206, STREET: 207, PAVING: 208, RUNWAY: 209, RUNWAY_LINE: 210, BLACK_ROSE: 211, EDELWEISS: 212, JACK_LANTERN: 213, FLOWER_BOX: 214, CHECKER: 215, FENCE_STONE: 216, ROOF_STRAW: 217, GNARLED_LOG: 218,
 };
 
 const defs = [];
@@ -227,6 +227,7 @@ def(B.BANNER_RED, { name: 'Castle Banner', kind: 'hang', opaque: false, solid: f
 def(B.IVY, { name: 'Ivy', kind: 'hang', opaque: false, solid: false, cutout: true, ao: false, tex: { all: 'ivy' }, tint: 'foliage', hardness: 0.1, sound: 'leaves', sway: 0.2 });
 def(B.CARPET_RED, { name: 'Red Carpet', kind: 'flat', opaque: false, solid: false, ao: false, tex: { all: 'carpet_red' }, hardness: 0.1, sound: 'leaves' });
 def(B.BEECH_LOG, { name: 'Beech Log', tex: { top: 'birch_log_top', side: 'beech_log', bottom: 'birch_log_top' }, hardness: 0.9, sound: 'wood' });
+def(B.GNARLED_LOG, { name: 'Gnarled Log', tex: { top: 'charred_log_top', side: 'gnarled_log', bottom: 'charred_log_top' }, hardness: 0.9, sound: 'wood' });
 def(B.STREET, { name: 'Village Street', tex: { all: 'street' }, hardness: 1.1 });
 def(B.PAVING, { name: 'Park Paving', tex: { all: 'paving' }, hardness: 1.1 });
 def(B.RUNWAY, { name: 'Runway', tex: { all: 'runway' }, hardness: 1.2 });
@@ -255,7 +256,7 @@ for (const d of defs) {
 }
 export const isLeaves = (b) => b === B.OAK_LEAVES || b === B.CHERRY_LEAVES || b === B.AUTUMN_LEAVES || b === B.PINE_LEAVES || b === B.BIRCH_LEAVES || b === B.LIGHTS || b === B.SNOWY_PINE || b === B.EMBER_LEAVES || b === B.ELDER_LEAVES || b === B.PALM_LEAVES || b === B.JUNGLE_LEAVES || b === B.FERN_LEAVES;
 export const isCrate = (b) => b === B.CRATE || b === B.GIFT || b === B.TREASURE;
-export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG || b === B.JUNGLE_LOG || b === B.BEECH_LOG;
+export const isLog = (b) => b === B.OAK_LOG || b === B.BIRCH_LOG || b === B.CHERRY_LOG || b === B.PINE_LOG || b === B.CHARRED_LOG || b === B.ELDER_LOG || b === B.PALM_LOG || b === B.JUNGLE_LOG || b === B.BEECH_LOG || b === B.GNARLED_LOG;
 export const isRainbow = (b) => b >= B.RB_RED && b <= B.RB_VIOLET;
 // Items that are not blocks
 export const ITEMS = {

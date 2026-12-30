@@ -7,7 +7,7 @@ import { GYMS, GYM_ORDER } from './npcs.js';
 import { mulberry32 } from './util.js';
 
 const $ = (id) => document.getElementById(id);
-const LOGS = ['b:' + B.OAK_LOG, 'b:' + B.BIRCH_LOG, 'b:' + B.CHERRY_LOG, 'b:' + B.PINE_LOG, 'b:' + B.CHARRED_LOG];
+const LOGS = [B.OAK_LOG, B.BIRCH_LOG, B.CHERRY_LOG, B.PINE_LOG, B.CHARRED_LOG, B.ELDER_LOG, B.PALM_LOG, B.JUNGLE_LOG, B.BEECH_LOG, B.GNARLED_LOG].map((b) => 'b:' + b);
 const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
 // [item, how many, price in coins, section]
 const SHOP = [
@@ -25,7 +25,7 @@ const SHOP = [
 const SELL = {
   ['b:' + B.COBBLE]: [10, 4], ['b:' + B.DIRT]: [10, 2], ['b:' + B.SAND]: [10, 3], ['b:' + B.GRAVEL]: [10, 3], ['b:' + B.PLANKS]: [10, 4], ['b:' + B.GRANITE]: [10, 5], ['b:' + B.MARBLE]: [10, 5], ['b:' + B.BASALT]: [10, 5],
   ['b:' + B.SNOW]: [10, 2], ['b:' + B.ASH]: [10, 2], ['b:' + B.SANDSTONE]: [10, 4], ['b:' + B.CLAY]: [10, 4], ['b:' + B.MAGMA_ROCK]: [5, 6], ['b:' + B.OBSIDIAN]: [3, 8],
-  ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5],
+  ['b:' + B.OAK_LOG]: [5, 5], ['b:' + B.BIRCH_LOG]: [5, 5], ['b:' + B.CHERRY_LOG]: [5, 5], ['b:' + B.PINE_LOG]: [5, 5], ['b:' + B.CHARRED_LOG]: [5, 5], ['b:' + B.ELDER_LOG]: [5, 5], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.JUNGLE_LOG]: [5, 5], ['b:' + B.BEECH_LOG]: [5, 5], ['b:' + B.GNARLED_LOG]: [5, 5],
   golden_scarab: [1, 25], fossil: [1, 10], amber: [1, 12], gold_bar: [1, 40], lapis: [1, 15], golden_mask: [1, 300], fish: [2, 3], salmon: [1, 3], tropical_fish: [1, 12], pufferfish: [1, 15], golden_fish: [1, 60], seashell: [2, 3], starfish: [1, 8], pearl: [1, 50], old_boot: [1, 1], cooked_fish: [2, 4], ['b:' + B.PALM_LOG]: [5, 5], ['b:' + B.SANDSTONE_BRICK]: [10, 5], ['b:' + B.MUD_BRICK]: [10, 4],
   coal: [1, 2], copper: [1, 3], iron: [1, 5], cobalt: [1, 4], sunstone: [1, 10], crystal: [1, 7], ruby: [1, 15], verdite: [1, 15], amethyst: [1, 8],
   fiber: [5, 2], berry: [3, 2], stick: [10, 2], gloom_shard: [1, 5], ember_core: [1, 7], frost_core: [1, 7],

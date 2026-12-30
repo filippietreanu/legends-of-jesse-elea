@@ -13,7 +13,7 @@ export const GLOW = new Uint16Array(256);
 const pack = (r, g, b) => (r << 4) | (g << 8) | (b << 12);
 {
   for (const d of BLOCKS) { if (!d) continue; DIM[d.id] = d.kind === 'roof' ? 15 : d.kind === 'cube' ? (d.opaque ? 15 : d.cutout && d.name !== 'Glass' ? 1 : d.hot ? 3 : 0) : d.kind === 'liquid' ? 2 : 0; }
-  for (const id of [B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE, B.STAINED_ROSE, B.STAINED_MOON]) DIM[id] = 1;
+  for (const id of [B.STAINED_RED, B.STAINED_BLUE, B.STAINED_GREEN, B.STAINED_YELLOW, B.STAINED_PURPLE, B.STAINED_ROSE, B.STAINED_MOON, B.COSY_WINDOW, B.CASTLE_WINDOW]) DIM[id] = 1; // (windows: you can't see through the small panes, but the daylight comes in)
   const set = (o) => { for (const [k, v] of Object.entries(o)) if (B[k] !== undefined) GLOW[B[k]] = pack(...v); };
   // (the light drops by a fifth with every block, so a colour one step lower is a fifth weaker: 14, 12, 10 is a warm orange)
   set({

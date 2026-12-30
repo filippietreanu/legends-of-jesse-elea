@@ -668,7 +668,7 @@ function enterPlay(fromSave) {
   if (!G.dracS) G.dracS = freshDrac(); if (G.net && G.net.isGuest) G.dracS.w = freshDrac().w; if (G.drac) G.drac.dispose(); G.drac = new CastleQuest(G);
   if (G.nuke) G.nuke.clear(); G.nuke = new MegaNuke(G);
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
-  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (G.decor) G.decor.clear(); G.decor = new Decor(G); if (!G.glass) G.glass = new GlassLight(G); else G.glass.reset(); if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
+  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (G.decor) G.decor.clear(); G.decor = new Decor(G); if (!G.glass) { G.glass = new GlassLight(G); G.panes = new GlassLight(G, true); } else { G.glass.reset(); G.panes.reset(); } if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
   if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
@@ -1295,7 +1295,7 @@ function update(dt) {
   if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
   heldLight(); if (G.lights) G.lights.update(paused ? 0 : dt, G.world, focus);
   if (G.started && (st === 'play')) G.audio.setMode(musicMode());
-  G.terrain.update(cam.position); if (G.glass && G.started) safely('glass', () => G.glass.update(paused ? 0 : dt));
+  G.terrain.update(cam.position); if (G.glass && G.started) safely('glass', () => { G.glass.update(paused ? 0 : dt); G.panes.update(paused ? 0 : dt); });
   updateCampfire(dt);
   G.vfx.ambient(dt, G); G.vfx.update(paused ? 0 : dt); G.flightfx.update(paused ? 0 : dt, cam); G.shows.update(paused ? 0 : dt);
   G.audio.ambience(dt, { night: G.sky.isNight, birds: !G.sky.isNight, high: P.pos.y > SEA + 30, ocean: G.world.biomeAt(P.pos.x, P.pos.z) <= 1 });

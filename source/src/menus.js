@@ -13,7 +13,7 @@ import { USABLE } from './touch.js';
 import { GYMS, GYM_ORDER } from './npcs.js';
 
 const $ = (id) => document.getElementById(id);
-const LOGS = ['b:' + B.OAK_LOG, 'b:' + B.BIRCH_LOG, 'b:' + B.CHERRY_LOG, 'b:' + B.PINE_LOG];
+const LOGS = [B.OAK_LOG, B.BIRCH_LOG, B.CHERRY_LOG, B.PINE_LOG, B.CHARRED_LOG, B.ELDER_LOG, B.PALM_LOG, B.JUNGLE_LOG, B.BEECH_LOG, B.GNARLED_LOG].map((b) => 'b:' + b); // (every kind of wood makes planks: each island has its own trees)
 const FLOWERS = ['b:' + B.FLOWER_RED, 'b:' + B.FLOWER_YELLOW, 'b:' + B.FLOWER_BLUE, 'b:' + B.FLOWER_WHITE, 'b:' + B.FLOWER_PINK, 'b:' + B.POINSETTIA];
 const NEEDLES = ['b:' + B.PINE_LEAVES, 'b:' + B.SNOWY_PINE];
 const LEAVES = ['b:' + B.OAK_LEAVES, 'b:' + B.BIRCH_LEAVES, 'b:' + B.AUTUMN_LEAVES, 'b:' + B.CHERRY_LEAVES, 'b:' + B.PINE_LEAVES, 'b:' + B.SNOWY_PINE];
@@ -114,10 +114,10 @@ const RECIPES = [
   { cat: 'Armour', out: ['sky_suit', 1], need: [['iron', 10], ['copper', 4], ['energy_cell', 4], ['sunstone', 2]], label: 'Sky Suit (fly!)' },
   { cat: 'Houses', out: ['kit_cabin', 1], need: [['b:' + B.PLANKS, 30], [LOGS, 4], ['b:' + B.GLASS, 4], ['b:' + B.TORCH, 2]], label: 'Cozy Cabin' },
   { cat: 'Houses', out: ['kit_cottage', 1], need: [['b:' + B.COBBLE, 20], ['b:' + B.STONE_BRICKS, 12], ['b:' + B.PLANKS, 10], ['b:' + B.GLASS, 4]], label: 'Stone Cottage' },
-  { cat: 'Houses', out: ['kit_longhouse', 1], need: [[['b:' + B.PLANKS, 'b:' + B.DARK_PLANKS], 30], [[...LOGS, 'b:' + B.ELDER_LOG], 6], [['b:' + B.THATCH, ...LEAVES, 'fiber'], 12]], label: 'Viking Longhouse' },
+  { cat: 'Houses', out: ['kit_longhouse', 1], need: [[['b:' + B.PLANKS, 'b:' + B.DARK_PLANKS], 30], [LOGS, 6], [['b:' + B.THATCH, ...LEAVES, 'fiber'], 12]], label: 'Viking Longhouse' },
   { cat: 'Houses', out: ['kit_kennel', 1], need: [['b:' + B.PLANKS, 10], [['b:' + B.CLOTH_RED, 'b:' + B.BRICKS, 'b:' + B.CLAY], 2]], label: 'Dog Kennel (for Hera)' },
   { cat: 'Houses', out: ['kit_cathouse', 1], need: [['b:' + B.PLANKS, 8], [FLOWERS, 3], ['fiber', 2]], label: 'Cat House (Maisie & Dora)' },
-  { cat: 'Houses', out: ['kit_roost', 1], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 6], ['b:' + B.PLANKS, 12], [['b:' + B.THATCH, ...LEAVES, 'fiber'], 10]], label: 'Dragon Roost' },
+  { cat: 'Houses', out: ['kit_roost', 1], need: [[LOGS, 6], ['b:' + B.PLANKS, 12], [['b:' + B.THATCH, ...LEAVES, 'fiber'], 10]], label: 'Dragon Roost' },
   { cat: 'Houses', out: ['kit_castle', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 40], ['b:' + B.PLANKS, 12], ['b:' + B.GLASS, 4], [['b:' + B.CLOTH_RED, 'b:' + B.CLOTH_BLUE, 'fiber'], 2]], label: 'Castle' },
   { cat: 'Houses', out: ['kit_bunker', 1], need: [['iron', 8], [['b:' + B.COBBLE, 'b:' + B.STONE_BRICKS], 12], ['b:' + B.TORCH, 2]], label: 'Bunker' },
   { cat: 'Houses', out: ['kit_igloo', 1], need: [['b:' + B.SNOW_BRICK, 24], ['b:' + B.ICE, 2], [['fiber', 'b:' + B.CLOTH_WHITE], 4]], label: 'Igloo' },
@@ -128,7 +128,7 @@ const RECIPES = [
   { cat: 'Fun Builds', out: ['kit_bridge', 1], need: [['b:' + B.PLANKS, 20], [LOGS, 2], ['fiber', 4]], label: 'Bridge Kit' },
   { cat: 'Fun Builds', out: ['kit_coaster', 1], need: [['iron', 10], ['b:' + B.PLANKS, 16], ['copper', 4]], label: 'Roller Coaster' },
   { cat: 'Fun Builds', out: ['kit_church', 1], need: [[LOGS, 8], ['b:' + B.PLANKS, 30], ['b:' + B.GLASS, 6], [FLOWERS, 3]], label: 'Wooden Church' },
-  { cat: 'Fun Builds', out: ['kit_treehouse', 1], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 10], ['b:' + B.PLANKS, 30], [LEAVES, 8], ['b:' + B.GLASS, 2]], label: 'Treehouse' },
+  { cat: 'Fun Builds', out: ['kit_treehouse', 1], need: [[LOGS, 10], ['b:' + B.PLANKS, 30], [LEAVES, 8], ['b:' + B.GLASS, 2]], label: 'Treehouse' },
   { cat: 'Fun Builds', out: ['kit_lighthouse', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 20], ['fiber', 12], [['b:' + B.LANTERN, 'sunstone'], 2], ['b:' + B.GLASS, 4]], label: 'Lighthouse' },
   { cat: 'Fun Builds', out: ['kit_bouncy', 1], need: [['copper', 4], ['fiber', 16], [FLOWERS, 4]], label: 'Bouncy Castle' },
   { cat: 'Fun Builds', out: ['kit_pool', 1], need: [[['b:' + B.STONE_BRICKS, 'b:' + B.COBBLE], 20], [['b:' + B.SAND, 'b:' + B.GLASS], 10], [['cobalt', 'lapis', 'b:' + B.FLOWER_BLUE], 2]], label: 'Swimming Pool' },
@@ -140,7 +140,7 @@ const RECIPES = [
   { cat: 'Food & Farm', out: ['ice_pop', 2], need: [['berry', 2], [['b:' + B.SNOW, 'b:' + B.ICE, 'b:' + B.ICE_BRICK, 'frost_core', 'crystal'], 1], ['stick', 1]], label: 'Ice Pop ×2' },
   { cat: 'Food & Farm', out: ['sushi', 2], need: [[['fish', 'salmon'], 1], ['wheat', 1], [LEAVES, 1]], label: 'Sushi Roll ×2' },
   { cat: 'Food & Farm', out: ['cupcake', 2], need: [['egg', 1], ['wheat', 1], ['berry', 2]], label: 'Cupcake ×2' },
-  { cat: 'Building', out: ['b:' + B.DARK_PLANKS, 4], need: [[[...LOGS, 'b:' + B.ELDER_LOG], 1], ['coal', 1]], label: 'Dark Planks ×4' },
+  { cat: 'Building', out: ['b:' + B.DARK_PLANKS, 4], need: [[LOGS, 1], ['coal', 1]], label: 'Dark Planks ×4' },
   { cat: 'Building', out: ['b:' + B.CARVED_WOOD, 2], need: [['b:' + B.DARK_PLANKS, 2]], label: 'Carved Wood ×2' },
   { cat: 'Building', out: ['b:' + B.THATCH, 4], need: [[['wheat', 'fiber'], 3]], label: 'Thatch ×4' },
   { cat: 'Building', out: ['b:' + B.CLOUD, 4], need: [['fiber', 2], [['b:' + B.SNOW, 'b:' + B.FLOWER_WHITE, 'b:' + B.CLOTH_WHITE], 2]], label: 'Cloud ×4' },
