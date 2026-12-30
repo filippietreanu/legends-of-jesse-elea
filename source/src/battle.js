@@ -108,13 +108,14 @@ export class Battle {
     g.player.vel.set(0, 0, 0); g.player.yaw = Math.atan2(dir.x, dir.z); g.player.pitch = -0.15;
     this.foe = this.makeFoe(wild); this.ally = this.makeAlly(lead);
     this.dispHp.foe = this.foe.hp / this.foe.maxHp; this.dispHp.ally = this.ally.hp / this.ally.maxHp;
+    this.startCam(); // (before anything is waited for: a frame may be drawn at any moment from here on)
     // ally entity
     await this.sendOut(lead, g.companion && g.companion.mon === lead ? g.companion : null, true);
     wild.targetHeading = wild.heading = Math.atan2(this.ally.ent.pos.x - wild.pos.x, this.ally.ent.pos.z - wild.pos.z);
     // ui & audio
     g.ui.show('hud', true); g.ui.show('battle-ui', true); $('prompt').innerHTML = ''; g.ui._pk = '';
     g.audio.setMode(opts.music || 'battle'); g.audio.sfx('battle'); g.audio.cry(wild.sp, 1);
-    this.pickCam(); this.camPos.copy(this.camWant()); this.focus.copy(this.mid()); document.body.classList.add('in-battle');
+    document.body.classList.add('in-battle');
     this.renderCards();
     this.catsHelping = !!(g.pets && g.pets.catsWith); this.petStop = false; this.linePets();
     if (this.ranger) { await this.log(this.ranger.kind === 'tata' ? 'Champion Tata, Jesse and Elea want to battle!' : this.ranger.kind === 'magmaw' ? 'LORD MAGMAW rises from his throne!' : this.ranger.kind === 'frostbeard' ? 'KING FROSTBEARD stomps down from his icy throne!' : this.ranger.kind === 'god' ? `${this.ranger.short.toUpperCase()} descends in a flash of light!` : this.ranger.kind === 'egod' ? `${this.ranger.short.toUpperCase()} rises in a shimmer of golden sand!` : `${this.ranger.name} wants to battle!`, 1000); await this.log(`${opts.firstBy || this.ranger.name} sends out ${wild.sp.name}!`, 900); }
@@ -219,6 +220,11 @@ export class Battle {
       if (score > bestScore) { bestScore = score; best = [s, h, back]; }
     }
     [this.camSide, this.camH, this.camBack] = best;
+  }
+  // the camera swings round from where you are looking now to the side of the two of them (from far away it cuts)
+  startCam() {
+    this.focusWant = null; this.pickCam(); const c = this.g.camera, w = this.camWant(), m = this.mid(), d = c.position.distanceTo(w);
+    if (d < 18) { this.camPos.copy(c.position); this.focus.copy(c.getWorldDirection(new THREE.Vector3())).multiplyScalar(Math.max(3, c.position.distanceTo(m))).add(c.position); } else { this.camPos.copy(w); this.focus.copy(m); }
   }
   mid() { const a = this.ally?.ent?.pos || this.allyPos, b = this.foe.ent.pos; return new THREE.Vector3((a.x + b.x) / 2, (a.y + b.y) / 2 + 0.7, (a.z + b.z) / 2); }
   // ------------------------------------------------------------------ frame update

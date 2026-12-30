@@ -111,7 +111,7 @@ export class Combat {
       if (g.lights) g.lights.flash(from.x, from.y, from.z, wd.proj === 'freeze' ? 0x8ae8ff : wd.proj === 'rocket' ? 0xffa040 : 0x5affe0, 2.5, 6, 0.12);
     }
   }
-  noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k].name}s! Make more in Craft`, 'fail', g.itemIcon(k)); } }
+  noAmmo(k) { const g = this.g; g.audio.sfx('miss'); if (performance.now() - this.ammoMsgT > 2500) { this.ammoMsgT = performance.now(); g.ui.toast(`Out of ${ITEMS[k] ? ITEMS[k].name + 's' : BLOCKS[+k.slice(2)].name}! Make more in Craft`, 'fail', g.itemIcon(k)); } }
   swing(wd) {
     { const f = this.g.camera.getWorldDirection(tv3); this.swat(this.g.player.pos, Math.atan2(f.x, f.z), wd.reach, 1.1); }
     const g = this.g, P = g.player; P.heldSwing = 1; P.throwT = 0.3; g.audio.sfx('swing');
