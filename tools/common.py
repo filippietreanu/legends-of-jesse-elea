@@ -55,7 +55,7 @@ async def new_game(pg, theme='classic', starter=2, name='Jesse', url=None, prese
     await until(pg, "([n]) => { const b = document.getElementById('nm-ok'); if (b && b.offsetParent) { document.getElementById('nm-in').value = n; b.click(); return true; } const w = document.querySelector('[data-who]'); if (w && w.offsetParent) { w.click(); return true; } return !document.getElementById('starter').classList.contains('hidden'); }", 400, [name])
     await until(pg, "() => !document.getElementById('starter').classList.contains('hidden')", 400); await pg.wait_for_timeout(700)
     await pg.evaluate("([n]) => document.querySelector('#starter-cards .scard:nth-child(' + n + ') button').click()", [starter])
-    await until(pg, "() => VOX.state === 'play'", 90); await pg.wait_for_timeout(1200)
+    await until(pg, "() => VOX.state === 'play'", 90); await pg.wait_for_timeout(1200); await pg.evaluate("() => { VOX.input.onLockChange = null; }") # (losing the mouse pauses the game: right for people, a nuisance here)
     if not presents: await pg.evaluate("() => { for (const k of ['gift16','gift18','gift19','gift111','gift112','gift114','gift120','gift130']) VOX[k] = true; VOX.dracS.me.q.gift = 1; }")
     await pg.evaluate("() => { VOX.sky.time = 0.36; }")
 # continue the saved game from the title
@@ -65,7 +65,7 @@ async def cont(pg, url=None):
         r = await pg.evaluate("() => { const go = document.getElementById('cp-go'); if (go && go.offsetParent) { go.click(); return 'picker'; } if (VOX.state === 'menu' && VOX.menuKind === 'pause') { VOX.closeMenus(); return 'pause'; } return VOX.state; }"); seen = seen or r == 'picker'; calm = calm + 1 if r == 'play' else 0
         if calm >= (5 if seen else 14): break
         await pg.wait_for_timeout(300)
-    await pg.wait_for_timeout(600)
+    await pg.evaluate("() => { VOX.input.onLockChange = null; }"); await pg.wait_for_timeout(600)
 # a saved game on a chosen island with a chosen seed: the same world every time, in any version (use with page(storage=…) and cont)
 def save_at(theme='classic', seed=20261229, time=0.42, **more):
     sv = {'v': 3, 'seed': seed, 'theme': theme, 'time': time, 'day': 1, 'heroName': 'Jesse', 'team': [{'uid': 'a1', 'species': 'mossybara', 'level': 9, 'xp': 0, 'hp': 40, 'radiant': False, 'caughtAt': 1, 'moves': ['pounce']}], 'sanctuary': [], 'companionOut': False, 'inv': {'items': {'orb': 10, 'berry': 4, 'prism': 1, 'pick_wood': 1, 'b:46': 9}, 'slots': ['orb', 'prism', 'berry', 'pick_wood', 'b:46', None, None, None, None], 'sel': 0, 'wear': {}, 'tank': {}}}

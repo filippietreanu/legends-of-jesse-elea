@@ -39,7 +39,9 @@ async def main():
         await step(1.6); await snap('gatelook'); await step(3.0); s = await st(); check(s['w']['gate'] == 1 and await blk([113, F, 97]) == 0, f'the candles open the library ({r[0]})')
         # the hall's guests wake up
         await pg.evaluate("([F]) => { const P = VOX.player; P.pos.set(106, F + 0.05, 107.5); VOX.health.hp = 20; VOX.debug.step(1.9); }", [F]); n = await pg.evaluate("() => VOX.monsters.list.filter((m) => m.def.vampire && m.alive).length"); await snap('guests', [103, F + 2, 105]); check(n == 3, f'three vampires drop from the ceiling ({n})')
-        for i in range(3): await pg.evaluate("() => { VOX.health.hp = 20; VOX.debug.step(0.5); for (const m of VOX.monsters.list) if (m.def.vampire && m.alive) { m.hurt(99, { from: VOX.player.pos, by: 'player' }); break; } VOX.debug.step(0.15); }"); 
+        n = 0
+        while n < 60 and await pg.evaluate("() => { VOX.health.hp = 20; VOX.debug.step(0.5); const m = VOX.monsters.list.find((q) => q.def.vampire && q.alive && !q.leaving); if (m) m.hurt(30, { from: VOX.player.pos, by: 'player' }); VOX.debug.step(0.15); return !!m; }"): n += 1
+        check(n < 60, f'all three are beaten, after {n} hits (they turn into bats twice each)')
         await snap('puff'); await step(1.2); s = await st(); v = await pg.evaluate("() => VOX.drac.silverM.visible"); check(v or s['w']['silver'], 'the last one drops the silver key'); await pg.evaluate("() => { const k = VOX.drac.silverM.position; VOX.player.pos.set(k.x, VOX.world.castle.F + 0.05, k.z); VOX.debug.step(0.8); }"); s = await st(); check(s['w']['silver'] == 1, 'the silver key')
         r = await go('armoury', wait=3.2); s = await st(); check(s['w']['arm'] == 1 and await blk([118, F, 117]) == 0, f'the armoury ({r[0]})')
         for k in ['war_hammer', 'shield']: r = await go('arm_' + k); s = await st(); check(s['me']['arms'].get(k) == 1, f'{r[0]}')

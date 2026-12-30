@@ -34,16 +34,16 @@ export class Health {
   knockOut() {
     const g = this.g; this.down = 2.6; this.hp = 0; if (g.armor) g.armor.land(true);
     if (g.riding) g.vehicles.dismount(true);
-    g.ui.banner('Knocked out!', g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
+    g.ui.banner('Knocked out!', g.drac && g.drac.respawnSpot() ? 'Hera pulls you up into the castle yard…' : g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
     document.body.classList.add('ko');
   }
   respawn() {
-    const g = this.g; const s = (g.drac && g.drac.respawnSpot()) || (g.homes && g.homes.respawnSpot()) || g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
+    const g = this.g, spot = g.drac && g.drac.respawnSpot(); const s = spot || (g.homes && g.homes.respawnSpot()) || g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
     this.hp = this.max; this._key = ''; this.invuln = 3; this.since = 99; document.body.classList.remove('ko');
     if (g.monsters) g.monsters.clearNear(g.player.pos, 60);
     if (g.pets) g.pets.placeAll();
     g.respawnCompanion && g.respawnCompanion();
-    g.ui.toast('You feel much better! You kept all your things.', 'good');
+    g.ui.toast('You feel much better! You kept all your things.', 'good'); if (s === spot) g.drac.woke();
   }
   update(dt) {
     const g = this.g;

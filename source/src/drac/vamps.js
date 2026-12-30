@@ -13,7 +13,7 @@ const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), TAU = Math.PI * 2;
 const V = { vampire: true, touch: 2, speed: 3.4, size: 1.02, drops: [['gloom_shard', 0.5, 1], ['garlic', 0.3, 1], ['ruby', 0.1, 1], ['health_potion', 0.14, 1]], rune: 0.05 };
 Object.assign(MONSTERS, {
   vampire: { ...V, name: 'Vampire', build: vampireBuilder(0), hp: 26 }, vampire_lady: { ...V, name: 'Vampire Lady', build: vampireBuilder(1), hp: 24, speed: 3.8 }, vampire_young: { ...V, name: 'Young Vampire', build: vampireBuilder(2), hp: 20, speed: 4.2, size: 0.92 },
-  count: { vampire: true, name: 'Count Dracula', build: countBuilder(), hp: 110, touch: 3, speed: 4.2, size: 1.14, drops: [], rune: 0, persist: true, boss: true },
+  count: { vampire: true, name: 'Count Dracula', build: countBuilder(), hp: 130, touch: 3, speed: 4.2, size: 1.14, drops: [], rune: 0, persist: true, boss: true },
 });
 export const VAMPS = ['vampire', 'vampire_lady', 'vampire_young'];
 // how much real sunshine falls on a place: 0 or 1
@@ -28,14 +28,18 @@ export class Vampire extends Monster {
   toForm(f) {
     if (f === this.form) return; const g = this.g; this.form = f; const c = this.center(tv); g.vfx.burst('smoke', c, 12, { color: [0.36, 0.28, 0.46] }); g.audio.sfx('flapoff', 1, this.pos); if (!this.bat) { this.bat = instantiate('drac_bat', batBuilder(false), this.mat); this.bat.root.scale.setScalar(0.85); this.root.add(this.bat.root); } this.bat.root.visible = !!f; this.mesh.visible = !f; this.height = f ? 0.8 : this.H; this.radius = f ? 0.55 : this.R; this.vy = 0; if (g.drac) g.drac.bats.burst(c, 3, { life: 0.6 });
   }
-  hurt(n, o = {}) { if (o.light) n *= 1.4; super.hurt(n, o); if (!this.proxy && this.alive && !this.leaving && !o.soft && !(this.stunT > 0) && Math.random() < 0.3) this.formT = Math.min(this.formT, 0.15); }
+  hurt(n, o = {}) {
+    if (!this.proxy && this.alive && !this.leaving && !o.soft && this.dodge > 0) { this.formT = Math.max(this.formT, 0.9); return; } if (o.light) n *= 1.4;
+    const T = this.tricks ?? 2, line = this.def.hp * T / 3; if (T > 0 && !this.proxy && this.alive && !this.leaving && !o.soft && !o.light && !this.form && this.hp - n < line) { this.tricks = T - 1; super.hurt(Math.max(1, this.hp - line), o); if (!this.alive) return; this.stunT = this.freezeT = this.burnT = 0; this.toForm(1); this.formT = rand(2, 2.8); this.fa = Math.atan2(this.pos.z - this.g.player.pos.z, this.pos.x - this.g.player.pos.x); this.dodge = 1.5; if (performance.now() - (this.g._vampMiss || 0) > 5000) { this.g._vampMiss = performance.now(); this.g.ui.trickName(['Missed me!', 'Too slow!', 'Bats are quicker!'][Math.floor(Math.random() * 3)]); } return; }
+    super.hurt(n, o); if (!this.proxy && this.alive && !this.leaving && !o.soft && !(this.stunT > 0) && !this.form && Math.random() < 0.3) this.formT = Math.min(this.formT, 0.15);
+  }
   die(by) { const c = this.center(tv2).clone(); super.die(by); this.onGone(); void c; if (this.onDown) this.onDown(by); }
   onGone() { const g = this.g; if (g.drac) g.drac.bats.burst(this.center(tv), 11); g.audio.sfx('flapoff'); }
   // too much sun: a puff of smoke, and home through the nearest window
   flee() { const g = this.g; this.alive = false; this.leaving = 0.35; this.onGone(); g.vfx.burst('smoke', this.center(tv), 14, { color: [0.95, 0.9, 0.82] }); if (g.net && g.net.isHost) g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (this.onDown) this.onDown('sun'); }
   update(dt) {
     if (this.proxy) { if (this.stunT > 0) this.stunT -= dt; const r = super.updateProxy(dt); this.look(dt); return r; }
-    if (!this.alive || this.leaving) return super.update(dt); const g = this.g, P = g.player.pos;
+    if (!this.alive || this.leaving) return super.update(dt); const g = this.g, P = g.player.pos; if (this.dodge > 0) this.dodge -= dt;
     // sunshine: they smoke, they fuss, they go
     if (sunAt(g, this.pos)) { this.sunT += dt; if (Math.random() < dt * 22) g.vfx.burst('smoke', this.center(tv), 1, { color: [0.95, 0.92, 0.86] }); if (this.sunT > 1.1) { if (Math.hypot(P.x - this.pos.x, P.z - this.pos.z) < 24) { g.ui.toast('“The SUN! Not my skin!” The vampire is gone in a puff of bats.', 'bonus'); if (g.addCoins) g.addCoins(4); } this.flee(); return false; } } else this.sunT = Math.max(0, this.sunT - dt);
     if (this.stunT > 0 || this.freezeT > 0) { if (this.form) this.toForm(0); const r = super.update(dt); this.look(dt); return r; }
@@ -80,16 +84,19 @@ export class Count extends Monster {
     if (!this.alive || this.leaving) return; const g = this.g; if (this.proxy) { super.hurt(n, o); return; }
     if (this.safe) { g.vfx.burst('sparkle', this.center(tv), 4); return; }
     if (this.copy) { this.poof(); return; } if (g.settings.peaceful) n = Math.max(n, 6);
-    n = Math.min(n, 17) * (this.mode === 'tired' || this.mode === 'sunned' || this.stunT > 0 ? 1.5 : this.round === 2 ? 0.45 : 1); if (o.light) n *= 1.3;
+    const open = this.mode === 'tired' || this.mode === 'sunned' || this.stunT > 0; n = Math.min(n, 17) * (open ? 1.5 : this.round === 2 ? 0.45 : 1); if (o.light) n *= 1.3;
+    if (this.mode === 'wind' || this.mode === 'dash') n *= 0.5; /* behind his cape */ const most = this.round === 2 ? (open ? 58 : 12) : open ? 36 : 14, left = most - (this.took || 0); if (left <= 0) { g.vfx.burst('sparkle', this.center(tv), 4); if (!o.soft) g.audio.sfx('swish', 1.2); return; } n = Math.min(n, left); this.took = (this.took || 0) + n; const enough = this.took >= most - 0.01;
     const u = this.mat.userData.u; u.uFlashColor.value.setRGB(2.4, 1.2, 1.2); u.uFlash.value = 1.4; if (!o.soft) g.audio.sfx('countoof', rand(0.9, 1.1)); this.hp -= n; if (o.from && !o.soft && this.form === 0) { tv.set(this.pos.x - o.from.x, 0, this.pos.z - o.from.z).normalize(); this.push = [tv.x * 3.4, tv.z * 3.4]; }
     if (this.round === 3 && this.mode !== 'tired' && !o.soft) { for (const c of this.copies) if (c.alive) c.poof(true); this.copies = []; this.say('hit'); this.go('tired'); this.tl = 3.2; }
-    if (this.hp <= 0) this.beaten();
+    if (this.hp <= 0) this.beaten(); else if (enough && open && this.round !== 3) this.gather(o.from);
   }
+  // enough for now: he springs back behind his cape
+  gather(from) { const g = this.g; g.vfx.burst('smoke', this.center(tv), 16, { color: [0.24, 0.18, 0.3] }); if (g.drac) g.drac.bats.burst(this.center(tv), 6, { life: 0.8 }); g.audio.sfx('swish', 0.8); if (this.round === 2) { if (this.mode === 'sunned') this.go('fly'); return; } if (from) { tv.set(this.pos.x - from.x, 0, this.pos.z - from.z).normalize(); this.push = [tv.x * 15, tv.z * 15]; } this.go('glide'); }
   // a copy was hit: nobody there
   poof(quiet) { const g = this.g; this.alive = false; this.leaving = 0.35; g.vfx.burst('smoke', this.center(tv), 18, { color: [0.75, 0.8, 0.95] }); if (g.drac) g.drac.bats.burst(this.center(tv), 5); if (g.net && g.net.isHost) g.net.send({ t: 'mx', id: this.nid, die: 1 }); if (!quiet) { g.audio.sfx('giggle'); if (this.boss) this.boss.say('wrong'); } }
   die() { /* only beaten() ends it */ this.hp = 1; }
   onGone() { if (this.g.drac) this.g.drac.bats.burst(this.center(tv), 8); }
-  go(m) { this.mode = m; this.mt = 0; }
+  go(m) { this.mode = m; this.mt = 0; if (m === 'glide' || m === 'tired' || m === 'fly' || m === 'sunned' || m === 'mist' || m === 'turn') this.took = 0; if (m === 'sunned') this.shade = 6.4; }
   beaten() {
     const g = this.g; for (const c of this.copies) if (c.alive) c.poof(true); this.copies = []; if (this.round < 3) { this.round++; this.hp = this.def.hp; this.go('turn'); g.audio.sfx('thunder'); g.shake = Math.max(g.shake || 0, 0.6); this.say(this.round === 2 ? 'two' : 'three'); if (g.drac) g.drac.roundWon(this.round); } else { this.hp = 1; this.go('end'); this.toForm(3); this.say('end'); g.audio.sfx('countbye'); if (g.drac) g.drac.bats.burst(this.center(tv), 26, { life: 1.4 }); }
   }
@@ -97,11 +104,11 @@ export class Count extends Monster {
   hit(f, n) { const g = this.g; if (this.hitCd > 0 || g.settings.peaceful) return; this.hitCd = 0.9; if (g.settings.spooky === 'gentle') n = Math.max(1, n - 1); if (f.remote) g.net.hurtRemote(f.remote, n, this.pos, 'hit'); else g.health.damage(n, { from: this.pos, kind: 'hit' }); }
   // slide along the floor without going through walls and pillars
   move(vx, vz, dt) { const w = this.g.world, ok = (x, z) => !IS_SOLID[w.get(Math.floor(x), Math.floor(this.pos.y + 0.4), Math.floor(z))] && !IS_SOLID[w.get(Math.floor(x), Math.floor(this.pos.y + 1.4), Math.floor(z))]; const nx = this.pos.x + vx * dt, nz = this.pos.z + vz * dt, r = 0.35; let hit = false; if (ok(nx + Math.sign(vx) * r, this.pos.z)) this.pos.x = nx; else hit = true; if (ok(this.pos.x, nz + Math.sign(vz) * r)) this.pos.z = nz; else hit = true; const C = this.C; this.pos.x = clamp(this.pos.x, C.x0 + 1.4, C.x1 - 0.4); this.pos.z = clamp(this.pos.z, C.z0 + 1.4, C.z1 - 0.4); return !hit; }
-  sunned() { if (this.copy || this.safe || this.mode === 'sunned') return; this.say('sun'); this.go('sunned'); this.g.audio.sfx('countoof', 0.7); this.g.shake = Math.max(this.g.shake || 0, 0.4); }
+  sunned() { if (this.copy || this.safe || this.mode === 'sunned' || this.shade > 0) return; this.say('sun'); this.go('sunned'); this.g.audio.sfx('countoof', 0.7); this.g.shake = Math.max(this.g.shake || 0, 0.4); }
   update(dt) {
     if (this.proxy) { const u0 = this.fadeV; void u0; const r = super.updateProxy(dt); this.look(dt); return r; } const g = this.g, C = this.C;
     this.t += dt; if (this.leaving) { this.leaving -= dt; this.root.scale.setScalar(Math.max(0.01, this.def.size * (this.leaving / 0.35))); return this.leaving <= 0; } if (this.fade < 1) this.fade = Math.min(1, this.fade + dt * 1.4); this.root.scale.setScalar(this.def.size * (0.3 + 0.7 * this.fade));
-    this.mt += dt; if (this.hitCd > 0) this.hitCd -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); this.freezeT = 0; this.burnT = 0;
+    this.mt += dt; if (this.shade > 0) this.shade -= dt; if (this.hitCd > 0) this.hitCd -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); this.freezeT = 0; this.burnT = 0;
     const f = this.foe(); if (!f && this.mode !== 'end') { this.idle += dt; if (this.idle > 9 && !this.copy) { if (g.drac) g.drac.countSleeps(this.round); this.quit = true; } } else this.idle = 0; if (this.quit) { this.poof(true); return false; }
     const P = f ? f.P : tv2.set(C.cx, C.y, C.cz + 5), to = Math.atan2(P.x - this.pos.x, P.z - this.pos.z), dist = f ? f.d : 9, slow = g.settings.spooky === 'gentle' ? 0.8 : 1; const face = (k = 6) => { this.yaw += angleDiff(this.yaw, to) * Math.min(1, dt * k); };
     if (this.push) { this.move(this.push[0], this.push[1], dt); this.push[0] *= Math.exp(-7 * dt); this.push[1] *= Math.exp(-7 * dt); if (Math.abs(this.push[0]) + Math.abs(this.push[1]) < 0.2) this.push = null; }

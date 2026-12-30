@@ -14,8 +14,9 @@ export function standY(w, x, z, y, up = 1, down = 3, tall = 1) {
   const yi = Math.floor(y + 0.06);
   for (let fy = Math.min(H - 2, yi + up); fy >= yi - down && fy > 0; fy--) {
     const under = w.get(x, fy - 1, z);
+    let ok = true; for (let k = fy + tall; k < yi + tall && ok; k++) if (!free(w, x, k, z)) ok = false; if (!ok) continue; /* on the way down nothing may hang in between, like the wall over a doorway */
     if (!IS_SOLID[under]) { if (under === B.WATER && w.get(x, fy, z) !== B.WATER && free(w, x, fy, z)) return fy - 0.65; continue; }
-    let ok = true; for (let k = 0; k < tall && ok; k++) if (!free(w, x, fy + k, z)) ok = false;
+    for (let k = 0; k < tall && ok; k++) if (!free(w, x, fy + k, z)) ok = false;
     if (!ok) continue; return HOT.has(under) ? -1 : fy;
   }
   return -1;
