@@ -87,7 +87,7 @@ export class Creature {
         case 'idle': if (this.timer < 0) { if (Math.random() < 0.65) { this.state = 'wander'; this.timer = rand(2, 6); this.targetHeading = this.heading + rand(-1.6, 1.6); } else this.timer = rand(1.5, 4); } break;
         case 'wander': targetSpeed = this.sp.speed; if (this.timer < 0) { this.state = 'idle'; this.timer = rand(1.5, 5); } break;
         case 'flee': targetSpeed = this.sp.speed * 2.6 + 1.5; this.targetHeading = toPlayer + Math.PI + Math.sin(this.t * 0.7) * 0.5; if (this.timer < 0 || dist > 34) { this.state = 'idle'; this.timer = 2; this.noticed = false; this.awareness = 0.3; } break;
-        case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && !g.riding && !(g.health && g.health.down > 0) && g.team.some((m) => m.hp > 0)) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
+        case 'approach': this.targetHeading = toPlayer; targetSpeed = dist > 3.6 ? this.sp.speed * 1.6 : 0; if (dist <= 3.6) { if (this.sp.temperament === 'bold' && this.wild && g.state === 'play' && !g.riding && !(g.health && g.health.down > 0) && g.team.some((m) => m.hp > 0) && this.reaches(P) && !(g.busyWith && g.busyWith(P))) { g.battle.start(this); break; } this.state = 'stare'; this.timer = rand(3, 6); } if (this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
         case 'stare': this.targetHeading = toPlayer; if (this.timer < 0) { this.state = 'idle'; this.timer = 2; if (this.noticed && this.sp.temperament === 'calm') this.noticed = false; } break;
         case 'follow': {
           // walk on your left, a little behind and at the edge of the view; step aside when it's in the way
@@ -118,11 +118,18 @@ export class Creature {
     if (pl.crouch) range *= 0.45; else if (pl.sprinting) range *= 1.5;
     if (this.g.sky.isNight) range *= 0.8; if (this.calm > 0) range *= 0.3; if (this.g.pets && this.g.pets.calmNear(this.pos)) range *= 0.6;
     const facing = Math.cos(angleDiff(this.heading, toPlayer));
-    if (dist < range && (facing > -0.15 || dist < 3.2)) this.awareness += dt * (1.15 * (1 - dist / range) + 0.3) * (pl.crouch ? 0.55 : 1);
+    const above = Math.abs(this.pos.y - pl.pos.y) > (this.flying ? 11 : 7); // (up on a tower, or down in a cave: it has no idea you are there)
+    if (!above && dist < range && (facing > -0.15 || dist < 3.2)) this.awareness += dt * (1.15 * (1 - dist / range) + 0.3) * (pl.crouch ? 0.55 : 1);
     else this.awareness -= dt * 0.35;
     this.awareness = clamp(this.awareness, 0, 1);
     if (this.awareness >= 1 && !this.noticed) this.notice();
     if (this.noticed && dist > range * 2.4 && this.state !== 'flee') { this.noticed = false; this.awareness = 0.4; }
+  }
+  // can it get at you: more or less on your level, with nothing solid in between? A challenge never comes through the wall of a house or the floor of a castle
+  reaches(P) {
+    if (Math.abs(this.pos.y - P.y) > (this.flying ? 6 : 2.8)) return false;
+    const oy = this.pos.y + Math.max(0.5, Math.min(1.6, this.height * 0.6)), dx = P.x - this.pos.x, dy = P.y + 1.2 - oy, dz = P.z - this.pos.z, L = Math.hypot(dx, dy, dz) || 1;
+    return this.g.world.rayClear(this.pos.x, oy, this.pos.z, dx / L, dy / L, dz / L, L, true) > L - 0.4;
   }
   move(dt) {
     const w = this.g.world, sp = this.speed; const p = this.pos;

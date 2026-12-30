@@ -79,6 +79,7 @@ export class CastleQuest {
   sync() { const w = this.w; if (!this.here || !this.stands) return; this.keyM.visible = !w.key; this.silverM.visible = !w.silver && (w.vk === 2 || !this.canFight); w.st.forEach((k, i) => { this.stands[i].want = this.standAngle(k); }); this.lightStands(); w.m.forEach((k, i) => { this.mirrors[i].want = this.mirrorYaw(i, k); }); for (const l of this.leaves) if (w.hall && !this.busyDoor) { l.visible = true; l.rotation.y = -l.userData.s * 1.5; } if (w.bridge && !this.busyBridge) { this.deck.visible = false; this.deck.rotation.z = 0; } if (!w.bridge) { this.deck.visible = true; this.deck.rotation.z = Math.PI / 2; } this.fitChains(); if (!this.busyClock) { this.ca.h = w.clock; this.setHands(); } for (const b of this.hallBats) b.root.visible = !w.vk; this.showArms(); this.drawBeam(); }
   get canFight() { return this.g.settings.monsters !== false && !this.g.settings.peaceful; }
   get count() { return ARMS.filter((k) => this.me.arms[k]).length; }
+  inside(P) { return this.here && P.x > 96 && P.x < 158 && P.z > 84 && P.z < 128 && P.y > 33; }
   get fighting() { return !!this.boss(); }
   boss() { for (const m of this.g.monsters.list) if (m.type === 'count' && m.alive && !m.copy) return m; return null; }
   // the owner's blocks have to agree with what has been done

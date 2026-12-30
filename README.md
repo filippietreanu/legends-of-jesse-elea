@@ -118,4 +118,4 @@ npm run build
 
 The build writes `dist/`: `index.html` (a single self-contained file), the icons, the manifest and `sw.js`, which keeps the game on the device so it works offline. The game uses three.js, PeerJS and esbuild.
 
-Checks live in `tools/` (headless Chrome through Playwright): `test_app.py` (installing, offline, updates), `test_together.py` (playing together), `test_pets.py`, `test_oldsave.py` (saves from older versions), `test_sweep.py` (every island), `nav_test.mjs` (walking) and `worlds.mjs` (islands still generate exactly the same).
+Checks live in `tools/` (headless Chrome through Playwright): `test_app.py` (installing, offline, updates), `test_together.py` (playing together), `test_pets.py`, `test_oldsave.py` (saves from older versions), `test_sweep.py` (every island), `play_village.py`, `play_castle.py` and `play_quests.py` (Transylvania, played on foot with real keys), `nav_test.mjs` (walking) and `worlds.mjs` (islands still generate exactly the same).

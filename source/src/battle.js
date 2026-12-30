@@ -84,6 +84,7 @@ export class Battle {
     if (!opts.ranger) { this.ranger = null; this.foeQueue = []; }
     if (this.active || !wild || !wild.alive || (wild.busy && !opts.ranger) || g._evoBusy) return;
     const lead = g.team.find((m) => m.hp > 0); if (!lead) { g.ui.toast('Your team needs rest first', 'fail'); return; }
+    if (g.drac && g.drac.fighting && g.drac.boss().pos.distanceTo(g.player.pos) < 32) { g.ui.toast('Not now! Count Dracula is waiting for you', 'fail'); return; } // (a battle would send every monster around away, him too)
     this.active = true; this.busy = true; this.turnN = 0; this.ended = false;
     g.state = 'battle'; g.suppressPause = true; exitLock();
     if (g.monsters) g.monsters.clearNear(g.player.pos, 30); if (g.combat) g.combat.stopFlame();
