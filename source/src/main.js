@@ -1154,9 +1154,11 @@ function placeBlock(h, key) {
 // what E does with a pet right now: throw the ball she brought you, give her what you are holding, or a stroke
 const AN = (n) => (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
 function petLabel(p) { const k = G.inv.selected(), has = k && G.inv.count(k) > 0; if (p.offer) return 'Throw the ball for Hera'; if (p.isDragon) return G.dragons.strokeLabel(p); if (has && p.likes(k)) return `Give ${p.name} ${AN(ITEMS[k].name)}`; return `Stroke ${p.name}`; }
+// is this person right in front of you, close enough for a chat?
+const facing = (r) => { const P = G.player, dx = r.pos.x - P.pos.x, dz = r.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return d < 4.6 && (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d > 0.6; };
 function interactPrompt(bt, ct, rg) {
-  const items = []; const sel = G.inv.selected(); const P = G.player;
-  if (rg && !ct) {
+  const items = []; const sel = G.inv.selected(); const P = G.player; const both = !!(ct && rg && facing(rg)); /* a Voxling has walked in between: E still talks to the person, F and the orb are for the Voxling */
+  if (rg && (!ct || both)) {
     if (rg.kind === 'tata') { if (!rg.locked && !rg.defeated) items.push(['F', 'Challenge the Champions']); items.push(['E', 'Talk to Tata · advice · shop']); }
     else if (rg.kind === 'magmaw') { if (rg.locked) items.push(['E', `Talk to Lord Magmaw · knights ${3 - rg.knightsLeft}/3`]); else { if (!rg.defeated) items.push(['F', 'Challenge Lord Magmaw']); items.push(['E', 'Talk']); } }
     else if (rg.kind === 'frostbeard') { if (rg.locked) items.push(['E', `Talk to King Frostbeard · wardens ${3 - rg.wardensLeft}/3`]); else { if (!rg.defeated) items.push(['F', 'Challenge King Frostbeard']); items.push(['E', 'Talk']); } }
@@ -1168,6 +1170,7 @@ function interactPrompt(bt, ct, rg) {
     else if (rg.kind === 'captain') { if (rg.canBattle) items.push(['F', 'Battle Captain Marina']); items.push(['E', G.inv.count('fishing_rod') <= 0 && !G.captainRod ? 'Talk · get a fishing rod' : (G.fishToday | 0) >= 3 && G.fishPrizeDay !== G.dayCount ? 'Claim your fishing prize!' : 'Talk to the Captain']); }
     else { if (rg.canBattle) items.push(['F', rg.kind === 'leader' ? `Challenge ${rg.name}` : `Battle ${rg.short}`]); items.push(['E', rg.kind === 'folk' ? (G.folk ? G.folk.label(rg) : 'Talk') : rg.kind === 'santa' ? (G.santaDay !== G.dayCount ? 'Get today\'s present' : 'Talk to Santa') : rg.kind === 'chief' ? (G.feastDay !== G.dayCount ? 'Join today\'s feast' : 'Talk to the Chief') : rg.d && rg.d.key === 'noah' ? (G.noah && G.noah.hs ? 'Found you!' : 'Play with Cousin Noah') : rg.d && rg.d.key === 'ted' ? 'Race with Uncle Ted' : rg.d && rg.d.key === 'harriet' ? 'Bake with Auntie Harriet' : 'Talk']); }
   }
+  if (both) for (let i = items.length - 1; i >= 0; i--) if (items[i][0] !== 'E') items.splice(i, 1);
   if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) items.push(['E', G.sky.isNight ? 'Rest until morning' : 'Rest at campfire']);
   if (bt && isCrate(bt.b)) items.push(['E', bt.b === B.GIFT ? 'Open gift box' : bt.b === B.TREASURE ? 'Open the golden chest' : 'Open supply crate']);
   if (bt && bt.b === B.BERRY_BUSH) items.push(['E', 'Pick Glowberries']);
@@ -1543,7 +1546,7 @@ function playControls(dt) {
     if (hit('KeyX')) G.armor.toggleFly();
     if (hit('Space') && !G.armor.flying) { const now = performance.now(); if (now - G.armor.lastJump < 330) { G.armor.takeOff(); G.armor.lastJump = 0; } else G.armor.lastJump = now; }
   }
-  if (hit('KeyE')) { if (!(rg && !ct) && G.rides && G.rides.boardNear()) return; if (!(rg && !ct) && G.drac && G.drac.interact(P.pos)) return; if (!(rg && !ct) && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !(rg && !ct) && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && !ct) talkRanger(rg); else doInteract(bt); }
+  if (hit('KeyE')) { if (!(rg && !ct) && G.rides && G.rides.boardNear()) return; if (!(rg && !ct) && G.drac && G.drac.interact(P.pos)) return; if (!(rg && !ct) && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !(rg && !ct) && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && (!ct || facing(rg))) talkRanger(rg); else doInteract(bt); }
   if (hit('KeyG')) { if (G.coasterKit && G.coasterKit.interact(P.pos, 'G')) return; const v = G.vehicles.near(P.pos, 3.6); if (v) G.vehicles.packUp(v); }
   if (hit('KeyF')) {
     if (!ct && !rg && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }

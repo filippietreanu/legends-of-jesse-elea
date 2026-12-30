@@ -9,6 +9,6 @@ async def main():
         for who in ('andrei', 'grigore', 'stela'):
             for name, a in (('nobody else about', [who, 60, 0, False]), ('a Voxling far behind', [who, 4, 0, False]), ('a Voxling just behind', [who, 1.7, 0.5, False])):
                 r = await pg.evaluate(JS, a); await pg.wait_for_timeout(120); ok(f'{who}, {name}: E talks', r['st'] == 'menu' and any(x.startswith('E') for x in r['pr']), r)
-        r = await pg.evaluate(JS, ['andrei', 1, 0, True]); ok('a Voxling between you and him: it is the Voxling', r['target'], r)
+        r = await pg.evaluate(JS, ['andrei', 1, 0, True]); ok('a Voxling between you and him: E still talks, F is for the Voxling', r['target'] and r['st'] == 'menu' and any(x.startswith('E') for x in r['pr']) and sum(x.startswith('F') for x in r['pr']) == 1, r)
         ok('no errors', not errs, errs[:3]); bad = ok.done(); await b.close(); return bad
 if __name__ == '__main__': sys.exit(asyncio.run(main()))
