@@ -1168,6 +1168,7 @@ function placeBlock(h, key) {
   const id = +key.slice(2); const x = h.x + h.nx, y = h.y + h.ny, z = h.z + h.nz; const w = G.world;
   if (!w.inBounds(x, y, z)) return; const cur = w.get(x, y, z); if (cur !== B.AIR && cur !== B.WATER && !IS_CROSS[cur]) return;
   const P = G.player.pos; if (IS_SOLID[id] && x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return;
+  if (w.track && w.track.holds(x, y, z)) { G.ui.toast('The race track has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
   // wild Voxlings block a building spot; friends just hop out of the way
   for (const c of G.spawner.list) if (c.wild && Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
   if (!G.inv.take(key)) return;
