@@ -25,7 +25,7 @@ class Kid:
     async def step(self, s): await self.ev("([s]) => KID.step(s)", [s]); await self.notes()
     async def shot(self, n): await self.pg.wait_for_timeout(350); await self.pg.screenshot(path=out(f'{self.name}_{n}'))
     async def walk(self, what, x, y, z, mx=90, near=1.6, run=False):
-        left = mx; r = None; tot = 0; st = 0
+        await self.ev("() => { if (VOX.state === 'menu') { const b = document.querySelector('#pause [data-x], #hub [data-x], .pclose'); if (b) b.click(); if (VOX.state === 'menu') { VOX.ui.closePanels(); VOX.state = 'play'; VOX.menuKind = null; } KID.step(0.2); } }"); left = mx; r = None; tot = 0; st = 0
         while left > 0:
             r = await self.ev("([g, m, n, run]) => KID.walk(g, m, n, run)", [{'x': x, 'y': y, 'z': z}, min(left, 12), near, run]); await self.notes(); tot += r.get('t', 0); st += r.get('stuck', 0); left -= max(1, r.get('t', 12))
             if r['ok'] or r.get('why') or r.get('state') != 'play' or r.get('t', 0) < 11.5: break

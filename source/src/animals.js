@@ -242,6 +242,7 @@ export class Animal {
   action() {
     const g = this.g, sel = g.inv.selected(); const feed = !(this.def.park && !g.riding) && (sel === 'berry' || sel === FAV[this.type]) && g.inv.count(sel) > 0;
     if (this.call && !this.led) return ['call', 'Come home with me!']; if (this.led) return ['pat', 'Good sheep!'];
+    /* Gheorghe's bear: a Glowberry from your bag will do, you need not hold it */ const bee = !feed && this.type === 'bear' && g.folk && g.folk.here && g.folk.q.bee === 1 && g.inv.count('berry') > 0; this.food = bee ? 'berry' : sel; if (bee) return ['feed', 'Give the bear a Glowberry'];
     if (feed) return ['feed', `Feed the ${this.name.toLowerCase()} ${sel === 'berry' ? 'a Glowberry' : 'some ' + (sel === 'wheat_seeds' ? 'seeds' : sel)}`];
     if (this.type === 'chicken' && this.eggT <= 0) return ['egg', 'Collect the egg'];
     if (this.type === 'cow' && this.milkT <= 0) return ['milk', 'Milk the cow'];
@@ -254,7 +255,7 @@ export class Animal {
     if (a === 'call') { this.call(); return; }
     if (a === 'feed') {
       if (g.folk) g.folk.fed(this);
-      g.inv.take(g.inv.selected()); g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 8); this.followT = 40;
+      g.inv.take(this.food || g.inv.selected()); g.vfx.burst('hearts', at.setY(this.pos.y + this.height + 0.2), 8); this.followT = 40;
       g.ui.toast(this.tame ? `The ${this.name.toLowerCase()} munches happily.` : g.homes && g.homes.base ? `The ${this.name.toLowerCase()} follows you! Lead it to your base and it will live there.` : `The ${this.name.toLowerCase()} follows you around for a while!`, 'good');
       if (this.type === 'chicken') this.eggT = Math.min(this.eggT, 8); if (this.type === 'cow') this.milkT = Math.min(this.milkT, 10); return;
     }
@@ -412,7 +413,7 @@ export class Animals {
       const gy = w.groundAt(ix, iz); if (gy <= SEA + 1 || IS_SOLID[w.get(ix, gy + 1, iz)] || IS_SOLID[w.get(ix, gy + 2, iz)] || w.get(ix, gy, iz) === B.WATER) continue;
       list.push({ x: ix + 0.5, z: iz + 0.5, gy, yaw: Math.atan2(-A.ex, -A.ez) }); if (list.length >= 2) break;
     }
-    if (w.dracula) for (const [x, z, yaw] of [[182.5, 240.5, -Math.PI / 2], [162.5, 108.5, Math.PI / 2], [193.5, 187.5, 0]]) { const gy = w.groundAt(Math.floor(x), Math.floor(z)); list.push({ x, z, gy, yaw, kind: 'cart' }); }
+    if (w.dracula) for (const [x, z, yaw] of [[176.5, 240.5, -Math.PI / 2], [162.5, 108.5, Math.PI / 2], [193.5, 187.5, 0]]) { const gy = w.groundAt(Math.floor(x), Math.floor(z)); list.push({ x, z, gy, yaw, kind: 'cart' }); }
     this._cs = { w, list }; return list;
   }
   chariotSpawn() {

@@ -1524,8 +1524,12 @@ function playControls(dt) {
   G.ui.crosshair(ct);
   if (bt && !ct) { outline.visible = true; outline.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); } else outline.visible = false;
   let rg = G.rangers.near(P.pos, 5.5);
-  /* somebody stands next to the thing you came to use (a ride's gate, the castle's horn …): E is for the thing, unless you walk up to them and look at them */
-  if (rg && !ct && ((G.rides && G.rides.near(P.pos)) || (G.drac && G.drac.prompt(P.pos).length) || (G.coasterKit && G.coasterKit.prompt(P.pos).length))) { const dx = rg.pos.x - P.pos.x, dz = rg.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; if (d > 3.4 || (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d < 0.82) rg = null; }
+  /* somebody stands next to the thing you came to use (a ride's gate, the castle's horn, a hay cart …): E is for the thing, unless you walk up to them and look at them */
+  if (rg && !ct) {
+    const at = (p) => { const dx = p.x - P.pos.x, dz = p.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return [d, (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d]; }, [d, f] = at(rg.pos);
+    if ((G.rides && G.rides.near(P.pos)) || (G.drac && G.drac.prompt(P.pos).length) || (G.coasterKit && G.coasterKit.prompt(P.pos).length)) { if (d > 3.4 || f < 0.82) rg = null; }
+    else { const a = G.animals && !G.riding ? G.animals.near(P.pos, 2.6) : null; if (a) { const [e, k] = at(a.pos), ride = a.call || a.action()[0] === 'ride' || a.action()[0] === 'feed'; if (k > 0.5 && e < d + 1 && (ride ? k >= f || d > 3.4 : f < 0.7)) rg = null; } }
+  }
   curRanger = rg;
   // friends stay clear of the spot you're building on, and of whatever you're talking to or using
   { const sk = inv.selected(); G.buildCell = bt && sk && sk.startsWith('b:') && inv.count(sk) > 0 ? { x: bt.x + bt.nx, y: bt.y + bt.ny, z: bt.z + bt.nz } : null; G.focusOther = !!(ct || rg || (bt && (isCrate(bt.b) || bt.b === B.ORB_SHRINE || bt.b === B.BERRY_BUSH || bt.b === B.TNT))); }
