@@ -400,8 +400,8 @@ G.enterGuestWorld = async (m) => {
 
 // ---------------------------------------------------------------- states
 // Transylvania has a tune for every place
-// in the middle of something? A race or an errand against the clock, a jump with the parachute, a big fight, or Dracula's castle: wild Voxlings leave you to it
-G.busyWith = (P) => !!((G.drac && G.drac.inside(P)) || (G.folk && (G.folk.run || G.folk.seek)) || (G.family && G.family.dash) || (G.chute && G.chute.open) || (G.monsters && G.monsters.list.some((m) => m.alive && m.def.vampire && m.pos.distanceTo(P) < 30)));
+// in the middle of something? A race or an errand against the clock, a jump with the parachute, a big fight, Dracula's castle, or a stroll through the village or the park: wild Voxlings leave you to it
+G.busyWith = (P) => !!((G.drac && G.drac.inside(P)) || (G.world.safe || []).some((z) => Math.hypot(P.x - z.x, P.z - z.z) < z.r) || (G.folk && (G.folk.run || G.folk.seek)) || (G.family && G.family.dash) || (G.chute && G.chute.open) || (G.monsters && G.monsters.list.some((m) => m.alive && m.def.vampire && m.pos.distanceTo(P) < 30)));
 function dracTune() { const P = G.player && G.player.pos, w = G.world; if (G.drac && G.drac.fighting && P && P.y < 56) return 'count'; if (P && w.inPark && w.inPark(P.x, P.z)) return 'park'; if (P && P.x > 96 && P.x < 150 && P.z > 84 && P.z < 126 && P.y > 32) return 'castle'; return G.sky.isNight ? 'draculanight' : 'dracula'; }
 function musicMode() { return G.world.dracula ? dracTune() : G.world.xmas ? (G.sky.isNight ? 'xmasnight' : 'xmas') : G.world.lava ? (G.sky.isNight ? 'lavanight' : 'lava') : G.world.norse ? (G.sky.isNight ? 'norsenight' : 'norse') : G.world.egypt ? (G.sky.isNight ? 'egyptnight' : 'egypt') : G.world.dino ? (G.sky.isNight ? 'dinonight' : 'dino') : (G.sky.isNight ? 'night' : 'explore'); }
 G.musicMode = musicMode;
