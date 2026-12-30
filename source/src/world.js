@@ -92,7 +92,7 @@ export class World {
   setupExtras(ex, edits) {
     if (!ex || !Array.isArray(ex.sites)) ex = { v: 1, sites: pickSites(this, edits), craters: (ex && ex.craters) || [] };
     if (!Array.isArray(ex.craters)) ex.craters = [];
-    this.extras = ex; buildSites(this, ex.sites); if (this.dracula) { if (!ex.war) ex.war = pickWar(this, edits); try { buildWar(this, ex.war); } catch (e) { console.warn('war', e); } }
+    this.extras = ex; buildSites(this, ex.sites); if (this.dracula) { if (!ex.war) ex.war = pickWar(this, edits); try { buildWar(this, ex.war, edits); } catch (e) { console.warn('war', e); } }
     if (ex.craters.length) { const ed = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) ed.add(edits[k]); for (const c of ex.craters) replayCrater(this, c, ed); }
   }
   // (ice that is going to melt again is saved as the water it was)

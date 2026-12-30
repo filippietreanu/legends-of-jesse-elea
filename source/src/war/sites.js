@@ -5,6 +5,7 @@ import { B, IS_CROSS, isLeaves, isLog } from '../blocks.js';
 import { W, D, H } from '../world.js';
 import { hash2, hash3 } from '../util.js';
 import { Mason } from '../drac/build.js';
+import { FIELD, buildField } from './field.js';
 
 export const TERRACE = { x: 163, z: 121, r: 7, y: 57 }, GUNS = [-0.86, -0.18, 0.5, 1.2]; // the way each cannon looks: the nest, the village, the camp, the lake road
 export const SUMMIT = { x: 126, z: 42, y: 89, x0: 118, x1: 135, z0: 37, z1: 47 };
@@ -19,7 +20,8 @@ export function pickWar(w, edits) {
   const own = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) { const c = (edits[k] - (edits[k] % H)) / H; own.add(c); } const busy = (x, z, r) => { let n = 0; for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) if (own.has((x + a) * D + z + c)) n++; return n; }, best = (L, r) => L.map((p, i) => [busy(p[0], p[1], r) + i * 0.1, p]).sort((a, b) => a[0] - b[0])[0][1];
   return { v: 1, nest: best(NESTS, 9), shed: best(SHEDS, 7), terrace: busy(TERRACE.x, TERRACE.z, 8) < 30 ? 1 : 0, summit: busy(SUMMIT.x, SUMMIT.z, 8) < 30 ? 1 : 0 };
 }
-export function buildWar(w, S) {
+export function buildWar(w, S, edits) {
+  const own = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) own.add((edits[k] - (edits[k] % H)) / H);
   const M = new Mason(w), at = (x, z) => { let y = H - 1; while (y > 1) { const b = w.get(x, y, z); if (b !== B.AIR && !isLeaves(b) && !isLog(b) && !IS_CROSS[b] && b !== B.COBWEB) break; y--; } return y; }; const area = (x0, z0, x1, z1) => { for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) if (x >= 0 && z >= 0 && x < W && z < D) w.recomputeColumn(x, z); }; w.war = { s: S };
   // whole trees go, not half of them: every trunk that starts inside a circle, and all that hangs on it
   const fell = (cx, cz, r) => {
@@ -27,10 +29,11 @@ export function buildWar(w, S) {
     while (st.length && seen.size < 1600) { const [x, y, z] = st.pop(); for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) for (let c = -1; c <= 1; c++) { const k = key(x + a, y + e, z + c); if (seen.has(k) || !isLog(w.get(x + a, y + e, z + c)) || Math.hypot(x + a - cx, z + c - cz) > r + 7) continue; seen.add(k); st.push([x + a, y + e, z + c]); } M.put(x, y, z, B.AIR); }
     for (let k = 0; k < 2; k++) for (let x = cx - r - 8; x <= cx + r + 8; x++) for (let z = cz - r - 8; z <= cz + r + 8; z++) for (let y = 30; y < H; y++) if (isLeaves(w.get(x, y, z))) { let held = false; for (let a = -3; a <= 3 && !held; a++) for (let c = -3; c <= 3 && !held; c++) for (let e = -4; e <= 2; e++) if (isLog(w.get(x + a, y + e, z + c))) { held = true; break; } if (!held) M.put(x, y, z, B.AIR); }
   };
-  if (S.terrace) terrace(w, M, at, fell); if (S.shed) shed(w, M, at, fell, S.shed[0], S.shed[1]); if (S.nest) nest(w, M, at, fell, S.nest[0], S.nest[1]); if (S.summit) summit(w, M, at);
+  if (S.terrace) terrace(w, M, at, fell); if (S.shed) shed(w, M, at, fell, S.shed[0], S.shed[1]); if (S.nest) nest(w, M, at, fell, S.nest[0], S.nest[1]); if (S.summit) summit(w, M, at); buildField(w, M, at, fell, own);
   area(TERRACE.x - 20, TERRACE.z - 20, TERRACE.x + 20, TERRACE.z + 20); area(S.shed[0] - 19, S.shed[1] - 40, S.shed[0] + 19, S.shed[1] + 19); area(S.nest[0] - 23, S.nest[1] - 23, S.nest[0] + 23, S.nest[1] + 23); area(SUMMIT.x0 - 4, SUMMIT.z0 - 4, SUMMIT.x1 + 4, SUMMIT.z1 + 4);
+  area(88, 146, 186, 212);
   // their names on the little map (the shed keeps its secret)
-  const old = w.placeAt, N = w.war.nest, T = TERRACE; w.placeAt = (x, y, z) => (Math.hypot(x - T.x, z - T.z) < T.r + 2 && y > 50 ? [110, 'The Gun Terrace'] : N && Math.hypot(x - N.x, z - N.z) < 15 ? [111, 'The Vampires\' Nest'] : x > SUMMIT.x0 - 3 && x < SUMMIT.x1 + 3 && z > SUMMIT.z0 - 3 && z < SUMMIT.z1 + 4 && y > 84 ? [112, 'Top of the Carpathians'] : old ? old(x, y, z) : null);
+  const old = w.placeAt, N = w.war.nest, T = TERRACE; w.placeAt = (x, y, z) => (Math.hypot(x - T.x, z - T.z) < T.r + 2 && y > 50 ? [110, 'The Gun Terrace'] : N && Math.hypot(x - N.x, z - N.z) < 15 ? [111, 'The Vampires\' Nest'] : x > SUMMIT.x0 - 3 && x < SUMMIT.x1 + 3 && z > SUMMIT.z0 - 3 && z < SUMMIT.z1 + 4 && y > 84 ? [112, 'Top of the Carpathians'] : Math.hypot((x - FIELD.x) / 36, (z - FIELD.z) / 26) < 1 || (Math.abs(z - FIELD.z) < 18 && x > 96 && x < 178) ? [113, 'The Bread Field'] : old ? old(x, y, z) : null);
 }
 // ---------------------------------------------------------------- a round bastion on the slope between the bridge and the castle
 function terrace(w, M, at, fell) {

@@ -5,6 +5,8 @@ import { Shape } from '../drac/kit.js';
 import { clamp, damp, rand, hash2 } from '../util.js';
 import { CATAPULT, GUNS, TERRACE } from './sites.js';
 import { freeSpot } from './catapult.js';
+import { Army } from './battle.js';
+import { ArmyHud } from './armyhud.js';
 import { ballPile } from './cannon.js';
 import { Summit } from './summit.js';
 import { Nest } from './nest.js';
@@ -14,7 +16,7 @@ const tv = new THREE.Vector3();
 export class WarIsle {
   constructor(g) {
     this.g = g; const w = g.world, S = g.dracS || (g.dracS = {}); this.on = !!(w.war && S.me); this.t = 0; this.guns = []; this.root = new THREE.Group(); g.scene.add(this.root); this.catapult(); if (!this.on) return; this.me = S.me.war = S.me.war && typeof S.me.war === 'object' ? S.me.war : {}; this.wd = S.w.war = S.w.war && typeof S.w.war === 'object' ? S.w.war : {}; if (!this.me.a || typeof this.me.a !== 'object') this.me.a = {};
-    if (w.war.terrace) this.terrace(); if (w.war.shed && !this.me.tank) this.shed(); if (w.war.summit) this.summit = new Summit(g, this.me); if (w.war.nest) this.nest = new Nest(g, this.wd, this.me); this.stash = new Stash(g, this.me);
+    if (w.war.terrace) this.terrace(); if (w.war.shed && !this.me.tank) this.shed(); if (w.war.summit) this.summit = new Summit(g, this.me); if (w.war.nest) this.nest = new Nest(g, this.wd, this.me); this.stash = new Stash(g, this.me); if (w.war.field) { this.army = g.army = new Army(g, w.war.field); this.army.hud = new ArmyHud(g, this.army); }
   }
   // ---------------------------------------------------------------- every island has a catapult, not far from the camp (this one stands by the castle)
   catapult() {
@@ -41,17 +43,17 @@ export class WarIsle {
     this.start = { t: 0, n: 0 }; v.awake = true; v.secret = false; v.rental = false; v.club = null; this.me.tank = 1; g.ui.banner('The secret tank is yours!', 'Drive it anywhere: walls can\'t stop it. G packs it into your bag, for every island!', 5200); g.audio.sfx('fanfare'); g.addCoins(100); g.quests && g.quests.add('trick', 1); for (let i = 0; i < 26; i++) g.war.blobs.add(p.x + rand(-0.8, 0.8), p.y + 1.1, p.z + rand(2, 2.8), rand(-0.6, 0.6), rand(0.6, 2), rand(1, 3), rand(1, 2.4), 0.2, rand(0.5, 1.1), 0, [0.08, 0.075, 0.075], { wait: rand(0, 0.6) }); g.shake = 0.4; if (g.save) g.save(); return true;
   }
 
-  prompt(P) { return this.stash ? this.stash.prompt(P) : []; }
-  interact(P) { return this.stash ? this.stash.interact(P) : false; }
-  net(id, d) { return d.k === 'n' && this.nest ? this.nest.net(id, d) : false; }
+  prompt(P) { const a = this.army ? this.army.prompt(P) : []; return a.length ? a : this.stash ? this.stash.prompt(P) : []; }
+  interact(P) { return (this.army && this.army.interact(P, 'E')) || (this.stash ? this.stash.interact(P) : false); }
+  net(id, d) { if (d.k === 'b') { if (this.army && this.army.net) this.army.net(id, d); return true; } return d.k === 'n' && this.nest ? this.nest.net(id, d) : false; }
   // flat, open, and nobody's balloon or jet standing there already
   free() { const g = this.g, w = g.world, A = g.vehicles.list.map((v) => v.pos); return freeSpot(w, 3, 14, 46, A) || freeSpot(w, 2, 14, 50, A) || freeSpot(w, 3, 46, 90, A) || freeSpot(w); }
   greet() { if (this.nest) this.nest.share(); /* (everybody has their own guns, tank and mountain) */ }
   update(dt) {
-    const g = this.g; if (this.lateCat > 0) { this.lateCat -= dt; if (this.lateCat <= 0) this.catapult(); } if (!this.on) return; this.t += dt; if (this.flag && this.flag.position.distanceTo(g.camera.position) < 90) { const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 3.4; p.setZ(i, Math.sin(this.t * 5 - u * 7) * 0.26 * u); } p.needsUpdate = true; this.flag.rotation.y = 0.5 + Math.sin(this.t * 0.5) * 0.25; }
+    const g = this.g; if (this.lateCat > 0) { this.lateCat -= dt; if (this.lateCat <= 0) this.catapult(); } if (!this.on) return; this.t += dt; if (this.army) this.army.update(dt); if (this.flag && this.flag.position.distanceTo(g.camera.position) < 90) { const p = this.flag.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / 3.4; p.setZ(i, Math.sin(this.t * 5 - u * 7) * 0.26 * u); } p.needsUpdate = true; this.flag.rotation.y = 0.5 + Math.sin(this.t * 0.5) * 0.25; }
     if (this.back) for (let i = this.back.length - 1; i >= 0; i--) { this.back[i].t -= dt; if (this.back[i].t <= 0) { const b = this.back.splice(i, 1)[0]; this.gun(b.i); const v = this.guns[b.i]; g.vfx.burst('success', tv.set(v.pos.x, v.pos.y + 1, v.pos.z), 20, { speed: 0.5 }); } } if (this.lateTank > 0) { this.lateTank -= dt; if (this.lateTank <= 0 && !this.me.tank) this.shed(); }
     if (this.stash) this.stash.update(dt); if (this.summit) this.summit.update(dt); if (this.nest) { this.nest.update(dt); g.ui.bossBar(this.nest.bar()); }
   }
-  clear() { if (this.stash) this.stash.clear(); if (this.summit) this.summit.clear(); if (this.nest) { this.nest.clear(); this.g.ui.bossBar(null); } this.g.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  clear() { if (this.army) { this.army.clear(); this.army = this.g.army = null; } if (this.stash) this.stash.clear(); if (this.summit) this.summit.clear(); if (this.nest) { this.nest.clear(); this.g.ui.bossBar(null); } this.g.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
 }
 void clamp; void damp; void TERRACE;

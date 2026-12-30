@@ -136,6 +136,7 @@ function horseParts(m, k, oz, tack) {
   return b;
 }
 const horse = (k) => (m) => horseParts(m, k, 0, 'saddle');
+export const ANIMAL_BUILD = { horse: (m, k) => horseParts(m, HORSE_COATS[k % HORSE_COATS.length], 0, 'saddle') };
 // an Egyptian chariot: a red, blue and gold car with six-spoked wheels, pulled by a horse in its finest plume
 function chariot(m) {
   const b = horseParts(m, HORSE_COATS[4], 9, 'chariot');

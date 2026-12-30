@@ -16,14 +16,14 @@ const any = (L) => L[Math.floor(Math.random() * L.length)];
 
 export class People {
   constructor(g) { this.g = g; this.S = new Map(); this.sayT = 0; this.t = 0; this.count = 0; }
-  has(n) { return this.S.has(n); }
+  has(n) { return n.man ? n.st === 'held' : this.S.has(n); }
   forget(n) { const s = this.S.get(n); if (s) { if (s.sail) { this.g.scene.remove(s.sail); s.sail.geometry.dispose(); } this.S.delete(n); } }
-  *all() { const g = this.g; for (const n of g.rangers.list) yield n; if (g.folk) for (const k in g.folk.walkers) yield* g.folk.walkers[k]; }
+  *all() { const g = this.g; if (g.army) yield* g.army.live(); for (const n of g.rangers.list) yield n; if (g.folk) for (const k in g.folk.walkers) yield* g.folk.walkers[k]; }
   posOf(n) { return n.root.position; }
-  tall(n) { return n.height || 1.7 * (n.root.scale.y / 0.93); }
-  safe(n) { return n.kind ? SAFE.has(n.kind) || (n.kind === 'folk' && SAFE_FOLK.has(n.d.key)) : n.root.scale.y < 0.8; }
+  tall(n) { return n.man ? (n.K.ride ? 2.5 : 1.8) * n.size : n.height || 1.7 * (n.root.scale.y / 0.93); }
+  safe(n) { return n.man ? false : n.kind ? SAFE.has(n.kind) || (n.kind === 'folk' && SAFE_FOLK.has(n.d.key)) : n.root.scale.y < 0.8; }
   // can anything happen to them right now?
-  up(n) { const s = this.S.get(n); return n.root.visible && !(s && (s.k === 'gone' || s.k === 'down' || s.k === 'puff')) && !(this.g.state === 'battle'); }
+  up(n) { if (n.man) return n.open(); const s = this.S.get(n); return n.root.visible && !(s && (s.k === 'gone' || s.k === 'down' || s.k === 'puff')) && !(this.g.state === 'battle'); }
   clear() { for (const [n, s] of this.S) this.tidy(n, s); this.S.clear(); }
   tidy(n, s) { if (s.sail) { this.g.scene.remove(s.sail); s.sail.geometry.dispose(); s.sail = null; } n.root.rotation.order = 'XYZ'; n.root.rotation.set(0, n.yaw || 0, 0); n.root.visible = true; for (const k of ['legL', 'legR', 'armL', 'armR', 'torso', 'head']) if (n.parts[k]) n.parts[k].rotation.set(0, 0, 0); if (n.mesh) n.mesh.visible = true; }
   say(n, L, gap = 5) { if (this.t < this.sayT) return; const P = this.g.player.pos, p = this.posOf(n); if (Math.hypot(p.x - P.x, p.z - P.z) > 32) return; this.sayT = this.t + gap; this.g.ui.toast(`${n.short || n.name || any(['A visitor', 'Somebody'])}: “${any(L)}”`, ''); }
@@ -32,17 +32,18 @@ export class People {
   // ---------------------------------------------------------------- hitting them
   // o.from: where it came from, o.knock: how hard, o.v: thrown with this speed
   hurt(n, dmg, o = {}) {
+    if (n.man) return this.g.army ? this.g.army.hurt(n, dmg, o) : false;
     if (!this.up(n)) return false; const g = this.g, p = this.posOf(n), s = this.S.get(n); if (s && (s.k === 'held' || (s.k === 'air' && (s.dead || s.t < 1.4)))) return false; const from = o.from || g.player.pos; let dx = p.x - from.x, dz = p.z - from.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l; const k = o.knock ?? 6;
     g.audio.sfx('hit', 0.8); g.vfx.burst('fail', tv.set(p.x, p.y + this.tall(n) * 0.6, p.z), 6); if (n.mat && n.mat.userData.u) { n.mat.userData.u.uFlashColor.value.setRGB(2, 1, 1); n.mat.userData.u.uFlash.value = 1; }
     if (this.safe(n)) { this.fling(n, tv.set(dx * k, Math.max(7, k * 1.1), dz * k)); this.tell(n, 'fling', [dx * k, Math.max(7, k * 1.1), dz * k]); return true; }
     n.life = (n.life ?? 14) - dmg; if (n.life <= 0) { this.die(n, [dx * k, clamp(k * 0.8, 3, 12), dz * k]); return true; } this.say(n, OUCH, 3); this.startle(n, from); return true;
   }
-  die(n, v = [0, 3, 0], tell = true) { this.count++; n.life = 14; const p = this.posOf(n); this.g.audio.sfx('yelp', rand(0.8, 1.15) * (this.tall(n) > 1.6 ? 0.9 : 1.2), p); this.go(n, { k: 'air', v: new THREE.Vector3(...v), sx: rand(-7, 7), sy: rand(-4, 4), dead: true, from: p.y }); if (tell) this.tell(n, 'die', v); }
+  die(n, v = [0, 3, 0], tell = true) { if (n.man) { const p = n.pos; if (this.g.army) this.g.army.hurt(n, 999, { from: { x: p.x - v[0], y: p.y, z: p.z - v[2] }, knock: Math.hypot(v[0], v[2]) || 2 }); return; } this.count++; n.life = 14; const p = this.posOf(n); this.g.audio.sfx('yelp', rand(0.8, 1.15) * (this.tall(n) > 1.6 ? 0.9 : 1.2), p); this.go(n, { k: 'air', v: new THREE.Vector3(...v), sx: rand(-7, 7), sy: rand(-4, 4), dead: true, from: p.y }); if (tell) this.tell(n, 'die', v); }
   // the lucky ones: up in the air, a little parachute opens, down they float
   fling(n, v) { const p = this.posOf(n); this.go(n, { k: 'air', v: new THREE.Vector3(v.x, v.y, v.z), sx: 0, sy: 0, dead: false, from: p.y }); }
   // a fright: off they run, away from it
-  startle(n, from) { const s = this.S.get(n), p = this.posOf(n); if (s && s.k !== 'flee' && s.k !== 'home') return; if (s && s.k === 'flee') { s.len = Math.max(s.len, s.t + 5); s.fx = from.x; s.fz = from.z; return; } this.go(n, { k: 'flee', len: rand(6, 10), fx: from.x, fz: from.z, yaw: Math.atan2(p.x - from.x, p.z - from.z), pick: 0, ph: rand(0, 6), home: [p.x, p.y, p.z], sp: rand(4.6, 6) }); }
-  blast(pos, reach, dmg) { for (const n of [...this.all()]) { const p = this.posOf(n), d = Math.hypot(p.x - pos.x, p.y + 0.8 - pos.y, p.z - pos.z); if (d > reach + 0.6 || !this.up(n)) continue; const k = 1 - d / (reach + 0.6); this.hurt(n, dmg * (0.35 + k), { from: pos, knock: 5 + k * 12 }); } }
+  startle(n, from) { if (n.man) return; const s = this.S.get(n), p = this.posOf(n); if (s && s.k !== 'flee' && s.k !== 'home') return; if (s && s.k === 'flee') { s.len = Math.max(s.len, s.t + 5); s.fx = from.x; s.fz = from.z; return; } this.go(n, { k: 'flee', len: rand(6, 10), fx: from.x, fz: from.z, yaw: Math.atan2(p.x - from.x, p.z - from.z), pick: 0, ph: rand(0, 6), home: [p.x, p.y, p.z], sp: rand(4.6, 6) }); }
+  blast(pos, reach, dmg, o = {}) { for (const n of [...this.all()]) { const p = this.posOf(n), d = Math.hypot(p.x - pos.x, p.y + 0.8 - pos.y, p.z - pos.z); if (d > reach + 0.6 || !this.up(n)) continue; const k = 1 - d / (reach + 0.6); this.hurt(n, dmg * (0.35 + k), { from: pos, knock: 5 + k * 12, by: o.by, side: o.side, blast: true }); } }
   crush(hit) { for (const n of [...this.all()]) if (this.up(n) && hit(this.posOf(n), 0.3)) { if (this.safe(n)) this.fling(n, { x: rand(-5, 5), y: 9, z: rand(-5, 5) }); else this.die(n, [0, 1, 0]); } }
   // somebody in the way of a car, a tank, a shell …: the first one within r of a point
   hitAt(p, r) { for (const n of this.all()) { const q = this.posOf(n); if (Math.hypot(q.x - p.x, q.z - p.z) < r + 0.35 && p.y > q.y - r - 0.2 && p.y < q.y + this.tall(n) + r && this.up(n)) return n; } return null; }
@@ -50,11 +51,11 @@ export class People {
   nearest(p, r, ok) { let best = null, bd = r; for (const n of this.all()) { const q = this.posOf(n), d = Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z); if (d < bd && this.up(n) && !(this.S.get(n) || {}).dead && (!ok || ok(n, q))) { bd = d; best = n; } } return best; }
 
   // ---------------------------------------------------------------- in the claws of a dragon: at() says where that is
-  lift(n, at, tell = true) { this.go(n, { k: 'held', at }); this.g.audio.sfx('yelp', this.safe(n) ? 1.4 : 1, this.posOf(n)); if (tell) this.tell(n, 'lift'); }
-  drop(n, v) { const s = this.S.get(n); if (!s || s.k !== 'held') return; const p = this.posOf(n); if (this.safe(n)) this.fling(n, v); else this.go(n, { k: 'air', v: new THREE.Vector3(v.x, v.y, v.z), sx: rand(-3, 3), sy: rand(-2, 2), dead: true, from: p.y, dropped: true }); this.tell(n, 'drop', [v.x, v.y, v.z]); }
+  lift(n, at, tell = true) { if (n.man) { if (this.g.army) this.g.army.lift(n, at); return; } this.go(n, { k: 'held', at }); this.g.audio.sfx('yelp', this.safe(n) ? 1.4 : 1, this.posOf(n)); if (tell) this.tell(n, 'lift'); }
+  drop(n, v) { if (n.man) { if (this.g.army && n.st === 'held') this.g.army.drop(n, v); return; } const s = this.S.get(n); if (!s || s.k !== 'held') return; const p = this.posOf(n); if (this.safe(n)) this.fling(n, v); else this.go(n, { k: 'air', v: new THREE.Vector3(v.x, v.y, v.z), sx: rand(-3, 3), sy: rand(-2, 2), dead: true, from: p.y, dropped: true }); this.tell(n, 'drop', [v.x, v.y, v.z]); }
 
   // ---------------------------------------------------------------- playing together: only the people everybody sees (not the strollers)
-  tell(n, a, v) { if (!n.id || !n.kind) return; const p = this.posOf(n), r = (q) => Math.round(q * 100) / 100; this.g.war.tell({ k: 'p', i: n.id, a, v: v ? v.map(r) : null, p: [r(p.x), r(p.y), r(p.z)] }); }
+  tell(n, a, v) { if (n.man || !n.id || !n.kind) return; const p = this.posOf(n), r = (q) => Math.round(q * 100) / 100; this.g.war.tell({ k: 'p', i: n.id, a, v: v ? v.map(r) : null, p: [r(p.x), r(p.y), r(p.z)] }); }
   net(id, d) {
     if (d.k !== 'p') return false; const n = this.g.rangers.byId(d.i | 0); if (!n) return true; const num = (q) => (Array.isArray(q) ? q.slice(0, 3).map((x) => clamp(+x || 0, -400, 400)) : null), v = num(d.v), p = num(d.p); if (p && d.a !== 'lift') this.posOf(n).set(p[0], p[1], p[2]);
     if (d.a === 'die') this.die(n, v || undefined, false); else if (d.a === 'fling') this.fling(n, tv.fromArray(v || [0, 6, 0])); else if (d.a === 'lift') { const r = this.g.net.remotes.get(id); if (r) this.lift(n, (o) => (r.has && r.mount ? o.set(r.mount.pos.x, r.mount.pos.y - 1.9, r.mount.pos.z) : null), false); } else if (d.a === 'drop' && v) { const s = this.S.get(n); if (s) { s.k = 'held'; if (this.safe(n)) this.fling(n, tv.fromArray(v)); else this.go(n, { k: 'air', v: new THREE.Vector3(...v), sx: 2, sy: 1, dead: true, from: this.posOf(n).y, dropped: true }); } } return true;
@@ -62,7 +63,7 @@ export class People {
 
   // ---------------------------------------------------------------- every frame
   update(dt, scares) {
-    const g = this.g; this.t += dt; for (const e of scares) { let n1 = null; for (const n of this.all()) { const p = this.posOf(n), d = Math.hypot(p.x - e.x, p.z - e.z); if (d > e.r || !n.root.visible || !this.up(n) || n.arena) continue; const s = this.S.get(n); if (!s || s.k === 'flee' || s.k === 'home') { this.startle(n, e); if (!n1 && !this.safe(n)) n1 = n; } } if (n1) this.say(n1, g.world.dracula ? RUN_RO : RUN, 7); }
+    const g = this.g; this.t += dt; for (const e of scares) { let n1 = null; for (const n of this.all()) { const p = this.posOf(n), d = Math.hypot(p.x - e.x, p.z - e.z); if (d > e.r || !n.root.visible || !this.up(n) || n.arena || n.man) continue; const s = this.S.get(n); if (!s || s.k === 'flee' || s.k === 'home') { this.startle(n, e); if (!n1 && !this.safe(n)) n1 = n; } } if (n1) this.say(n1, g.world.dracula ? RUN_RO : RUN, 7); }
     for (const [n, s] of [...this.S]) { s.t += dt; if (n.mat && n.mat.userData.u && n.mat.userData.u.uFlash.value > 0) n.mat.userData.u.uFlash.value = Math.max(0, n.mat.userData.u.uFlash.value - dt * 3); this['s_' + s.k](n, s, dt); }
   }
   // running for their lives, arms in the air

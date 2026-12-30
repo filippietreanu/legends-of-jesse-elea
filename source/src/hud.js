@@ -76,7 +76,7 @@ export class Hud {
   // ---------------------------------------------------------------- things you pick up
   pickup(img, n, name) {
     const g = this.g; if (this.mode === 'hidden') return; const bar = [...document.querySelectorAll('#hotbar .slot')]; const i = g.inv.slots.findIndex((k) => k && itemIcon(k) === img); let to = i >= 0 ? bar[i] : null; if (!to) to = document.querySelector('#tbtns [data-hub="items"]'); if (!to) return;
-    if (name && !this.known.has(name)) { this.known.add(name); if (this.known.size > 1 || !this.cur) this.say(`<img src="${img}" alt=""><span class="tx"><b>${name}</b></span>`, { key: 'new:' + name, ms: 2000 }); }
+    if (name && name !== 'coins' && !this.known.has(name)) { this.known.add(name); if (this.known.size > 1 || !this.cur) this.say(`<img src="${img}" alt=""><span class="tx"><b>${name}</b></span>`, { key: 'new:' + name, ms: 2000 }); }
     const now = performance.now(); this.flyAt = Math.max(now, Math.min(this.flyAt + 110, now + 900)); const wait = this.flyAt - now;
     setTimeout(() => {
       const r = to.getBoundingClientRect(); if (!r.width) return; const e = document.createElement('div'); e.className = 'fly'; e.innerHTML = `<img src="${img}" alt="">${n > 1 ? `×${n}` : ''}`; document.body.appendChild(e);

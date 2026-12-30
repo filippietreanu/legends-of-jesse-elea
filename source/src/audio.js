@@ -45,6 +45,11 @@ export class Audio {
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   }
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
+  // any sound somewhere in the world: quieter further away (nothing beyond far), and from the side it comes from
+  near(name, at, vol = 1, p = 1, far = 60) {
+    if (!this.ctx) return; const c = this.ctx, E = this.ear, dx = E ? at.x - E.x : 0, dz = E ? at.z - E.z : 0, d = Math.hypot(dx, dz), L = Math.pow(Math.max(0, 1 - d / far), 1.5) * vol; if (L < 0.015) return; const g = c.createGain(), v = c.createGain(), bus = this.sfxBus, verb = this.verb; g.gain.value = L; v.gain.value = L; let pan = null; if (c.createStereoPanner && E && d > 1.5) { const y = this.earYaw || 0; pan = c.createStereoPanner(); pan.pan.value = Math.max(-0.75, Math.min(0.75, ((dx * Math.cos(y) - dz * Math.sin(y)) / d) * 0.75)); g.connect(pan); pan.connect(bus); } else g.connect(bus); v.connect(verb);
+    this.sfxBus = g; this.verb = v; try { this.sfx(name, p); } finally { this.sfxBus = bus; this.verb = verb; } setTimeout(() => { g.disconnect(); v.disconnect(); if (pan) pan.disconnect(); }, 5000);
+  }
   // at: where it happens (then it is quieter further away)
   sfx(name, p = 1, at = null) {
     if (!this.ctx) return; const t = this.now, L = at && this.ear ? Math.max(0, 1 - Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 62) : 1; if (L <= 0.01) return;
@@ -103,6 +108,11 @@ export class Audio {
       case 'boom': this.noise(t, 1.7, { f: 1400, fTo: 70, vol: 0.5 * p, a: 0.004, verb: 0.35 }); this.tone(95, t, 1.0, { vol: 0.42 * p, to: 30, glide: 0.7 }); this.tone(52, t, 1.3, { vol: 0.28 * p, to: 24, type: 'triangle' }); this.noise(t + 0.05, 0.25, { f: 3500, fTo: 600, vol: 0.18 * p }); break;
       // ---- the big guns: a bang you feel in your tummy, and what comes after it
       case 'heartbeat': this.tone(58, t, 0.16, { vol: 0.3 * p, to: 38 }); this.tone(52, t + 0.17, 0.2, { vol: 0.22 * p, to: 34 }); break;
+      // ---- the battlefield
+      case 'wardrum': this.tone(105 * p, t, 0.42, { vol: 0.42, to: 46 * p, glide: 0.09 }); this.noise(t, 0.12, { f: 700, fTo: 140, vol: 0.26, verb: 0.25 }); break;
+      case 'warhorn': for (const [f, v, d] of [[146.8, 0.13, 0], [220, 0.075, 0.04], [293.7, 0.04, 0.09]]) this.tone(f * p, t + d, 1.9, { vol: v, type: 'sawtooth', lp: 820 * p, q: 1.6, a: 0.16, vib: 5, vibAmt: 2.4, to: f * p * 1.01, verb: 0.55 }); this.noise(t, 1.5, { f: 420, ft: 'bandpass', q: 1.2, vol: 0.05, a: 0.1, verb: 0.3 }); break;
+      case 'cheer': for (let i = 0; i < 8; i++) { const f = (150 + Math.random() * 130) * p, d = Math.random() * 0.22; this.tone(f, t + d, 1.15 + Math.random() * 0.5, { vol: 0.032, type: 'sawtooth', to: f * (1.12 + Math.random() * 0.2), glide: 0.35, lp: 950 + Math.random() * 700, q: 2.6, vib: 5 + Math.random() * 3, vibAmt: 9, a: 0.09, verb: 0.35 }); } this.noise(t, 1.5, { f: 950, fTo: 620, ft: 'bandpass', q: 0.8, vol: 0.12, a: 0.16, verb: 0.4 }); break;
+      case 'trumpet': this.tone(330 * p, t, 0.34, { vol: 0.13, type: 'sawtooth', to: 620 * p, glide: 0.2, lp: 2300, q: 2 }); this.tone(610 * p, t + 0.26, 0.85, { vol: 0.16, type: 'sawtooth', to: 540 * p, lp: 2500, q: 2.4, vib: 17, vibAmt: 46 * p, a: 0.03, verb: 0.5 }); this.tone(1215 * p, t + 0.27, 0.7, { vol: 0.05, type: 'square', to: 1090 * p, lp: 3400, vib: 19, vibAmt: 70 * p, a: 0.03, verb: 0.4 }); this.noise(t + 0.24, 0.8, { f: 1500 * p, ft: 'bandpass', q: 1.4, vol: 0.09, a: 0.05 }); break;
       case 'cannon': this.noise(t, 0.09, { f: 6500, fTo: 1200, vol: 0.4 * p, a: 0.001 }); this.noise(t, 1.5, { f: 900, fTo: 55, vol: 0.52 * p, a: 0.003, verb: 0.5 }); this.tone(130, t, 0.55, { vol: 0.5 * p, to: 34, glide: 0.4 }); this.tone(58, t, 1.1, { vol: 0.34 * p, to: 24, type: 'triangle' }); this.noise(t + 0.3, 1.8, { f: 260, fTo: 50, vol: 0.16 * p, a: 0.2, verb: 0.6 }); break;
       case 'tankgun': this.noise(t, 0.06, { f: 8000, fTo: 2000, vol: 0.42 * p, a: 0.001 }); this.noise(t, 0.9, { f: 1500, fTo: 80, vol: 0.46 * p, a: 0.002, verb: 0.4 }); this.tone(170, t, 0.35, { vol: 0.46 * p, to: 42, glide: 0.26 }); this.tone(66, t, 0.8, { vol: 0.3 * p, to: 28, type: 'triangle' }); this.tone(900, t + 0.42, 0.06, { vol: 0.03 * p, type: 'square', to: 500, lp: 2600 }); this.tone(620, t + 0.55, 0.08, { vol: 0.03 * p, type: 'square', to: 400, lp: 2200 }); break;
       case 'mgun': this.noise(t, 0.055, { f: 3800, fTo: 500, vol: 0.2 * p, a: 0.001 }); this.tone(210, t, 0.06, { vol: 0.13 * p, type: 'square', to: 80, lp: 1500 }); break;
