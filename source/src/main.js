@@ -1155,7 +1155,8 @@ function placeBlock(h, key) {
 const AN = (n) => (/^[aeiou]/i.test(n) ? 'an ' : 'a ') + n;
 function petLabel(p) { const k = G.inv.selected(), has = k && G.inv.count(k) > 0; if (p.offer) return 'Throw the ball for Hera'; if (p.isDragon) return G.dragons.strokeLabel(p); if (has && p.likes(k)) return `Give ${p.name} ${AN(ITEMS[k].name)}`; return `Stroke ${p.name}`; }
 // is this person right in front of you, close enough for a chat?
-const facing = (r) => { const P = G.player, dx = r.pos.x - P.pos.x, dz = r.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return d < 4.6 && (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d > 0.6; };
+const facing = (r, far = 4.6, k = 0.6) => { const P = G.player, dx = r.pos.x - P.pos.x, dz = r.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return d < far && (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d > k; };
+const parked = (r) => { const v = G.vehicles.near(G.player.pos, r); return v && !(G.eFor && !aimedAt(G, v.pos, 1.6, 1.3)) ? v : null; }; // the kart, boat or jet that E would take
 function interactPrompt(bt, ct, rg) {
   const items = []; const sel = G.inv.selected(); const P = G.player; const both = !!(ct && rg && facing(rg)); /* a Voxling has walked in between: E still talks to the person, F and the orb are for the Voxling */
   if (rg && (!ct || both)) {
@@ -1171,18 +1172,21 @@ function interactPrompt(bt, ct, rg) {
     else { if (rg.canBattle) items.push(['F', rg.kind === 'leader' ? `Challenge ${rg.name}` : `Battle ${rg.short}`]); items.push(['E', rg.kind === 'folk' ? (G.folk ? G.folk.label(rg) : 'Talk') : rg.kind === 'santa' ? (G.santaDay !== G.dayCount ? 'Get today\'s present' : 'Talk to Santa') : rg.kind === 'chief' ? (G.feastDay !== G.dayCount ? 'Join today\'s feast' : 'Talk to the Chief') : rg.d && rg.d.key === 'noah' ? (G.noah && G.noah.hs ? 'Found you!' : 'Play with Cousin Noah') : rg.d && rg.d.key === 'ted' ? 'Race with Uncle Ted' : rg.d && rg.d.key === 'harriet' ? 'Bake with Auntie Harriet' : 'Talk']); }
   }
   if (both) for (let i = items.length - 1; i >= 0; i--) if (items[i][0] !== 'E') items.splice(i, 1);
+  const E = (L) => L.find((i) => i && i[0] === 'E'), talkE = E(items); let blockE = null;
   if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) items.push(['E', G.sky.isNight ? 'Rest until morning' : 'Rest at campfire']);
+  const k0 = items.length;
   if (bt && isCrate(bt.b)) items.push(['E', bt.b === B.GIFT ? 'Open gift box' : bt.b === B.TREASURE ? 'Open the golden chest' : 'Open supply crate']);
   if (bt && bt.b === B.BERRY_BUSH) items.push(['E', 'Pick Glowberries']);
   if (bt && bt.b === B.ORB_SHRINE) { const A = shrineArena(bt); items.push(['E', A && G.shrineDays[shrineKey(A)] === G.dayCount ? 'Supply Shrine · recharging' : 'Collect gym supplies']); }
+  if (items.length > k0) blockE = items[k0];
   const rk = G.rides && !rg && G.state === 'play' ? G.rides.promptFor(P.pos) : null; if (rk) items.push(rk);
   const ck = G.drac && !rg && !rk ? G.drac.prompt(P.pos) : []; if (G.coasterKit && !rg) ck.push(...G.coasterKit.prompt(P.pos)); items.push(...ck);
-  const vn = !ck.length && G.vehicles.near(P.pos, 3.4); if (vn) { items.push(['E', `Ride the ${vn.name}`]); if (!vn.rental) items.push(['G', 'Pack it up']); }
-  if (bt && bt.b === B.TNT) items.push(['E', 'Light the fuse!']);
+  const vn = !ck.length && parked(3.4); const vk = vn ? ['E', `Ride the ${vn.name}`] : null; if (vn) { items.push(vk); if (!vn.rental) items.push(['G', 'Pack it up']); }
+  const tnt = bt && bt.b === B.TNT ? ['E', 'Light the fuse!'] : null; if (tnt) items.push(tnt);
   const dk = G.dragons ? G.dragons.prompt(P.pos) : []; items.push(...dk); if (G.tomb) { const tk = G.tomb.prompt(P.pos); items.push(...tk); dk.push(...tk); } if (G.beachClub && !rg) { const bk = G.beachClub.prompt(P.pos); items.push(...bk); dk.push(...bk); } if (G.lifts) { const lk = G.lifts.prompt(P.pos); items.push(...lk); dk.push(...lk); }
-  if (G.farm && G.farm.isRipe(bt)) items.push(['E', 'Harvest']);
+  if (G.farm && G.farm.isRipe(bt)) items.push(blockE = ['E', 'Harvest']);
   const fk = G.pvp && !ct && !rg ? G.pvp.prompt(P.pos) : null; if (fk) items.push(fk);
-  const an = G.animals && (!ct || ct.distToPlayer > 3.4) && !rg && !dk.length ? G.animals.near(P.pos, 2.6) : null; if (an) items.push(['E', an.action()[1]]);
+  const an = G.animals && (!ct || ct.distToPlayer > 3.4) && !rg && !dk.length ? G.animals.near(P.pos, 2.6) : null; const ak = an ? ['E', an.action()[1]] : null; if (an) items.push(ak);
   const pn = G.pets && !ct && !items.some((i) => i[0] === 'E') ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) items.push(['E', petLabel(pn)]);
   if (bt && bt.b === B.POTION_FLASK) items.push(['LMB', 'Pick up the potion']);
   if (ct) {
@@ -1191,6 +1195,9 @@ function interactPrompt(bt, ct, rg) {
     else items.push(['1', 'Select an orb']);
     if (G.team.some((m) => m.hp > 0)) items.push(['F', 'Battle']);
   }
+  /* one key, one thing: only what E is really going to do is on offer (the same order as in the KeyE line of update) */
+  const first = (G.eFor === 'person' && talkE) || (rk && E([rk])) || E(ck) || (G.eFor === 'block' && blockE) || E(dk) || vk || talkE || blockE || ak || tnt || E(items); if (first) for (let i = items.length - 1; i >= 0; i--) if (items[i][0] === 'E' && items[i] !== first) items.splice(i, 1);
+  const pat = dk.find((i) => i[0] === 'F'); if (pat && items.some((i) => i[0] === 'F' && i !== pat)) { const keep = !ct && G.eFor !== 'person'; for (let i = items.length - 1; i >= 0; i--) if (items[i][0] === 'F' && (items[i] === pat) !== keep) items.splice(i, 1); } /* the same for F: the dragon you are looking at, or the battle */
   G.ui.prompt(items);
 }
 function shrineArena(bt) { return G.world.arenas.find((A) => A.shrine && A.shrine.x === bt.x && A.shrine.y === bt.y && A.shrine.z === bt.z); }
@@ -1210,7 +1217,7 @@ function doInteract(bt) {
   const special = bt && (bt.b === B.ORB_SHRINE || isCrate(bt.b) || bt.b === B.BERRY_BUSH || bt.b === B.TNT);
   const an = G.animals && G.animals.near(P.pos, 2.6); if (an && !special) return an.interact();
   if (bt && bt.b === B.TNT) { G.combat.prime(bt.x, bt.y, bt.z, 3); G.ui.toast('Fsssss… quick, run!', 'bonus'); return; }
-  if (G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) return rest();
+  if (!special && G.campfire.pos.distanceTo(tmpV.set(P.pos.x, P.pos.y + 0.3, P.pos.z)) < 3.6) return rest();
   const pn = G.pets && !special ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) return pn.pet(); // last of all, and only the one you're looking at
   if (!bt) return;
   if (isCrate(bt.b)) return openCrate(bt.x, bt.y, bt.z);
@@ -1538,6 +1545,8 @@ function playControls(dt) {
     else { const a = G.animals && !G.riding ? G.animals.near(P.pos, 2.6) : null; if (a) { const [e, k] = at(a.pos), ride = a.call || a.action()[0] === 'ride' || a.action()[0] === 'feed'; if (k > 0.5 && e < d + 1 && (ride ? k >= f || d > 3.4 : f < 0.7)) rg = null; } }
   }
   curRanger = rg;
+  /* E is for the person in front of you, or for the crate you are looking at, and not for the dragon or the kart that happens to stand beside you (look straight at those) */
+  const special = bt && (isCrate(bt.b) || bt.b === B.ORB_SHRINE || bt.b === B.BERRY_BUSH || (G.farm && G.farm.isRipe(bt))); G.eFor = rg && (!ct || facing(rg)) && facing(rg, 3.8, 0.8) ? 'person' : special ? 'block' : '';
   // friends stay clear of the spot you're building on, and of whatever you're talking to or using
   { const sk = inv.selected(); G.buildCell = bt && sk && sk.startsWith('b:') && inv.count(sk) > 0 ? { x: bt.x + bt.nx, y: bt.y + bt.ny, z: bt.z + bt.nz } : null; G.focusOther = !!(ct || rg || (bt && (isCrate(bt.b) || bt.b === B.ORB_SHRINE || bt.b === B.BERRY_BUSH || bt.b === B.TNT))); }
   interactPrompt(bt, ct, rg);
@@ -1546,10 +1555,10 @@ function playControls(dt) {
     if (hit('KeyX')) G.armor.toggleFly();
     if (hit('Space') && !G.armor.flying) { const now = performance.now(); if (now - G.armor.lastJump < 330) { G.armor.takeOff(); G.armor.lastJump = 0; } else G.armor.lastJump = now; }
   }
-  if (hit('KeyE')) { if (!(rg && !ct) && G.rides && G.rides.boardNear()) return; if (!(rg && !ct) && G.drac && G.drac.interact(P.pos)) return; if (!(rg && !ct) && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !(rg && !ct) && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && (!ct || facing(rg))) talkRanger(rg); else doInteract(bt); }
+  if (hit('KeyE')) { const talk = rg && (!ct || facing(rg)) ? rg : null; if (!talk && G.rides && G.rides.boardNear()) return; if (!talk && G.drac && G.drac.interact(P.pos)) return; if (!talk && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !talk && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = parked(3.4); if (v) { G.vehicles.mount(v); return; } if (talk) talkRanger(talk); else doInteract(bt); }
   if (hit('KeyG')) { if (G.coasterKit && G.coasterKit.interact(P.pos, 'G')) return; const v = G.vehicles.near(P.pos, 3.6); if (v) G.vehicles.packUp(v); }
   if (hit('KeyF')) {
-    if (!ct && !rg && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }
+    if (!ct && G.eFor !== 'person' && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }
     else if (!ct && !rg && G.pvp && G.pvp.interact(P.pos)) { /* challenge a friend */ }
     else if (ct) { if (G.team.some((m) => m.hp > 0)) { G.battle.start(ct); return; } else G.ui.toast('Your team needs rest first', 'fail'); }
     else if (rg) { if (rg.kind === 'magmaw' && rg.locked) { G.ui.toast(`Beat the three Ember Knights first (${3 - rg.knightsLeft}/3)`, 'fail'); } else if (rg.kind === 'frostbeard' && rg.locked) { G.ui.toast(`Beat the three Rune Wardens first (${3 - rg.wardensLeft}/3)`, 'fail'); } else if (rg.kind === 'god' && rg.locked) { G.ui.toast(`Beat Hermes, Athena and Poseidon first (${3 - rg.godsLeft}/3)`, 'fail'); } else if (rg.kind === 'egod' && rg.locked) { G.ui.toast(`Beat Anubis, Bastet and Thoth first (${3 - rg.egodsLeft}/3)`, 'fail'); } else if (rg.kind === 'tata' && rg.locked) { G.ui.toast(`Earn all ${G.world.gyms.length} Gym Badges to challenge the Champions (${G.badges.size}/${G.world.gyms.length})`, 'fail'); } else if (rg.canBattle) { if (G.team.some((m) => m.hp > 0)) { G.battle.startTrainer(rg); return; } G.ui.toast('Your team needs rest first', 'fail'); } }

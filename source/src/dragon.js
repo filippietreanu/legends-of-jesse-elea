@@ -735,7 +735,7 @@ export class DragonKeeper {
     const d = g.pets && g.pets.dragon; if (d && this.rideable(P)) { items.push(['E', `Ride ${d.name}`]); if (this.strokeable(P)) items.push(['F', this.strokeLabel(d)]); }
     void tap; return items;
   }
-  rideable(P) { const d = this.g.pets && this.g.pets.dragon; return !!(d && d.with && d.canRide && d.root.visible && !this.g.riding && Math.hypot(d.pos.x - P.x, d.pos.z - P.z) < 4.2 && Math.abs(d.pos.y - P.y) < 4); }
+  rideable(P) { const d = this.g.pets && this.g.pets.dragon; return !!(d && d.with && d.canRide && d.root.visible && !this.g.riding && Math.hypot(d.pos.x - P.x, d.pos.z - P.z) < 4.2 && Math.abs(d.pos.y - P.y) < 4 && !(this.g.eFor && !aimedAt(this.g, d.pos, d.height, d.wide))); }
   // looking right at your dragon from close by: a stroke, or whatever tasty thing you are holding (F for one you can ride, E for a little one)
   strokeable(P) { const d = this.g.pets && this.g.pets.dragon; return !!(d && d.root.visible && !d.air && !this.g.riding && Math.hypot(d.pos.x - P.x, d.pos.z - P.z) < d.wide + 2.6 && Math.abs(d.pos.y - P.y) < 3 && aimedAt(this.g, d.pos, d.height, d.wide)); }
   strokeLabel(d) { const g = this.g, k = g.inv.selected(); return k && FOODS[k] && g.inv.count(k) > 0 ? `Give ${d.name} a ${ITEMS[k].name}` : `Stroke ${d.name}`; }
