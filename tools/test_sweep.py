@@ -1,6 +1,6 @@
 # Every island: start, ride, fly, fight, night time with monsters on. Any error in the page fails it.   usage: python3 test_sweep.py [themes] [quality]
 from common import *
-THEMES = sys.argv[1].split(',') if len(sys.argv) > 1 else ['classic', 'xmas', 'lava', 'norse', 'egypt', 'dino']; Q = sys.argv[2] if len(sys.argv) > 2 else 'low'
+THEMES = sys.argv[1].split(',') if len(sys.argv) > 1 else ['classic', 'xmas', 'lava', 'norse', 'egypt', 'dino', 'dracula']; Q = sys.argv[2] if len(sys.argv) > 2 else 'low'
 async def one(b, th, ok):
     pg, errs = await page(b, 900, 500, touch=True, settings={'monsters': True, 'quality': Q}); t0 = time.time(); await new_game(pg, th)
     r = await pg.evaluate("""() => { const G = VOX, w = G.world; const k = {}; for (const s of w.sites || []) k[s.k || s.type] = (k[s.k || s.type] || 0) + 1; return { sites: k, egg: G.dragons && G.dragons.isleEgg ? G.dragons.isleEgg.kind : null, rings: G.portals.plan.rings.map((q) => q.to).join(','), animals: G.animals.list.length }; }"""); ok(f'{th}: everything is on the island', len(r['rings']) > 3 and r['sites'], json.dumps(r))

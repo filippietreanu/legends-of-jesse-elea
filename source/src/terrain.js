@@ -3,6 +3,7 @@ import { meshChunk, Geo, CS } from './mesher.js';
 import { W, D, H } from './world.js';
 import { LightField } from './light.js';
 import { LightMaps } from './look.js';
+import { FarIsland } from './far.js';
 
 const NCX = W / CS, NCZ = D / CS;
 function releaseArray() { this.array = null; }
@@ -34,12 +35,12 @@ export class Terrain {
     this.geos = [new Geo(8192), new Geo(8192), new Geo(2048)];
     this.renderDist = 176;
     world.light = new LightField(world).build(); this.maps.build(world.light, world, topColor);
-    world.onChange = (x, y, z) => { this.markDirty(x, z); world.light.touch(x, y, z); if (this.tracer) this.tracer.touch(x, y, z); };
+    this.far = null; world.onChange = (x, y, z) => { this.markDirty(x, z); if (this.far) this.far.touch(x, z); world.light.touch(x, y, z); if (this.tracer) this.tracer.touch(x, y, z); };
   }
   // many blocks changed at once without telling (a crater): x0…z1 is the box around them
   changed(x0, z0, x1, z1) {
     const L = this.world.light, b = L.relight(Math.max(0, x0 - 16), 0, Math.max(0, z0 - 16), Math.min(W - 1, x1 + 16), H - 1, Math.min(D - 1, z1 + 16)); if (b) this.maps.change(...b);
-    for (let x = Math.max(0, x0 - 16); x < Math.min(W, x1 + 24); x += 8) for (let z = Math.max(0, z0 - 16); z < Math.min(D, z1 + 24); z += 8) this.markDirty(x, z); if (this.tracer) this.tracer.change(x0, 0, z0, x1, H - 1, z1);
+    for (let x = Math.max(0, x0 - 16); x < Math.min(W, x1 + 24); x += 8) for (let z = Math.max(0, z0 - 16); z < Math.min(D, z1 + 24); z += 8) this.markDirty(x, z); if (this.tracer) this.tracer.change(x0, 0, z0, x1, H - 1, z1); if (this.far) this.far.box(x0, z0, x1, z1);
   }
   buildChunk(cx, cz) {
     const k = cx * NCZ + cz; meshChunk(this.world, cx, cz, this.geos);
@@ -68,6 +69,7 @@ export class Terrain {
       this.buildChunk(order[i][0], order[i][1]);
       if (performance.now() - t0 > 40) { onProgress(i / order.length); await new Promise((r) => setTimeout(r, 0)); t0 = performance.now(); }
     }
+    this.far = new FarIsland(this.world, this.scene, this.mats.water, this.topColor);
   }
   // render every chunk once so all geometry is uploaded to the GPU up front (no hitches when new areas come into view)
   preupload(renderer, scene, camera) {
@@ -93,7 +95,7 @@ export class Terrain {
   update(camPos) {
     let n = 0; this.relight(); this.maps.flush(); if (this.tracer) this.tracer.flush();
     for (const k of this.dirty) { this.buildChunk(Math.floor(k / NCZ), k % NCZ); this.dirty.delete(k); if (++n >= 3) break; }
-    const rd2 = (this.renderDist + 24) ** 2;
+    const rd2 = (this.renderDist + 24) ** 2; if (this.far) this.far.update(camPos, this.renderDist + 24);
     for (const c of this.chunks) {
       if (!c) continue;
       const dx = c.center.x - camPos.x, dz = c.center.z - camPos.z; const vis = dx * dx + dz * dz < rd2;

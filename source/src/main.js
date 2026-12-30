@@ -215,7 +215,7 @@ async function prewarm() {
 }
 async function createWorld(seed, sv, theme = 'classic') {
   const ui = G.ui;
-  if (G.terrain) { G.scene.remove(G.terrain.group); G.terrain.group.traverse((o) => o.geometry && o.geometry.dispose()); G.terrain.maps.dispose(); }
+  if (G.terrain) { G.scene.remove(G.terrain.group); G.terrain.group.traverse((o) => o.geometry && o.geometry.dispose()); G.terrain.maps.dispose(); if (G.terrain.far) G.terrain.far.dispose(); }
   G.world = new World(seed, theme);
   G.sky.setTheme && G.sky.setTheme(theme);
   await G.world.generate((p, m) => ui.setLoading(0.05 + p * 0.5, m));
@@ -224,7 +224,7 @@ async function createWorld(seed, sv, theme = 'classic') {
   G.terrain = new Terrain(G.world, G.mats, G.scene, G.renderer, topColor); if (G.tracer) { G.tracer.setWorld(G.world); G.terrain.tracer = G.tracer; } if (G.world.camp) campLamp();
   G.terrain.renderDist = G.settings.viewDist;
   ui.setLoading(0.42, 'Building terrain');
-  await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z);
+  await G.terrain.buildAll((p) => ui.setLoading(0.42 + p * 0.55, 'Building terrain'), G.world.spawn.x, G.world.spawn.z); G.sky.whole = true;
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }

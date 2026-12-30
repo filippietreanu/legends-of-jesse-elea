@@ -13,7 +13,7 @@ export const shared = {
   uCloudTex: num(one(0, 0, 0, 255)), uCloudOffset: { value: new THREE.Vector2() }, uCloudScale: num(1 / 1600), uCloudShadow: num(0.5), uCloudCut: num(0.6),
   uSunDir: v3(0, 1, 0), uSunCol: col(1, 1, 1), uSunReal: v3(0, 1, 0), uSunGlow: col(), uSkyTop: col(0.2, 0.4, 0.8), uSkyHor: col(0.6, 0.8, 1), uSkyGlow: col(1, 0.5, 0.2), uTwi: num(), uNight: num(), uWinK: num(),
   uIrrUp: col(0.5, 0.6, 0.8), uIrrSide: col(0.4, 0.45, 0.5), uIrrDown: col(0.2, 0.18, 0.14), uAmbMin: col(0.012, 0.014, 0.02), uLampK: num(1.5),
-  uFogFar: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(),
+  uFogFar: num(170), uEdge: num(170), uHaze: num(0.0016), uMist: num(0.2), uMistBase: num(SEA), uWet: num(), uSnowK: num(), uBolt: num(), uUnder: num(),
   uHeightTex: num(one(0, 0, 0, 255)), uTopTex: num(one(90, 120, 80, 255)), uLV: num(one3()), uDynN: num(0), uDynPos: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 1)) }, uDynCol: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
   uCamPos: v3(), uRtOn: num(0), uRtA: num(one(0, 0, 0, 255)), uRtB: num(one(0, 0, 0, 255)), uRtR: num(one(0, 0, 0, 0)), uRtG: num(one(128, 128, 255, 0)), uRtSize: { value: new THREE.Vector2(1, 1) }, uRtScale: { value: new THREE.Vector2(1, 1) },
   uVox: num(null), uPal: num(null), uWaterDeep: col(0.01, 0.05, 0.09), uWaterShallow: col(0.05, 0.32, 0.36),
@@ -31,7 +31,7 @@ precision highp sampler3D;
 precision highp sampler2DArray;
 #define WSIZE vec3(${W}.0, ${H}.0, ${D}.0)
 #define SEA_Y ${(SEA + 0.875).toFixed(3)}
-uniform float uTime, uCloudScale, uCloudShadow, uCloudCut, uTwi, uWinK, uNight, uLampK, uFogFar, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uUnder, uRtOn;
+uniform float uTime, uCloudScale, uCloudShadow, uCloudCut, uTwi, uWinK, uNight, uLampK, uFogFar, uEdge, uHaze, uMist, uMistBase, uWet, uSnowK, uBolt, uUnder, uRtOn;
 uniform vec2 uCloudOffset, uRtSize, uRtScale;
 uniform vec3 uWaterDeep, uWaterShallow, uSunDir, uSunCol, uSunReal, uSunGlow, uSkyTop, uSkyHor, uSkyGlow, uIrrUp, uIrrSide, uIrrDown, uAmbMin;
 uniform sampler2D uCloudTex, uHeightTex, uTopTex, uRtA, uRtB, uRtR, uRtG;
@@ -78,11 +78,12 @@ vec3 dynLight(vec3 p, vec3 n) {
 // haze over distance, mist lying in the valleys, and the rim of what is drawn melting into the sky
 vec3 air(vec3 c, vec3 wp, float sky) {
   vec3 v = wp - cameraPosition; float dist = length(v);
-  if (uUnder > 0.5) { vec3 f = mix(uWaterShallow, uWaterDeep, 0.55) * (uIrrUp * 1.1 + uSunCol * max(uSunDir.y, 0.0) * 0.5 + uAmbMin) * (0.65 + 0.35 * v.y / max(dist, 0.01)); return mix(c * exp(-dist * vec3(0.12, 0.035, 0.022)), f, 1.0 - exp(-dist * 0.055)); } vec3 d = v / max(dist, 0.001); float edge = smoothstep(uFogFar * 0.7, uFogFar, dist); float haze = 1.0 - exp(-dist * uHaze);
+  if (uUnder > 0.5) { vec3 f = mix(uWaterShallow, uWaterDeep, 0.55) * (uIrrUp * 1.1 + uSunCol * max(uSunDir.y, 0.0) * 0.5 + uAmbMin) * (0.65 + 0.35 * v.y / max(dist, 0.01)); return mix(c * exp(-dist * vec3(0.12, 0.035, 0.022)), f, 1.0 - exp(-dist * 0.055)); } vec3 d = v / max(dist, 0.001); float edge = smoothstep(uEdge * 0.7, uEdge, dist); float haze = 1.0 - exp(-dist * uHaze);
   float k = 0.12, a = exp(-max(cameraPosition.y - uMistBase, 0.0) * k), b = exp(-max(wp.y - uMistBase, 0.0) * k); float dy = wp.y - cameraPosition.y; float dens = abs(dy) < 0.6 ? 0.5 * (a + b) : clamp((a - b) / (dy * k), 0.0, 1.0);
-  float mist = 1.0 - exp(-uMist * dens * max(dist - 7.0, 0.0) * 0.014 * (0.75 + 0.5 * vnoise(wp.xz * 0.035 + uTime * 0.04))); float f = 1.0 - (1.0 - haze) * (1.0 - mist); f = max(edge, f * (0.12 + 0.88 * sky));
+  float mist = 1.0 - exp(-uMist * dens * max(dist - 7.0, 0.0) * 0.014 * (0.75 + 0.5 * vnoise(wp.xz * 0.035 + uTime * 0.04))); float f = (1.0 - (1.0 - haze) * (1.0 - mist)) * (0.12 + 0.88 * sky);
   vec3 fogC = skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.4 + 0.02, d.z))); fogC = mix(fogC, vec3(dot(fogC, vec3(0.3, 0.45, 0.25))) * vec3(1.02, 1.05, 1.06), smoothstep(0.9, 2.2, uMist) * 0.92 * (1.0 - uNight) * sqrt(mist)); // thick mist is white, not blue
-  return mix(c, fogC + vec3(0.022, 0.028, 0.05) * uNight * mist * smoothstep(0.5, 1.3, uMist), f);
+  c = mix(c, fogC + vec3(0.022, 0.028, 0.05) * uNight * mist * smoothstep(0.5, 1.3, uMist), f);
+  return edge > 0.002 ? mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.02), d.z))), edge) : c; // at the rim a tower melts into the very sky behind it
 }
 // ray traced light, worked out at half size: pick the neighbours that belong to the same surface
 #ifndef LOOK_VERT
