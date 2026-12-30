@@ -26,7 +26,7 @@ import { Post } from './post.js';
 import { UI } from './ui.js';
 import { B, BLOCKS, ITEMS, IS_SOLID, IS_CROSS, isLeaves, isCrate, TOOL_OF, POTIONS, RUNES, VEHICLES, DURABILITY } from './blocks.js';
 import { clamp, rand, randInt, wait, hexRgb, damp } from './util.js';
-import { aimedAt } from './nav.js';
+import { aimedAt, findPath } from './nav.js';
 import { App, packGames, unpackGames } from './pwa.js';
 import { Battle } from './battle.js';
 import { Menus } from './menus.js';
@@ -72,7 +72,7 @@ import { Animals, Animal } from './animals.js';
 import { Armor, isArmor } from './armor.js';
 
 const SET_KEY = 'voxlings_settings_v1', SLOT_KEY = 'voxlings_slot';
-const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, spooky: 'full', name: '', color: 0, voice: 1, brightness: 1, shake: true, steady: false, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
+const DEFAULTS = { autoQuality: true, quality: 'high', viewDist: 176, fov: 72, fps: false, music: 0.45, sfx: 0.8, sens: 1, invertY: false, autoJump: true, touch: 'auto', monsters: true, peaceful: false, spooky: 'full', readOut: false, name: '', color: 0, voice: 1, brightness: 1, shake: true, steady: false, dayLength: 'normal', minimap: true, hud: 'clean', hints: true, btnSize: 1, lefty: false, vibrate: true };
 const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const TOUCH_CAPABLE = COARSE || (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
 // ?sandbox in the address keeps a test well away from anybody's real games
@@ -793,7 +793,7 @@ G.app = new App(G, {
       if (store.set(saveKey(to), raw)) { got.push(who); if (+n === o.slot || !last) last = to; if (sv.heroName) rememberPlayer(sv.heroName); }
     }
     if (last && !G.started) { setSlot(last); G.saveData = loadSave(); }
-    if (fresh && got.length && o.settings) { for (const k of ['music', 'sfx', 'sens', 'invertY', 'lefty', 'btnSize', 'color', 'peaceful', 'monsters', 'spooky']) if (k in o.settings) G.setSetting(k, o.settings[k]); }
+    if (fresh && got.length && o.settings) { for (const k of ['music', 'sfx', 'sens', 'invertY', 'lefty', 'btnSize', 'color', 'peaceful', 'monsters', 'spooky', 'readOut']) if (k in o.settings) G.setSetting(k, o.settings[k]); }
     return (got.length ? `Here now: ${got.join(', ')}. Tap <b>Back</b> to play!` : '') + (full.length ? ` No room for ${full.join(', ')}: delete a saved game first, then paste again.` : '') || 'There were no saved games in there.';
   },
 });
@@ -1523,7 +1523,10 @@ function playControls(dt) {
   const bt = blockTarget(); const ct = creatureTarget(); curBT = bt; curCT = ct; G.curBT = bt;
   G.ui.crosshair(ct);
   if (bt && !ct) { outline.visible = true; outline.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); } else outline.visible = false;
-  const rg = G.rangers.near(P.pos, 5.5); curRanger = rg;
+  let rg = G.rangers.near(P.pos, 5.5);
+  /* somebody stands next to the thing you came to use (a ride's gate, the castle's horn …): E is for the thing, unless you walk up to them and look at them */
+  if (rg && !ct && ((G.rides && G.rides.near(P.pos)) || (G.drac && G.drac.prompt(P.pos).length) || (G.coasterKit && G.coasterKit.prompt(P.pos).length))) { const dx = rg.pos.x - P.pos.x, dz = rg.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; if (d > 3.4 || (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d < 0.82) rg = null; }
+  curRanger = rg;
   // friends stay clear of the spot you're building on, and of whatever you're talking to or using
   { const sk = inv.selected(); G.buildCell = bt && sk && sk.startsWith('b:') && inv.count(sk) > 0 ? { x: bt.x + bt.nx, y: bt.y + bt.ny, z: bt.z + bt.nz } : null; G.focusOther = !!(ct || rg || (bt && (isCrate(bt.b) || bt.b === B.ORB_SHRINE || bt.b === B.BERRY_BUSH || bt.b === B.TNT))); }
   interactPrompt(bt, ct, rg);
@@ -1650,7 +1653,7 @@ function buildPlates() {
 const GYM_COLOR = { bloom: '#5fd068', tide: '#3fa8ff', ember: '#ff7a3a', volt: '#ffd23a', stone: '#b59a7a', gale: '#7fe0c8', frost: '#8fe8ff', shade: '#a07aff' };
 G.debug = {
   Monster, vamp: (k, x, y, z) => { const m = MAKERS[k](G, new THREE.Vector3(x, y, z)); m.persist = true; G.monsters.list.push(m); return m; }, count: (x, y, z) => { const m = MAKERS.count(G, new THREE.Vector3(x, y, z)); G.monsters.list.push(m); return m; },
-  species: () => SPECIES.map((x) => x.id), Creature, Animal, items: ITEMS, B, solid: (b) => IS_SOLID[b] === 1,
+  species: () => SPECIES.map((x) => x.id), Creature, Animal, findPath, items: ITEMS, B, solid: (b) => IS_SOLID[b] === 1,
   // run the game forward without drawing it (for tests: much faster than waiting)
   step: (secs, dt = 1 / 30) => { const r = G.post.render, n = Math.max(1, Math.round(secs / dt)); G.post.render = () => {}; try { for (let i = 0; i < n; i++) { G.rawDt = dt; update(dt); endFrame(); } } finally { G.post.render = r; } return n; },
   spawn(id, dist = 5, o = {}) { const P = G.player; const d = G.camera.getWorldDirection(new THREE.Vector3()); d.y = 0; d.normalize(); const p = new THREE.Vector3(P.pos.x + d.x * dist, 0, P.pos.z + d.z * dist); p.y = G.world.floorBelow(p.x, P.pos.y + 3, p.z, 10); const sp = SPECIES_BY_ID[id]; if (sp.habitat === 'air') p.y += sp.hover; return G.spawner.spawnAt(id, p, Object.assign({ level: 6 }, o)); },

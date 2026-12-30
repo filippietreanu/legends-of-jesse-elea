@@ -67,13 +67,13 @@ async def main():
         r = await go('peek2', wait=1.2); await snap('peek', [119, 43.4, 110.5]); r = await go('organ', wait=0.5); print('      ', r); await snap('organ')
         # the Count: three rounds
         await pg.evaluate("() => { VOX.health.hp = 20; }"); r = await go('count', wait=1.2); print('      ', r); await snap('count_rise', [126, 44.6, 113]); check(await pg.evaluate("() => VOX.drac.fighting"), 'the Count wakes up'); await step(2.2); n = 0; modes = set()
-        info = "() => { const b = VOX.drac.boss(); return b ? { r: b.round, m: b.mode, f: b.form, hp: b.hp, p: [b.pos.x, b.pos.y, b.pos.z].map((v) => +v.toFixed(1)), copies: VOX.monsters.list.filter((q) => q.type === 'count' && q.alive && q.copy).length } : null; }"
+        info = "() => { const b = VOX.drac.boss(); return b ? { st: VOX.state, mk: VOX.menuKind || '', mt: +b.mt.toFixed(1), r: b.round, m: b.mode, f: b.form, hp: b.hp, p: [b.pos.x, b.pos.y, b.pos.z].map((v) => +v.toFixed(1)), copies: VOX.monsters.list.filter((q) => q.type === 'count' && q.alive && q.copy).length } : null; }"
         shot = {}
         for tick in range(900):
             await pg.evaluate("() => { VOX.health.hp = 20; VOX.health.down = 0; VOX.health.invuln = 1; const P = VOX.player.pos; if (P.y < 41 || P.x < 118 || P.x > 133 || P.z < 100 || P.z > 114) P.set(126, 42.05, 106); VOX.debug.step(0.1); }"); q = await pg.evaluate(info)
             if not q: break
             key = f"{q['r']}{q['m']}"
-            if key not in modes: modes.add(key); print('      ', tick, q)
+            if key not in modes or tick % 60 == 0: modes.add(key); print('      ', tick, q)
             if key not in shot and q['m'] in ('wind', 'dash', 'tired', 'fly', 'swoopy', 'breathe', 'sunned', 'glide', 'end', 'throw'):
                 shot[key] = 1
                 await pg.evaluate("() => { const b = VOX.drac.boss(), P = VOX.player; if (!b) return; if (b.mode !== 'dash' && b.pos.distanceTo(P.pos) > 7) { const a = Math.atan2(P.pos.x - b.pos.x, P.pos.z - b.pos.z), x = b.pos.x + Math.sin(a) * 5, z = b.pos.z + Math.cos(a) * 5; if (!P.colliding(x, 42.1, z)) P.pos.set(x, 42.05, z); } }"); await snap(f'count_{key}', q['p'])

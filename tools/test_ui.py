@@ -52,4 +52,4 @@ async def main():
                 ok(f'{name}: every window', not bad, '\n       '.join([''] + bad) if bad else ''); s = allsizes.get(name, {}); ok(f'{name}: three text sizes', len(s) <= 3, s); await pg.evaluate("() => { VOX.ui.closePanels(); VOX.state = 'play'; VOX.menuKind = null; }")
             ok('no errors', not errs, errs[:3]); await pg.context.close()
         bad = ok.done(); await b.close(); return bad
-sys.exit(asyncio.run(main()))
+if __name__ == '__main__': sys.exit(asyncio.run(main()))
