@@ -19,6 +19,7 @@ export class Spawner {
         const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z);
         const daySpecies = c.sp.time === 'night' && !g.sky.isNight && d > 30;
         if (d > 78 || daySpecies) { c.dispose(); this.list.splice(i, 1); continue; }
+        if (c.state === 'scared') { c.scareT = (c.scareT || 0) + dt; if (c.scareT > 4.5) { g.vfx.burst('smoke', c.center(new THREE.Vector3()), 10); c.dispose(); this.list.splice(i, 1); continue; } } // (gone home; more of them turn up when the armies have left)
       }
       if (!c.alive) { this.list.splice(i, 1); continue; }
       c.update(dt);
@@ -60,7 +61,7 @@ export class Spawner {
     const n = randInt(sp.group[0], sp.group[1]);
     const camp = w.camp; const dc = Math.hypot(x - camp.x, z - camp.z);
     for (let k = 0; k < n; k++) {
-      const px = x + rand(-3, 3), pz = z + rand(-3, 3); const gyy = w.groundAt(px, pz);
+      const px = x + rand(-3, 3), pz = z + rand(-3, 3); if (g.army && g.army.scares({ x: px, z: pz })) continue; const gyy = w.groundAt(px, pz);
       const waterTop = w.get(Math.floor(px), SEA, Math.floor(pz)) === B.WATER;
       let y;
       if (sp.habitat === 'water') { if (!waterTop) continue; y = SEA + 0.7; }

@@ -82,8 +82,9 @@ export class Creature {
       if (this.dizzyT <= 0) { this.state = this.sp.temperament === 'shy' ? 'flee' : 'idle'; this.timer = 3; }
     } else if (!this.busy) {
       if (this.wild) this.updateAwareness(dt, dist, toPlayer);
-      this.timer -= dt;
+      this.timer -= dt; const war = this.wild && g.army && g.army.scares(this.pos); if (war && this.state !== 'scared') { this.state = 'scared'; this.timer = 1; } // two armies are coming: off home, quickly
       switch (this.state) {
+        case 'scared': targetSpeed = this.sp.speed * 2.4 + 2.5; this.targetHeading = g.army.away(this.pos) + Math.sin(this.t * 0.9) * 0.35; this.noticed = false; this.awareness = 0; if (!war && this.timer < 0) { this.state = 'idle'; this.timer = 2; } break;
         case 'idle': if (this.timer < 0) { if (Math.random() < 0.65) { this.state = 'wander'; this.timer = rand(2, 6); this.targetHeading = this.heading + rand(-1.6, 1.6); } else this.timer = rand(1.5, 4); } break;
         case 'wander': targetSpeed = this.sp.speed; if (this.timer < 0) { this.state = 'idle'; this.timer = rand(1.5, 5); } break;
         case 'flee': targetSpeed = this.sp.speed * 2.6 + 1.5; this.targetHeading = toPlayer + Math.PI + Math.sin(this.t * 0.7) * 0.5; if (this.timer < 0 || dist > 34) { this.state = 'idle'; this.timer = 2; this.noticed = false; this.awareness = 0.3; } break;
@@ -104,7 +105,7 @@ export class Creature {
     }
     if (this.burrowT > 0) { this.burrowT -= dt; if (this.burrowT < 1.1 && this.burrowT + dt >= 1.1) { const a = this.heading; const nx = this.pos.x + Math.sin(a) * 10, nz = this.pos.z + Math.cos(a) * 10; const gy = w.groundAt(nx, nz); if (w.get(Math.floor(nx), gy + 1, Math.floor(nz)) !== B.WATER) { this.pos.x = nx; this.pos.z = nz; this.pos.y = gy + 1; } g.vfx?.burst('dirt', this.pos, 14); } }
     // steering
-    this.heading += angleDiff(this.heading, this.targetHeading) * Math.min(1, dt * (this.state === 'flee' ? 6 : 3.5));
+    this.heading += angleDiff(this.heading, this.targetHeading) * Math.min(1, dt * (this.state === 'flee' || this.state === 'scared' ? 6 : 3.5));
     this.speed = damp(this.speed, targetSpeed, 6, dt);
     this.move(dt);
     this.root.rotation.y = this.heading;
