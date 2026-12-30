@@ -29,6 +29,7 @@ function frameOf(s) { const [HU, HV] = SITE_SIZE[s.k]; return { cx: s.x, cz: s.z
 
 // ---------------------------------------------------------------- picking the spots (once per island)
 export function pickSites(w, edits) {
+  if (w.theme === 'dracula') return []; // Transylvania has its own castle and village, all placed by hand
   const { W, D, H, SEA, BIOME } = w.K; const r = mulberry32((w.seed ^ 0x6a5d39e1) >>> 0);
   const edited = new Uint8Array(W * D); if (edits) for (let k = 0; k < edits.length; k += 2) { const col = Math.floor(edits[k] / H); if (col >= 0 && col < W * D) edited[col] = 1; }
   // big things to keep well away from (centre, radius) and small spots that must not end up inside a building

@@ -90,6 +90,8 @@ const RECIPES = [
   { cat: 'Vehicles', out: ['kart', 1], need: [['iron', 4], ['copper', 4], ['b:' + B.PLANKS, 4], ['cobalt', 1]], label: 'Hover Kart' },
   { cat: 'Vehicles', out: ['heli', 1], need: [['iron', 8], ['copper', 4], ['b:' + B.GLASS, 2], ['cobalt', 2]], label: 'Helicopter' },
   { cat: 'Vehicles', out: ['plane', 1], need: [['iron', 6], ['b:' + B.PLANKS, 6], ['copper', 4], ['sunstone', 1]], label: 'Sky Plane' },
+  { cat: 'Vehicles', out: ['jet', 1], need: [['iron', 10], ['copper', 6], ['b:' + B.GLASS, 2], ['ember_core', 1]], label: 'Sky Jet' },
+  { cat: 'Vehicles', out: ['balloon', 1], need: [['fiber', 12], ['b:' + B.PLANKS, 6], [FLOWERS, 4], ['coal', 2]], label: 'Hot-Air Balloon' },
   { cat: 'Vehicles', out: ['boat', 1], need: [['b:' + B.PLANKS, 10], ['iron', 4], ['copper', 3]], label: 'Speed Boat' },
   { cat: 'Vehicles', out: ['jetski', 1], need: [['iron', 5], ['copper', 3], ['cobalt', 1]], label: 'Jet Ski' },
   { cat: 'Health & Pets', out: ['health_potion', 1], need: [['berry', 2], [FLOWERS, 1]], label: 'Health Potion' },

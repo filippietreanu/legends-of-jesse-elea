@@ -18,6 +18,6 @@ export const COASTERS = {
 export const trackOf = (k) => { const o = COASTERS[k]; return o._t || (o._t = new Track(o)); };
 // the fast train: about 20 blocks a second between stations, and it slows down properly for each of them
 let rail = null; export function railTrack() {
-  if (rail) return rail; rail = new Track({ at: [TRAIN[0][0], TRAIN[0][2], TRAIN[0][1]], yaw: E, v0: 14, min: 14, drag: 0, lean: 0.25, pieces: [{ k: 'path', pts: [...TRAIN.slice(1), TRAIN[0]].map((p) => [p[0], p[2], p[1]]), lead: 20 }] });
+  if (rail) return rail; rail = new Track({ at: [TRAIN[0][0], TRAIN[0][2] + 0.45, TRAIN[0][1]], yaw: E, v0: 14, min: 14, drag: 0, lean: 0.25, pieces: [{ k: 'path', pts: [...TRAIN.slice(1), TRAIN[0]].map((p) => [p[0], p[2] + 0.45, p[1]]), lead: 20 }] });
   rail.stops = STOPS.map((q) => { const p = TRAIN[q.i]; return { name: q.name, s: rail.nearest(p[0], p[1])[0], x: p[0], z: p[1], y: p[2] }; }); const L = rail.len; rail.retime((s) => { let d = 1e9; for (const q of rail.stops) { let e = Math.abs(s - q.s); e = Math.min(e, L - e); d = Math.min(d, e); } return Math.min(21, Math.sqrt(2 * 4.2 * d) + 0.7); }); return rail;
 }

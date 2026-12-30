@@ -7,9 +7,10 @@ import { Creature } from './creatures/creature.js';
 import { SPECIES_BY_ID } from './creatures/species.js';
 import { humanBuilder, PLAYER_COLORS } from './player.js';
 import { Face, Held, poseBody } from './life.js';
-import { VDEF } from './vehicles.js';
+import { VDEF, vehicleModel } from './vehicles.js';
 import { Pet, CATS } from './pets.js';
 import { Dragon } from './dragon.js';
+import { canopy } from './drac/chute.js';
 import { ITEMS } from './blocks.js';
 import { itemIcon } from './textures.js';
 import { angleDiff, clamp, damp, shade } from './util.js';
@@ -69,7 +70,7 @@ export class RemotePlayer {
   setRide(type, color) {
     if (this.mount) { this.mount.dispose(); this.mount = null; } this.ride = type || null; this.root.rotation.set(0, this.root.rotation.y, 0); for (const n of ['legL', 'legR', 'armL', 'armR']) if (this.parts[n]) this.parts[n].rotation.set(0, 0, 0); if (!type) return; const g = this.g;
     try {
-      if (VDEF[type]) { const d = VDEF[type], inst = instantiate('veh_' + type, d.build, this.mat); inst.root.rotation.order = 'YXZ'; inst.root.scale.setScalar(d.scale || 1); g.scene.add(inst.root); this.mount = { type, def: d, root: inst.root, parts: inst.parts, pos: inst.root.position, dispose() { g.scene.remove(inst.root); } }; }
+      if (type === 'ride') return; if (VDEF[type]) { const d = VDEF[type], inst = vehicleModel(type, this.mat, color | 0); inst.root.rotation.order = 'YXZ'; inst.root.scale.setScalar(d.scale || 1); g.scene.add(inst.root); this.mount = { type, def: d, root: inst.root, parts: inst.parts, pos: inst.root.position, dispose() { g.scene.remove(inst.root); } }; }
       else if (type === 'dragon') { const own = this.pets.find((p) => p && p.kindOf.k === 'dragon'), k = own ? own.kindOf : {}; const m = new Dragon(g, { name: 'Dragon', color: String(k.c || 'ember'), stage: 2, runes: Array.isArray(k.r) ? k.r.map(String) : [] }); m.root.rotation.order = 'YXZ'; this.mount = m; }
       else if (g.rideModel && g.rideModel(type)) this.mount = g.rideModel(type, color); else if (g.animalClass) { const m = new g.animalClass(g, type, new THREE.Vector3(...this.pos.toArray()), { color: color | 0 }); this.mount = m; }
     } catch (e) { this.mount = null; } if (this.mount) { this.mount.fresh = true; this.mount.puppet = true; }
@@ -85,7 +86,8 @@ export class RemotePlayer {
   update(dt) {
     this.t += dt; if (this.sayT > 0) this.sayT -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); const S = this.now(); if (!S) return; const P = this.parts, g = this.g;
     this.pitch = S.q; this.yaw = S.y; this.mv = Math.hypot(S.v[0], S.v[2]); this.vy = S.v[1]; const M = this.mount;
-    if (this.ride && M && S.vp) {
+    if (this.ride === 'ride' && g.rides) { this.body = undefined; g.rides.placeFriend(this, S, dt); }
+    else if (this.ride && M && S.vp) {
       const [x, y, z, h, pi, ro, spin, fl] = S.vp; M.pos.set(x, y, z);
       if (M.isAnimal) { M.h = M.yaw = h; M.t += dt; M.speed = this.mv; M.onGround = !!(fl & 1); M.root.rotation.set(0, h, ro); M.animate(dt); }
       else if (M.isDragon) { M.root.position.copy(M.pos); M.h = M.yaw = h; M.pitch = pi; M.roll = ro; M.t += dt; M.speed = this.mv; M.air = !(fl & 1); M.onGround = !M.air; M.jaw = fl & 2 ? 1 : Math.max(0, M.jaw - dt * 2); M.tuck = damp(M.tuck, fl & 8 ? 1 : 0, 6, dt); M.vy = S.v[1]; if (fl & 8 && g.flightfx) { const q = M.power.rgb2; M.root.updateMatrixWorld(); for (const s of [-1, 1]) { (s < 0 ? M.parts.wingL : M.parts.wingR).localToWorld(tv.set(s * 1.72, 0.12, -0.35)); g.flightfx.ribbon(this.id + 'w' + s, tv, 0.4, [q[0] * 0.5, q[1] * 0.5, q[2] * 0.5], 0.12); } } M.root.visible = true; M.root.rotation.set(-pi, h, ro); M.animate(dt, { up: !!(fl & 4) }); if (fl & 2 && g.combat) g.combat.breathFx(M.mouth(tv).clone(), tv2.set(Math.sin(h) * Math.cos(pi), Math.sin(pi) - 0.2, Math.cos(h) * Math.cos(pi)).normalize(), 2, M.color); }
@@ -99,12 +101,13 @@ export class RemotePlayer {
       if (this.mv > 0.4) { let rel = angleDiff(face, Math.atan2(S.v[0], S.v[2])); if (Math.abs(rel) > 1.9) rel -= Math.sign(rel) * Math.PI; want = face + clamp(rel, -0.8, 0.8); } else { const d = angleDiff(face, this.body); if (Math.abs(d) > 0.75) want = face + Math.sign(d) * 0.75; } this.body += angleDiff(this.body, want) * Math.min(1, dt * 11); this.root.rotation.set(0, this.body, 0);
       const a = (this.amt = damp(this.amt || 0, clamp(this.mv / 4.3, 0, 1.25), 10, dt)), cr = S.f & 1; this.walk += dt * (4 + this.mv * 1.75) * Math.min(1, a + 0.05);
       if (S.f & 8) { const lean = clamp(this.mv / 15, 0, 1), w = Math.sin(this.t * 3) * 0.05; P.legL.rotation.set(0.25 + lean * 0.5 + w, 0, 0); P.legR.rotation.set(0.25 + lean * 0.5 - w, 0, 0); P.armL.rotation.set(0.35 + lean * 0.6, 0, -0.28); P.armR.rotation.set(0.35 + lean * 0.6, 0, 0.28); P.torso.rotation.x = lean * 0.55; P.torso.position.y = P.torso.userData.base.y; if (Math.random() < dt * 40) g.vfx.burst('ember', tv.set(this.pos.x, this.pos.y + 0.2, this.pos.z), 1, { speed: 0.6 }); }
-      else { const w = g.world, bx = Math.floor(this.pos.x), bz = Math.floor(this.pos.z), wet = w.get(bx, Math.floor(this.pos.y + 0.6), bz) === 5, air = !wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) && Math.abs(this.vy) > 0.8; this.airK = damp(this.airK || 0, air ? 1 : 0, 12, dt); this.swimK = damp(this.swimK || 0, wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) ? 1 : 0, 6, dt); this.runK = damp(this.runK || 0, this.mv > 6 ? 1 : 0, 6, dt); poseBody(P, { ph: this.walk, a, t: this.t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vy, hold: !!this.held, crouch: !!cr }); }
+      else { const w = g.world, bx = Math.floor(this.pos.x), bz = Math.floor(this.pos.z), wet = w.get(bx, Math.floor(this.pos.y + 0.6), bz) === 5, air = !wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) && Math.abs(this.vy) > 0.8; this.airK = damp(this.airK || 0, air ? 1 : 0, 12, dt); this.swimK = damp(this.swimK || 0, wet && !w.isSolid(bx, Math.floor(this.pos.y - 0.25), bz) ? 1 : 0, 6, dt); this.runK = damp(this.runK || 0, this.mv > 6 ? 1 : 0, 6, dt); poseBody(P, { ph: this.walk, a, t: this.t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vy, hold: !!this.held, crouch: !!cr, hang: !!(S.f & 64) }); }
       if (this.th > 0) { this.th -= dt; const q = this.th / 0.45; P.armR.rotation.x = q > 0.5 ? -2.6 * (1 - q) * 2 : -2.6 + (0.5 - q) * 4; } else if (this.swing > 0) { this.swing -= dt; P.armR.rotation.x = -1.6 * Math.sin(clamp(this.swing / 0.4, 0, 1) * Math.PI); } else if (this.talk > 0 && this.mv < 0.3) P.armL.rotation.x = -0.35 - Math.sin(this.t * 7) * 0.2;
       P.head.rotation.y = clamp(angleDiff(this.body, face), -0.9, 0.9);
     }
     P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (S.f & 1 ? 0.3 : 0) + (this.talk > 0 ? Math.sin(this.t * 13) * 0.05 : 0);
     this.face.update(dt, { talk: this.talk > 0 ? 1 : 0, look: Math.abs(P.head.rotation.y) > 0.25 ? P.head.rotation.y * 1.2 : undefined }); this.hand.mesh.visible = this.hand.show;
+    if (S.f & 64) { if (!this.sail) { this.sail = canopy(this.color + this.id).mesh(); g.scene.add(this.sail); this.sailK = 0; g.audio.sfx('chute'); } this.sailK = damp(this.sailK, 1, 7, dt); this.sail.scale.setScalar(this.sailK); this.sail.position.set(this.pos.x, this.pos.y + 3.7, this.pos.z); this.sail.rotation.set(0, this.yaw, 0); } else if (this.sail) { g.scene.remove(this.sail); this.sail.geometry.dispose(); this.sail = null; }
     const far = this.pos.distanceTo(g.camera.position) > 95; this.root.visible = this.has;
     this.pets.forEach((p, i) => {
       if (!p) return; const s = this.petT[i]; const on = Array.isArray(s) && !far && !(p.live && p.pos.distanceTo(g.camera.position) < 1.8 + (p.wide || p.radius || 0.4) * 1.3) && !(num(s[4]) & 8) && !(p.isDragon && this.ride === 'dragon'); p.root.visible = on; if (!on) { p.live = false; return; }
@@ -112,5 +115,5 @@ export class RemotePlayer {
       p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; if (f >> 5 || p.hadPose) { p.poseCode = f >> 5; p.hadPose = f >> 5; if (p.isDragon) p.actT += dt; } p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
     });
   }
-  dispose() { this.setRide(null); for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }
+  dispose() { this.setRide(null); if (this.sail) { this.g.scene.remove(this.sail); this.sail.geometry.dispose(); this.sail = null; } for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }
 }

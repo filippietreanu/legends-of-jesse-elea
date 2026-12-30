@@ -16,7 +16,7 @@ const SHOP = [
   ['orb', 5, 25, 'Catching'], ['prism', 1, 40, 'Catching'], ['lure', 1, 25, 'Catching'],
   ['energy_cell', 12, 20, 'Ammo'], ['fuel', 12, 20, 'Ammo'], ['rocket', 3, 40, 'Ammo'], ['b:' + B.TNT, 2, 25, 'Ammo'], ['firework', 3, 15, 'Ammo'],
   ['iron', 3, 30, 'Materials'], ['copper', 3, 15, 'Materials'], ['cobalt', 2, 25, 'Materials'], ['coal', 4, 10, 'Materials'], ['sunstone', 1, 40, 'Materials'],
-  ['sword_iron', 1, 90, 'Gear'], ['blaster', 1, 150, 'Gear'], ['flamethrower', 1, 180, 'Gear'], ['kart', 1, 300, 'Gear'], ['heli', 1, 600, 'Gear'], ['plane', 1, 700, 'Gear'],
+  ['sword_iron', 1, 90, 'Gear'], ['blaster', 1, 150, 'Gear'], ['flamethrower', 1, 180, 'Gear'], ['kart', 1, 300, 'Gear'], ['heli', 1, 600, 'Gear'], ['plane', 1, 700, 'Gear'], ['balloon', 1, 450, 'Gear'], ['jet', 1, 1200, 'Gear'],
   ['rune', 1, 120, 'Special'], ['star_snack', 1, 100, 'Special'], ['evo_crystal', 1, 250, 'Special'],
   ['restore_potion', 1, 25, 'Potions'], ['wheat_seeds', 5, 8, 'Farm'], ['carrot', 3, 10, 'Farm'], ['pumpkin_seeds', 3, 12, 'Farm'], ['sapling', 2, 12, 'Farm'],
   ['kit_cabin', 1, 220, 'Houses'], ['kit_kennel', 1, 60, 'Houses'], ['kit_cathouse', 1, 60, 'Houses'], ['kit_garden', 1, 80, 'Houses'], ['kit_roost', 1, 120, 'Houses'],

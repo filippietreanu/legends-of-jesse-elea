@@ -6,10 +6,10 @@ import * as THREE from 'three';
 import { W, D, H, SEA } from './world.js';
 import { clamp } from './util.js';
 
-export const PORTAL_ISLES = ['classic', 'xmas', 'lava', 'norse', 'egypt', 'dino'];
-export const ISLE_TITLE = { classic: 'Wild Isles', xmas: 'Christmas Isle', lava: 'Lava Kingdom', norse: 'Runeheim', egypt: 'Sunsand Egypt', dino: 'Dino Island' };
-const COL = { classic: [0.35, 1, 0.55], xmas: [1, 0.35, 0.45], lava: [1, 0.55, 0.18], norse: [0.42, 0.85, 1], egypt: [1, 0.82, 0.3], dino: [0.72, 1, 0.3] };
-const ICON = { classic: '🌳', xmas: '🎄', lava: '🌋', norse: '❄️', egypt: '🏺', dino: '🦖' };
+export const PORTAL_ISLES = ['classic', 'xmas', 'lava', 'norse', 'egypt', 'dino', 'dracula'];
+export const ISLE_TITLE = { classic: 'Wild Isles', xmas: 'Christmas Isle', lava: 'Lava Kingdom', norse: 'Runeheim', egypt: 'Sunsand Egypt', dino: 'Dino Island', dracula: 'Transylvania' };
+const COL = { classic: [0.35, 1, 0.55], xmas: [1, 0.35, 0.45], lava: [1, 0.55, 0.18], norse: [0.42, 0.85, 1], egypt: [1, 0.82, 0.3], dino: [0.72, 1, 0.3], dracula: [0.78, 0.35, 1] };
+const ICON = { classic: '🌳', xmas: '🎄', lava: '🌋', norse: '❄️', egypt: '🏺', dino: '🦖', dracula: '🏰' };
 export const RING_R = 4.4;
 const CIRCLE_R = 17;
 const tv = new THREE.Vector3();
@@ -73,7 +73,7 @@ export class Portals {
     for (const it of this.items) { it.sw.material.uniforms.uT.value = this.t; it.ring.rotation.z = this.t * 0.4; const s = 1 + Math.sin(this.t * 2.2 + it.r.c.x) * 0.03; it.ring.scale.setScalar(s); }
     if (Math.random() < dt * 6) { const it = this.items[Math.floor(Math.random() * this.items.length)]; const a = Math.random() * Math.PI * 2; const c = it.r.c, n = it.r.n; tv.set(c.x + Math.cos(a) * RING_R * -n.z, c.y + Math.sin(a) * RING_R, c.z + Math.cos(a) * RING_R * n.x); g.vfx.burst('sparkle', tv, 1, { speed: 0.4 }); }
     // what is flying: a ridden dragon goes through; anything else just gets a friendly hint
-    const R = g.riding; const dragon = R && R.isDragon; const flyer = dragon || (R && (R.type === 'plane' || R.type === 'heli')) || (g.armor && g.armor.flying);
+    const R = g.riding; const dragon = R && R.isDragon; const flyer = dragon || (R && (R.type === 'plane' || R.type === 'heli' || R.type === 'jet' || R.type === 'balloon')) || (g.armor && g.armor.flying);
     const P = dragon ? tv.copy(R.pos).setY(R.pos.y + 1.2) : tv.copy(g.player.pos).setY(g.player.pos.y + 0.9);
     this.items.forEach((it, i) => {
       const c = it.r.c, n = it.r.n; const d = (P.x - c.x) * n.x + (P.z - c.z) * n.z; const was = this.prev[i]; this.prev[i] = d;

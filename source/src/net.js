@@ -127,7 +127,7 @@ export class Net {
       case 'pvb': m.from = rec.id; if (m.to === 0) { if (g.pvp) g.pvp.onMsg(m); } else this.sendTo(m.to, m); break;
       case 'mh': { const mon = g.monsters.list.find((x) => x.nid === m.id && x.alive); if (mon) mon.hurt(m.n, { from: m.f ? tv.set(m.f[0], m.f[1], m.f[2]).clone() : null, by: 'remote', who: rec.id, fire: m.fire, freeze: m.frz, knock: m.k, soft: m.soft }); break; }
       case 'away': if (R) R.away = !!m.on; m.i = rec.id; this.broadcast(m, rec.id); break;
-      case 'loaded': rec.inside = true; if (this.voice.on) this.voice.connect(rec.id); break;
+      case 'loaded': rec.inside = true; if (g.drac) g.drac.greet(rec.id); if (this.voice.on) this.voice.connect(rec.id); break;
       case 'bye': this.dropGuest(rec); break;
     }
   }
@@ -247,7 +247,7 @@ export class Net {
   changed() { this.g.ui.mpKey = ''; this.g.ui._ck = ''; document.body.classList.toggle('mp-on', !!this.role); if (this.onChange) this.onChange(); }
   // ---------------------------------------------------------------- the others
   addRemote(id, who) { if (id === this.myId && this.role) return null; let r = this.remotes.get(id); if (r) { r.setWho(who || {}); return r; } r = new RemotePlayer(this.g, id, who || {}); this.remotes.set(id, r); return r; }
-  removeRemote(id) { const r = this.remotes.get(id); if (r) { r.dispose(); this.remotes.delete(id); } }
+  removeRemote(id) { const r = this.remotes.get(id); if (r) { r.dispose(); this.remotes.delete(id); if (this.g.rides) this.g.rides.net(id, { k: '' }); } }
   nearest(pos, maxD = 1e9) { let best = null, bd = maxD; for (const r of this.remotes.values()) { if (r.ride || r.battle || !r.has || r.away) continue; const d = Math.hypot(r.pos.x - pos.x, r.pos.z - pos.z); if (d < bd) { bd = d; best = r; } } return best ? { r: best, d: bd } : null; }
   hurtRemote(r, n, from, kind) { this.sendTo(r.id, { t: 'dmg', n, f: from ? [r2(from.x), r2(from.y), r2(from.z)] : null, k: kind, slow: kind === 'snowball' }); r.mat.userData.u.uFlashColor.value.setRGB(2, 0.4, 0.4); r.mat.userData.u.uFlash.value = 1; }
   // hop over to a friend: next to them, or on the ground below if they are flying
@@ -261,6 +261,8 @@ export class Net {
   applyBlocks(e) { if (!Array.isArray(e)) return; this.applying = true; try { for (let i = 0; i + 3 < e.length; i += 4) if (this.g.world.setBlock(e[i], e[i + 1], e[i + 2], e[i + 3])) this.g.updateMapPixel(e[i], e[i + 2]); } finally { this.applying = false; } }
   // when two people change the same block at once, the island's owner has the last word
   settle(e) { const w = this.g.world, o = []; for (let i = 0; i + 3 < e.length; i += 4) o.push(e[i], e[i + 1], e[i + 2], w.get(e[i], e[i + 1], e[i + 2])); return o; }
+  // a clock that everybody on the island shares, in seconds (the owner's)
+  clock() { const t = performance.now(); if (this.isHost) return t / 1000; const h = this.remotes.get(0); return h && h.off !== undefined ? (t - h.off) / 1000 : null; }
   fx(k, d) { if (!this.role || this.applying) return; this.send({ t: 'fx', i: this.myId, k, d }); }
   playFx(m) {
     const c = this.g.combat, d = m.d; this.applying = true;
@@ -269,6 +271,8 @@ export class Net {
       else if (m.k === 'proj') c.spawn(d.kind, new THREE.Vector3(d.f[0], d.f[1], d.f[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), { owner: 'ghost', tracer: d.tr, col: d.col });
       else if (m.k === 'tnt') c.prime(d.p[0], d.p[1], d.p[2], d.fuse, true);
       else if (m.k === 'nuke') this.g.nuke && this.g.nuke.netStart(d);
+      else if (m.k === 'ride' && this.g.rides) this.g.rides.net(m.i, d);
+      else if (m.k === 'drac' && this.g.drac) this.g.drac.net(m.i, d);
       else if (m.k === 'trick' && this.g.tricks && d && Array.isArray(d.p)) this.g.tricks.show(d, this.remotes.get(m.i));
     } finally { this.applying = false; }
   }
@@ -282,9 +286,9 @@ export class Net {
     const key = JSON.stringify(pets); if (key !== this.petK) { this.petK = key; this.petV++; } this.myPets = mine; const sel = g.inv && g.inv.selected ? g.inv.selected() : null; return { name: this.myName(), color: this.myColor(), look: g.armor ? g.armor.look() : null, held: sel && g.inv.count(sel) > 0 && !g.riding ? sel : null, pets, pv: this.petV, mic: this.voice.on ? 1 : 0 };
   }
   state() {
-    const g = this.g, P = g.player, v = g.riding; const f = (P.crouch ? 1 : 0) | (P.throwT > 0.2 ? 2 : 0) | (g.state === 'battle' ? 4 : 0) | (g.armor && g.armor.flying ? 8 : 0) | (g.health && g.health.down > 0 ? 32 : 0) | (P.heldSwing > 0.6 ? 128 : 0);
+    const g = this.g, P = g.player, v = g.riding; const f = (P.crouch ? 1 : 0) | (P.throwT > 0.2 ? 2 : 0) | (g.state === 'battle' ? 4 : 0) | (g.armor && g.armor.flying ? 8 : 0) | (g.health && g.health.down > 0 ? 32 : 0) | (P.heldSwing > 0.6 ? 128 : 0) | (g.chute && g.chute.open ? 64 : 0);
     const m = { t: 's', i: this.myId, n: ++this.seq, T: Math.round(now()), p: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], y: r2(P.yaw), q: r2(P.pitch), v: [r1(P.vel.x), r1(P.vel.y), r1(P.vel.z)], f };
-    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0) | (v.tuck > 0.4 ? 8 : 0)]; }
+    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; else if (v.k) m.rc = v.k; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0) | (v.tuck > 0.4 ? 8 : 0)]; }
     if (this.myPets.length && this.seq % 2 === 0) m.pt = [this.petV, ...this.myPets.map((p) => [r1(p.pos.x), r2(p.pos.y), r1(p.pos.z), r2(p.heading !== undefined && p.sp ? p.heading : p.yaw), (p.air ? 1 : 0) | (p.sitT > 2 || p.mode === 'stay' ? 2 : 0) | (p.napT > 1.5 ? 4 : 0) | (!p.root.visible ? 8 : 0) | (p.happyT > 0 ? 16 : 0) | ((p.poseCode || 0) << 5)])];
     return m;
   }

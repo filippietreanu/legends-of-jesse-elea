@@ -1,0 +1,7 @@
+// Looks for names that are used but never defined (a quick check before the slow browser tests)
+import { build } from '../source/node_modules/esbuild/lib/main.js';
+import fs from 'fs'; import path from 'path';
+const dir = new URL('../source/src/', import.meta.url).pathname; const files = []; const walk = (d) => { for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (fs.statSync(p).isDirectory()) walk(p); else if (f.endsWith('.js')) files.push(p); } }; walk(dir);
+let ts; try { ts = (await import('../source/node_modules/typescript/lib/typescript.js')).default; } catch (e) { console.log('typescript is not installed: npm i --no-save typescript'); process.exit(1); }
+const prog = ts.createProgram(files, { allowJs: true, checkJs: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, skipLibCheck: true, lib: ['lib.es2022.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'] });
+let n = 0; for (const f of prog.getSourceFiles()) { if (!f.fileName.startsWith(dir)) continue; for (const d of prog.getSemanticDiagnostics(f)) { if (/__GAME_VERSION__/.test(ts.flattenDiagnosticMessageText(d.messageText, ' ')) || ![2304, 2552, 2305, 2614, 2724, 2448, 2454].includes(d.code)) continue; const p = f.getLineAndCharacterOfPosition(d.start); console.log(`${path.relative(dir, f.fileName)}:${p.line + 1}:${p.character + 1} ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`); n++; } } console.log(n ? n + ' problems' : 'no undefined names'); void build;

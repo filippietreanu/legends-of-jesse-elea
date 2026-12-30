@@ -189,7 +189,8 @@ export class Pet {
     const g = this.g, w = g.world, P = g.player.pos, life = this.life, S = this.owner && this.owner.sense; this.t += dt; if (this.happyT > 0) this.happyT -= dt; if (this.biteT > 0) this.biteT -= dt; if (this.guardT > 0) this.guardT -= dt; this.want = {}; this.sleepy = false;
     if (this.lionT > 0) { this.lionT -= dt; if (Math.random() < dt * 14) g.vfx.glow.add(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.2, 0.9), this.pos.z + rand(-0.4, 0.4), 0, rand(0.5, 1.2), 0, 0.6, rand(0.08, 0.16), 3, 1.9, 0.5, -0.2, 1); if (this.lionT <= 0) { this.target = null; g.audio.sfx('meow', 0.85); } }
     if (this.lunge) { this.animate(dt, 1); return; }
-    const riding = !!g.riding && this.with;
+    if (this.seat) { this.speed = 0; this.happyT = Math.max(this.happyT, 0.35); this.want = { sit: 1, tongue: 1 }; this.root.visible = true; this.animate(dt, 0); return; } // next to you on a ride
+    const riding = (!!g.riding || !!(g.chute && g.chute.open)) && this.with;
     this.root.visible = !riding; if (riding) { life.away += dt; if (life.k) life.end(); return; }
     // health: everyone slowly heals (but injured pets need a Restore Potion)
     this.regenT += dt; const rate = this.isDog && this.has('rune_heal') ? 1 : 3; if (this.regenT > rate) { this.regenT = 0; if (!this.tired && this.hp < this.maxHp) this.hp++; }

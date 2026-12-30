@@ -159,6 +159,7 @@ export function humanBuilder(o = {}) {
     if (P.armband) for (const n of ['armL', 'armR']) { const a = m.byName[n]; a.paint((x, y) => (y === 13 ? P.armband : y === 8 ? P.armband : null)); }
     if (P.beast) beastHead(m.byName.head, P);
     if (P.armor) armorOverlay(m, P.armor);
+    if (P.extra) P.extra(m); // anything else someone wears
   };
 }
 // Animal heads for the gods of Egypt (original designs from public-domain myth): a jackal, a cat, an ibis and a falcon.
@@ -313,7 +314,8 @@ export class Player {
     if (analog < 1 && !this.sprinting) speed *= Math.max(0.35, analog);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
-    const accel = flying ? 5.5 : this.onGround ? 14 : this.inWater ? 6 : 4.5;
+    const chute = this.g.chute && this.g.chute.open ? this.g.chute : null; if (chute) speed = 7.2;
+    const accel = chute ? 1.5 : flying ? 5.5 : this.onGround ? 14 : this.inWater ? 6 : 4.5;
     v.x = damp(v.x, wx * speed, accel, dt); v.z = damp(v.z, wz * speed, accel, dt);
     if (flying) {
       // the Sky Suit: hover in place, hold Jump to rise and Sneak to sink; with no power left it glides gently down
@@ -329,7 +331,7 @@ export class Player {
       else if (this.crouch) v.y = damp(v.y, -2.6, 4, dt);
       else v.y = damp(v.y, clamp((rest - p.y) * 3.2, -3, 2.2), 6, dt);
     } else {
-      v.y -= 28 * dt; if (v.y < -40) v.y = -40;
+      v.y -= 28 * dt; if (v.y < -40) v.y = -40; if (chute) chute.steer(dt, v);
       if (controls && down('Space') && this.onGround) { v.y = sandals ? 11.2 : 8.6; this.onGround = false; this.g.audio?.sfx('jump'); if (sandals && Math.random() < 0.5) this.g.vfx?.burst('sparkle', this.pos.clone().setY(this.pos.y + 0.2), 4); }
     }
     // integrate per axis
@@ -395,7 +397,7 @@ export class Player {
       P.legL.rotation.x = 0.25 + lean * 0.5 + Math.sin(t * 3) * 0.05; P.legR.rotation.x = 0.25 + lean * 0.5 + Math.sin(t * 3 + 0.6) * 0.05;
       P.armL.rotation.x = 0.35 + lean * 0.6; P.armR.rotation.x = 0.35 + lean * 0.6; P.armL.rotation.z = -0.28; P.armR.rotation.z = 0.28;
     } else {
-      poseBody(P, { ph, a, t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vel.y, hold: !!this.heldKey, crouch: this.crouch });
+      poseBody(P, { ph, a, t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vel.y, hold: !!this.heldKey, crouch: this.crouch, hang: !!(this.g.chute && this.g.chute.open) });
     }
     if (this.throwT > 0) { const k = this.throwT / 0.45; P.armR.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
     const sq = this.squash; if (fly) { P.torso.position.y = P.torso.userData.base.y; P.torso.rotation.x = clamp(hs / 15, 0, 1) * 0.55; P.torso.rotation.y = 0; } P.torso.rotation.z = -this.turnK * 0.028 * (0.4 + a) + Math.sin(ph) * 0.015 * a; m.scale.set(0.93 * (1 + sq * 0.5), 0.93 * (1 - sq), 0.93 * (1 + sq * 0.5));

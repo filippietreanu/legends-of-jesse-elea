@@ -54,7 +54,7 @@ export const ISLANDS = [
 // a picture for every button in the menus, and for the things you can do with E and F
 const MENU_ICON = [[/^resume/i, 'play'], [/^save game/i, 'save'], [/together|friend/i, 'friends'], [/^sail/i, 'boat'], [/quit|title|own island|my island/i, 'home'], [/get the app|bring my/i, 'phone'], [/update/i, 'update'], [/name/i, 'pencil'], [/view|eyes|behind/i, 'eye'], [/settings/i, 'gear'], [/how to/i, 'help']];
 const menuIcon = (l) => { const m = MENU_ICON.find(([rx]) => rx.test(l)); return icon(m ? m[1] : 'star'); };
-const DO_ICON = [[/battle|duel|fight|challenge/i, 'swords'], [/talk|say hi|ask|chat|hello|riddle/i, 'chat'], [/\bpat\b|cuddle|stroke/i, 'heart'], [/^give /i, 'food'], [/throw the ball/i, 'ball'], [/feed|harvest|pick |milk|shear|egg/i, 'carrot'], [/fuse|light/i, 'fire'], [/rest|sleep/i, 'moon'], [/shop|buy|trade/i, 'coin'], [/get out|hop off|climb off/i, 'down'], [/pack/i, 'bag'], [/open/i, 'gift'], [/throw/i, 'orb'], [/dance|play|dash|hide/i, 'flag'], [/tea/i, 'teapot'], [/bake/i, 'cupcake'], [/^ride .*|board/i, 'up'], [/ride|climb|drive|fly|board|get in/i, 'up']];
+const DO_ICON = [[/^again/i, 'again'], [/hands up/i, 'handsup'], [/hold on/i, 'hand'], [/camera/i, 'camera'], [/jump o(ff|ut)/i, 'chute'], [/get off/i, 'down'], [/battle|duel|fight|challenge/i, 'swords'], [/talk|say hi|ask|chat|hello|riddle/i, 'chat'], [/\bpat\b|cuddle|stroke/i, 'heart'], [/^give /i, 'food'], [/throw the ball/i, 'ball'], [/feed|harvest|pick |milk|shear|egg/i, 'carrot'], [/fuse|light/i, 'fire'], [/rest|sleep/i, 'moon'], [/shop|buy|trade/i, 'coin'], [/get out|hop off|climb off/i, 'down'], [/pack/i, 'bag'], [/open/i, 'gift'], [/throw/i, 'orb'], [/dance|play|dash|hide/i, 'flag'], [/tea/i, 'teapot'], [/bake/i, 'cupcake'], [/^ride .*|board/i, 'up'], [/ride|climb|drive|fly|board|get in/i, 'up']];
 const KEY_ICON = { F: 'swords', E: 'hand', 1: 'orb', G: 'bag', H: 'dog' }; const doIcon = (key, label) => { const m = DO_ICON.find(([rx]) => rx.test(label)); return icon(m ? m[1] : KEY_ICON[key] || 'hand'); };
 const MODE_ICON = { follow: 'paw', attack: 'swords', stay: 'hand', home: 'home' };
 export class UI {
@@ -127,7 +127,7 @@ export class UI {
   }
   prompt(items) {
     const k = items.map((i) => i.join(':')).join('|') + (input.touch ? 't' : ''); if (k === this._pk) return; this._pk = k; this.hud.dirty = true; this.hud.rectT = 0; $('prompt').classList.toggle('tight', input.touch && items.length > 2);
-    const code = { F: 'KeyF', E: 'KeyE', 1: 'Digit1', G: 'KeyG', H: 'KeyH', R: 'KeyR' };
+    const code = { F: 'KeyF', E: 'KeyE', 1: 'Digit1', G: 'KeyG', H: 'KeyH', R: 'KeyR', V: 'KeyV', C: 'KeyC', Space: 'Space' };
     $('prompt').innerHTML = items.map(([key, label]) => `<span class="key${key === 'RMB' ? ' rmb' : ''}" data-k="${key}">${input.touch ? '' : `<b>${key === 'RMB' ? 'Click' : key}</b>`}${doIcon(key, label)}<span>${dress(label)}</span></span>`).join('');
     $('prompt').querySelectorAll('[data-k]').forEach((b) => b.onpointerdown = (e) => { if (!input.touch) return; e.preventDefault(); e.stopPropagation(); const c = code[b.dataset.k]; if (c) input.pressed.add(c); this.g.audio.sfx('click'); });
   }
@@ -155,7 +155,7 @@ export class UI {
   }
   // flying a dragon: its three tricks sit where the hotbar usually is (keys 1, 2, 3, or tap them)
   tricksHud() {
-    const g = this.g, d = g.riding, el = $('tricks'), on = !!d && d.type === 'dragon', air = !!d && (on || d.type === 'heli' || d.type === 'plane'); if (air !== this._air) { this._air = air; document.body.classList.toggle('flying', air); this.hud.dirty = true; } if (!on) { if (this._tk) { this._tk = ''; el.innerHTML = ''; el.classList.add('hidden'); this.hud.dirty = true; } return; }
+    const g = this.g, d = g.riding, el = $('tricks'), on = !!d && d.type === 'dragon', air = !!d && (on || d.type === 'heli' || d.type === 'plane' || d.type === 'jet' || d.type === 'balloon'); if (air !== this._air) { this._air = air; document.body.classList.toggle('flying', air); this.hud.dirty = true; } if (!on) { if (this._tk) { this._tk = ''; el.innerHTML = ''; el.classList.add('hidden'); this.hud.dirty = true; } return; }
     const T = TRICKS[d.color] || TRICKS.ember, l = d.level, t = input.touch, key = d.color + l + t; if (key !== this._tk) {
       this._tk = key; el.classList.remove('hidden'); this.hud.dirty = true; el.innerHTML = T.map((q, i) => `<button class="trick${l < i + 2 ? ' lock' : ''}" data-tr="${i}" aria-label="${q.name}">${icon(q.icon)}<i class="cd"></i>${l < i + 2 ? `<span class="need">${icon('lock')}</span>` : t ? '' : `<kbd>${i + 1}</kbd>`}</button>`).join('') + (t ? `<button class="trick roll" data-tr="roll" aria-label="Roll">${icon('roll')}</button>` : ''); this._cds = [...el.querySelectorAll('.cd')]; this._cdv = [];
       el.querySelectorAll('[data-tr]').forEach((b) => { b.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); g.trick(b.dataset.tr === 'roll' ? 'roll' : +b.dataset.tr); }; });

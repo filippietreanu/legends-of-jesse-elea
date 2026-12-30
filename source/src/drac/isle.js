@@ -6,12 +6,14 @@ import { heights } from './land.js';
 import { Mason } from './build.js';
 import { CASTLE, LAKE, VILLAGE, PARK, FIELD, RUNWAY, BALLOONS, SHEEPFOLD, CAMP, MISTY, TRAIN } from './plan.js';
 import { railway, railPath } from './rails.js';
+import { trackOf } from './coasters.js';
 import { buildCastle } from './castle.js';
 import { buildVillage } from './village.js';
 import { buildPark } from './park.js';
 
 const W = 384, D = 384, H = 96, SEA = 30;
 const OCEAN = 0, BEACH = 1, MEADOW = 2, BEECH = 3, PINE = 4, MISTYW = 5, SUNFIELD = 6, PASTURE = 7, MOUNTAIN = 8, SNOW = 9, RIVERB = 10;
+const SOIL = new Set([B.GRASS, B.DIRT, B.STONE, B.LIMESTONE, B.SAND, B.SNOW, B.MOSSY_COBBLE, B.GRAVEL].filter((b) => b !== undefined));
 const inBox = (q, x, z, m = 0) => Math.abs(x - q.x) <= q.hw + m && Math.abs(z - q.z) <= q.hd + m;
 const lin = (c) => c.map((v) => Math.round(srgbToLin(clamp(v, 0, 255)) * 255));
 const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
@@ -81,10 +83,12 @@ export async function generateDracula(w, onProgress, pause) {
   w.camp = { x: CAMP.x, y: CAMP.y, z: CAMP.z }; const keep = new Uint8Array(N); w.keep = keep; const mark = (x0, z0, x1, z1) => { for (let x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) for (let z = Math.max(0, z0); z <= Math.min(D - 1, z1); z++) keep[x * D + z] = 1; }; w.mark = mark;
   mark(CAMP.x - 11, CAMP.z - 11, CAMP.x + 11, CAMP.z + 11); mark(RUNWAY.x - RUNWAY.hw - 3, RUNWAY.z - RUNWAY.hd - 3, RUNWAY.x + RUNWAY.hw + 3, RUNWAY.z + RUNWAY.hd + 3); mark(BALLOONS.x - 13, BALLOONS.z - 13, BALLOONS.x + 13, BALLOONS.z + 13); for (let i = 0; i < N; i++) if (T.road[i] < 2.2 || lake[i]) keep[i] = 1;
   onProgress(0.32, 'Building Dracula\'s castle'); await pause(); buildCastle(w, M, rng); onProgress(0.4, 'Building the village'); await pause(); buildVillage(w, M, rng); onProgress(0.46, 'Opening the adventure park'); await pause(); buildPark(w, M, rng); onProgress(0.5, 'Laying the railway'); await pause(); railway(w, M, T);
+  // ---- the coasters' way is kept clear: no trunks near a low track
+  const tracks = ['bear', 'zmeu', 'bat'].map(trackOf); for (const T2 of tracks) for (let i = 0; i < T2.n; i += 2) { const x = Math.floor(T2.X[i * 3]), z = Math.floor(T2.X[i * 3 + 2]), y = T2.X[i * 3 + 1]; for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) { const j = (x + a) * D + z + c; if (y - hi[j] < 17) keep[j] = 1; } }
   // ---- trees
   onProgress(0.55, 'Planting the woods'); await pause(); const mask = keep.slice(); const shade2 = (x, z, r) => { for (let a = -r; a <= r; a++) for (let c = -r; c <= r; c++) { const xx = x + a, zz = z + c; if (xx >= 0 && zz >= 0 && xx < W && zz < D) mask[xx * D + zz] = 1; } };
   for (let x = 5; x < W - 5; x++) for (let z = 5; z < D - 5; z++) {
-    const i = x * D + z; if (mask[i] || lake[i]) continue; const h = hi[i], b = w.biome[i], top = data[i * H + h]; if (h < SEA + 1 || h + 14 >= H) continue; const r = hash2(x, z, seed + 11); const p = b === BEECH ? 0.03 : b === PINE ? 0.036 : b === MISTYW ? 0.034 : b === MOUNTAIN ? (h < 68 ? 0.016 : 0.004) : b === PASTURE ? 0.0035 : b === MEADOW ? 0.0024 : 0; if (r > p) continue; if (top !== B.GRASS && !(b === MOUNTAIN && top === B.LIMESTONE && rng() < 0.35)) continue; if (data[i * H + h + 1] !== B.AIR) continue;
+    const i = x * D + z; if (mask[i] || lake[i]) continue; const h = hi[i], b = w.biome[i], top = data[i * H + h]; if (h < SEA + 1 || h + 14 >= H) continue; const r = hash2(x, z, seed + 11); const p = b === BEECH ? 0.038 : b === PINE ? 0.045 : b === MISTYW ? 0.042 : b === MOUNTAIN ? (h < 68 ? 0.02 : 0.005) : b === PASTURE ? 0.0035 : b === MEADOW ? 0.0024 : 0; if (r > p) continue; if (top !== B.GRASS && !(b === MOUNTAIN && top === B.LIMESTONE && rng() < 0.35)) continue; if (data[i * H + h + 1] !== B.AIR) continue;
     let ok = true; for (let a = -2; a <= 2 && ok; a++) for (let c = -2; c <= 2; c++) if (keep[(x + a) * D + z + c]) { ok = false; break; } if (!ok) continue; const y = h + 1, k = rng();
     if (b === MISTYW) crooked(w, x, y, z, rng); else if (b === BEECH) { if (k < 0.1) w.birch(x, y, z, rng); else beech(w, x, y, z, rng, n2.noise2(x * 0.025, z * 0.025) > -0.15 ? B.AUTUMN_LEAVES : B.OAK_LEAVES); } else if (b === MEADOW) { if (z < 152) spruce(w, x, y, z, rng); else if (k < 0.5) beech(w, x, y, z, rng, k < 0.25 ? B.AUTUMN_LEAVES : B.OAK_LEAVES); else w.oak(x, y, z, rng, B.OAK_LEAVES); } else spruce(w, x, y, z, rng, b === PINE && k < 0.16 ? 1.25 : b === MOUNTAIN ? 0.75 : 1, h > 66);
     shade2(x, z, b === BEECH ? 3 : 2);
@@ -105,6 +109,7 @@ export async function generateDracula(w, onProgress, pause) {
   // ---- camp, treasure and the rest
   onProgress(0.68, 'Hiding treasure'); await pause(); w.giant = null; w.buildCamp(); for (const [dx, dz] of [[-5, -5], [-5, 5], [5, 5], [9, -2]]) { M.put(CAMP.x + dx, CAMP.y, CAMP.z + dz, B.CARVED_OAK); M.put(CAMP.x + dx, CAMP.y + 1, CAMP.z + dz, B.CARVED_OAK); }
   w.placeGeodes(); w.placePotions(); w.placeCrates(mulberry32(seed + 501), mask); const TI = { x: 336, z: 352 }; const ty = hi[TI.x * D + TI.z] + 1; M.put(TI.x, ty, TI.z, B.TREASURE); w.crates.push({ x: TI.x, y: ty, z: TI.z }); w.treasureIsle = { x: TI.x, y: ty, z: TI.z };
+  for (const T2 of tracks) for (let i = 0; i < T2.n; i += 2) { const px = T2.X[i * 3], py = T2.X[i * 3 + 1], pz = T2.X[i * 3 + 2]; for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) for (let e = -1; e <= 3; e++) { const x = Math.floor(px) + a, y = Math.floor(py + 0.15) + e, z = Math.floor(pz) + c, b = M.get(x, y, z); if (b === B.AIR || Math.hypot(x + 0.5 - px, z + 0.5 - pz) > (isLeaves(b) ? 2.3 : 1.7)) continue; if (isLeaves(b) || isLog(b) || IS_CROSS[b] || (e >= 0 && (SOIL.has(b) || b === B.FENCE_WOOD))) { M.put(x, y, z, B.AIR); if (M.get(x, y - 1, z) === B.DIRT) M.put(x, y - 1, z, B.GRASS); } } }
   w.potions = w.potions.filter((p) => w.get(p.x, p.y, p.z) === B.POTION_FLASK); w.crates = w.crates.filter((c) => { const b = w.get(c.x, c.y, c.z); return b === B.CRATE || b === B.GIFT || b === B.TREASURE; });
   for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) w.recomputeColumn(x, z); w.trainPath = railPath(); w.keep = null; w.mark = null; onProgress(0.72, 'Island ready');
 }

@@ -49,6 +49,9 @@ import { TombKeeper } from './tomb.js';
 import { DinoIsle, freshDino } from './dinoisle.js';
 import { arenaLocal } from './structures.js';
 import { MegaNuke } from './nuke.js';
+import { Rides } from './drac/rides.js';
+import { Chute } from './drac/chute.js';
+import { SkyPark } from './drac/fliers.js';
 import { Portals, portalArrival } from './portals.js';
 import { BeachClub, SeaLife } from './beach.js';
 import { NoahGames } from './noah.js';
@@ -220,9 +223,9 @@ async function createWorld(seed, sv, theme = 'classic') {
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
-  if (G.world && G.tricks) G.tricks.clear(); if (G.flightfx) G.flightfx.clear();
+  if (G.rides) G.rides.clear(); if (G.world && G.tricks) G.tricks.clear(); if (G.flightfx) G.flightfx.clear();
   if (G.dragons) { G.dragons.clear(); G.dragons = null; } if (G.portals) { G.portals.clear(); G.portals = null; } if (G.nuke) G.nuke.clear(); if (G.dinoIsle) G.dinoIsle.clear(); if (G.tomb) { G.tomb.clear(); G.tomb = null; } if (G.beachClub) { G.beachClub.clear(); G.beachClub = null; } if (G.noah) G.noah.clear(); if (G.family) G.family.clear(); if (G.toys) G.toys.clear(); if (G.lifts) { G.lifts.clear(); G.lifts = null; } if (G.bridges) G.bridges.clear(); if (G.seaLife) G.seaLife.clear(); if (G.fishing) G.fishing.clear(); G.homes = null; G.farm = null; if (G.animals) { G.animals.clear(); G.animals = null; }
-  if (G.monsters) G.monsters.clear(); if (G.combat) G.combat.clear(); if (G.vehicles) G.vehicles.clear();
+  if (G.monsters) G.monsters.clear(); if (G.combat) G.combat.clear(); if (G.skyPark) { G.skyPark.clear(); G.skyPark = null; } if (G.vehicles) G.vehicles.clear();
   if (G.rangers) { G.rangers.build(new Set(sv && sv.seed === seed ? sv.rangers || [] : [])); wireNPCs(); }
   if (G.campfire) { G.scene.remove(G.campfire.grp); buildCampfire(); }
   if (G.terrain && G.renderer) G.terrain.preupload(G.renderer, G.scene, G.camera);
@@ -657,7 +660,9 @@ function enterPlay(fromSave) {
   if (G.dinoIsle) G.dinoIsle.clear(); G.dinoIsle = new DinoIsle(G); if (!G.dino) G.dino = freshDino();
   if (G.nuke) G.nuke.clear(); G.nuke = new MegaNuke(G);
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
+  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (!G.chute) G.chute = new Chute(G); else G.chute.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
+  if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
   if (!G.fishing) G.fishing = new Fishing(G); else G.fishing.clear();
   if (G.noah) G.noah.clear(); G.noah = new NoahGames(G);
@@ -839,6 +844,7 @@ function openMenu(kind, tab) {
 
 // ---------------------------------------------------------------- companion
 function removeCompanion() { if (G.companion) { G.spawner.remove(G.companion); G.companion = null; } }
+G.removeCompanion = removeCompanion; G.respawnCompanion = () => respawnCompanion(); G.snapshot = (cam, w, h) => G.post.photo(cam, w, h);
 function respawnCompanion() {
   removeCompanion(); const lead = (G.buddy && G.team.find((m) => m.uid === G.buddy && m.hp > 0)) || G.team.find((m) => m.hp > 0) || null; if (!lead || !G.companionOut) return;
   const P = G.player.pos; const a = G.player.yaw + Math.PI * 0.75; const p = new THREE.Vector3(P.x + Math.sin(a) * 2, P.y, P.z + Math.cos(a) * 2);
@@ -1140,6 +1146,7 @@ function interactPrompt(bt, ct, rg) {
   if (bt && isCrate(bt.b)) items.push(['E', bt.b === B.GIFT ? 'Open gift box' : bt.b === B.TREASURE ? 'Open the golden chest' : 'Open supply crate']);
   if (bt && bt.b === B.BERRY_BUSH) items.push(['E', 'Pick Glowberries']);
   if (bt && bt.b === B.ORB_SHRINE) { const A = shrineArena(bt); items.push(['E', A && G.shrineDays[shrineKey(A)] === G.dayCount ? 'Supply Shrine · recharging' : 'Collect gym supplies']); }
+  const rk = G.rides && !rg && G.state === 'play' ? G.rides.promptFor(P.pos) : null; if (rk) items.push(rk);
   const vn = G.vehicles.near(P.pos, 3.4); if (vn) { items.push(['E', `Ride the ${vn.name}`]); if (!vn.rental) items.push(['G', 'Pack it up']); }
   if (bt && bt.b === B.TNT) items.push(['E', 'Light the fuse!']);
   const dk = G.dragons ? G.dragons.prompt(P.pos) : []; items.push(...dk); if (G.tomb) { const tk = G.tomb.prompt(P.pos); items.push(...tk); dk.push(...tk); } if (G.beachClub && !rg) { const bk = G.beachClub.prompt(P.pos); items.push(...bk); dk.push(...bk); } if (G.lifts) { const lk = G.lifts.prompt(P.pos); items.push(...lk); dk.push(...lk); }
@@ -1230,6 +1237,7 @@ function update(dt) {
   } else if (st === 'play') {
     G.playTime += dt;
     if (G.health.down > 0) { G.combat.stopFlame(); P.update(dt, false); P.updateCamera(cam, dt); G.ui.prompt([]); outline && (outline.visible = false); }
+    else if (G.riding && G.riding.isRide) { rideControls(dt); if (G.state === 'play') { if (G.rides.now) G.rides.camera(cam, dt); else P.updateCamera(cam, dt); } }
     else if (G.riding) { ridingControls(dt); if (G.state === 'play') P.updateCamera(cam, dt); }
     else {
       playControls(dt);
@@ -1239,7 +1247,7 @@ function update(dt) {
     }
     if (G.shake > 0.01 && G.settings.shake === false) G.shake = 0;
     if (G.shake > 0.01) { const k = G.shake * 0.16; cam.position.x += (Math.random() - 0.5) * k; cam.position.y += (Math.random() - 0.5) * k; cam.position.z += (Math.random() - 0.5) * k; G.shake = Math.max(0, G.shake - dt * 2.4); }
-    const hs = G.inv.selected(); P.setHeld(hs && G.inv.count(hs) > 0 ? hs : null, hs && G.inv.count(hs) > 0 ? itemIcon(hs) : null); P.updateHeld(cam, dt);
+    const hs = G.riding && G.riding.isRide ? null : G.inv.selected(); P.setHeld(hs && G.inv.count(hs) > 0 ? hs : null, hs && G.inv.count(hs) > 0 ? itemIcon(hs) : null); P.updateHeld(cam, dt);
   } else if (st === 'battle') {
     G.battle.update(dt);
   } else if (paused) {
@@ -1248,7 +1256,7 @@ function update(dt) {
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
     if (G.pets && G.started && (st === 'play' || st === 'battle')) safely('pets', () => G.pets.update(dt));
-    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
+    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
     if (G.started && st === 'play') {
       if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
       G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
@@ -1443,7 +1451,7 @@ G.trainerWon = async (r) => {
 };
 function commonKeys() {
   const P = G.player, inv = G.inv;
-  if (hit('KeyV')) toggleView();
+  if (hit('KeyV') && !(G.riding && G.riding.isRide)) toggleView();
   if (!(G.riding && G.riding.type === 'dragon')) for (let i = 0; i < 9; i++) if (hit('Digit' + (i + 1))) { inv.sel = i; G.ui.showItemName(); }
   if (input.wheel) { inv.sel = (inv.sel + (input.wheel > 0 ? 1 : -1) + 9) % 9; G.ui.showItemName(); }
   for (const [k, t] of HUB_KEYS) if (hit(k)) { openMenu('hub', t); return true; }
@@ -1453,6 +1461,10 @@ function commonKeys() {
   if (hit('KeyT') && G.net.active) { openMenu('chat'); return true; }
   return false;
 }
+// on a ride of the park, on the train: look around, hands up, change the camera, jump off
+function rideControls(dt) {
+  const cam = G.player.camMode; if (commonKeys()) return; G.player.camMode = cam; outline.visible = false; crack.visible = false; G.ui.breakbar(0); mining.active = false; G.ui.crosshair(null); G.rides.control(dt);
+}
 // in a vehicle: drive or fly, and you can still fire blasters and rockets
 function ridingControls(dt) {
   if (commonKeys()) return;
@@ -1460,11 +1472,12 @@ function ridingControls(dt) {
   outline.visible = false; crack.visible = false; G.ui.breakbar(0); mining.active = false; G.ui.crosshair(null);
   const v = G.riding; G.combat.bombSight(v, dt);
   if (v.type === 'heli') { G.combat.stopFlame(); G.combat.heliGun(v, dt, input.btn[0] || input.vGun); if (input.clicked[2] || input.vRocket) G.combat.heliRocket(v); }
+  else if (v.type === 'jet' || v.type === 'balloon') { G.combat.stopFlame(); if (v.type === 'jet' && (input.clicked[0] || input.clicked[2])) { v.smoke = !v.smoke; G.audio.sfx('click'); G.ui.trickName(v.smoke ? 'Coloured smoke' : 'No smoke'); } }
   else if (v.type === 'plane') { G.combat.stopFlame(); if (input.clicked[0] || input.clicked[2] || input.vBomb) G.combat.dropBomb(v); }
   else if (v.type === 'dragon') { G.combat.stopFlame(); const a = G.combat.aim(60); v.breathe(dt, input.btn[0] || input.vGun, a.point); if (input.clicked[2] || input.vRocket) v.shoot(G.combat.aim(90).point, true); }
   else { const sel = G.inv.selected(); const wd = sel && G.inv.count(sel) > 0 ? WEAPONS[sel] : null; if (wd && wd.kind !== 'melee') G.combat.handle(sel, dt, { click: input.clicked[0] || input.clicked[2], held: input.btn[0] || input.btn[2] || input.fireHold }); else { G.combat.stopFlame(); if (sel === 'fishing_rod' && G.inv.count(sel) > 0 && v.def && v.def.water && (input.clicked[0] || input.clicked[2])) G.fishing.click(); } }
   input.vRocket = false; input.vBomb = false;
-  G.ui.prompt(v.type === 'dragon' ? (v.onGround || (v.speed < 3 && v.alt < 14) || G.playTime < (G.mountHint || 0) ? [['E', `Climb off ${v.name}`]] : []) : v.isAnimal ? [['E', `Hop off the ${v.type}`]] : v.rental ? [['E', 'Get out']] : [['E', 'Get out'], ['G', 'Pack it up']]);
+  G.ui.prompt(v.type === 'dragon' ? (v.onGround || (v.speed < 3 && v.alt < 14) || G.playTime < (G.mountHint || 0) ? [['E', `Climb off ${v.name}`]] : []) : v.isAnimal ? [['E', `Hop off the ${v.type}`]] : !v.onGround && v.def && !v.def.water && v.type !== 'kart' ? [['E', 'Jump out!']] : v.rental ? [['E', 'Get out']] : [['E', 'Get out'], ['G', 'Pack it up']]);
 }
 // 1, 2, 3: its tricks. Tapping left or right twice: a barrel roll
 let rollK = '', rollT = 0;
@@ -1492,7 +1505,7 @@ function playControls(dt) {
     if (hit('KeyX')) G.armor.toggleFly();
     if (hit('Space') && !G.armor.flying) { const now = performance.now(); if (now - G.armor.lastJump < 330) { G.armor.takeOff(); G.armor.lastJump = 0; } else G.armor.lastJump = now; }
   }
-  if (hit('KeyE')) { if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !(rg && !ct) && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && !ct) talkRanger(rg); else doInteract(bt); }
+  if (hit('KeyE')) { if (!(rg && !ct) && G.rides && G.rides.boardNear()) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !(rg && !ct) && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = G.vehicles.near(P.pos, 3.4); if (v) { G.vehicles.mount(v); return; } if (rg && !ct) talkRanger(rg); else doInteract(bt); }
   if (hit('KeyG')) { const v = G.vehicles.near(P.pos, 3.6); if (v) G.vehicles.packUp(v); }
   if (hit('KeyF')) {
     if (!ct && !rg && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }

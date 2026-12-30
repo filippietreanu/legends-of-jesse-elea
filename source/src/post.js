@@ -85,6 +85,16 @@ export class Post {
   setQuality(q) { this.quality = q; this.build(); }
   setSize() { const s = this.r.getDrawingBufferSize(new THREE.Vector2()); if (!this.rt || s.x !== this.w || s.y !== this.h) this.build(); }
   flash(v) { this.flashV = Math.max(this.flashV, v); }
+  // a finished little picture from any camera (the photo on a ride). It is drawn once, so it costs one extra frame. Returns a data address
+  photo(cam, w = 480, h = 320) {
+    if (!this.rt) this.build(); const r = this.r, u = this.mFinal.uniforms, keep = { rtOn: shared.uRtOn.value, scene: u.tScene.value, beams: u.tBeams.value, bloom: u.uBloom.value, px: u.uTexel.value.clone(), asp: u.uAspect.value, flash: u.uFlash.value, let: u.uLetter.value, sh: u.uShaft.value, bl: u.tBloom.value };
+    const type = this.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType, A = new THREE.WebGLRenderTarget(w, h, { type, samples: this.hdr ? this.samples(4, false) : 0 }), B = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: false }), black = (this.black = this.black || (() => { const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); t.needsUpdate = true; return t; })()); let url = null;
+    try {
+      cam.aspect = w / h; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); shared.uRtOn.value = 0; shared.uCamPos.value.setFromMatrixPosition(cam.matrixWorld); r.setRenderTarget(A); r.clear(); r.render(this.scene, cam); u.tScene.value = A.texture; u.tBeams.value = black; u.tBloom.value = black; u.uBloom.value = 0; u.uTexel.value.set(1 / w, 1 / h); u.uAspect.value = w / h; u.uFlash.value = 0; u.uLetter.value = 0; u.uShaft.value = 0; this.pass(this.mFinal, B);
+      const px = new Uint8Array(w * h * 4); r.readRenderTargetPixels(B, 0, 0, w, h, px); const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), d = x.createImageData(w, h); for (let y = 0; y < h; y++) d.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4); x.putImageData(d, 0, 0); url = c.toDataURL('image/jpeg', 0.86);
+    } finally { shared.uRtOn.value = keep.rtOn; u.tScene.value = keep.scene; u.tBeams.value = keep.beams; u.tBloom.value = keep.bl; u.uBloom.value = keep.bloom; u.uTexel.value.copy(keep.px); u.uAspect.value = keep.asp; u.uFlash.value = keep.flash; u.uLetter.value = keep.let; u.uShaft.value = keep.sh; r.setRenderTarget(null); A.dispose(); B.dispose(); shared.uCamPos.value.setFromMatrixPosition(this.camera.matrixWorld); }
+    return url;
+  }
   pass(m, target) { this.r.setRenderTarget(target); this.quad.material = m; this.quad.render(this.r); }
   render(dt, o = {}) {
     if (!this.rt) this.build(); this.camera.updateMatrixWorld(); const r = this.r, u = this.mFinal.uniforms, cam = this.camera, c = this.chain; u.uTime.value = (u.uTime.value + dt) % 1000;

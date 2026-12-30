@@ -1,0 +1,92 @@
+// Two more ways into the sky, on every island: a jet with coloured smoke, and a hot-air balloon that floats where you like.
+// Some are parked near the camp (free to borrow, they come back by themselves), and you can build your own.
+import * as THREE from 'three';
+import { Shape } from './kit.js';
+import { B, IS_CROSS, IS_SOLID, isLeaves, isLog } from '../blocks.js';
+import { W, D, H, SEA } from '../world.js';
+import { angleDiff, clamp, damp, rand, mulberry32 } from '../util.js';
+
+const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
+const M = (x, s) => (s < 0 ? x : -x - 1);
+function jet(m) {
+  const C = 0xf3f5fa, R = 0xe2332e, N = 0x23345e, D2 = 0x2b2e38, G = 0x8fd8ff; const b = m.part('body', { pivot: [0, 6, 0] });
+  for (let z = -17; z <= 24; z++) { const r = z > 9 ? 3.4 * Math.sqrt(Math.max(0, 1 - ((z - 9) / 15.5) ** 1.6)) : z < -12 ? 3.4 - (-12 - z) * 0.18 : 3.4; for (let x = -4; x < 4; x++) for (let y = 3; y < 11; y++) if (Math.hypot(x + 0.5, (y + 0.5 - 7) * 1.05) <= r + 0.1) b.set(x, y, z, z > 20 ? R : C); }
+  b.paint((x, y, z) => (y === 6 && Math.abs(x + 0.5) > 2.4 && z < 18 ? R : y <= 4 ? 0xd4dbe8 : null)); b.carve((x, y, z) => y >= 8 && y <= 11 && x >= -2 && x <= 1 && z >= 0 && z <= 7); // the open cockpit
+  b.box(-2, 7, 0, 1, 7, 7, D2); b.box(-2, 8, 0, 1, 11, 0, D2); for (const s of [-1, 1]) for (let z = 8; z <= 12; z++) b.set(M(-1 - (z < 10 ? 1 : 0), s), 10 + (12 - z > 2 ? 1 : 0), z, G, 0.12); b.box(-2, 9, 8, 1, 11, 8, G, 0.12); b.box(-1, 10, 9, 0, 10, 11, G, 0.12);
+  for (const s of [-1, 1]) {
+    for (let i = 3; i <= 17; i++) { const t = (i - 3) / 14, f = Math.round(5 - t * 13), k = Math.round(-11 - t * 1.5); for (let z = k; z <= f; z++) b.set(M(-i - 1, s), 6, z, z === f ? R : i > 14 ? R : i % 5 === 4 ? 0xd4dbe8 : C); } // swept wings
+    b.box(Math.min(M(-6, s), M(-4, s)), 4, -8, Math.max(M(-6, s), M(-4, s)), 8, 6, 0xe4e9f2); b.box(Math.min(M(-6, s), M(-4, s)), 4, 7, Math.max(M(-6, s), M(-4, s)), 8, 7, D2); // air intakes
+    for (let y = 8; y <= 17; y++) { const t = (y - 8) / 9, f = Math.round(-8 - t * 5), k = Math.round(-17 - t * 1.4); for (let z = k; z <= f; z++) b.set(M(-4 - Math.round(t * 2), s), y, z, y > 13 ? (z % 2 ? R : R) : y === 13 ? 0xffffff : N); } // tail fins
+    for (let i = 4; i <= 9; i++) b.box(M(-i - 1, s), 6, -19, M(-i - 1, s), 6, -14 - Math.round((i - 4) * 0.5), i > 7 ? R : C); b.box(M(-3, s), 2, -7, M(-3, s), 3, -6, 0x4a4a54); b.box(M(-3, s), 0, -8, M(-3, s), 1, -5, D2);
+  }
+  b.box(-1, 2, 11, 0, 3, 12, 0x4a4a54); b.box(-1, 0, 10, 0, 1, 13, D2); for (let x = -3; x < 3; x++) for (let y = 4; y < 10; y++) if (Math.hypot(x + 0.5, y + 0.5 - 7) < 3) b.set(x, y, -18, Math.hypot(x + 0.5, y + 0.5 - 7) < 2 ? 0x1a1c24 : 0x6a7180);
+  const f = m.part('burn', { parent: 'body', pivot: [0, 7, -18] }); for (let z = -19; z >= -27; z--) { const r = 2 - (-19 - z) * 0.2; for (let x = -2; x < 2; x++) for (let y = 5; y < 9; y++) if (Math.hypot(x + 0.5, y + 0.5 - 7) < r) f.set(x, y, z, z > -22 ? 0xbfe6ff : z > -25 ? 0xffc85a : 0xff7a2a, 1.4); }
+}
+const GORES = [[0xe8403a, 0xffd24a, 0xf6f2e6], [0x2f7fd8, 0xf6f2e6, 0x46c8ff], [0xffa030, 0x8a3fc8, 0xffe04a], [0x3fae5a, 0xf6f2e6, 0xffd24a], [0xff6aa8, 0xf6f2e6, 0x7a5ad8]];
+// the envelope is a real balloon shape: sixteen coloured gores, a zigzag band round its middle, a skirt and ropes down to a wicker basket
+function balloon(mat, k = 0) {
+  const P = GORES[k % GORES.length], S = new Shape(), n = 16, R = 3.5, cy = 7.1, prof = []; for (let j = 0; j <= 12; j++) { const t = j / 12, a = t * Math.PI * 0.86; prof.push([Math.sin(a) * R * (1 - 0.1 * t * t), cy + Math.cos(a) * R * (t > 0.5 ? 1.16 : 1.0)]); } prof[0][0] = 0.02;
+  const at = (i, j) => { const a = (i / n) * Math.PI * 2; return [Math.sin(a) * prof[j][0], prof[j][1], Math.cos(a) * prof[j][0]]; }; for (let i = 0; i < n; i++) for (let j = 0; j < 12; j++) { const c = j === 5 || j === 6 ? P[2] : j === 4 || j === 7 ? (((i + j) & 1) ? P[0] : P[2]) : j < 1 ? P[1] : i & 1 ? P[1] : P[0]; const a = at(i, j), b = at(i + 1, j), d = at(i + 1, j + 1), e = at(i, j + 1); S.quad(a, e, d, b, c, 0.02); S.quad(a, b, d, e, c, 0.05, 0.75); }
+  const [r0, y0] = prof[12]; S.ring([0, y0 - 0.18, 0], r0, 0.05, 0.4, P[0], { n: 16 }); const W0 = 0x9a6a3a, W1 = 0x7a5028; S.box(-0.82, 0, -0.82, 0.82, 0.1, 0.82, W1); for (const s of [-1, 1]) { for (let q = 0; q < 5; q++) { const c = q & 1 ? W0 : 0xb07c48, y = 0.1 + q * 0.18; S.box(s * 0.82 - 0.05, y, -0.82, s * 0.82 + 0.05, y + 0.18, 0.82, c); S.box(-0.82, y, s * 0.82 - 0.05, 0.82, y + 0.18, s * 0.82 + 0.05, c); } S.box(s * 0.84 - 0.09, 1.0, -0.92, s * 0.84 + 0.09, 1.12, 0.92, 0x5a3a20); S.box(-0.92, 1.0, s * 0.84 - 0.09, 0.92, 1.12, s * 0.84 + 0.09, 0x5a3a20); for (const u of [-1, 1]) { S.pole([s * 0.8, 1.1, u * 0.8], [s * r0 * 0.7, y0 - 0.3, u * r0 * 0.7], 0.022, 0xe8dcc0, { sides: 4 }); S.pole([s * 0.8, 1.05, u * 0.8], [s * 0.32, 2.35, u * 0.32], 0.03, 0x9aa2ae, { sides: 4 }); } for (const z of [-0.45, 0.45]) S.box(s * 0.99 - 0.1, 0.4, z - 0.13, s * 0.99 + 0.1, 0.78, z + 0.13, 0xd8c49a); }
+  S.box(-0.34, 2.3, -0.34, 0.34, 2.36, 0.34, 0x9aa2ae); S.ring([0, 2.42, 0], 0.2, 0.1, 0.16, 0x4a4f5c, { n: 10 });
+  const root = new THREE.Group(), mesh = S.mesh(mat), F = new Shape(), fl = new THREE.Group(); F.ball(0, 0.42, 0, 0.17, 0xffe08a, 2.2, 2.4, 8); F.ball(0, 0.3, 0, 0.11, 0x8ad0ff, 2.4, 1.8, 8); fl.add(F.mesh(mat, { shadow: false })); fl.position.y = 2.45; root.add(mesh, fl); return { root, parts: { flame: fl }, mesh };
+}
+
+// ---------------------------------------------------------------- how they fly
+// the top of whatever stands at a place: hills, houses, trees
+function highest(w, x, z) { x = Math.floor(x); z = Math.floor(z); if (x < 0 || z < 0 || x >= W || z >= D) return SEA; for (let y = H - 1; y > SEA; y--) if (IS_SOLID[w.get(x, y, z)]) return y + 1; return SEA; }
+function updJet(v, dt, c) {
+  const g = v.g, P = g.player, air = !v.onGround; if (c) v.burn(dt, 0.25 + v.thr * 0.75);
+  if (c && !v.empty) v.thr = clamp(v.thr + (c.fwd || (c.boost ? 1 : 0)) * dt * (c.fwd < 0 ? 1.1 : 0.9), 0, 1); else v.thr = damp(v.thr, 0, 0.7, dt); const boost = c && c.boost && !v.empty, top = air ? 24 + v.thr * 36 + (boost ? 26 : 0) : v.thr * 40; v.speed = damp(v.speed, c ? top : 0, c ? (boost ? 1.5 : 1.1) : v.onGround ? 1.6 : 0.35, dt); v.boosting = boost;
+  let want = c ? clamp(c.pitch, -0.95, 0.95) : v.onGround ? 0 : -0.22, rate = 0; const m = 16 + v.speed * 0.75, sx = Math.sin(v.h), sz = Math.cos(v.h), out = c && air && ((v.pos.x < m && sx < 0) || (v.pos.x > W - m && sx > 0) || (v.pos.z < m && sz < 0) || (v.pos.z > D - m && sz > 0));
+  if (out) { // the edge of the map: it turns round by itself, and you with it
+    const e = angleDiff(v.h, Math.atan2(W / 2 - v.pos.x, D / 2 - v.pos.z)); if (!v.turnS) v.turnS = Math.sign(e) || 1; rate = v.turnS * 2.3; v.h += rate * dt; P.yaw += angleDiff(P.yaw, v.h + Math.PI) * Math.min(1, dt * 9); v.roll = damp(v.roll, -v.turnS * 1.0, 4, dt); want = Math.max(want, 0.05);
+  } else { v.turnS = 0; if (c) { rate = clamp(angleDiff(v.h, c.yaw) * 2.7, -2.1, 2.1) * (v.onGround ? clamp(v.speed / 8, 0, 1) : 1); v.h += rate * dt; v.roll = damp(v.roll, v.onGround ? 0 : -rate * 0.52, 5, dt); } else v.roll = damp(v.roll, 0, 2, dt); }
+  if (v.onGround) want = c && v.speed > 17 ? 0.34 : Math.min(want, 0);
+  // it looks along the way it is really going to fly (the bend of a turn too): hills, houses and trees ahead make it climb by itself
+  if (c && air) { const landing = c.fwd < -0.2 && v.thr < 0.12; let need = -9; if (!landing) { let h = v.h, x = v.pos.x, z = v.pos.z, d = 0, w = rate; for (let k = 0; k < 9; k++) { const st = v.speed * 0.21; h += w * 0.21; w *= out ? 1 : 0.8; x += Math.sin(h) * st; z += Math.cos(h) * st; d += st; let y = SEA + 1; for (const q of [-3.4, 0, 3.4]) y = Math.max(y, highest(g.world, x + Math.cos(h) * q, z - Math.sin(h) * q)); need = Math.max(need, Math.atan2(y + 5 - v.pos.y, Math.max(1, d - 2))); } } if (need > want) want = Math.min(1.3, need + 0.08); if (v.pos.y > H + 34) want = Math.min(want, 0); }
+  v.pitch = damp(v.pitch, want, v.onGround ? 3 : want > v.pitch + 0.2 ? 4.4 : 2.8, dt); if (v.barrel > 0) { v.barrel = Math.max(0, v.barrel - dt * 1.35); } if (c && c.jump && air && !(v.barrel > 0)) { v.barrel = 1; v.barDir = c.turn < 0 ? -1 : 1; g.audio.sfx('whoosh', 1.3); if (g.quests) g.quests.add('trick', 1); }
+  const cp = Math.cos(v.pitch), d = tv.set(Math.sin(v.h) * cp, Math.sin(v.pitch), Math.cos(v.h) * cp); let nx = v.pos.x + d.x * v.speed * dt, ny = v.pos.y + d.y * v.speed * dt, nz = v.pos.z + d.z * v.speed * dt; if (!c && !v.onGround) ny -= Math.max(0, 16 - v.speed) * 0.5 * dt;
+  if (v.solidAt(nx + d.x * 1.5, ny + 0.8, nz + d.z * 1.5) || v.solidAt(nx, ny + 0.8, nz)) { if (v.speed > 8) { g.audio.sfx('bump'); g.shake = Math.max(g.shake || 0, 0.4); v.damage((v.speed - 8) * 0.12); } v.speed *= 0.35; v.pitch = 0.6; nx = v.pos.x; nz = v.pos.z; ny = v.pos.y + 0.6; }
+  const f = v.floorAt(nx, ny + 0.8, nz, 30); if (f > 0 && ny <= f + 0.02) { ny = f; if (!v.onGround && c) g.audio.sfx('land'); v.onGround = true; if (v.pitch < 0) v.pitch = 0; } else v.onGround = f > 0 && ny - f < 0.05; v.pos.set(nx, ny, nz); v.vel.copy(d).multiplyScalar(v.speed); v.spin = v.thr * 20 + v.speed * 0.4;
+  // the flame at the back, and three ribbons of smoke behind it
+  const p = v.parts.burn, k = clamp(v.thr * 0.5 + (boost ? 0.75 : 0) + (v.speed > 5 ? 0.12 : 0), 0, 1.3); p.scale.set(0.7 + k * 0.4, 0.7 + k * 0.4, (0.05 + k * 1.15) * (0.9 + Math.random() * 0.2)); p.visible = k > 0.05;
+  const fast = c && !v.onGround && v.speed > 18; if (fast && g.flightfx) { v.root.updateMatrixWorld(); const col = v.smoke === false ? [[1.1, 1.15, 1.2], null, [1.1, 1.15, 1.2]] : [[0.25, 0.5, 1.9], [2, 1.6, 0.2], [1.9, 0.22, 0.2]]; [-1.12, 0, 1.12].forEach((x, i) => { if (!col[i]) return; v.root.localToWorld(tv2.set(x, i === 1 ? 0.5 : 0.46, i === 1 ? -1.5 : -0.82)); g.flightfx.ribbon('jet' + i, tv2, v.smoke === false ? 0.25 : 0.62, col[i], v.smoke === false ? 0.07 : 0.24); }); g.flightfx.wind(clamp((v.speed - 34) / 50, 0, 1) * (g.settings.steady ? 0.35 : 0.8), v.vel.x, v.vel.y, v.vel.z); }
+  if (c) { g.audio.rush(clamp((v.speed - 14) / 72, 0, 1)); const su = v.speed > 74; if (su && !v.super) { g.audio.sfx('sonic'); if (g.flightfx) g.flightfx.boom(tv2.copy(v.pos), v.h, v.pitch); g.shake = Math.max(g.shake || 0, 0.45); if (g.quests) g.quests.add('super', 1); } v.super = su || (v.super && v.speed > 66); const s = clamp((v.speed - 20) / 62, 0, 1); P.flyFov = s * (g.settings.steady ? 8 : 26); P.flyDist = s * 3; P.camBank = v.roll * 0.35; }
+}
+function updBalloon(v, dt, c) {
+  const g = v.g, P = g.player, up = c && c.up && !v.empty, dn = c && c.down; if (c) v.burn(dt, up ? 1 : 0.15); const t = v.bob, fl = v.floorAt(v.pos.x, v.pos.y + 0.6, v.pos.z, 3); let vy = up ? 5.6 : dn ? -4.4 : c && !v.onGround ? Math.sin(t * 0.9) * 0.22 : v.onGround ? 0 : -2.1; if (c && !up && !dn && !v.onGround && c.fwd > 0.2 && v.near) vy = Math.max(vy, 3.4);
+  v.vy = damp(v.vy, vy, up ? 1.5 : 1.1, dt); let wx = 0, wz = 0; if (c && !v.onGround) { const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), s = c.boost ? 13 : 8.5; wx = (sy * c.fwd - cy * c.strafe) * s; wz = (cy * c.fwd + sy * c.strafe) * s; } v.vel.x = damp(v.vel.x, wx, 0.9, dt); v.vel.z = damp(v.vel.z, wz, 0.9, dt); let nx = v.pos.x + v.vel.x * dt, nz = v.pos.z + v.vel.z * dt; const hit = (x, y, z) => { for (const [a, b, e] of BODY) if (v.solidAt(x + a, y + b, z + e)) return [a, e]; return null; }, h = hit(nx, v.pos.y + 0.25, nz); v.near = false;
+  if (h) { v.near = true; v.vel.x *= -0.3; v.vel.z *= -0.3; const l = Math.hypot(h[0], h[1]) || 1; nx = v.pos.x - (h[0] / l) * dt * 2; nz = v.pos.z - (h[1] / l) * dt * 2; if (Math.hypot(v.vel.x, v.vel.z) > 1.5) g.audio.sfx('boing', 0.6); } else for (const q of [3, 6]) if (hit(v.pos.x + v.vel.x * 0.28 * q, v.pos.y + 0.25, v.pos.z + v.vel.z * 0.28 * q)) v.near = true; // a hill ahead: a little hop over it
+  const m = 14; if (nx < m) v.vel.x = Math.max(v.vel.x, 3); if (nx > W - m) v.vel.x = Math.min(v.vel.x, -3); if (nz < m) v.vel.z = Math.max(v.vel.z, 3); if (nz > D - m) v.vel.z = Math.min(v.vel.z, -3); let ny = v.pos.y + v.vy * dt; if (v.vy > 0 && v.solidAt(nx, ny + 10.4, nz)) { ny = v.pos.y; v.vy = -0.5; } if (ny > H + 34) { ny = H + 34; v.vy = Math.min(0, v.vy); }
+  v.onGround = false; const f = Math.max(fl, v.floorAt(nx, v.pos.y + 0.6, nz, 3)); if (f > 0 && ny <= f + 0.02 && v.vy <= 0.05) { ny = f; v.onGround = true; v.vy = 0; v.vel.x *= 0.8; v.vel.z *= 0.8; } v.pos.set(nx, ny, nz); v.speed = Math.hypot(v.vel.x, v.vel.z); v.vel.y = v.vy; v.h += dt * 0.05 * (v.onGround ? 0 : 1); v.pitch = clamp((v.vel.x * Math.sin(v.h) + v.vel.z * Math.cos(v.h)) * -0.012, -0.12, 0.12); v.roll = clamp((v.vel.x * Math.cos(v.h) - v.vel.z * Math.sin(v.h)) * -0.012, -0.12, 0.12) + (v.onGround ? 0 : Math.sin(t * 0.8) * 0.012);
+  const on = up || (c && !v.onGround && Math.sin(t * 1.3) > 0.86), F = v.parts.flame; v.fl = damp(v.fl || 0, on ? 1 : 0, 9, dt); F.scale.set(v.fl, v.fl * (0.85 + Math.random() * 0.4) * (up ? 1.7 : 1), v.fl); F.visible = v.fl > 0.05; v.mat.userData.u.uGlow.value = 2.2 + v.fl * (g.sky.isNight ? 6 : 1.4); if (c && g.lights) { if (v.fl > 0.1) g.lights.setExtra('balloon', v.pos.x, v.pos.y + 3, v.pos.z, 0xffb060, 2.6 * v.fl, 14); else g.lights.clearExtra('balloon'); } v.spin = v.fl * 14;
+  if (c) { v.hiss = (v.hiss || 0) - dt; if (up && v.hiss <= 0) { v.hiss = 0.55; g.audio.sfx('hissing', 0.8); } g.audio.rush(clamp(v.pos.y / 160, 0, 0.22)); P.flyDist = 1.5; P.flyFov = 4; }
+}
+const BODY = []; for (const [r, y] of [[0.9, 0.4], [2.6, 4.6], [3.6, 7.2], [2.6, 9.6]]) for (let k = 0; k < 6; k++) BODY.push([Math.cos(k * 1.047) * r, y, Math.sin(k * 1.047) * r]);
+
+export const FLIERS = {
+  jet: { build: jet, seat: [0, 0.56, 0.26], cam: 13.5, half: [1.1, 2.2], scale: 1.75, upd: updJet, air: true, room: 2, near: 4.6 },
+  balloon: { make: balloon, seat: [0, 0.6, 0], cam: 12.5, half: [0.9, 0.9], scale: 1, upd: updBalloon, air: true, stand: true, room: 1, near: 3.4 },
+};
+export const FLY_HELP = { jet: 'W faster · S slower · steer with the mouse · Shift: afterburner · Space: roll · click: coloured smoke · E: jump out!', balloon: 'Space: burner, up you go · C: down · W/A/S/D float along · E: jump out!' };
+export const FLY_HELP_TOUCH = { jet: 'Push the stick up to go faster · look around to steer · Roll · Smoke · jump out whenever you like!', balloon: 'Up lights the burner · Down lets you sink · the stick floats you along' };
+
+// ---------------------------------------------------------------- the ones parked near the camp
+export class SkyPark {
+  constructor(g, Vehicle) { this.g = g; this.list = []; const w = g.world, L = w.airfield || w.balloonField ? this.airfield(w) : []; const near = this.spots(w); if (near.jet) L.push(['jet', near.jet, 0]); if (near.balloon) L.push(['balloon', near.balloon, (w.seed || 0) % 5]); for (const [type, s, k] of L) { const v = new Vehicle(g, type, s.x, s.y, s.z, s.h || 0, k); v.rental = true; v.club = 'sky'; v.home = { ...s }; v.idleT = 0; g.vehicles.list.push(v); this.list.push(v); } }
+  airfield(w) { const L = []; if (w.airfield) for (const [k, p] of (w.airfield.park || []).entries()) L.push(['jet', p, k]); if (w.balloonField) for (const [k, p] of w.balloonField.entries()) L.push(['balloon', p, k + 1]); return L; }
+  // open, level ground not far from the camp (worked out from the island as it was made, so everybody finds it in the same place)
+  spots(w) {
+    if (w._skySpots) return w._skySpots; const c = w.camp, r = mulberry32((w.seed ^ 0x51a7) >>> 0), out = { jet: null, balloon: null }, taken = []; const flat = (x, z, R, tol) => { const y = w.groundAt(x, z); if (y < SEA || w.get(x, y + 1, z) === B.WATER) return -1; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) { if (a * a + b * b > R * R + 1) continue; const q = w.groundAt(x + a, z + b); if (Math.abs(q - y) > tol) return -1; for (let e = 1; e < 5; e++) { const v = w.get(x + a, y + e, z + b); if (v === B.WATER || (IS_SOLID[v] && !(e < 2 && q > y))) return -1; } } return y + 1; };
+    for (const [type, R, from, to] of [['balloon', 3, 11, 44], ['jet', 4, 14, 60]]) { let best = null; for (let k = 0; k < 900 && !(best && k > 500); k++) { const a = r() * Math.PI * 2, d = from + (to - from) * (k / 900) + r() * 8, x = Math.floor(c.x + Math.cos(a) * d), z = Math.floor(c.z + Math.sin(a) * d); if (x < 12 || z < 12 || x > W - 13 || z > D - 13 || taken.some((q) => Math.hypot(q.x - x, q.z - z) < 11)) continue; const y = flat(x, z, R, 1); if (y < 0 || Math.abs(y - c.y) > 14) continue; let sky = true; if (type === 'balloon') for (let a2 = -4; a2 <= 4 && sky; a2 += 2) for (let b2 = -4; b2 <= 4; b2 += 2) for (let e = 4; e < 12; e += 2) { const v = w.get(x + a2, y + e, z + b2); if (v !== B.AIR && !IS_CROSS[v]) { sky = false; break; } } if (!sky) continue; const s = d + Math.abs(y - c.y) * 3; if (!best || s < best.s) best = { x: x + 0.5, y, z: z + 0.5, s, h: Math.atan2(x - c.x, z - c.z) }; } if (best) { out[type] = best; taken.push(best); } }
+    void isLeaves; void isLog; return (w._skySpots = out);
+  }
+  update(dt) {
+    const g = this.g, P = g.player.pos; for (const v of this.list) { if (g.riding === v || !g.vehicles.list.includes(v)) { v.idleT = 0; continue; } const away = v.pos.distanceTo(tv.set(v.home.x, v.home.y, v.home.z)); if (away < 2) { v.idleT = 0; continue; } v.idleT += dt; const far = Math.hypot(v.pos.x - P.x, v.pos.z - P.z) > 45; if ((far && v.idleT > 7) || v.idleT > 120) { this.back(v, far); } }
+  }
+  back(v, far) { const g = this.g; if (!far) g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 1, v.pos.z), 20); v.pos.set(v.home.x, v.home.y, v.home.z); v.h = v.home.h || 0; v.speed = v.vy = v.thr = 0; v.vel.set(0, 0, 0); v.pitch = v.roll = 0; v.onGround = true; v.hp = v.maxHp; v.idleT = 0; }
+  wrecked(v) { const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1); setTimeout(() => { const g = this.g; if (g.skyPark !== this || g.state === 'title') return; const n = new v.constructor(g, v.type, v.home.x, v.home.y, v.home.z, v.home.h || 0, v.k); n.rental = true; n.club = 'sky'; n.home = v.home; n.idleT = 0; g.vehicles.list.push(n); this.list.push(n); }, 9000); }
+  clear() { const g = this.g; for (const v of this.list) { if (g.riding === v) g.vehicles.dismount(true); const i = g.vehicles.list.indexOf(v); if (i >= 0) g.vehicles.list.splice(i, 1); v.dispose(); } this.list = []; }
+}
+void rand;

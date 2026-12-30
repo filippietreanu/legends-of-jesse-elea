@@ -70,11 +70,11 @@ export class Touch {
   show(v) { this.visible = v; this.el.classList.toggle('hidden', !(v && this.on)); if (!v) this.reset(); }
   // in a vehicle the jump and sneak buttons become Up / Down (helicopter), Hop (kart) or Boost (plane)
   ridingMode(type) {
-    const flyer = type === 'heli' || type === 'dragon' || type === 'suit'; this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer);
-    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' || type === 'jetski' ? 'Hop' : type === 'boat' ? 'Horn' : type === 'plane' ? 'Boost' : type === 'pig' || type === 'camel' || type === 'chariot' ? 'Hop' : type === 'horse' ? 'Leap' : 'Jump';
+    const flyer = type === 'heli' || type === 'dragon' || type === 'suit' || type === 'balloon'; this.el.classList.toggle('riding-soft', type === 'jet' || type === 'balloon'); if (type === 'ride') { this.reset(); }  this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer);
+    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' || type === 'jetski' ? 'Hop' : type === 'boat' ? 'Horn' : type === 'plane' ? 'Boost' : type === 'jet' ? 'Roll' : type === 'pig' || type === 'camel' || type === 'chariot' ? 'Hop' : type === 'horse' ? 'Leap' : 'Jump';
     el.querySelector('#t-sneak .lb').textContent = flyer ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
     el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : 'Mine'; input.vGun = false;
-    const pic = (id, n) => el.querySelector(`#${id} .ic use`).setAttribute('href', '#i-' + n); pic('t-mine', type === 'dragon' ? 'fire' : type === 'heli' ? 'boom' : 'pick'); pic('t-sneak', flyer ? 'fallen' : 'sneak'); pic('t-jump', type === 'plane' ? 'bolt' : type === 'boat' ? 'sound' : 'up');
+    const pic = (id, n) => el.querySelector(`#${id} .ic use`).setAttribute('href', '#i-' + n); pic('t-mine', type === 'dragon' ? 'fire' : type === 'heli' ? 'boom' : 'pick'); pic('t-sneak', flyer ? 'fallen' : 'sneak'); pic('t-jump', type === 'jet' ? 'roll' : type === 'plane' ? 'bolt' : type === 'boat' ? 'sound' : 'up');
     this.heldKey = undefined;
   }
   reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
@@ -86,6 +86,7 @@ export class Touch {
     let mode = 'mine', label = 'Mine';
     const it = n > 0 && ITEMS[k];
     if (this.riding === 'heli' || this.riding === 'plane' || this.riding === 'dragon') { mode = this.riding === 'plane' ? 'vbomb' : 'vgun'; label = this.riding === 'heli' ? 'Fire' : this.riding === 'dragon' ? 'Flame' : 'Bomb'; }
+    else if (this.riding === 'jet') { mode = 'swing'; label = 'Smoke'; }
     else if (n > 0 && k === 'fishing_rod') { mode = 'fish'; label = fishing === 'bite' ? 'Reel!' : fishing && fishing !== 'idle' ? 'Reel in' : 'Cast'; }
     else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident'; mode = melee ? 'swing' : 'fire'; label = melee ? 'Swing' : 'Fire'; }
     else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit || it.bridge ? 'Build' : 'Place'; }
@@ -97,6 +98,7 @@ export class Touch {
     else if (n > 0 && USABLE.has(k)) { mode = 'use'; label = 'Use'; }
     else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
     this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');
+    if (this.riding === 'jet') { img.style.display = 'none'; b.dataset.mode = mode; return; }
     const ik = mode === 'vgun' ? (this.riding === 'dragon' ? 'ember_core' : 'energy_cell') : mode === 'vbomb' ? 'b:115' : k;
     if (ik && (n > 0 || mode === 'vgun' || mode === 'vbomb')) { img.src = itemIcon(ik); img.style.display = ''; } else img.style.display = 'none';
     b.dataset.mode = mode; b.classList.toggle('bite', mode === 'fish' && fishing === 'bite');

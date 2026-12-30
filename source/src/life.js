@@ -27,6 +27,7 @@ export function poseBody(P, o) {
   P.legL.rotation.set(S * legs + k * (0.25 + up * 0.5) + w * Math.sin(t * 9) * 0.5, 0, 0); P.legR.rotation.set(-S * legs - k * (0.35 - up * 0.3) - w * Math.sin(t * 9) * 0.5, 0, 0);
   P.armL.rotation.set(-S * arms - k * (0.5 + up * 0.8) + w * (-1.6 + Math.sin(t * 4) * 1.3) + br * (1 - a), 0, -0.05 - run * 0.1 - k * 0.55 - Math.abs(br)); P.armR.rotation.set(S * arms - k * (0.3 + up * 0.6) + w * (-1.6 - Math.sin(t * 4) * 1.3) - br * (1 - a) - (o.hold ? 0.32 * (1 - k) * (1 - a * 0.5) : 0), 0, 0.05 + run * 0.1 + k * 0.45 + Math.abs(br));
   P.torso.position.y = P.torso.userData.base.y + Math.abs(S) * (0.05 + run * 0.03) * a * (1 - k) - (o.crouch ? 0.18 : 0) + Math.sin(t * 1.9) * 0.008 * (1 - a); P.torso.rotation.x = (o.crouch ? 0.35 : a * 0.06 + run * 0.16) + w * 0.95; P.torso.rotation.y = S * 0.1 * a * (1 - w);
+  if (o.hang) { const q = Math.sin(t * 1.7) * 0.12; P.armL.rotation.set(-2.75, 0, -0.22); P.armR.rotation.set(-2.75, 0, 0.22); P.legL.rotation.set(-0.35 + q, 0, 0); P.legR.rotation.set(-0.15 - q, 0, 0); P.torso.rotation.x = 0; P.torso.rotation.y = 0; } // under a parachute
 }
 // ---- how bright it is at a place, for the few things that are drawn without light of their own
 export function lightHere(world, x, y, z, out = new THREE.Color()) {
