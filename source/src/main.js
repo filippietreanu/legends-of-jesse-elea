@@ -1179,7 +1179,7 @@ function interactPrompt(bt, ct, rg) {
   const dk = G.dragons ? G.dragons.prompt(P.pos) : []; items.push(...dk); if (G.tomb) { const tk = G.tomb.prompt(P.pos); items.push(...tk); dk.push(...tk); } if (G.beachClub && !rg) { const bk = G.beachClub.prompt(P.pos); items.push(...bk); dk.push(...bk); } if (G.lifts) { const lk = G.lifts.prompt(P.pos); items.push(...lk); dk.push(...lk); }
   if (G.farm && G.farm.isRipe(bt)) items.push(['E', 'Harvest']);
   const fk = G.pvp && !ct && !rg ? G.pvp.prompt(P.pos) : null; if (fk) items.push(fk);
-  const an = G.animals && !ct && !rg && !dk.length ? G.animals.near(P.pos, 2.6) : null; if (an) items.push(['E', an.action()[1]]);
+  const an = G.animals && (!ct || ct.distToPlayer > 3.4) && !rg && !dk.length ? G.animals.near(P.pos, 2.6) : null; if (an) items.push(['E', an.action()[1]]);
   const pn = G.pets && !ct && !items.some((i) => i[0] === 'E') ? G.pets.nearPet(P.pos, 2.8) : null; if (pn) items.push(['E', petLabel(pn)]);
   if (bt && bt.b === B.POTION_FLASK) items.push(['LMB', 'Pick up the potion']);
   if (ct) {
@@ -1522,10 +1522,12 @@ function playControls(dt) {
   // slow natural regen out of battle
   G._regenT = (G._regenT || 0) + dt; if (G._regenT > 4) { G._regenT = 0; for (const m of G.team) { const mx = monStats(m).hp; if (m.hp > 0 && m.hp < mx) m.hp = Math.min(mx, m.hp + Math.ceil(mx * 0.02)); } }
   const active = input.locked || input.dragLook || input.touch;
-  const bt = blockTarget(); const ct = creatureTarget(); curBT = bt; curCT = ct; G.curBT = bt;
+  const bt = blockTarget(); let ct = creatureTarget(), rg = G.rangers.near(P.pos, 5.5);
+  /* somebody stands right in front of you and the Voxling is behind them, or somewhere far off: it is the person you mean */
+  if (ct && rg) { const dx = rg.pos.x - P.pos.x, dz = rg.pos.z - P.pos.z, d = Math.hypot(dx, dz) || 1; if ((-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d > 0.8 && d < Math.hypot(ct.pos.x - P.pos.x, ct.pos.z - P.pos.z)) ct = null; }
+  curBT = bt; curCT = ct; G.curBT = bt;
   G.ui.crosshair(ct);
   if (bt && !ct) { outline.visible = true; outline.position.set(bt.x + 0.5, bt.y + 0.5, bt.z + 0.5); } else outline.visible = false;
-  let rg = G.rangers.near(P.pos, 5.5);
   /* somebody stands next to the thing you came to use (a ride's gate, the castle's horn, a hay cart …): E is for the thing, unless you walk up to them and look at them */
   if (rg && !ct) {
     const at = (p) => { const dx = p.x - P.pos.x, dz = p.z - P.pos.z, d = Math.hypot(dx, dz) || 1; return [d, (-dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw)) / d]; }, [d, f] = at(rg.pos);
