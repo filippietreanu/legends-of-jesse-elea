@@ -8,6 +8,7 @@ import { W, D, H, SEA } from './world.js';
 import { input } from './input.js';
 import { DRAGON_POWERS } from './dragon.js';
 import { ARM_WEAPONS } from './drac/arms.js';
+import { ARM2_WEAPONS } from './war/morearms.js';
 import { batBuilder } from './drac/models.js';
 
 export const WEAPONS = {
@@ -25,7 +26,7 @@ export const WEAPONS = {
   flamethrower: { kind: 'flame', ammo: 'fuel', every: 0.45, range: 7.5 },
   rocket_launcher: { kind: 'gun', ammo: 'rocket', rate: 0.85, dmg: 14, speed: 30, proj: 'rocket', radius: 2.8 },
 };
-Object.assign(WEAPONS, ARM_WEAPONS); // the ones from Dracula's castle fight in their own ways (drac/arms.js)
+Object.assign(WEAPONS, ARM_WEAPONS, ARM2_WEAPONS); // the ones from Dracula's castle fight in their own ways (drac/arms.js)
 export const isWeapon = (k) => !!(k && WEAPONS[k]);
 const FLAMMABLE = new Set([B.TALL_GRASS, B.FERN, B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_BLUE, B.FLOWER_WHITE, B.FLOWER_PINK, B.DEAD_BUSH, B.BUSH_EMPTY, B.POINSETTIA, B.OAK_LEAVES, B.BIRCH_LEAVES, B.AUTUMN_LEAVES, B.CHERRY_LEAVES, B.PINE_LEAVES, B.SNOWY_PINE, B.EMBER_LEAVES, B.SNOW, B.ICE, B.CACTUS,
   B.OAK_LOG, B.BIRCH_LOG, B.CHERRY_LOG, B.PINE_LOG, B.CHARRED_LOG, B.PLANKS, B.DARK_PLANKS, B.CARVED_WOOD, B.THATCH, B.CANVAS, B.BOOKSHELF, B.HEATHER, B.FROSTBLOOM, B.GLOWSHROOM, B.BERRY_BUSH, B.SNOW_GRASS,
@@ -120,6 +121,7 @@ export class Combat {
     let best = null, bd = 1e9;
     if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const to = tv3.copy(m.pos).sub(eye).setY(0); const d = to.length() - m.radius; if (d > wd.reach || Math.abs(m.pos.y + m.height * 0.5 - eye.y) > 2.2) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; if (d < bd) { bd = d; best = m; } }
     if (best) { best.hurt(wd.dmg, { from: P.pos, by: 'player', fire: wd.fire }); g.vfx.burst('fail', best.center(tv3), 8); if (wd.fire) g.vfx.burst('ember', best.center(tv3), 12, { speed: 1.4 }); if (wd.splash) g.vfx.burst('water', best.center(tv3), 14, { speed: 1.2 }); return true; }
+    if (g.war.hitWedge(P.pos, Math.atan2(dir.x, dir.z), wd.reach, 1.0, wd.dmg, { knock: 6 })) { g.audio.sfx('hit'); return true; }
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; const to = tv3.copy(c.pos).sub(eye).setY(0); const d = to.length() - c.radius; if (d > wd.reach || Math.abs(c.pos.y - P.pos.y) > 2.5) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; this.dizzy(c, 7, P.pos); return true; }
     if (g.animals) { const a = g.animals.inFront(eye, dir, wd.reach); if (a) { g.animals.bonk(a, P.pos); return true; } }
     // nothing alive in reach: whack the block you are looking at
@@ -138,19 +140,20 @@ export class Combat {
   // returns null when the block can't be hurt, false while it is still cracking, true once it breaks
   hitBlock(x, y, z, power = 1, o = {}) {
     const g = this.g, w = g.world; const b = w.get(x, y, z); if (b === B.AIR || b === B.WATER) return null;
-    const def = BLOCKS[b]; if (!def || def.hardness < 0 || NO_BLAST.has(b)) { g.vfx.burst('spark', tv.set(x + 0.5, y + 0.5, z + 0.5), 4); return null; }
+    const def = BLOCKS[b]; if (!def || NO_BLAST.has(b)) { g.vfx.burst('spark', tv.set(x + 0.5, y + 0.5, z + 0.5), 4); return null; }
     if (b === B.TNT) { this.prime(x, y, z, rand(0.3, 0.9)); return true; }
     if (isCrate(b)) { if (o.drop && g.breakBlock) { g.breakBlock({ x, y, z, b }); return true; } return null; }
-    if (!this.safeCell(x, y, z)) { g.vfx.burst('spark', tv.set(x + 0.5, y + 0.5, z + 0.5), 4); return null; }
-    if (o.fire && SCORCH.has(b) && def.hardness <= power * 2) { w.setBlock(x, y, z, SCORCH.get(b)); g.updateMapPixel(x, z); const a = w.get(x, y + 1, z); if (IS_CROSS[a] && a !== B.TORCH) w.setBlock(x, y + 1, z, B.AIR); return true; }
+    // (in the village, a gym or your own house it is only gone until tomorrow: war/blast.js)
+    const rule = g.war.rule(x, y, z, b, g.war.zones(x, y, z, 1), o.war); if (!rule) { g.vfx.burst('spark', tv.set(x + 0.5, y + 0.5, z + 0.5), 4); return null; } const put = (yy, nb) => { if (rule === 2) g.war.hurt([[x, yy, z, nb]]); else w.setBlock(x, yy, z, nb); };
+    if (o.fire && SCORCH.has(b) && def.hardness <= power * 2) { put(y, SCORCH.get(b)); g.updateMapPixel(x, z); const a = w.get(x, y + 1, z); if (IS_CROSS[a] && a !== B.TORCH) put(y + 1, B.AIR); return true; }
     const key = (x * D + z) * H + y; let d = this.blockDmg.get(key); if (!d) { d = { v: 0, t: 0 }; this.blockDmg.set(key, d); }
     d.v += power; d.t = 6;
-    const need = def.kind === 'cross' ? 0.01 : Math.max(0.25, def.hardness);
+    const need = def.kind === 'cross' ? 0.01 : def.hardness < 0 ? 4 : Math.max(0.25, def.hardness);
     if (d.v < need) { g.vfx.burst('block', tv.set(x, y, z), 3, { color: g.blockColor[b] }); g.audio.hitBlock && g.audio.hitBlock(def.sound); return false; }
     this.blockDmg.delete(key);
-    if (o.drop && g.breakBlock) { g.breakBlock({ x, y, z, b }); return true; }
-    w.setBlock(x, y, z, b === B.ICE && o.fire ? B.WATER : B.AIR); g.updateMapPixel(x, z);
-    const above = w.get(x, y + 1, z); if (IS_CROSS[above]) w.setBlock(x, y + 1, z, B.AIR);
+    if (o.drop && rule === 1 && g.breakBlock) { g.breakBlock({ x, y, z, b }); return true; }
+    put(y, b === B.ICE && o.fire ? B.WATER : B.AIR); g.updateMapPixel(x, z);
+    const above = w.get(x, y + 1, z); if (IS_CROSS[above]) put(y + 1, B.AIR);
     g.vfx.burst('block', tv.set(x, y, z), def.kind === 'cross' ? 4 : 10, { color: g.blockColor[b] }); if (o.fire) g.vfx.burst('ember', tv.set(x + 0.5, y + 0.5, z + 0.5), 6, { speed: 1 });
     g.audio.breakSound(def.sound);
     return true;
@@ -196,7 +199,7 @@ export class Combat {
       if (fx && fx.zap && Math.random() < 0.35) { const c0 = m.center(tv2).clone(); for (const o of g.monsters.list) if (o !== m && o.alive && !o.leaving && o.center(tv3).distanceTo(c0) < 8) { o.hurt(1, { from: c0, by, soft: true, freeze: 0.5 }); g.vfx.burst('sparkle', tv3, 6, { speed: 1 }); g.audio.sfx('fx_volt', 1.2); break; } }
     }
     for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, from);
-    if (g.animals) g.animals.scare(from, dir, range);
+    g.war.hitCone(from, dir, range, 0.88, hit * 1.6, { by, knock: 3, from }); if (g.animals) g.animals.scare(from, dir, range);
     // burn and melt whatever the flame touches: plants and wood go fast, stone takes a moment (only real fire burns things)
     if (kind !== 'ember') return;
     for (let k = 0; k < (power >= 2 ? 3 : 1); k++) {
@@ -262,6 +265,7 @@ export class Combat {
       this.flameTick = 0.1;
       const inCone = (p, r) => { const to = tv3.copy(p).sub(from); const d = to.length(); return d < wd.range + r && to.dot(dir) / (d || 1) > 0.9 - Math.min(0.25, r * 0.08); };
       if (g.monsters) for (const m of g.monsters.list) if (m.alive && inCone(m.center(tv2), m.radius)) m.hurt(1, { from: g.player.pos, by: 'player', fire: true, soft: true });
+      g.war.hitCone(from, dir, wd.range, 0.9, 1.4, { knock: 2, from: g.player.pos.clone() });
       for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !(c.dizzyT > 1) && inCone(c.center(tv2), c.radius)) this.dizzy(c, 6, g.player.pos);
       if (g.animals) g.animals.scare(from, dir, wd.range); if (g.pvp) g.pvp.cone(from, dir, wd.range);
       // burn plants and leaves, melt snow and ice, light TNT
@@ -269,13 +273,13 @@ export class Combat {
       if (h && h.t > 0.5) {
         if (h.b === B.TNT) this.prime(h.x, h.y, h.z, rand(0.9, 1.6));
         else if (SCORCH.has(h.b) || (FLAMMABLE.has(h.b) && !isLeaves(h.b) && h.b !== B.SNOW && h.b !== B.ICE && !IS_CROSS[h.b])) this.hitBlock(h.x, h.y, h.z, 0.25, { fire: true });
-        else if (FLAMMABLE.has(h.b) && this.safeCell(h.x, h.y, h.z)) {
+        else if (FLAMMABLE.has(h.b)) {
           const key = h.x + ',' + h.y + ',' + h.z; if (this.burnCell !== key) { this.burnCell = key; this.burnT = 0; }
           this.burnT += 0.1;
           if (this.burnT > (isLeaves(h.b) ? 0.3 : 0.15)) {
-            const nb = h.b === B.ICE ? B.WATER : B.AIR; g.world.setBlock(h.x, h.y, h.z, nb); g.updateMapPixel(h.x, h.z); this.burnCell = null;
+            const nb = h.b === B.ICE ? B.WATER : B.AIR; if (h.b !== B.ICE && h.b !== B.SNOW && Math.random() < 0.3) g.war.light(h.x, h.y, h.z, 4); else g.war.breakOne(h.x, h.y, h.z, nb); this.burnCell = null;
             g.vfx.burst('ember', tv.set(h.x + 0.5, h.y + 0.5, h.z + 0.5), 10, { speed: 1.2 }); g.vfx.burst('smoke', tv, 3);
-            const above = g.world.get(h.x, h.y + 1, h.z); if (IS_CROSS[above] && above !== B.TORCH) g.world.setBlock(h.x, h.y + 1, h.z, B.AIR);
+            const above = g.world.get(h.x, h.y + 1, h.z); if (IS_CROSS[above] && above !== B.TORCH) g.war.breakOne(h.x, h.y + 1, h.z);
           }
         }
       }
@@ -325,6 +329,7 @@ export class Combat {
         if (p.pos.y < 0 || p.pos.x < 0 || p.pos.z < 0 || p.pos.x > W || p.pos.z > D || p.pos.y > H + 60) { done = true; break; }
         if (p.owner === 'player') {
           if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; if (m.center(tv).distanceTo(p.pos) < m.radius + 0.35) { if (p.kind !== 'rocket' && p.kind !== 'sunball') m.hurt(p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), by: p.by || 'player', freeze: p.freeze, fire: p.kind === 'fireball' }); done = true; hitPos = p.pos; break; } }
+          if (!done && p.kind !== 'firework' && g.war.hitPoint(p.pos, 0.15, p.kind === 'rocket' || p.kind === 'sunball' || p.kind === 'bomb' ? 0.5 : p.dmg, { from: p.pos.clone().addScaledVector(p.vel, -0.05), knock: 6, by: p.by })) { g.audio.sfx('hit'); done = true; hitPos = p.pos; }
           if (!done && g.animals) { const a = g.animals.hitAt(p.pos, 0.4); if (a) { g.animals.bonk(a, p.pos); done = true; hitPos = p.pos; } }
           if (!done) for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(p.pos) < c.radius + 0.4) { this.dizzy(c, p.kind === 'freeze' ? 5 : 7, p.pos); if (p.kind === 'freeze') c.freezeFx = 2; done = true; hitPos = p.pos; break; } }
           if (!done && g.pvp && g.pvp.duel && p.kind !== 'rocket' && p.kind !== 'bomb' && g.pvp.shotAt(p.pos)) { done = true; hitPos = p.pos; }
@@ -422,44 +427,39 @@ export class Combat {
     if (g.homes && g.homes.protects(x, y, z)) return false;
     return true;
   }
+  // o.war: one of the big guns (what it breaks is back tomorrow), o.fire: sets wood alight, o.foe: somebody is shooting at you
   explode(pos, r, o = {}) {
-    const g = this.g, w = g.world; const R = Math.ceil(r); const cx = Math.floor(pos.x), cy = Math.floor(pos.y), cz = Math.floor(pos.z);
-    const got = {}; let broke = 0, debris = 0; const cols = new Set(); const holes = [];
+    const g = this.g, w = g.world, war = g.war; const R = Math.ceil(r); const cx = Math.floor(pos.x), cy = Math.floor(pos.y), cz = Math.floor(pos.z);
+    const got = {}; const cols = new Set(), hurt = [], all = [], Z = war.zones(pos.x, pos.y, pos.z, r + 2);
+    const gone = (x, y, z, b) => { const k = war.rule(x, y, z, b, Z, o.war); if (!k) return 0; if (k === 1) w.setBlock(x, y, z, B.AIR); else hurt.push([x, y, z, B.AIR]); return k; };
     for (let x = cx - R; x <= cx + R; x++) for (let y = Math.max(1, cy - R); y <= Math.min(H - 1, cy + R); y++) for (let z = cz - R; z <= cz + R; z++) {
       const d = Math.hypot(x + 0.5 - pos.x, y + 0.5 - pos.y, z + 0.5 - pos.z) + (hash3(x, y, z, 7) - 0.5) * 0.9; if (d > r) continue;
-      const b = w.get(x, y, z); if (b === B.AIR || NO_BLAST.has(b) || isCrate(b)) continue; const def = BLOCKS[b]; if (!def || def.hardness < 0) continue;
+      const b = w.get(x, y, z); if (b === B.AIR || b === B.WATER || isCrate(b)) continue; const def = BLOCKS[b]; if (!def) continue;
       if (b === B.TNT) { this.prime(x, y, z, rand(0.25, 0.8)); continue; }
-      if (!this.safeCell(x, y, z)) continue;
-      w.setBlock(x, y, z, B.AIR); broke++; cols.add(x * D + z); holes.push([x, y, z]);
-      if (debris < 30 && Math.random() < 0.45) { debris++; g.vfx.burst('rock', tv.set(x + 0.5, y + 0.5, z + 0.5), 2, { color: g.blockColor[b], speed: 1.6 }); }
-      if (!o.noDrops && Math.random() < 0.3) { let k = def.drop; if (k === 'self' || (k === null && def.kind !== 'cross')) k = 'b:' + b; else if (typeof k === 'number') k = 'b:' + k; else if (typeof k === 'string' && !ITEMS[k]) k = null; if (k) got[k] = (got[k] || 0) + 1; }
+      const k = gone(x, y, z, b); if (!k) continue; all.push([x, y, z, b]); cols.add(x * D + z);
+      if (!o.noDrops && k === 1 && Math.random() < 0.3) { let q = def.drop; if (q === 'self' || (q === null && def.kind !== 'cross')) q = 'b:' + b; else if (typeof q === 'number') q = 'b:' + q; else if (typeof q === 'string' && !ITEMS[q]) q = null; if (q) got[q] = (got[q] || 0) + 1; }
     }
-    for (const [x, y, z] of holes) { const a = w.get(x, y + 1, z); if (IS_CROSS[a]) w.setBlock(x, y + 1, z, B.AIR); }
+    if (hurt.length) war.hurt(hurt.splice(0)); for (const [x, y, z] of all) { const a = w.get(x, y + 1, z); if (IS_CROSS[a]) gone(x, y + 1, z, a); } if (hurt.length) war.hurt(hurt);
     for (const c of cols) g.updateMapPixel(Math.floor(c / D), c % D);
     const P = g.player.pos; const pd = Math.hypot(P.x - pos.x, P.y + 0.9 - pos.y, P.z - pos.z);
     const keys = Object.keys(got); if (keys.length && pd < 40) { let n = 0; for (const k of keys) { g.inv.add(k, got[k]); n += got[k]; } g.ui.toast(`Boom! Collected ${n} block${n > 1 ? 's' : ''} from the blast`, 'bonus'); }
     // hurt monsters, make Voxlings dizzy, push everyone back (your own blasts never hurt you)
-    const reach = r * 1.8;
-    if (g.monsters) for (const m of g.monsters.list) { if (!m.alive) continue; const d = m.center(tv).distanceTo(pos); if (d < reach) m.hurt(Math.max(2, Math.round(o.dmg * (1 - d / reach * 0.7))), { from: pos, by: o.by || 'player', knock: 9, fire: !!o.tnt || !!o.fire }); }
-    if (g.animals) g.animals.blast(pos, reach);
+    const reach = r * 1.8, dmg = o.dmg || 10;
+    if (g.monsters && !o.foe) for (const m of g.monsters.list) { if (!m.alive) continue; const d = m.center(tv).distanceTo(pos) - m.radius * 0.5; if (d < reach) m.hurt(Math.max(2, Math.round(dmg * (1 - Math.max(0, d) / reach * 0.7))), { from: pos, by: o.by || 'player', knock: 9, fire: !!o.tnt || !!o.fire }); }
+    for (const t of [...war.targets]) { if (t.alive === false || (o.foe && !t.mine) || t === o.not) continue; const d = t.center(tv).distanceTo(pos) - (t.radius || 1); if (d < reach * 0.8) t.hurt(Math.max(2, dmg * (1 - Math.max(0, d) / reach * 0.75)), { from: pos, by: o.by || 'player', blast: r }); }
+    if (g.people && !(o.quiet && r < 1.6)) g.people.blast(pos, reach * 0.9, dmg); if (g.rides && g.rides.blast && !o.quiet) g.rides.blast(pos, r);
+    if (g.animals) g.animals.blast(pos, reach, o.war || o.tnt ? dmg : 0);
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(pos) < reach) this.dizzy(c, 8, pos); }
     if (pd < reach + 1 && !g.riding && !o.quiet) { const k = (1 - pd / (reach + 1)); const dir = tv.set(P.x - pos.x, 0, P.z - pos.z); const L = dir.length() || 1; g.player.vel.x += (dir.x / L) * 9 * k; g.player.vel.z += (dir.z / L) * 9 * k; g.player.vel.y = Math.max(g.player.vel.y, 7 * k); g.player.onGround = false; }
+    if (o.foe && !g.settings.peaceful && pd < reach + (g.riding ? 1.5 : 0)) { const n = dmg * (1 - Math.min(1, pd / (reach + 1.5)) * 0.7); if (g.riding && g.riding.hurt) g.riding.hurt(n, { from: pos }); else if (!g.riding) g.health.damage(Math.max(1, Math.round(n / 7)), { from: pos.clone(), kind: 'hit' }); }
     if (g.pets) for (const p of g.pets.list) { const d = p.pos.distanceTo(pos); if (d < reach && p.root.visible && !p.isDragon) { p.vy = 6 * (1 - d / reach); p.happyT = 0; } }
-    if (g.vehicles && !o.quiet) for (const v of [...g.vehicles.list]) { if (v === g.riding) continue; const d = v.pos.distanceTo(pos); if (d < reach) v.damage(Math.round((o.dmg || 10) * (1 - d / reach) * 0.8)); }
+    if (g.vehicles && !o.quiet) for (const v of [...g.vehicles.list]) { if (v === g.riding || v === o.not) continue; const d = v.pos.distanceTo(pos); if (d < reach) v.damage(Math.round(dmg * (1 - d / reach) * 0.8)); }
     const big = o.fxScale || (o.tnt ? 1.3 : 1);
-    this.explodeFx(pos, big);
-    if (g.net && g.net.active) g.net.fx('boom', { p: [Math.round(pos.x * 100) / 100, Math.round(pos.y * 100) / 100, Math.round(pos.z * 100) / 100], big });
-    if (o.tnt) g.quests && g.quests.add('boom', 1);
+    this.explodeFx(pos, big); war.after(pos, r, all, o);
+    if (g.net && g.net.active) g.net.fx('boom', { p: [Math.round(pos.x * 100) / 100, Math.round(pos.y * 100) / 100, Math.round(pos.z * 100) / 100], big, r });
+    if (o.tnt) g.quests && g.quests.add('boom', 1); return all.length;
   }
-  explodeFx(pos, big = 1) {
-    const g = this.g; const P = g.player.pos; const pd = Math.hypot(P.x - pos.x, P.y + 0.9 - pos.y, P.z - pos.z);
-    for (let i = 0; i < 90 * big; i++) { const u = rand(-0.4, 1), a = rand(0, Math.PI * 2), s = rand(2, 9) * big; const k = Math.random(); g.vfx.glow.add(pos.x + rand(-0.5, 0.5), pos.y + rand(-0.3, 0.5), pos.z + rand(-0.5, 0.5), Math.cos(a) * s * Math.sqrt(1 - u * u), u * s, Math.sin(a) * s * Math.sqrt(1 - u * u), rand(0.35, 0.8), rand(0.25, 0.55) * big, 3, 1.1 + k * 1.6, 0.2 + k * 0.5, -1, 2.6); }
-    for (let i = 0; i < 30 * big; i++) { const v = rand(0.16, 0.3); g.vfx.soft.add(pos.x + rand(-1.6, 1.6), pos.y + rand(-0.5, 1.6), pos.z + rand(-1.6, 1.6), rand(-1.8, 1.8), rand(0.8, 3.2), rand(-1.8, 1.8), rand(1.2, 2.4), rand(0.28, 0.48), v, v * 0.95, v * 0.92, -0.4, 1.4, 0.6); }
-    if (g.lights) g.lights.flash(pos.x, pos.y + 1, pos.z, 0xffa040, 9 * big, 22, 0.7);
-    g.audio.sfx('boom', clamp(1.3 - pd / 60, 0.25, 1.2));
-    g.shake = Math.max(g.shake || 0, clamp(1.4 - pd / 22, 0, 1.2) * big);
-    if (pd < 10) g.post.flash(0.25 * (1 - pd / 10));
-  }
+  explodeFx(pos, big = 1) { this.g.war.boom(pos, big); }
   // the hover kart bumping into things
   ram(v) {
     const g = this.g; const s = Math.abs(v.speed); if (s < 5) return;

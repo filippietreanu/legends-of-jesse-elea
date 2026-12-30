@@ -52,6 +52,13 @@ import { MegaNuke } from './nuke.js';
 import { Rides } from './drac/rides.js';
 import { Chute } from './drac/chute.js';
 import { Arms } from './drac/arms.js';
+import { War } from './war/blast.js';
+import { People } from './war/people.js';
+import { Guns } from './war/guns.js';
+import { Floors } from './war/wheels.js';
+import { Claws } from './war/claws.js';
+import { Wrecks } from './war/wrecks.js';
+import { WarIsle } from './war/warisle.js';
 import { CastleQuest, freshDrac, loadDrac } from './drac/quest.js';
 import { SkyPark } from './drac/fliers.js';
 import { Folk } from './drac/folk.js';
@@ -154,8 +161,8 @@ async function boot() {
   if (sv) { G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; }
   G.rangers = new Rangers(G); G.rangers.build(new Set(sv ? sv.rangers || [] : [])); wireNPCs();
   G.capture = new Capture(G); G.spawner = new Spawner(G); G.battle = new Battle(G); G.menus = new Menus(G);
-  G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.armor = new Armor(G); G.tata = new Tata(G); G.net = new Net(G); G.pvp = new FriendBattles(G);
-  G.monStats = monStats; G.handFrom = handFrom; G.updateMapPixel = updateMapPixel; G.useItemPublic = useItem; G.petIcon = petIcon; G.oddIcon = (k) => iconImage('odd_' + k).src; G.restorePet = restorePet; G.animalClass = Animal; G.dragonfangModel = dragonfangModel;
+  G.vehicleClass = Vehicle; G.floors = new Floors(); G.war = new War(G); G.people = new People(G); G.guns = G.war.guns = new Guns(G); G.claws = new Claws(G); G.wrecks = new Wrecks(G); G.war.onMorning = () => { if (G.rides) G.rides.mend(); }; G.war.more = (id, d) => G.people.net(id, d) || G.guns.net(id, d) || G.claws.net(id, d) || (G.warIsle && G.warIsle.net(id, d)); G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.armor = new Armor(G); G.tata = new Tata(G); G.net = new Net(G); G.pvp = new FriendBattles(G);
+  G.audio.ear = G.player.pos; G.monStats = monStats; G.handFrom = handFrom; G.updateMapPixel = updateMapPixel; G.useItemPublic = useItem; G.petIcon = petIcon; G.oddIcon = (k) => iconImage('odd_' + k).src; G.restorePet = restorePet; G.animalClass = Animal; G.dragonfangModel = dragonfangModel;
   buildCampfire();
   initInput(canvas);
   input.onLockChange = (locked) => { document.getElementById('lockhint').classList.toggle('hidden', locked || G.state !== 'play'); if (!locked && G.state === 'play' && !G.suppressPause) openPause(); G.suppressPause = false; };
@@ -228,6 +235,7 @@ async function createWorld(seed, sv, theme = 'classic') {
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
+  if (G.war) { G.guns.clear(); G.claws.clear(); G.wrecks.clear(); if (G.arms) G.arms.two.clear(); G.people.clear(); if (G.warIsle) { G.warIsle.clear(); G.warIsle = null; } G.war.clear(); G.floors.clear(); }
   if (G.rides) G.rides.clear(); if (G.world && G.tricks) G.tricks.clear(); if (G.flightfx) G.flightfx.clear();
   if (G.dragons) { G.dragons.clear(); G.dragons = null; } if (G.portals) { G.portals.clear(); G.portals = null; } if (G.nuke) G.nuke.clear(); if (G.dinoIsle) G.dinoIsle.clear(); if (G.folk) { G.folk.clear(); G.folk = null; } if (G.coasterKit) { G.coasterKit.clear(); G.coasterKit = null; } if (G.decor) { G.decor.clear(); G.decor = null; } if (G.drac) { G.drac.dispose(); G.drac = null; } if (G.tomb) { G.tomb.clear(); G.tomb = null; } if (G.beachClub) { G.beachClub.clear(); G.beachClub = null; } if (G.noah) G.noah.clear(); if (G.family) G.family.clear(); if (G.toys) G.toys.clear(); if (G.lifts) { G.lifts.clear(); G.lifts = null; } if (G.bridges) G.bridges.clear(); if (G.seaLife) G.seaLife.clear(); if (G.fishing) G.fishing.clear(); G.homes = null; G.farm = null; if (G.animals) { G.animals.clear(); G.animals = null; }
   if (G.monsters) G.monsters.clear(); if (G.combat) G.combat.clear(); if (G.skyPark) { G.skyPark.clear(); G.skyPark = null; } if (G.vehicles) G.vehicles.clear();
@@ -672,7 +680,7 @@ function enterPlay(fromSave) {
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
   if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (G.decor) G.decor.clear(); G.decor = new Decor(G); if (!G.glass) { G.glass = new GlassLight(G); G.panes = new GlassLight(G, true); } else { G.glass.reset(); G.panes.reset(); } if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
-  if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle);
+  if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle); if (G.warIsle) G.warIsle.clear(); G.warIsle = new WarIsle(G);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
   if (!G.fishing) G.fishing = new Fishing(G); else G.fishing.clear();
   if (G.noah) G.noah.clear(); G.noah = new NoahGames(G);
@@ -689,6 +697,7 @@ function enterPlay(fromSave) {
   else if (!G.gift112) setTimeout(giveGift112, fromSave ? 3200 : 30000);
   else if (!G.gift114) setTimeout(giveGift114, fromSave ? 3200 : 30000);
   else if (!G.dracS.me.q.gift) setTimeout(giveGift119, fromSave ? 3200 : 40000);
+  else if (!G.dracS.me.q.gift20) setTimeout(giveGift120, fromSave ? 3200 : 45000);
   G.player.camInit = false;
   if (!G.net.role) { if (G.inviteNext) { G.inviteNext = false; setTimeout(() => { if (G.state !== 'play') return; openPause(); G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); G.net.host(); }, 900); } else setTimeout(() => G.net.resume(), 1500); }
   if (fromSave) G.ui.banner(G.heroName ? `Welcome back, ${G.heroName}!` : 'Welcome back', `Day ${G.dayCount}`, 2400);
@@ -723,6 +732,14 @@ async function giveGift119() {
   if (!G.started || G.state === 'title' || !G.dracS || G.dracS.me.q.gift || (G.net && G.net.isGuest)) return; if (G.state !== 'play' || G.riding) { setTimeout(giveGift119, 4000); return; } G.dracS.me.q.gift = 1;
   for (const [k, n] of [['kit_coaster', 1], ['covrigi', 2], ['garlic', 4]]) G.inv.add(k, n); G.inv.assign('kit_coaster'); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A Roller Coaster Kit · Covrigi · Garlic', 3800);
   G.ui.toast('Tata sent you a Roller Coaster Kit, 2 warm Covrigi and some Garlic. You will see what the garlic is for…', 'bonus', itemIcon('kit_coaster')); save(); const T = input.touch; const hs = [T ? 'New! Pick the Roller Coaster Kit, point at flat ground and tap Build. Then add climbs, drops and loops!' : 'New! Pick the Roller Coaster Kit and right-click flat ground. Then add climbs, drops and loops!', 'New island! Open the menu and tap Sail to go to Transylvania: Dracula\'s castle, eleven rides, a fast train and a very special dragon', 'New! A jet and a hot-air balloon wait near the camp on every island. Jump out whenever you like: you have a parachute!'];
+  for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding) G.ui.hint(h, 8000); }
+  setTimeout(giveGift120, 60000);
+}
+// the v1.20 present: a cannon and a hang glider
+async function giveGift120() {
+  if (!G.started || G.state === 'title' || !G.dracS || G.dracS.me.q.gift20 || (G.net && G.net.isGuest)) return; if (G.state !== 'play' || G.riding) { setTimeout(giveGift120, 4000); return; } G.dracS.me.q.gift20 = 1;
+  for (const [k, n] of [['cannon', 1], ['glider', 1], ['fuel', 5]]) G.inv.add(k, n); G.inv.assign('cannon'); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A real cannon · a hang glider', 3800); G.ui.toast('Tata sent you a big bronze cannon and a hang glider. Please aim at something that is not Tata!', 'bonus', itemIcon('cannon')); save();
+  const T = input.touch, hs = [T ? 'New! Put the cannon down, climb on and look at what you want to hit. Everything can be blown up, and in the night it is all mended again!' : 'New! Right-click to put the cannon down, press E to climb on, and click: FIRE! Everything can be blown up, and in the night it is all mended again!', 'New! Near the camp on every island stands a catapult. Climb in, look where you want to go, and let go!', T ? 'New! Flying your dragon? Tap the claw to grab people, monsters, trees, even a tank, and drop them from high up!' : 'New! Flying your dragon? Press F to grab people, monsters, trees, even a tank, and drop them from high up!', 'New in Transylvania! Castle cannons, a nest of vampires, twelve old weapons in beams of light, a jump off the highest mountain, and an iron beast asleep in the woods…'];
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding) G.ui.hint(h, 8000); }
 }
 // the v1.11 present: a fishing rod and a jet ski, so the beach and fishing update can be tried straight away
@@ -1180,8 +1197,8 @@ function interactPrompt(bt, ct, rg) {
   if (bt && bt.b === B.ORB_SHRINE) { const A = shrineArena(bt); items.push(['E', A && G.shrineDays[shrineKey(A)] === G.dayCount ? 'Supply Shrine · recharging' : 'Collect gym supplies']); }
   if (items.length > k0) blockE = items[k0];
   const rk = G.rides && !rg && G.state === 'play' ? G.rides.promptFor(P.pos) : null; if (rk) items.push(rk);
-  const ck = G.drac && !rg && !rk ? G.drac.prompt(P.pos) : []; if (G.coasterKit && !rg) ck.push(...G.coasterKit.prompt(P.pos)); items.push(...ck);
-  const vn = !ck.length && parked(3.4); const vk = vn ? ['E', `Ride the ${vn.name}`] : null; if (vn) { items.push(vk); if (!vn.rental) items.push(['G', 'Pack it up']); }
+  const ck = G.drac && !rg && !rk ? G.drac.prompt(P.pos) : []; if (G.coasterKit && !rg) ck.push(...G.coasterKit.prompt(P.pos)); if (G.warIsle && !rg && !rk) ck.push(...G.warIsle.prompt(P.pos)); items.push(...ck);
+  const vn = !ck.length && parked(3.4); const vk = vn ? ['E', vn.label ? vn.label() : vn.type === 'cannon' ? 'Man the cannon!' : `Ride the ${vn.name}`] : null; if (vn) { items.push(vk); if (!vn.rental) items.push(['G', 'Pack it up']); }
   const tnt = bt && bt.b === B.TNT ? ['E', 'Light the fuse!'] : null; if (tnt) items.push(tnt);
   const dk = G.dragons ? G.dragons.prompt(P.pos) : []; items.push(...dk); if (G.tomb) { const tk = G.tomb.prompt(P.pos); items.push(...tk); dk.push(...tk); } if (G.beachClub && !rg) { const bk = G.beachClub.prompt(P.pos); items.push(...bk); dk.push(...bk); } if (G.lifts) { const lk = G.lifts.prompt(P.pos); items.push(...lk); dk.push(...lk); }
   if (G.farm && G.farm.isRipe(bt)) items.push(blockE = ['E', 'Harvest']);
@@ -1294,7 +1311,7 @@ function update(dt) {
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
     if (G.pets && G.started && (st === 'play' || st === 'battle')) safely('pets', () => G.pets.update(dt));
-    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('folk', () => G.folk && G.folk.update(dt)); safely('decor', () => G.decor && G.decor.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('arms', () => G.arms && G.arms.update(dt)); safely('drac', () => G.drac && G.drac.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
+    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('guns', () => G.guns.update(dt)); safely('people', () => G.people.update(dt, G.war.scare)); safely('war', () => G.war.update(dt)); safely('warisle', () => G.warIsle && G.warIsle.update(dt)); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); safely('claws', () => G.claws.update(dt)); safely('wrecks', () => G.wrecks.update(dt)); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('folk', () => G.folk && G.folk.update(dt)); safely('decor', () => G.decor && G.decor.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('arms', () => G.arms && G.arms.update(dt)); safely('drac', () => G.drac && G.drac.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
     if (G.started && st === 'play') {
       if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
       G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
@@ -1491,8 +1508,8 @@ G.trainerWon = async (r) => {
 function commonKeys() {
   const P = G.player, inv = G.inv;
   if (hit('KeyV') && !(G.riding && G.riding.isRide)) toggleView();
-  if (!(G.riding && G.riding.type === 'dragon')) for (let i = 0; i < 9; i++) if (hit('Digit' + (i + 1))) { inv.sel = i; G.ui.showItemName(); }
-  if (input.wheel) { inv.sel = (inv.sel + (input.wheel > 0 ? 1 : -1) + 9) % 9; G.ui.showItemName(); }
+  const gun = G.riding && G.riding.def && G.riding.def.use; if (gun) { for (let i = 0; i < 3; i++) if (hit('Digit' + (i + 1))) G.trick(i); if (input.wheel && G.riding.def.ammo) G.trick(((G.riding.am || 0) + (input.wheel > 0 ? 1 : 2)) % 3); } else if (!(G.riding && G.riding.type === 'dragon')) for (let i = 0; i < 9; i++) if (hit('Digit' + (i + 1))) { inv.sel = i; G.ui.showItemName(); }
+  if (input.wheel && !gun) { inv.sel = (inv.sel + (input.wheel > 0 ? 1 : -1) + 9) % 9; G.ui.showItemName(); }
   for (const [k, t] of HUB_KEYS) if (hit(k)) { openMenu('hub', t); return true; }
   if (hit('Escape') && !input.locked) { openPause(); return true; }
   if (hit('KeyH') && G.pets) G.pets.cycleMode(G.pets.hera);
@@ -1511,19 +1528,22 @@ function ridingControls(dt) {
   outline.visible = false; crack.visible = false; G.ui.breakbar(0); mining.active = false; G.ui.crosshair(null);
   const v = G.riding; G.combat.bombSight(v, dt);
   if (v.type === 'heli') { G.combat.stopFlame(); G.combat.heliGun(v, dt, input.btn[0] || input.vGun); if (input.clicked[2] || input.vRocket) G.combat.heliRocket(v); }
+  else if (v.def && v.def.use) { G.combat.stopFlame(); v.def.use(v, dt, { a: input.clicked[0] || input.vGun, ah: input.btn[0] || input.vGun, b: input.clicked[2], bh: input.btn[2] || input.mineHold, c: hit('Space') }); if (G.riding !== v) { G.ui.prompt([]); return; } }
   else if (v.type === 'jet' || v.type === 'balloon') { G.combat.stopFlame(); if (v.type === 'jet' && (input.clicked[0] || input.clicked[2])) { v.smoke = !v.smoke; G.audio.sfx('click'); G.ui.trickName(v.smoke ? 'Coloured smoke' : 'No smoke'); } }
   else if (v.type === 'plane') { G.combat.stopFlame(); if (input.clicked[0] || input.clicked[2] || input.vBomb) G.combat.dropBomb(v); }
   else if (v.type === 'dragon') { G.combat.stopFlame(); const a = G.combat.aim(60); v.breathe(dt, input.btn[0] || input.vGun, a.point); if (input.clicked[2] || input.vRocket) v.shoot(G.combat.aim(90).point, true); }
   else { const sel = G.inv.selected(); const wd = sel && G.inv.count(sel) > 0 ? WEAPONS[sel] : null; if (wd && wd.kind !== 'melee') G.combat.handle(sel, dt, { click: input.clicked[0] || input.clicked[2], held: input.btn[0] || input.btn[2] || input.fireHold }); else { G.combat.stopFlame(); if (sel === 'fishing_rod' && G.inv.count(sel) > 0 && v.def && v.def.water && (input.clicked[0] || input.clicked[2])) G.fishing.click(); } }
   input.vRocket = false; input.vBomb = false;
-  G.ui.prompt(v.type === 'dragon' ? (v.onGround || (v.speed < 3 && v.alt < 14) || G.playTime < (G.mountHint || 0) ? [['E', `Climb off ${v.name}`]] : []) : v.isAnimal ? [['E', `Hop off the ${v.type}`]] : !v.onGround && v.def && !v.def.water && v.type !== 'kart' ? [['E', 'Jump out!']] : v.rental ? [['E', 'Get out']] : [['E', 'Get out'], ['G', 'Pack it up']]);
+  if (v.def && (v.def.follow || v.def.use || v.type === 'glider') && !(Math.abs(v.speed) < 2 && v.onGround) && G.playTime > (G.mountHint || 0)) G.ui.prompt([]); /* (once you are on your way the picture is yours) */
+  else G.ui.prompt(v.type === 'dragon' ? (v.onGround || (v.speed < 3 && v.alt < 14) || G.playTime < (G.mountHint || 0) ? [['E', `Climb off ${v.name}`]] : []) : v.isAnimal ? [['E', `Hop off the ${v.type}`]] : v.type === 'cannon' ? [['E', 'Step back']] : v.type === 'catapult' ? [['E', 'Climb out']] : !v.onGround && v.def && !v.def.water && v.type !== 'kart' && v.type !== 'tank' ? [['E', 'Jump out!']] : v.rental ? [['E', 'Get out']] : [['E', 'Get out'], ['G', 'Pack it up']]);
 }
 // 1, 2, 3: its tricks. Tapping left or right twice: a barrel roll
 let rollK = '', rollT = 0;
 function dragonKeys(d) {
+  if (hit('KeyF')) G.claws.press(d);
   for (let i = 0; i < 3; i++) if (hit('Digit' + (i + 1))) G.tricks.use(d, i); const now = performance.now(); for (const [k, k2, dir] of [['KeyA', 'ArrowLeft', -1], ['KeyD', 'ArrowRight', 1]]) if (hit(k) || hit(k2)) { if (rollK === k && now - rollT < 320) { d.roll360(dir); rollK = ''; } else { rollK = k; rollT = now; } }
 }
-G.trick = (i) => { const d = G.riding; if (G.state !== 'play' || !d || d.type !== 'dragon') return; if (i === 'roll') d.roll360(input.joyX < -0.15 ? -1 : 1); else G.tricks.use(d, i); };
+G.trick = (i) => { const d = G.riding; if (G.state === 'play' && d && d.def && d.def.ammo && d.def.ammo[i]) { if (d.am !== i) { d.am = i; G.audio.sfx('clunk'); } G.ui.trickName(d.def.ammo[i].name); return; } if (G.state !== 'play' || !d || d.type !== 'dragon') return; if (i === 'claw') G.claws.press(d); else if (i === 'roll') d.roll360(input.joyX < -0.15 ? -1 : 1); else G.tricks.use(d, i); };
 function playControls(dt) {
   const P = G.player, inv = G.inv;
   if (commonKeys()) return; if (hit('KeyZ') && G.dragons) G.dragons.whistle();
@@ -1555,7 +1575,7 @@ function playControls(dt) {
     if (hit('KeyX')) G.armor.toggleFly();
     if (hit('Space') && !G.armor.flying) { const now = performance.now(); if (now - G.armor.lastJump < 330) { G.armor.takeOff(); G.armor.lastJump = 0; } else G.armor.lastJump = now; }
   }
-  if (hit('KeyE')) { const talk = rg && (!ct || facing(rg)) ? rg : null; if (!talk && G.rides && G.rides.boardNear()) return; if (!talk && G.drac && G.drac.interact(P.pos)) return; if (!talk && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !talk && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = parked(3.4); if (v) { G.vehicles.mount(v); return; } if (talk) talkRanger(talk); else doInteract(bt); }
+  if (hit('KeyE')) { const talk = rg && (!ct || facing(rg)) ? rg : null; if (!talk && G.rides && G.rides.boardNear()) return; if (!talk && G.drac && G.drac.interact(P.pos)) return; if (!talk && G.coasterKit && G.coasterKit.interact(P.pos, 'E')) return; if (!talk && G.warIsle && G.warIsle.interact(P.pos)) return; if (G.dragons && G.dragons.interact(P.pos)) return; if (G.tomb && G.tomb.interact(P.pos)) return; if (G.beachClub && !talk && G.beachClub.interact(P.pos)) return; if (G.lifts && G.lifts.interact(P.pos)) return; const v = parked(3.4); if (v) { G.vehicles.mount(v); return; } if (talk) talkRanger(talk); else doInteract(bt); }
   if (hit('KeyG')) { if (G.coasterKit && G.coasterKit.interact(P.pos, 'G')) return; const v = G.vehicles.near(P.pos, 3.6); if (v) G.vehicles.packUp(v); }
   if (hit('KeyF')) {
     if (!ct && G.eFor !== 'person' && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }
@@ -1629,7 +1649,7 @@ function buildPlates() {
   }
   if (G.state === 'play') {
     for (const r of G.rangers.list) {
-      if (!r.root.visible) continue;
+      if (!r.root.visible || G.people.has(r)) continue;
       const pos = new THREE.Vector3(r.pos.x, r.pos.y + r.height * 1.12 + 0.2, r.pos.z); const to = pos.clone().sub(cam.position); const d = to.length();
       if (d > 30 || to.dot(camDir) < 0) continue;
       const near = r === curRanger || d < 9; const big = r.kind === 'leader' || r.kind === 'tata' || r.boss;

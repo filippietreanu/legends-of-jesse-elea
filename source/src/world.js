@@ -6,6 +6,7 @@ import { NORSE_BIOME_NAMES, carveFjords, buildWorldTree, placeSprings, placeRune
 import { EGYPT_BIOME_NAMES, makeNile, palm, acacia, giantPalms, placeOases, tidyEgypt } from './egypt.js';
 import { buildBeachClub } from './beachgen.js';
 import { DINO_BIOME_NAMES, raiseVolcano, carveRexValley, forcedBiome, jungleTree, bigJungleTree, treeFern, cycad, swampTree, araucaria, tidyDino } from './dino.js';
+import { pickWar, buildWar } from './war/sites.js';
 import { pickSites, buildSites } from './towns.js';
 import { replayCrater } from './crater.js';
 import { generateDracula } from './drac/isle.js';
@@ -36,7 +37,7 @@ export class World {
     this.biome = new Uint8Array(W * D);
     this.grassTint = new Uint8Array(W * D * 3);
     this.foliageTint = new Uint8Array(W * D * 3);
-    this.edits = new Map();
+    this.edits = new Map(); this.hurt = new Map();
     this.crates = [];
     this.ruins = [];
     this.spawn = { x: W / 2, y: 40, z: D / 2 };
@@ -67,11 +68,20 @@ export class World {
   setBlock(x, y, z, b) {
     if (!this.inBounds(x, y, z)) return false;
     const i = (x * D + z) * H + y; if (this.data[i] === b) return false;
-    this.data[i] = b; this.edits.set(i, b);
+    this.data[i] = b; this.edits.set(i, b); if (this.hurt.size) { this.hurt.delete(i); if (b !== B.AIR) this.claim(x, y, z); }
     this.recomputeColumn(x, z);
     if (this.onChange) this.onChange(x, y, z, b);
     return true;
   }
+  // what the big guns knock out of the island is only gone until tomorrow: it is not one of your changes and is never saved.
+  // hurt: cell → the block that belongs there (see war/blast.js)
+  hurtBlock(x, y, z, b) {
+    if (!this.inBounds(x, y, z)) return false; const i = (x * D + z) * H + y, was = this.data[i]; if (was === b) return false;
+    if (!this.hurt.has(i)) this.hurt.set(i, was); else if (this.hurt.get(i) === b) this.hurt.delete(i); this.data[i] = b; this.recomputeColumn(x, z); if (this.onChange) this.onChange(x, y, z, b); return true;
+  }
+  healBlock(i) { const b = this.hurt.get(i); if (b === undefined) return false; this.hurt.delete(i); if (this.data[i] === b) return false; this.data[i] = b; const y = i % H, c = (i - y) / H, z = c % D, x = (c - z) / D; this.recomputeColumn(x, z); if (this.onChange) this.onChange(x, y, z, b); return true; }
+  // you have started to build in a hole: from now on the hole is yours, and nobody fills it in
+  claim(x, y, z) { for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) for (let c = -4; c <= 4; c++) { if (!this.inBounds(x + a, y + b, z + c)) continue; const i = ((x + a) * D + z + c) * H + y + b; if (this.hurt.has(i)) { this.hurt.delete(i); this.edits.set(i, this.data[i]); } } }
   recomputeColumn(x, z) {
     const base = (x * D + z) * H; let g = 0;
     for (let y = H - 1; y >= 0; y--) { const b = this.data[base + y]; if (IS_SOLID[b] && !isLeaves(b) && !isLog(b)) { g = y; break; } }
@@ -82,7 +92,7 @@ export class World {
   setupExtras(ex, edits) {
     if (!ex || !Array.isArray(ex.sites)) ex = { v: 1, sites: pickSites(this, edits), craters: (ex && ex.craters) || [] };
     if (!Array.isArray(ex.craters)) ex.craters = [];
-    this.extras = ex; buildSites(this, ex.sites);
+    this.extras = ex; buildSites(this, ex.sites); if (this.dracula) { if (!ex.war) ex.war = pickWar(this, edits); try { buildWar(this, ex.war); } catch (e) { console.warn('war', e); } }
     if (ex.craters.length) { const ed = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) ed.add(edits[k]); for (const c of ex.craters) replayCrater(this, c, ed); }
   }
   // (ice that is going to melt again is saved as the water it was)

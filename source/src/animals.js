@@ -1,7 +1,7 @@
 // Farm animals: chickens, cows, pigs, sheep and rabbits wander the meadows. Pat them, collect eggs from the chickens,
 // milk the cows, shear the sheep (their wool grows back) and ride the pigs! Feed one a Glowberry and it follows you for
 // a while: lead it to your base (best of all into a Pet Garden) and it lives there like a little farm.
-// Nothing ever hurts the animals: a bonk from a sword or a blast just makes them dizzy and they run off.
+// A bonk from a sword just makes them dizzy and they run off; one of the big guns sends a wild one away in a puff of smoke.
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { B, IS_SOLID, isLeaves } from './blocks.js';
@@ -358,9 +358,12 @@ export class Animals {
   near(P, r = 2.6) { let best = null, bd = r; for (const a of this.list) { if (this.g.riding === a) continue; const d = Math.hypot(a.pos.x - P.x, a.pos.z - P.z) + Math.max(0, Math.abs(a.pos.y - P.y) - 1); if (d < bd) { bd = d; best = a; } } return best; }
   hitAt(p, r) { for (const a of this.list) if (this.g.riding !== a && a.center(tv2).distanceTo(p) < a.radius + r) return a; return null; }
   inFront(eye, dir, reach) { for (const a of this.list) { if (this.g.riding === a) continue; const to = tv2.copy(a.pos).sub(eye).setY(0); const d = to.length() - a.radius; if (d > reach || Math.abs(a.pos.y - eye.y + 1.2) > 2.2) continue; if (d > 0.6 && to.normalize().dot(dir) < 0.45) continue; return a; } return null; }
-  bonk(a, from) { a.bonk(from); if (performance.now() - (this._msgT || 0) > 6000) { this._msgT = performance.now(); this.g.ui.toast(`Bonk! The ${a.name.toLowerCase()} is a bit dizzy, but it's fine. Animals never get hurt.`, ''); } }
+  // a direct hit from something big: gone in a puff (another one comes along later). Your own animals only ever get dizzy
+  shoot(a, n, from) { if (a.tame || this.g.riding === a) { this.bonk(a, from); return; } a.life = (a.life ?? 10 + a.radius * 12) - n; if (a.life > 0) { a.bonk(from); return; } this.puff(a); }
+  puff(a) { const i = this.list.indexOf(a); if (i < 0) return; this.list.splice(i, 1); const g = this.g, p = a.pos; a.cry(1.2); g.audio.sfx('poof', 1, p); g.vfx.burst('smoke', tv.set(p.x, p.y + a.radius, p.z), 16, { color: [0.86, 0.86, 0.9] }); g.vfx.burst('sparkle', tv, 8); a.dispose(); }
+  bonk(a, from) { a.bonk(from); if (performance.now() - (this._msgT || 0) > 6000) { this._msgT = performance.now(); this.g.ui.toast(`Bonk! The ${a.name.toLowerCase()} is a bit dizzy, but it's fine.`, ''); } }
   scare(from, dir, range) { for (const a of this.list) { const to = tv2.copy(a.center(tv)).sub(from); const d = to.length(); if (d < range + 1 && to.dot(dir) / (d || 1) > 0.8) a.scare(from); } }
-  blast(pos, reach) { for (const a of this.list) if (a.pos.distanceTo(pos) < reach + 1) a.bonk(pos); }
+  blast(pos, reach, dmg = 0) { for (const a of [...this.list]) { const d = a.pos.distanceTo(pos); if (d < reach + 1) { if (dmg) this.shoot(a, dmg * (1.2 - d / (reach + 1)), pos); else a.bonk(pos); } } }
   shore(x, z) { const w = this.g.world; for (const [dx, dz] of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [2, -2], [-2, 2], [-2, -2]]) if (w.get(x + dx, SEA, z + dz) === B.WATER) return true; return false; }
   // wild animals wander into the grassy places near you (never inside gyms or towns)
   trySpawn() {
@@ -431,7 +434,7 @@ export class Animals {
     const g = this.g, P = g.player.pos; this.spawnT -= dt;
     if (this.spawnT <= 0) { this.spawnT = 3; if (this.list.filter((a) => !a.tame).length < (g.touchCapable ? 7 : 10)) this.trySpawn(); }
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const a = this.list[i]; const far = Math.hypot(a.pos.x - P.x, a.pos.z - P.z);
+      const a = this.list[i]; if (a.held || a.falls) { a.root.visible = true; continue; } const far = Math.hypot(a.pos.x - P.x, a.pos.z - P.z);
       if (!a.tame && a.followT <= 0 && far > 90 && g.riding !== a) { a.dispose(); this.list.splice(i, 1); continue; }
       if (far < 120 || g.riding === a) a.update(dt); a.root.visible = far < 150;
     }

@@ -1,7 +1,7 @@
 // Procedural audio: synthesized SFX, creature cries, ambience and generative music
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // engine voices: [base pitch Hz, noise band Hz, noise level] (boats burble and slosh, jet skis whine and spray)
-const ENGINES = { kart: [60, 900, 0.3], heli: [38, 320, 0.9], plane: [80, 900, 0.3], boat: [46, 650, 0.55], jetski: [88, 1500, 0.5], jet: [70, 2100, 1.15] };
+const ENGINES = { kart: [60, 900, 0.3], heli: [38, 320, 0.9], plane: [80, 900, 0.3], boat: [46, 650, 0.55], jetski: [88, 1500, 0.5], jet: [70, 2100, 1.15], tank: [31, 210, 1.1] };
 export class Audio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, music: 0.45, sfx: 0.8 }; this.mode = 'title'; this.beat = 0; this.next = 0; this.started = false; this.ambT = 0; }
   init() {
@@ -45,8 +45,9 @@ export class Audio {
     s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
   }
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
-  sfx(name, p = 1) {
-    if (!this.ctx) return; const t = this.now;
+  // at: where it happens (then it is quieter further away)
+  sfx(name, p = 1, at = null) {
+    if (!this.ctx) return; const t = this.now, L = at && this.ear ? Math.max(0, 1 - Math.hypot(at.x - this.ear.x, at.z - this.ear.z) / 62) : 1; if (L <= 0.01) return;
     switch (name) {
       case 'click': this.tone(880, t, 0.06, { vol: 0.08, type: 'triangle' }); break;
       case 'hover': this.tone(1320, t, 0.04, { vol: 0.03 }); break;
@@ -100,6 +101,24 @@ export class Audio {
       case 'nuke': this.noise(t, 4.5, { f: 900, fTo: 40, vol: 0.62 * p, a: 0.01, verb: 0.6 }); this.tone(70, t, 3.2, { vol: 0.5 * p, to: 22, glide: 2.6 }); this.tone(40, t, 4.2, { vol: 0.4 * p, to: 18, type: 'triangle' }); this.noise(t + 0.08, 0.6, { f: 4000, fTo: 500, vol: 0.25 * p }); this.noise(t + 1.2, 3.5, { f: 300, fTo: 60, vol: 0.3 * p, a: 0.4, verb: 0.5 }); break;
       case 'siren': for (let k = 0; k < 2; k++) { this.tone(520, t + k * 0.5, 0.48, { vol: 0.07 * p, type: 'square', lp: 1800, to: 880, glide: 0.45 }); } break;
       case 'boom': this.noise(t, 1.7, { f: 1400, fTo: 70, vol: 0.5 * p, a: 0.004, verb: 0.35 }); this.tone(95, t, 1.0, { vol: 0.42 * p, to: 30, glide: 0.7 }); this.tone(52, t, 1.3, { vol: 0.28 * p, to: 24, type: 'triangle' }); this.noise(t + 0.05, 0.25, { f: 3500, fTo: 600, vol: 0.18 * p }); break;
+      // ---- the big guns: a bang you feel in your tummy, and what comes after it
+      case 'heartbeat': this.tone(58, t, 0.16, { vol: 0.3 * p, to: 38 }); this.tone(52, t + 0.17, 0.2, { vol: 0.22 * p, to: 34 }); break;
+      case 'cannon': this.noise(t, 0.09, { f: 6500, fTo: 1200, vol: 0.4 * p, a: 0.001 }); this.noise(t, 1.5, { f: 900, fTo: 55, vol: 0.52 * p, a: 0.003, verb: 0.5 }); this.tone(130, t, 0.55, { vol: 0.5 * p, to: 34, glide: 0.4 }); this.tone(58, t, 1.1, { vol: 0.34 * p, to: 24, type: 'triangle' }); this.noise(t + 0.3, 1.8, { f: 260, fTo: 50, vol: 0.16 * p, a: 0.2, verb: 0.6 }); break;
+      case 'tankgun': this.noise(t, 0.06, { f: 8000, fTo: 2000, vol: 0.42 * p, a: 0.001 }); this.noise(t, 0.9, { f: 1500, fTo: 80, vol: 0.46 * p, a: 0.002, verb: 0.4 }); this.tone(170, t, 0.35, { vol: 0.46 * p, to: 42, glide: 0.26 }); this.tone(66, t, 0.8, { vol: 0.3 * p, to: 28, type: 'triangle' }); this.tone(900, t + 0.42, 0.06, { vol: 0.03 * p, type: 'square', to: 500, lp: 2600 }); this.tone(620, t + 0.55, 0.08, { vol: 0.03 * p, type: 'square', to: 400, lp: 2200 }); break;
+      case 'mgun': this.noise(t, 0.055, { f: 3800, fTo: 500, vol: 0.2 * p, a: 0.001 }); this.tone(210, t, 0.06, { vol: 0.13 * p, type: 'square', to: 80, lp: 1500 }); break;
+      case 'missile': this.noise(t, 1.3, { f: 700, fTo: 3400, ft: 'bandpass', q: 0.7, vol: 0.3 * p, a: 0.02 }); this.noise(t, 0.12, { f: 5000, fTo: 900, vol: 0.22 * p }); this.tone(120, t, 0.9, { vol: 0.08 * p, type: 'sawtooth', to: 420, lp: 1400 }); break;
+      case 'boomfar': this.noise(t + 0.12, 2.4, { f: 320, fTo: 45, vol: 0.42 * p, a: 0.05, verb: 0.5 }); this.tone(60, t + 0.12, 1.5, { vol: 0.26 * p, to: 26, a: 0.03 }); break;
+      case 'whistledown': this.tone(1750, t, 1.05, { vol: 0.045 * p, to: 520, a: 0.08, vib: 9, vibAmt: 16 }); break;
+      case 'rockfall': for (let i = 0; i < 3; i++) { const q = t + i * 0.05 * Math.random(); this.noise(q, 0.11, { f: 700 + Math.random() * 700, fTo: 160, vol: 0.13 * p }); } this.tone(130 + Math.random() * 60, t, 0.09, { vol: 0.07 * p, type: 'triangle', to: 70 }); break;
+      case 'rumble': this.noise(t, 2.2, { f: 160, fTo: 70, vol: 0.4 * p, a: 0.35 }); this.tone(43, t, 2, { vol: 0.16 * p, type: 'sawtooth', lp: 130, vib: 13, vibAmt: 7, a: 0.3 }); for (let i = 0; i < 5; i++) this.noise(t + 0.2 + i * 0.28, 0.12, { f: 900, fTo: 200, vol: 0.07 * p }); break;
+      case 'crash': this.noise(t, 0.14, { f: 4200, fTo: 700, vol: 0.34 * p, a: 0.002 }); this.noise(t, 2.1, { f: 800, fTo: 60, vol: 0.5 * p, a: 0.006, verb: 0.35 }); this.tone(74, t, 0.9, { vol: 0.32 * p, to: 27 }); for (let i = 0; i < 9; i++) this.noise(t + 0.12 + Math.random() * 1.1, 0.1, { f: 500 + Math.random() * 1500, fTo: 180, vol: 0.15 * p }); break;
+      case 'crunch': this.noise(t, 0.2, { f: 1500, fTo: 260, vol: 0.26 * p, a: 0.003 }); this.noise(t + 0.06, 0.14, { f: 2600, fTo: 700, vol: 0.13 * p }); this.tone(110, t, 0.16, { vol: 0.13 * p, type: 'triangle', to: 56 }); break;
+      case 'crackle': for (let i = 0; i < 3; i++) this.noise(t + Math.random() * 0.16, 0.018 + Math.random() * 0.03, { f: 2200 + Math.random() * 3600, ft: 'bandpass', q: 1.4, vol: 0.1 * p, a: 0.001 }); break;
+      case 'fizz': this.noise(t, 0.22, { f: 5600, ft: 'highpass', vol: 0.1, a: 0.01 }); this.noise(t, 0.2, { f: 2600, ft: 'bandpass', q: 2, vol: 0.05, a: 0.01 }); break;
+      case 'ping': this.tone(2300 * p, t, 0.16, { vol: 0.035, type: 'triangle', to: 1300 * p }); this.noise(t, 0.04, { f: 5200, ft: 'highpass', vol: 0.05 }); break;
+      case 'turret': this.tone(118, t, 0.2, { vol: 0.022, type: 'sawtooth', to: 126, lp: 700, a: 0.03 }); this.tone(236, t, 0.2, { vol: 0.01, type: 'square', lp: 900, a: 0.03 }); break;
+      case 'hammer': this.noise(t, 0.05, { f: 2400, fTo: 500, vol: 0.2 * p }); this.tone(560 + Math.random() * 160, t, 0.09, { vol: 0.09 * p, type: 'triangle', to: 380 }); break;
+      case 'yelp': { const v = 0.09 * L, q = p * (0.94 + Math.random() * 0.12); this.tone(420 * q, t, 0.42, { vol: v, type: 'sawtooth', to: 760 * q, glide: 0.12, lp: 1900, q: 3, vib: 8, vibAmt: 26, a: 0.02, verb: 0.25 }); this.tone(630 * q, t + 0.02, 0.36, { vol: v * 0.4, type: 'triangle', to: 1050 * q, glide: 0.12, vib: 8, vibAmt: 30, a: 0.02 }); break; }
       case 'fuse': this.noise(t, 2.9, { f: 5200, ft: 'highpass', vol: 0.06, a: 0.05 }); this.noise(t, 2.9, { f: 2200, ft: 'bandpass', q: 2, vol: 0.035, a: 0.05 }); break;
       case 'hurt': this.tone(330, t, 0.16, { vol: 0.13, type: 'square', to: 180, lp: 1600 }); this.noise(t, 0.12, { f: 1200, vol: 0.12 }); break;
       case 'poof': this.noise(t, 0.35, { f: 2500, fTo: 400, ft: 'bandpass', q: 0.8, vol: 0.16 }); [76, 83].forEach((n, i) => this.tone(NOTE(n), t + i * 0.06, 0.2, { vol: 0.045, type: 'triangle' })); break;

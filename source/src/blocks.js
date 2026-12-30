@@ -1,4 +1,5 @@
 import { ARM_ITEMS, DRAC_ITEMS } from './drac/items.js';
+import { ARM2_ITEMS } from './war/moreitems.js';
 // Block registry. kind: cube | cross | liquid | none
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5, OAK_LOG: 6, OAK_LEAVES: 7, CHERRY_LEAVES: 8,
@@ -426,18 +427,26 @@ export const ITEMS = {
   kit_igloo: { name: 'Igloo Kit', desc: 'A snug snow-brick igloo with a crawl tunnel, a fur rug, a bed and a lantern. Your first house becomes your base!', place: true, kit: true },
   sushi: { name: 'Sushi Roll', desc: 'Fish and wheat rolled up in a leaf. Restores 4 hearts, and your pets love the fishy smell.' },
   ...ARM_ITEMS, ...DRAC_ITEMS, // ---- v1.19: from Transylvania
+  ...ARM2_ITEMS, // ---- v1.20: twelve old weapons
   // ---- v1.19: more ways into the sky
   jet: { name: 'Sky Jet', desc: 'The fastest thing with wings, with coloured smoke behind it! Push forward to take off, steer by looking around, and jump out whenever you like: your parachute opens by itself.', vehicle: true },
+  cannon: { name: 'Castle Cannon', desc: 'A big iron cannon for your own castle, on any island. Put it down, press E to stand behind it, look at something far away and FIRE! You can even fire yourself out of it.', vehicle: true },
+  bat_cape: { name: 'Vampire Cape', desc: 'Mama Liliac\'s cape. Keep it in your bag, jump off something high and hold Jump: you glide through the air like a bat!' },
+  catapult: { name: 'Catapult', desc: 'Climb in, look where you want to go, and it throws you right across the island: to the top of the highest mountain, or home to your camp.', vehicle: true },
+  glider: { name: 'Hang Glider', desc: 'Carry it up a mountain, run, and jump! It glides for miles, and where birds circle warm air lifts you up again. It needs no fuel.', vehicle: true },
+  motorbike: { name: 'Motorbike', desc: 'Very fast and it can jump. In the air you can turn head over heels: land on your wheels for coins!', vehicle: true },
+  stunt_car: { name: 'Stunt Car', desc: 'A car with giant tyres and a roll cage, made for one thing: enormous jumps.', vehicle: true },
+  tank: { name: 'Old Tank', desc: 'The secret tank from the woods of Transylvania: a big gun, a machine gun and rockets, and walls can\'t stop it. It runs on Fire Fuel. If it gets wrecked, mend it in Craft → Repair.', vehicle: true },
   balloon: { name: 'Hot-Air Balloon', desc: 'Light the burner and float up over the island. Space to rise, C to sink. Jump out whenever you like!', vehicle: true },
 };
 export const RUNES = ['rune_fire', 'rune_frost', 'rune_storm', 'rune_heal', 'rune_swift', 'rune_treasure', 'rune_light', 'rune_shield', 'rune_calm'];
 export const RUNE_COLOR = { rune_fire: 0xff6a2a, rune_frost: 0x7fe6ff, rune_storm: 0xffe04a, rune_heal: 0x6aff8a, rune_swift: 0x4ff0d8, rune_treasure: 0xffc83a, rune_light: 0xfff6d0, rune_shield: 0x8a7aff, rune_calm: 0xff8ad8 };
-export const VEHICLES = ['kart', 'heli', 'plane', 'boat', 'jetski', 'jet', 'balloon'];
+export const VEHICLES = ['kart', 'heli', 'plane', 'boat', 'jetski', 'jet', 'balloon', 'cannon', 'tank', 'glider', 'motorbike', 'stunt_car', 'catapult'];
 export const FISH = ['fish', 'salmon', 'tropical_fish', 'pufferfish', 'golden_fish'];
 // Minecraft-style durability: how many uses a weapon or tool has before it breaks (gifts from the gods never break)
-export const DURABILITY = { jet: 60, balloon: 50, boat: 70, jetski: 50, fishing_rod: 160, armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
+export const DURABILITY = { cannon: 140, tank: 260, catapult: 90, glider: 40, motorbike: 60, stunt_car: 80, jet: 60, balloon: 50, boat: 70, jetski: 50, fishing_rod: 160, armor_copper: 160, armor_iron: 280, armor_ruby: 420, armor_dragon: 650, sky_suit: 480, dragonfang: 900, kart: 40, heli: 60, plane: 50, pick_wood: 60, pick_stone: 130, pick_cobalt: 220, pick_iron: 250, pick_sun: 420, pick_ruby: 1500, sword_wood: 60, sword_stone: 130, sword_iron: 250, sword_ruby: 1500, sword_lava: 600, blaster: 400, freeze_ray: 300, flamethrower: 400, rocket_launcher: 80 };
 // what it takes to fix one up again (Craft → Repair)
-export const REPAIR = { jet: [['iron', 2], ['copper', 2]], balloon: [['fiber', 3], ['b:' + B.PLANKS, 1]], boat: [['b:' + B.PLANKS, 3], ['iron', 1]], jetski: [['iron', 2], ['copper', 1]], fishing_rod: [['stick', 1], ['fiber', 2]], armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
+export const REPAIR = { cannon: [['iron', 3]], tank: [['iron', 4], ['copper', 2]], catapult: [['b:' + B.PLANKS, 4]], glider: [['fiber', 3]], motorbike: [['iron', 1], ['copper', 1]], stunt_car: [['iron', 2], ['copper', 1]], jet: [['iron', 2], ['copper', 2]], balloon: [['fiber', 3], ['b:' + B.PLANKS, 1]], boat: [['b:' + B.PLANKS, 3], ['iron', 1]], jetski: [['iron', 2], ['copper', 1]], fishing_rod: [['stick', 1], ['fiber', 2]], armor_copper: [['copper', 3]], armor_iron: [['iron', 3]], armor_ruby: [['ruby', 2]], armor_dragon: [['dragon_scale', 1], ['iron', 1]], sky_suit: [['iron', 3], ['energy_cell', 1]], dragonfang: [['dragon_scale', 1]], kart: [['iron', 1], ['copper', 1]], heli: [['iron', 2], ['copper', 1]], plane: [['iron', 2], ['b:17', 2]], pick_wood: [['b:17', 2]], pick_stone: [['b:16', 2]], pick_cobalt: [['cobalt', 2]], pick_iron: [['iron', 2]], pick_sun: [['sunstone', 2]], pick_ruby: [['ruby', 1], ['iron', 1]],
   sword_wood: [['b:17', 1]], sword_stone: [['b:16', 1]], sword_iron: [['iron', 1]], sword_ruby: [['ruby', 1]], sword_lava: [[['ember_core', 'b:110', 'sunstone'], 1], ['iron', 1]],
   blaster: [['iron', 1], ['copper', 1]], freeze_ray: [['iron', 1], [['frost_core', 'b:14', 'crystal'], 1]], flamethrower: [['iron', 1], ['copper', 1]], rocket_launcher: [['iron', 2]] };
 export const TOOL_OF = (k) => (k && ITEMS[k] && ITEMS[k].tool ? ITEMS[k] : null);

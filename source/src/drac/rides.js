@@ -7,12 +7,14 @@ import { Coaster, GAP, Railway, frameAt, sitPose } from './trains.js';
 import { flatRides, rideSigns } from './flat.js';
 import { makeCreatureMaterial } from '../creatures/voxmodel.js';
 import { input, hit } from '../input.js';
+import { RIDES } from './plan.js';
 import { angleDiff, clamp, damp, rand } from '../util.js';
 
 const Y = new THREE.Vector3(0, 1, 0), tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), tq = new THREE.Quaternion(), tq2 = new THREE.Quaternion(), te = new THREE.Euler(0, 0, 0, 'YXZ');
 
 // ---------------------------------------------------------------- everything together
 const CAMS = ['Your eyes', 'Behind', 'Your face', 'Film camera'];
+const SPOT = { wheel: RIDES.wheel, ship: RIDES.ship, bumper: RIDES.bumper, carousel: RIDES.carousel, drop: RIDES.drop, ghost: RIDES.ghost };
 export class Rides {
   constructor(g) { this.g = g; this.t = 0; this.list = []; this.now = null; this.k = ''; this.mat = makeCreatureMaterial(); this.cam = 0; this.look = [0, 0]; this.idle = 0; this.hands = 0; this.handsUp = false; this.fov = 0; this.film = null; this.buddy = null; this.photo = null; this.train = null; this.ex = null; this.seatPos = new THREE.Vector3(); this.seatQ = new THREE.Quaternion(); this.camQ = new THREE.Quaternion(); this.vel = new THREE.Vector3(); this.friends = new Map(); }
   // called when an island has loaded
@@ -29,8 +31,12 @@ export class Rides {
   // someone else is riding it just now: wait until it is back
   busy(r) { if (r.kind === 'train' || r.state !== 'run' || !r.act) return null; for (const f of this.friends.values()) if (f.r === r) return f; return null; }
   friendAt(r, seat) { for (const f of this.friends.values()) if (f.r === r && f.s === seat) return f; return null; }
-  promptFor(P) { const r = this.near(P); if (r && this.busy(r)) return ['E', `${this.busy(r).name} is riding. It will be back soon`]; return r ? ['E', r.ask || (r.kind === 'train' ? 'Get on the train' : `Ride ${r.name}`)] : null; }
-  boardNear() { const r = this.near(this.g.player.pos); if (r && !this.busy(r)) this.board(r); return !!r; }
+  // a big bang next to it: it stops and smokes, and in the night somebody mends it. key: a friend saw it happen
+  blast(pos, R) { for (const r of this.list) { if (r.broke || r.kind === 'train') continue; const at = Array.isArray(r.at) ? r.at[0] : r.at, C = SPOT[r.key]; let d = 1e9, hit = null; if (r.T) { const X = r.T.X; for (let i = 0; i < r.T.n; i += 3) { const e = Math.hypot(X[i * 3] - pos.x, X[i * 3 + 1] - pos.y, X[i * 3 + 2] - pos.z); if (e < d) { d = e; hit = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; } } } else if (C) { d = Math.hypot(C.x + 0.5 - pos.x, C.z + 0.5 - pos.z) - (C.r || Math.max(C.hw || 0, C.hd || 0) || 5); hit = [pos.x, pos.y, pos.z]; } else if (at) { d = Math.hypot(at.x - pos.x, at.z - pos.z) - 3; hit = [at.x, at.y, at.z]; } if (d < R + 1.2) { this.smash(r, hit); this.tellFriends({ b: r.key, p: hit.map((v) => Math.round(v * 10) / 10) }); } } }
+  smash(r, p) { const g = this.g; r.broke = true; if (this.now === r) { g.ui.toast('The ride is broken! Jump!', 'fail'); this.jump(); } g.audio.sfx('crash', 0.7); g.audio.sfx('hissing', 0.7); let top = p[1] + 0.6; if (!r.T && r.group) { const bx = new THREE.Box3().setFromObject(r.group); top = clamp(bx.max.y - 1.2, p[1] + 0.6, p[1] + 8); } g.war.smokes.push({ x: p[0], y: top, z: p[2], t: 0, len: 1e7, size: 1.35, n: 0, every: 0.42, dark: true, hot: false, on: () => { if (Math.random() < 0.02) { g.vfx.burst('spark', tv.set(p[0] + rand(-1.5, 1.5), p[1] + rand(0, 2), p[2] + rand(-1.5, 1.5)), 7); if (Math.hypot(p[0] - g.player.pos.x, p[2] - g.player.pos.z) < 30) g.audio.sfx('zap', 0.3); } return r.broke && this.list.includes(r); } }); for (let k = 0; k < 4; k++) g.war.fires.push({ x: p[0] - 0.5 + rand(-1.6, 1.6), y: p[1] + rand(-0.6, 0.6), z: p[2] - 0.5 + rand(-1.6, 1.6), t: 0, len: rand(9, 16), ghost: true, s: rand(0.8, 1.4), r: Math.random(), left: 0, next: 99 }); for (let i = 0; i < 14; i++) g.vfx.burst('spark', tv.set(p[0] + rand(-1, 1), p[1] + rand(0, 1.5), p[2] + rand(-1, 1)), 2); if (Math.hypot(p[0] - g.player.pos.x, p[2] - g.player.pos.z) < 90) g.ui.toast(`${r.name[0].toUpperCase() + r.name.slice(1)} is broken! The park people will mend it in the night.`, 'fail'); }
+  mend() { let n = 0; for (const r of this.list) if (r.broke) { r.broke = false; n++; } if (n && this.g.world.park && Math.hypot(this.g.player.pos.x - 284, this.g.player.pos.z - 228) < 160) this.g.ui.toast('Good morning! Everything in the park is working again.', 'good'); return n; }
+  promptFor(P) { const r = this.near(P); if (r && r.broke) return ['E', 'Broken! It will be mended in the night']; if (r && this.busy(r)) return ['E', `${this.busy(r).name} is riding. It will be back soon`]; return r ? ['E', r.ask || (r.kind === 'train' ? 'Get on the train' : `Ride ${r.name}`)] : null; }
+  boardNear() { const r = this.near(this.g.player.pos); if (r && r.broke) { this.g.audio.sfx('locked'); return true; } if (r && !this.busy(r)) this.board(r); return !!r; }
 
   board(r, o = {}) {
     const g = this.g, P = g.player; if (this.now || g.riding || g.state !== 'play') return; if (g.armor && g.armor.flying) g.armor.land(true); const T = (r.taken = new Set([...this.friends.values()].filter((f) => f.r === r).map((f) => f.s))); if (r.alone && T.size) return; if (r.ready && !T.size) r.ready(); this.now = r; r.take(); this.phase = 'walk'; this.pt = 0; this.from = P.pos.clone(); this.fromYaw = P.yaw; let sn = o.seat ?? (r.kind === 'train' ? this.trainSeat(r) : r.pick && !T.size ? r.pick() : T.size ? [...T][0] : 0); while (T.has(sn)) sn++; this.seatNo = sn; T.add(sn); this.look = [0, 0]; this.handsUp = false; this.hands = 0; this.tilt = 0; this.film = null; this.topV = 0; this.again = false; this.settled = false;
@@ -44,6 +50,7 @@ export class Rides {
   tellFriends(d) { const n = this.g.net; if (n && n.role) n.fx('ride', d); }
   friendNear(r) { const n = this.g.net; if (!n || !n.role || r.kind === 'train' || r.alone) return null; const at = Array.isArray(r.at) ? r.at[0] : r.at; for (const f of n.remotes.values()) if (f.has && !f.away && !this.friends.has(f.id) && Math.hypot(f.pos.x - at.x, f.pos.z - at.z) < 16) return f; return null; }
   net(id, d) {
+    if (d && d.b) { const r = this.list.find((q) => q.key === d.b); if (r && !r.broke && Array.isArray(d.p)) this.smash(r, d.p.slice(0, 3).map((v) => +v || 0)); return; }
     if (!d || typeof d !== 'object') return; const old = this.friends.get(id), n = this.g.net.remotes.get(id), r = d.k ? this.list.find((q) => q.key === d.k) : null; if (!r) { this.friends.delete(id); if (old && old.r.taken) old.r.taken.delete(old.s); if (old && this.now !== old.r && ![...this.friends.values()].some((f) => f.r === old.r)) { old.r.taken = null; if (old.r.kind !== 'train') old.r.left(); } return; }
     if (d.s !== undefined) { if (this.now !== r && r.ready && !this.busy(r)) r.ready(); this.friends.set(id, { id, r, s: d.s | 0, name: n ? n.name : 'Your friend', vp: null }); (r.taken = r.taken || new Set()).add(d.s | 0); r.take(this.now === r ? undefined : d.s | 0); if (this.now === r) { if (this.buddy && (this.seatNo ^ 1) === (d.s | 0)) this.dropBuddy(); this.waitT = Math.min(this.waitT, 1); this.g.audio.sfx('pickup'); } }
     if (d.go) { if (this.now === r) { if (this.phase !== 'ride') this.go(r, d); } else { if (r.ready) r.ready(); r.start(false, true, d); } }
@@ -104,7 +111,7 @@ export class Rides {
   jump() { const g = this.g, P = g.player, v = this.vel.clone(), p = this.seatPos.clone(), q = this.seatQ; tv.set(0, 1.4, 0).applyQuaternion(q); if (tv.y < 0) tv.set(0, -1.6, 0); const r = this.leaveSeat(); P.pos.copy(p).add(tv); for (let k = 0; k < 8 && P.colliding(P.pos.x, P.pos.y, P.pos.z); k++) P.pos.y += 0.6; v.multiplyScalar(0.72); const h = Math.hypot(v.x, v.z); if (h > 17) { v.x *= 17 / h; v.z *= 17 / h; } P.vel.set(v.x, Math.max(6, v.y * 0.5 + 6), v.z); P.onGround = false; g.audio.sfx('jump'); g.audio.sfx('whoosh', 1.2); if (g.chute) g.chute.thrown(v); void r; }
 
   update(dt) {
-    if (!this.stepped) this.t += dt; const g = this.g, c = g.camera.position; for (const r of this.list) { if (this.stepped && r === this.now) continue; const at = Array.isArray(r.at) ? r.at[0] : r.at, near = r === this.now || r.kind === 'train' || !at || Math.hypot(at.x - c.x, at.z - c.z) < 170 || (r.T && r.cars && r.cars[0].position.distanceTo(c) < 90); if (r.group && r.kind !== 'train') { const v = r === this.now || !at || Math.hypot(at.x - c.x, at.z - c.z) < (g.settings.viewDist || 176) + 60; r.group.visible = v; } try { r.update(dt, near); } catch (e) { if (!r.bad) { r.bad = true; console.error('ride', r.key, e); } } }
+    if (!this.stepped) this.t += dt; const g = this.g, c = g.camera.position; for (const r of this.list) { if (this.stepped && r === this.now) continue; if (r.broke) continue; const at = Array.isArray(r.at) ? r.at[0] : r.at, near = r === this.now || r.kind === 'train' || !at || Math.hypot(at.x - c.x, at.z - c.z) < 170 || (r.T && r.cars && r.cars[0].position.distanceTo(c) < 90); if (r.group && r.kind !== 'train') { const v = r === this.now || !at || Math.hypot(at.x - c.x, at.z - c.z) < (g.settings.viewDist || 176) + 60; r.group.visible = v; } try { r.update(dt, near); } catch (e) { if (!r.bad) { r.bad = true; console.error('ride', r.key, e); } } }
     this.stepped = false;
   }
 }

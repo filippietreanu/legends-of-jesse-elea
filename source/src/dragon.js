@@ -478,7 +478,7 @@ export class Dragon {
     // a forest dragon close by slowly heals you and your pets
     if (this.color === 'forest' && this.with && !this.injured && g.state === 'play') { this.healT -= dt; if (this.healT <= 0) { this.healT = 5; if (d < 8 && g.health && !g.health.full && g.health.down <= 0) { g.health.heal(1 + this.up.power); g.vfx.burst('heal', tv.set(P.x, P.y + 1, P.z), 8); } if (g.pets) for (const p of g.pets.list) if (p !== this && p.with && !p.injured && p.hp < p.maxHp && p.pos.distanceTo(this.pos) < 8) p.heal(0.08); } }
     const moved = this.lastP.distanceTo(P); this.lastP.copy(P); this.idleT = moved < dt * 0.6 ? this.idleT + dt : 0;
-    if (this.swoop) { this.swooping(dt); return; }
+    if (this.snatch) { g.claws.snatching(this, dt); return; } if (this.grip) this.grip = 0; if (this.swoop) { this.swooping(dt); return; }
     if (this.with && this.mode !== 'stay' && (d > 44 || Math.abs(P.y - this.pos.y) > 22) && !busy && this.leaveT <= 0) { if (this.life.k) this.life.end(); this.place(); return; }
     const canFly = this.stage > 0 && !this.injured; let goal = null, want = 0, fly = false, ty = null, face = null; let breath = false;
     const floorAt = (x, z, y) => { const f = w.floorBelow(x, y + 2, z, 40); const wat = w.get(Math.floor(x), SEA, Math.floor(z)) === B.WATER && f <= SEA + 0.1; return wat ? SEA + 0.35 : f; };
@@ -500,7 +500,7 @@ export class Dragon {
       const T = this.target, F = M.fight; if (T && this.life.k) this.life.end();
       if (T) {
         const tc = T.center(tv3).clone(); const R = [3, 6, 9][this.stage] * F.range + (T.radius || 0.5); const tdx = tc.x - this.pos.x, tdz = tc.z - this.pos.z, td = Math.hypot(tdx, tdz);
-        face = Math.atan2(tdx, tdz); this.sitT = 0; this.napT = 0;
+        face = Math.atan2(tdx, tdz); this.sitT = 0; this.napT = 0; if (this.stage === 2 && g.claws && g.claws.wants(this, T)) return; /* (down it swoops, and up they go) */
         if (td > R) { goal = { x: tc.x - tdx / td * (R - 1), z: tc.z - tdz / td * (R - 1) }; want = [5, 8, 11][this.stage]; }
         // the cheeky one dances round it; the shy one keeps you in between (until you are the one who needs help)
         else if (this.pers === 'cheeky') { const a = Math.atan2(this.pos.x - tc.x, this.pos.z - tc.z) + 0.9; goal = { x: tc.x + Math.sin(a) * (R - 0.8), z: tc.z + Math.cos(a) * (R - 0.8) }; want = [3, 5, 7][this.stage]; }
@@ -680,6 +680,7 @@ export class Dragon {
     const legRun = air ? 0 : run; const hang = air ? (this.speed < 6 || (vy < -1.5 && this.alt < 5) ? 0.2 : 1) : 0; const lg = (this._leg = damp(this._leg || 0, hang, 4, dt)) * (air ? 1 : 0), skim = this.skim > 0.1 && air ? 0.5 : 0;
     p.legFL.rotation.x = S(ph) * 0.6 * legRun + lg * (0.9 + tuck * 0.35) - nap * 1.2; p.legFR.rotation.x = S(ph + Math.PI) * 0.6 * legRun + lg * (0.9 + tuck * 0.35) - nap * 1.2;
     p.legBL.rotation.x = S(ph + Math.PI) * 0.6 * legRun + lg * (1 + tuck * 0.35) - skim - sk * 1.0 + nap * 1.2; p.legBR.rotation.x = S(ph) * 0.6 * legRun + lg * (1 + tuck * 0.35) - skim - sk * 1.0 + nap * 1.2;
+    const gr = this.grip || 0; if (gr > 0.01) for (const [k, a, s] of [['legFL', -0.3, 1], ['legFR', -0.3, -1], ['legBL', 0.28, 1], ['legBR', 0.28, -1]]) { const L = p[k]; if (!L) continue; L.rotation.x += (a - L.rotation.x) * gr; L.rotation.z = -0.16 * s * gr; } else if (p.legFL.rotation.z) for (const k of ['legFL', 'legFR', 'legBL', 'legBR']) p[k].rotation.z = 0;
     p.body.rotation.set(-sk * 0.22, 0, 0); p.body.position.y = p.body.userData.base.y + S(t * 2) * 0.012 + Math.abs(S(ph)) * 0.03 * legRun - nap * 0.12 - sk * 0.05 - (air ? S(this.flapT) * this.flapAmp * 0.06 : 0);
     const sway = (air ? 0.12 : 0.25) * (air ? 1 : M.tail); p.tail1.rotation.set((air ? 0.12 + clamp(vy * 0.012, -0.25, 0.25) - tuck * 0.06 : -nap * 0.2), S(t * 1.7 * (air ? 1 : 0.7 + M.tail * 0.3)) * sway + (this.happyT > 0 ? S(t * 9) * 0.2 * M.tail : 0) - turnV * 0.16, 0); p.tail2.rotation.set(0, S(t * 1.7 - 1) * sway * 1.5 * (1 - tuck * 0.7) - turnV * 0.2, 0);
     const fire = this.breathing || this.jaw > 0.05, T = this.target && this.target.alive ? this.target.pos : this.lookAt; const look = T ? clamp(angleDiff(this.yaw, Math.atan2(T.x - this.pos.x, T.z - this.pos.z)), -1, 1) : ridden ? 0 : S(t * 0.4) * 0.25 * (1 - nap);

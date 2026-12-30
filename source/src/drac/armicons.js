@@ -1,4 +1,5 @@
 // Pictures of the things you find in Transylvania, painted at 64 × 64 (the small solid models in your hand are made from them too).
+import { icons2 } from '../war/moremodels.js';
 const INK = '#1d2233';
 function poly(g, pts, fill, line = INK, w = 2.4) { g.beginPath(); pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); if (fill) { g.fillStyle = fill; g.fill(); } if (line) { g.strokeStyle = line; g.lineWidth = w; g.lineJoin = 'round'; g.stroke(); } }
 const circ = (g, x, y, r, f, l = INK, w = 2.4) => { g.beginPath(); g.arc(x, y, r, 0, 6.3); if (f) { g.fillStyle = f; g.fill(); } if (l) { g.strokeStyle = l; g.lineWidth = w; g.stroke(); } };
@@ -40,4 +41,5 @@ const D = {
   bell: (g) => { poly(g, [[27, 6], [37, 6], [37, 14], [27, 14]], '#8a5a1a'); g.fillStyle = '#e0a83a'; g.strokeStyle = INK; g.lineWidth = 2.6; g.beginPath(); g.moveTo(32, 11); g.bezierCurveTo(48, 12, 45, 36, 54, 47); g.lineTo(10, 47); g.bezierCurveTo(19, 36, 16, 12, 32, 11); g.fill(); g.stroke(); g.fillStyle = '#f6d27a'; g.beginPath(); g.moveTo(26, 16); g.bezierCurveTo(20, 22, 22, 36, 17, 44); g.lineTo(24, 44); g.bezierCurveTo(27, 34, 25, 24, 30, 16); g.fill(); circ(g, 32, 52, 5, '#b8782a'); g.strokeStyle = '#a8721e'; g.lineWidth = 2; g.beginPath(); g.moveTo(17, 39); g.lineTo(47, 39); g.stroke(); },
 };
 export const hasArmIcon = (k) => !!D[k];
+Object.assign(D, icons2({ poly, circ, lean, INK }));
 export function armIcon(g, k) { g.save(); D[k](g); g.restore(); }

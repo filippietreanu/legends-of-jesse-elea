@@ -1,3 +1,4 @@
+import { Cape } from './war/cape.js';
 import * as THREE from 'three';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { Face, Held, poseBody } from './life.js';
@@ -315,7 +316,9 @@ export class Player {
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     let wx = -sy * fwd + cy * str, wz = -cy * fwd - sy * str; const wl = Math.hypot(wx, wz); if (wl > 0) { wx /= wl; wz /= wl; }
     const chute = this.g.chute && this.g.chute.open ? this.g.chute : null; if (chute) speed = 7.2;
-    const accel = chute ? 1.5 : flying ? 5.5 : this.onGround ? 14 : this.inWater ? 6 : 4.5;
+    /* fired from a cannon (or flung off a ramp): you keep the speed you have, and fall in a long curve */
+    const shot = this.shotT > 0 && !chute && !flying && !this.inWater; if (this.shotT > 0) { this.shotT -= dt; if (this.onGround || chute || this.inWater) this.shotT = 0; }
+    if (this.capeT > 0) speed = 10.5; const accel = this.capeT > 0 ? 2.2 : chute ? 1.5 : flying ? 5.5 : shot ? 0.1 : this.onGround ? 14 : this.inWater ? 6 : 4.5;
     v.x = damp(v.x, wx * speed, accel, dt); v.z = damp(v.z, wz * speed, accel, dt);
     if (flying) {
       // the Sky Suit: hover in place, hold Jump to rise and Sneak to sink; with no power left it glides gently down
@@ -331,7 +334,7 @@ export class Player {
       else if (this.crouch) v.y = damp(v.y, -2.6, 4, dt);
       else v.y = damp(v.y, clamp((rest - p.y) * 3.2, -3, 2.2), 6, dt);
     } else {
-      v.y -= 28 * dt; if (v.y < -40) v.y = -40; if (chute) chute.steer(dt, v);
+      v.y -= (shot ? 17 : 28) * dt; if (v.y < -40) v.y = -40; this.capeT = !chute && !this.onGround && v.y < 1 && controls && down('Space') && this.g.inv.count('bat_cape') > 0 ? (this.capeT || 0) + dt : 0; if (this.capeT > 0) { v.y = Math.max(v.y, damp(v.y, -2.6, 7, dt)); if (this.shotT > 0) this.shotT = 0; } if (chute) chute.steer(dt, v);
       if (controls && down('Space') && this.onGround) { v.y = sandals ? 11.2 : 8.6; this.onGround = false; this.g.audio?.sfx('jump'); if (sandals && Math.random() < 0.5) this.g.vfx?.burst('sparkle', this.pos.clone().setY(this.pos.y + 0.2), 4); }
     }
     // integrate per axis
@@ -346,6 +349,7 @@ export class Player {
       if (this.colliding(p.x, ny, p.z)) { if (v.y < 0) { this.onGround = true; ny = Math.floor(ny) + 1 + 1e-4; if (this.colliding(p.x, ny, p.z)) ny = p.y; } else ny = p.y; if (v.y < -14) this.g.audio?.sfx('land'); v.y = 0; }
       p.y = ny;
     }
+    if (this.g.floors) this.g.floors.hold(this);
     if (blockedH && this.autoJump && wasGround && (wl > 0) && !this.inWater) {
       const tx = p.x + wx * 0.45, tz = p.z + wz * 0.45;
       if (this.colliding(tx, p.y, tz) && !this.colliding(tx, p.y + 1.05, tz) && !this.colliding(p.x, p.y + 1.05, p.z)) { v.y = 8.0; this.onGround = false; }
@@ -386,7 +390,7 @@ export class Player {
     else { const d = angleDiff(face, this.bodyYaw); if (Math.abs(d) > 0.75) target = face + Math.sign(d) * 0.75; }
     if (this.throwT > 0 || this.g.state === 'battle') target = face;
     this.bodyYaw += angleDiff(this.bodyYaw, target) * Math.min(1, dt * 11);
-    m.rotation.y = this.bodyYaw;
+    m.rotation.y = this.bodyYaw; if (this.tumbleT > 0) { this.tumbleT -= dt; this.tumble = (this.tumble || 0) + dt * 9; if (this.onGround) this.tumbleT = 0; } else if (this.tumble) { const q = Math.round(this.tumble / (Math.PI * 2)) * Math.PI * 2; this.tumble = Math.abs(this.tumble - q) < 0.03 ? 0 : damp(this.tumble, q, 12, dt); } const dive = this.shotT > 0 && !(this.tumbleT > 0) && !this.onGround ? clamp(1.35 - Math.atan2(this.vel.y, hs) * 0.9, 0, 2.2) : 0; this.diveK = damp(this.diveK || 0, dive, 6, dt); if (this.diveK > 0.01 || this.tumble) { m.rotation.order = 'YXZ'; m.rotation.x = (this.tumble || 0) + this.diveK; m.position.y += Math.abs(Math.sin(m.rotation.x / 2)) * 0.8; } else if (m.rotation.x) m.rotation.x = 0;
     const ph = this.walkPhase, a = this.moveAmt; const P = this.parts, t = performance.now() * 0.001, air = !this.onGround && !this.inWater && !(this.g.armor && this.g.armor.flying);
     const turn = clamp(angleDiff(this.lastBody ?? this.bodyYaw, this.bodyYaw) / Math.max(dt, 0.001), -6, 6); this.lastBody = this.bodyYaw; this.turnK = damp(this.turnK || 0, turn, 8, dt); this.airK = damp(this.airK || 0, air ? 1 : 0, 12, dt); this.swimK = damp(this.swimK || 0, this.inWater && !this.onGround ? 1 : 0, 6, dt); this.runK = damp(this.runK || 0, this.sprinting && hs > 5 ? 1 : 0, 6, dt);
     if (this.onGround && this.wasAir && this.fallV < -6) this.squash = Math.min(0.24, -this.fallV * 0.014); this.wasAir = air; if (air) this.fallV = this.vel.y; this.squash = damp(this.squash || 0, 0, 10, dt); this.idleT = hs < 0.2 && !air ? (this.idleT || 0) + dt : 0;
@@ -399,6 +403,7 @@ export class Player {
     } else {
       poseBody(P, { ph, a, t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vel.y, hold: !!this.heldKey, crouch: this.crouch, hang: !!(this.g.chute && this.g.chute.open) });
     }
+    if (this.capeT > 0 || (this.cape && this.cape.k > 0.03)) { if (!this.cape || this.cape.G.parent !== m) this.cape = new Cape(m); const k = this.cape.pose(this.capeT > 0, P, t, dt, this.vel.y); if (k > 0.01) { m.rotation.order = 'YXZ'; m.rotation.x = k * clamp(0.75 + hs * 0.035, 0, 1.15); m.position.y += k * 0.45; } }
     if (this.throwT > 0) { const k = this.throwT / 0.45; P.armL.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
     if (this.g.arms) { this.g.arms.posed(P, dt); const tb = this.g.arms.turnBody; if (tb) m.rotation.y += tb; }
     const sq = this.squash; if (fly) { P.torso.position.y = P.torso.userData.base.y; P.torso.rotation.x = clamp(hs / 15, 0, 1) * 0.55; P.torso.rotation.y = 0; } P.torso.rotation.z = -this.turnK * 0.028 * (0.4 + a) + Math.sin(ph) * 0.015 * a; m.scale.set(0.93 * (1 + sq * 0.5), 0.93 * (1 - sq), 0.93 * (1 + sq * 0.5));
@@ -420,13 +425,14 @@ export class Player {
       this.camInit = false; this.lean(cam, 0.5, dt);
       return;
     }
-    const w = this.g.world;
-    const headY = p.y + (this.crouch ? 1.35 : 1.6);
+    /* on a big machine the camera looks past the machine, not past your head */
+    const w = this.g.world, C = this.camPivot;
+    const headY = C ? C.y : p.y + (this.crouch ? 1.35 : 1.6);
     if (!this.camInit || !Number.isFinite(this.pivotY) || !Number.isFinite(this.camDistCur)) { this.pivotY = headY; this.camDistCur = far; this.camInit = true; }
     if (!Number.isFinite(this.sideCur)) this.sideCur = undefined;
     // only the height is smoothed (soaks up auto-jumps and steps); x/z follow the player rigidly
     this.pivotY = Math.abs(this.pivotY - headY) > 2.5 ? headY : damp(this.pivotY, headY, 16, dt);
-    const head = new THREE.Vector3(p.x, this.pivotY, p.z);
+    const head = new THREE.Vector3(C ? C.x : p.x, this.pivotY, C ? C.z : p.z);
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const sideClear = w.rayClear(head.x, head.y, head.z, right.x, 0, right.z, 0.9, true);
     const sideWant = Math.max(0, Math.min(0.55, sideClear - 0.25));

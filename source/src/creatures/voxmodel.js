@@ -81,7 +81,7 @@ export function meshPart(part, scale) {
 export const RIM = { value: 0.45 };
 // plain: simple studio light, for the little pictures in the menus
 export function makeCreatureMaterial(plain = false) {
-  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uRim: RIM };
+  const u = { uGlow: { value: 2.2 }, uFlash: { value: 0 }, uRadiant: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uFade: { value: 1 }, uRim: RIM, uSoot: { value: 0 } };
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.userData.u = u;
   if (plain) m.defines = { PLAIN_LIGHT: 1 };
@@ -89,12 +89,12 @@ export function makeCreatureMaterial(plain = false) {
     Object.assign(s.uniforms, u); attach(s);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; uniform float uRim; varying float vGlow;')
-      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uRadiant > 0.5) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = vec3(c.b * 1.05 + c.r * 0.2, c.r * 0.85 + 0.06, c.g * 0.9 + c.b * 0.15); }')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow + uFlashColor * uFlash;')
+      .replace('#include <common>', '#include <common>\nuniform float uGlow; uniform float uFlash; uniform float uRadiant; uniform vec3 uFlashColor; uniform float uRim; uniform float uSoot; varying float vGlow;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\nif (uRadiant > 0.5) { vec3 c = diffuseColor.rgb; diffuseColor.rgb = vec3(c.b * 1.05 + c.r * 0.2, c.r * 0.85 + 0.06, c.g * 0.9 + c.b * 0.15); }\nif (uSoot > 0.001) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2)) * 0.16 + 0.006), uSoot);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vGlow * uGlow * (1.0 - uSoot) + uFlashColor * uFlash;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0) * uRim;\n#ifdef LOOK_LIT\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim * (skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * 1.4 + lvl3(lookLV.gba) * uLampK);\n#else\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim;\n#endif\n}');
   };
-  m.customProgramCacheKey = () => 'creature-v3';
+  m.customProgramCacheKey = () => 'creature-v4';
   return m;
 }
 

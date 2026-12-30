@@ -8,6 +8,11 @@ import { input, down, hit } from './input.js';
 import { angleDiff, clamp, damp, rand } from './util.js';
 import { W, D, H, SEA } from './world.js';
 import { FLIERS, FLY_HELP, FLY_HELP_TOUCH } from './drac/fliers.js';
+import { CANNON } from './war/cannon.js';
+import { TANK } from './war/tank.js';
+import { WHEELS } from './war/wheels.js';
+import { GLIDER } from './war/glider.js';
+import { CATAPULT_DEF } from './war/catapult.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 function kart(m) {
@@ -99,14 +104,14 @@ export const VDEF = {
   boat: { build: speedboat, seat: [-0.2, 0.42, -0.04], cam: 8.6, half: [0.62, 1.72], scale: 1.25, draft: 0.24, water: true },
   jetski: { build: jetski, seat: [-0.04, 0.66, -0.25], cam: 6.6, half: [0.34, 1.0], scale: 1.05, draft: 0.14, water: true },
 };
-Object.assign(VDEF, FLIERS); // the jet and the balloon
+Object.assign(VDEF, FLIERS, { cannon: CANNON, tank: TANK, glider: GLIDER, catapult: CATAPULT_DEF }, WHEELS); // the jet and the balloon, and the big guns
 // a vehicle's model: most are built from little blocks, some are made in another way. k: which colours
 export function vehicleModel(type, mat, k = 0) { const d = VDEF[type]; return d.make ? d.make(mat, k) : instantiate('veh_' + type, d.build, mat); }
-const HELP = { boat: 'W/S drive · A/D steer · Shift full speed · Space honks the horn', jetski: 'W/S zoom · A/D steer · Shift boost · Space jumps the waves', kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · E: climb off', horse: 'W/A/S/D to trot · Shift to gallop · Space to jump · E to hop off', chariot: 'W/A/S/D to drive · Shift to race · E to hop out', camel: 'W/A/S/D to plod along · Shift to run · Space to hop · E to hop off' };
-const HELP_TOUCH = { boat: 'Stick to drive and steer · Horn to honk', jetski: 'Stick to zoom and steer · Jump to hop the waves', kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot', horse: 'Stick to trot · push it all the way to gallop · Jump to leap · ✋ to hop off', chariot: 'Stick to drive · push it all the way to race · ✋ to hop out' };
-Object.assign(HELP, FLY_HELP); Object.assign(HELP_TOUCH, FLY_HELP_TOUCH);
+const HELP = { boat: 'W/S drive · A/D steer · Shift full speed · Space honks the horn', jetski: 'W/S zoom · A/D steer · Shift boost · Space jumps the waves', kart: 'W/S drive · A/D steer · Space hop · Shift boost', heli: 'W/A/S/D fly · Space up · C down · hold left-click: gun · right-click: rockets', plane: 'W faster · S slower · steer with the mouse · click to drop a bomb (uses TNT)', dragon: 'W/A/S/D fly · steer with the mouse · Space up · C down · Shift fast · hold click: fire breath · right-click: fireball · F: grab with the claws · E: climb off', horse: 'W/A/S/D to trot · Shift to gallop · Space to jump · E to hop off', chariot: 'W/A/S/D to drive · Shift to race · E to hop out', camel: 'W/A/S/D to plod along · Shift to run · Space to hop · E to hop off' };
+const HELP_TOUCH = { boat: 'Stick to drive and steer · Horn to honk', jetski: 'Stick to zoom and steer · Jump to hop the waves', kart: 'Stick to drive and steer · Jump to hop', heli: 'Stick to fly · Up / Down · Fire = gun · Rocket = rockets', plane: 'Push the stick up to speed up · look around to steer · Bomb to drop TNT', dragon: 'Stick to fly · look around to steer · Up / Down · hold Flame to breathe fire · Fireball to shoot · Claw: grab somebody', horse: 'Stick to trot · push it all the way to gallop · Jump to leap · ✋ to hop off', chariot: 'Stick to drive · push it all the way to race · ✋ to hop out' };
+Object.assign(HELP, FLY_HELP, { cannon: 'Look at what you want to hit · click: FIRE! · hold right-click: zoom in · 1 2 3: which ball · Space: fire YOURSELF!', catapult: 'Look where you want to go (higher is further) · click: let go! · 1 2 3: aim yourself, the mountain, or home', glider: 'Run off the edge (W)! · steer with the mouse or A/D · look down to go faster, up to float · birds circle where warm air carries you up', motorbike: 'W/S drive · A/D steer · Shift full speed · Space hop · in the air let go, then press W or S to somersault!', stunt_car: 'W/S drive · A/D steer · Shift full speed · in the air let go, then press W or S to somersault!', tank: 'W/S drive · A/D turn · look around to aim · click: big gun · hold right-click: machine gun · Space: rockets' }); Object.assign(HELP_TOUCH, FLY_HELP_TOUCH, { cannon: 'Look at what you want to hit · Fire! · Zoom to see far · the three buttons choose the ball · Fly: fire YOURSELF!', catapult: 'Look where you want to go (higher is further) · Fire! to let go · the three buttons: aim yourself, the mountain, or home', glider: 'Push the stick up to run off the edge! · look around to steer · look down to go faster, up to float · birds circle where warm air carries you up', motorbike: 'Stick to drive and steer · push it all the way for full speed · Jump to hop · in the air let go, then push up or down to somersault!', stunt_car: 'Stick to drive and steer · push it all the way for full speed · in the air let go, then push up or down to somersault!', tank: 'Stick to drive and turn · look around to aim · Fire = big gun · Gun = machine gun · Rocket = rockets' });
 // fuel: a full tank is 100; every Fire Fuel in your bag tops it up by 10 (they are used up automatically)
-export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1, boat: 0.8, jetski: 0.75, jet: 1.1, balloon: 0.6 };
+export const FUEL_USE = { kart: 0.9, heli: 1.3, plane: 1.1, boat: 0.8, jetski: 0.75, jet: 1.1, balloon: 0.6, tank: 0.7, motorbike: 0.8, stunt_car: 0.9, glider: 0 };
 
 export class Vehicle {
   constructor(g, type, x, y, z, h, k = 0) {
@@ -132,7 +137,7 @@ export class Vehicle {
     if (this.empty && this.rider && performance.now() - (this._emptyT || 0) > 6000) { this._emptyT = performance.now(); g.ui.toast(`Your ${this.name} is out of fuel! Craft Fire Fuel from coal (Craft → Ammo & Boom).`, 'fail', g.itemIcon('fuel')); }
   }
   get name() { return ITEMS[this.type].name; }
-  seatWorld(out) { const s = this.def.seat; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(this.root.matrixWorld); }
+  seatWorld(out) { const s = this.def.seat, on = this.def.seatOn; this.root.updateMatrixWorld(); return out.set(s[0], s[1], s[2]).applyMatrix4(on ? this.parts[on].matrixWorld : this.root.matrixWorld); }
   topAt(x, z) { return this.g.world.groundAt(x, z) + 1; }
   solidAt(x, y, z) { return IS_SOLID[this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))] && !isLeaves(this.g.world.get(Math.floor(x), Math.floor(y), Math.floor(z))); }
   floorAt(x, y, z, down = 8) {
@@ -296,7 +301,7 @@ export class Vehicles {
     for (let dx = -room; dx <= room; dx++) for (let dz = -room; dz <= room; dz++) for (const dy of dx || dz ? [1, 2] : [0, 1]) { const b = w.get(Math.floor(x) + dx, Math.floor(y) + dy, Math.floor(z) + dz); if (IS_SOLID[b] && !isLeaves(b)) { g.ui.toast(`Not enough room for the ${ITEMS[type].name} here. Find a more open spot!`, 'fail'); return false; } }
     if (Math.hypot(x - g.player.pos.x, z - g.player.pos.z) < 1.2) { g.ui.toast('Step back a little first', 'fail'); return false; }
     if (!g.inv.take(type)) return false;
-    const v = new Vehicle(g, type, x, y + (type === 'kart' ? 0.5 : 0), z, g.player.yaw + Math.PI, Math.floor(Math.random() * 5)); this.list.push(v);
+    const v = new Vehicle(g, type, x, y + (type === 'kart' ? 0.5 : 0), z, g.player.yaw + Math.PI, type === 'tank' ? 0 : Math.floor(Math.random() * 5)); this.list.push(v);
     v.hp = Math.max(1, v.maxHp - (g.inv.wear[type] || 0)); g.inv.wear[type] = 0; if (g.inv.tank && g.inv.tank[type] != null) { v.fuel = g.inv.tank[type]; delete g.inv.tank[type]; }
     g.vfx.burst('success', tv.set(x, y + 0.8, z), 30, { speed: 0.6 }); g.audio.sfx('place'); g.audio.sfx('crate');
     g.ui.toast(`${ITEMS[type].name} ready! Press ${g.touchUI && g.touchUI.on ? '✋' : 'E'} to hop in`, 'bonus', g.itemIcon(type));
@@ -305,12 +310,12 @@ export class Vehicles {
   }
   mount(v) {
     if (this.g.armor && this.g.armor.flying) this.g.armor.land(true);
-    const g = this.g, P = g.player; if (g.riding) return;
+    const g = this.g, P = g.player; if (g.riding) return; if (v.onMount && !v.onMount()) return;
     if (v.type === 'dragon' && !v.canRide) { g.ui.toast(`${v.name} can't carry you right now`, 'fail'); return; }
     g.riding = v; v.rider = true; P.vel.set(0, 0, 0); P.camDistSave = P.camDist; P.camDist = v.def.cam; P.camInit = false;
-    P.yaw = v.h + Math.PI; P.pitch = -0.15; this.idleLook = 0; g.mountHint = g.playTime + 4; if (v.type === 'dragon') { v.swoop = null; if (v.life && v.life.k) v.life.end(); }
+    P.yaw = (v.tu ?? v.h) + Math.PI; P.pitch = -0.15; this.idleLook = 0; g.mountHint = g.playTime + 4; if (v.type === 'dragon') { v.swoop = null; if (v.life && v.life.k) v.life.end(); }
     g.removeCompanion && g.removeCompanion();
-    if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { if (v.type !== 'balloon') g.audio.engine(v.type, true); g.audio.sfx('door'); } if (v.type === 'jet') v.smoke = true;
+    if (v.type === 'dragon') { g.audio.sfx('roar', 1); g.audio.sfx('flap', 0.8); } else if (v.isAnimal) { v.cry(1.1); } else { if (v.type !== 'balloon' && !v.def.quiet) g.audio.engine(v.type, true); g.audio.sfx('door'); } if (v.type === 'jet') v.smoke = true;
     if (v.hp != null && v.hp < v.maxHp * 0.3 && v.type !== 'dragon') g.ui.toast(`This ${v.name} is badly damaged. Fix it in Craft → Repair`, 'fail');
     g.ui.hint((g.touchUI && g.touchUI.on ? HELP_TOUCH : HELP)[v.type] || (g.touchUI && g.touchUI.on ? 'Stick to trot · Hop to jump · ✋ to hop off' : 'W/A/S/D to trot · Space to hop · Shift to run · E to hop off'), 7000);
     document.body.classList.add('riding'); g.touchUI && g.touchUI.ridingMode(v.type);
@@ -318,7 +323,7 @@ export class Vehicles {
   }
   dismount(force) {
     const g = this.g, v = g.riding, P = g.player; if (!v) return; if (v.isRide) { g.rides.off(true); return; }
-    g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false; P.flyFov = P.flyDist = P.camBank = 0; const fell = v.type === 'dragon' && !v.onGround && v.alt > 6, leap = !v.isAnimal && v.type !== 'dragon' && !v.onGround && !(v.def && v.def.water) && !force && v.pos.y - Math.max(v.floorAt(v.pos.x, v.pos.y + 0.5, v.pos.z, 40), SEA) > 4; if (g.lights) g.lights.clearExtra('balloon');
+    g.riding = null; v.rider = false; P.camDist = P.camDistSave || 4.6; P.camInit = false; P.flyFov = P.flyDist = P.camBank = 0; P.camPivot = null; const fell = v.type === 'dragon' && !v.onGround && v.alt > 6, leap = !v.isAnimal && v.type !== 'dragon' && !v.onGround && !(v.def && v.def.water) && !force && v.pos.y - Math.max(v.floorAt(v.pos.x, v.pos.y + 0.5, v.pos.z, 40), SEA) > 4; if (g.lights) g.lights.clearExtra('balloon');
     // step out to the left side, onto solid ground if possible
     const rx = -Math.cos(v.h), rz = Math.sin(v.h); let placed = false;
     const boat = v.def && v.def.water; const dirs = [[rx, rz], [-rx, -rz], [-Math.sin(v.h), -Math.cos(v.h)], [Math.sin(v.h), Math.cos(v.h)]];
@@ -338,7 +343,7 @@ export class Vehicles {
     document.body.classList.remove('riding'); g.touchUI && g.touchUI.ridingMode(null);
   }
   packUp(v) {
-    const g = this.g; if (v.rental && v.club === 'sky') { g.ui.toast(`This ${v.name} is here for everybody to borrow. Build your own in Craft → Vehicles!`, 'fail', g.itemIcon(v.type)); return; } if (v.rental) { g.ui.toast(`This ${v.name} belongs to the Beach Club, so it stays here. Craft your own in Craft → Vehicles!`, 'fail', g.itemIcon(v.type)); return; }
+    const g = this.g; if (v.rental && (v.club === 'sky' || v.club === 'war')) { g.ui.toast(v.club === 'war' ? v.keepMsg || `This ${v.name} stays where it is. Build your own in Craft → Vehicles!` : `This ${v.name} is here for everybody to borrow. Build your own in Craft → Vehicles!`, 'fail', g.itemIcon(v.type)); return; } if (v.rental) { g.ui.toast(`This ${v.name} belongs to the Beach Club, so it stays here. Craft your own in Craft → Vehicles!`, 'fail', g.itemIcon(v.type)); return; }
     if (g.riding === v) this.dismount(); const i = this.list.indexOf(v); if (i < 0) return;
     this.list.splice(i, 1); g.vfx.burst('sparkle', tv.set(v.pos.x, v.pos.y + 0.8, v.pos.z), 24); v.dispose(); g.inv.add(v.type, 1); g.inv.wear[v.type] = Math.round(v.maxHp - v.hp); g.inv.tank = g.inv.tank || {}; g.inv.tank[v.type] = Math.round(v.fuel); g.audio.sfx('pickup');
     g.ui.toast(`${ITEMS[v.type].name} packed into your bag`, 'good', g.itemIcon(v.type)); g.inv.assign(v.type);
@@ -375,40 +380,46 @@ export class Vehicles {
     // a dragon turns with the stick (or A and D) while it flies, looks where it is going, and holds its height while you aim its fire
     if (v.type === 'dragon') { c.look = P.pitch + 0.13; c.aim = v.breathing || v.fireCool > 0.2; if (!v.onGround && fwd > 0.2 && side) { P.yaw -= side * dt * (1.75 - 0.6 * v.sup); c.yaw = P.yaw + Math.PI; c.strafe *= 0.25; } }
     if (v.type === 'plane' || v.type === 'jet') { if (side) { P.yaw -= side * dt * (v.type === 'jet' ? 1.9 : 1.4); c.yaw = P.yaw + Math.PI; } }
-    if (v.type === 'kart') { if (Math.abs(mx) + Math.abs(my) > 0.5) this.idleLook = 0; else this.idleLook += dt; if (this.idleLook > 0.7 && Math.abs(v.speed) > 1) P.yaw += angleDiff(P.yaw, v.h + Math.PI + (v.speed < 0 ? Math.PI : 0)) * Math.min(1, dt * 2.5); }
+    if (v.type === 'glider' && side) { P.yaw -= side * dt * 1.25; c.yaw = P.yaw + Math.PI; }
+    if (v.type === 'kart' || (v.def && v.def.follow)) { if (Math.abs(mx) + Math.abs(my) > 0.5) this.idleLook = 0; else this.idleLook += dt; if (this.idleLook > 0.7 && Math.abs(v.speed) > 1) P.yaw += angleDiff(P.yaw, (v.air && v.dir ? Math.atan2(v.dir.x, v.dir.z) : v.h) + Math.PI + (v.speed < -2 && v.type === 'kart' ? Math.PI : 0)) * Math.min(1, dt * (v.def.follow ? 3.2 : 2.5)); }
     const before = tv2.copy(v.pos);
     v.update(dt, c);
     this.rideDist += Math.hypot(v.pos.x - before.x, v.pos.z - before.z);
     if (this.rideDist > 10) { g.quests && g.quests.add('ride', Math.floor(this.rideDist)); this.rideDist -= Math.floor(this.rideDist); }
-    if (v.type !== 'dragon' && !v.isAnimal) g.audio.engineUpdate(v.empty ? 0.05 : v.type === 'jet' ? v.thr * 0.45 + v.speed / 75 + (v.boosting ? 0.35 : 0) : v.type === 'plane' ? v.thr * 0.7 + v.speed / 60 : v.type === 'heli' ? v.spin / 26 + v.speed / 40 : Math.abs(v.speed) / 18);
+    if (v.type !== 'dragon' && !v.isAnimal && !v.def.quiet) g.audio.engineUpdate(v.empty ? 0.05 : v.type === 'jet' ? v.thr * 0.45 + v.speed / 75 + (v.boosting ? 0.35 : 0) : v.type === 'plane' ? v.thr * 0.7 + v.speed / 60 : v.type === 'heli' ? v.spin / 26 + v.speed / 40 : Math.abs(v.speed) / 18);
     if (g.riding !== v) return;
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
-    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.h, v.rr ?? v.roll); P.bodyYaw = v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * (this.g.settings.steady ? 8 : 30); P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
+    P.camPivot = v.def && v.def.camAt ? (this.pivot = this.pivot || new THREE.Vector3()).fromArray(v.def.camAt).applyMatrix4(v.root.matrixWorld) : v.def && v.def.camUp ? (this.pivot = this.pivot || new THREE.Vector3()).set(v.pos.x, v.pos.y + v.def.camUp, v.pos.z) : null;
+    const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.tu ?? v.h, v.rr ?? v.roll); P.bodyYaw = v.tu ?? v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * (this.g.settings.steady ? 8 : 30); P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
     const pp = P.parts; const vd = v.def || {};
-    if (vd.stand) { pp.legL.rotation.set(0, 0, 0); pp.legR.rotation.set(0, 0, 0); pp.armL.rotation.x = -0.9; pp.armR.rotation.x = -0.9; } // standing up in a chariot, holding the reins
+    if (vd.pose2) vd.pose2(v, m, pp, dt);
+    else if (vd.straddle) { pp.legL.rotation.set(-1.0, 0, -0.3); pp.legR.rotation.set(-1.0, 0, 0.3); pp.armL.rotation.x = -1.2; pp.armR.rotation.x = -1.2; pp.armL.rotation.z = -0.12; pp.armR.rotation.z = 0.12; }
+    else if (vd.stand) { pp.legL.rotation.set(0, 0, 0); pp.legR.rotation.set(0, 0, 0); pp.armL.rotation.x = -0.9; pp.armR.rotation.x = -0.9; } // standing up in a chariot, holding the reins
     else if (vd.legsDown) { pp.legL.rotation.set(-0.55, 0, -0.32); pp.legR.rotation.set(-0.55, 0, 0.32); pp.armL.rotation.x = -0.75; pp.armR.rotation.x = -0.75; } // astride a horse
     else { pp.legL.rotation.x = -1.45; pp.legR.rotation.x = -1.45; pp.armL.rotation.x = -1.0; pp.armR.rotation.x = -1.0; }
     pp.torso.rotation.x = 0; pp.torso.position.y = pp.torso.userData.base.y;
-    pp.head.rotation.y = clamp(angleDiff(v.h, P.yaw + Math.PI), -1, 1); pp.head.rotation.x = clamp(-P.pitch * 0.6, -0.5, 0.5);
+    pp.head.rotation.y = clamp(angleDiff(v.tu ?? v.h, P.yaw + Math.PI), -1, 1); pp.head.rotation.x = clamp(-P.pitch * 0.6, -0.5, 0.5);
     m.visible = P.camMode === 'third';
     if (hit('KeyE')) { this.dismount(); return; }
     if (hit('KeyG') && v.type !== 'dragon' && !v.isAnimal) { this.packUp(v); }
   }
   update(dt) {
     const g = this.g;
-    for (const v of this.list) if (v !== g.riding) v.update(dt, null);
+    for (const v of this.list) if (v !== g.riding && !v.held && !v.falls) v.update(dt, null);
   }
   hudInfo() {
     const v = this.g.riding; if (!v || v.isAnimal || v.isRide) return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
-    return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * 3.6), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color };
+    return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * 3.6), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color, pod: v.pod, am: v.am, txt: v.txt };
   }
   // wrecked: it bursts apart and you tumble out (you keep a bit of scrap)
   wreck(v) {
     const g = this.g; const at = v.pos.clone(); at.y += 0.8; if (g.riding === v) this.dismount(true); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1);
-    g.combat.explodeFx(at, 0.9); g.vfx.burst('rock', at, 16, { color: [0.4, 0.4, 0.45], speed: 1.6 }); v.dispose();
+    g.combat.explodeFx(at, 0.9); g.vfx.burst('rock', at, 16, { color: [0.4, 0.4, 0.45], speed: 1.6 }); if (!(g.wrecks && g.wrecks.add(v))) v.dispose(); /* (the black wreck stays for a while) */
+    if (v.rental && v.club === 'war') { if (v.onWreck) v.onWreck(v); return; }
     if (v.rental && v.club === 'sky') { g.ui.banner(`The ${v.name} needs a rest!`, 'It will be back in its place, good as new, in a moment.', 3000); if (g.skyPark) g.skyPark.wrecked(v); return; }
     if (v.rental) { g.ui.banner(`The ${v.name} sprang a leak!`, 'Don\'t worry: the Beach Club will have it fixed and back at the dock soon.', 3200); if (g.beachClub) g.beachClub.wrecked(v); return; }
+    if (v.type === 'tank') { g.inv.add('tank', 1); g.inv.wear.tank = v.maxHp - 1; g.inv.tank = g.inv.tank || {}; g.inv.tank.tank = Math.round(v.fuel); g.ui.banner('Your tank is a wreck!', 'You drag what is left of it into your bag. Mend it in Craft → Repair, and it will roll again.', 4200); g.save && g.save(); return; }
     const scrap = v.type === 'kart' ? [['iron', 1], ['copper', 1]] : [['iron', 2], ['copper', 1]]; for (const [k, n] of scrap) g.inv.add(k, n);
     g.ui.banner(`Your ${v.name} was wrecked!`, 'You saved some scrap: iron and copper. Craft a new one in Bag → Vehicles.', 3600); g.save && g.save();
   }

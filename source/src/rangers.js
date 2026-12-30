@@ -96,7 +96,7 @@ class NPC {
   get boss() { return this.kind === 'magmaw' || this.kind === 'frostbeard' || this.kind === 'god' || this.kind === 'egod'; }
   get canBattle() { if (this.kind === 'folk') return !!this.d.battle && this.beatDay !== this.g.dayCount; if (this.kind === 'friend') return !this.d.noBattle && this.beatDay !== this.g.dayCount; return this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid' || (!this.defeated && !this.locked); }
   update(dt) {
-    const g = this.g, P = g.player.pos; this.t += dt;
+    const g = this.g, P = g.player.pos; this.t += dt; if (g.people && g.people.has(this)) { this.dist = 99; return; } /* running, flying or gone: war/people.js moves them */
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, d = Math.hypot(dx, dz); this.dist = d;
     const cam = g.camera.position; const cd = Math.hypot(cam.x - this.pos.x, cam.z - this.pos.z);
     this.root.visible = cd < Math.max(70, (g.terrain ? g.terrain.renderDist : 140) * 0.7) || g.state === 'battle';
@@ -213,7 +213,7 @@ export class Rangers {
   }
   update(dt) { for (const r of this.list) r.update(dt); for (const p of this.props) p.update(dt); }
   get friends() { return this.list.filter((r) => r.kind === 'friend'); }
-  near(pos, maxD) { let best = null, bd = maxD; for (const r of this.list) { const d = Math.hypot(r.pos.x - pos.x, r.pos.z - pos.z); if (d < bd && Math.abs(r.pos.y - pos.y) < 4) { bd = d; best = r; } } return best; }
+  near(pos, maxD) { let best = null, bd = maxD; for (const r of this.list) { if (this.g.people && this.g.people.has(r)) continue; const d = Math.hypot(r.pos.x - pos.x, r.pos.z - pos.z); if (d < bd && Math.abs(r.pos.y - pos.y) < 4) { bd = d; best = r; } } return best; }
   byId(id) { return this.list.find((r) => r.id === id); }
   get defeatedIds() { return this.list.filter((r) => r.defeated).map((r) => r.id); }
 }

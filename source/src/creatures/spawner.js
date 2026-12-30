@@ -14,7 +14,7 @@ export class Spawner {
     this.timer -= dt;
     if (this.enabled && this.timer < 0) { this.timer = 0.35; if (this.list.filter((c) => c.wild).length < this.max) this.trySpawn(); }
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const c = this.list[i];
+      const c = this.list[i]; if (c.held || c.falls) continue;
       if (c.wild && !c.busy) {
         const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z);
         const daySpecies = c.sp.time === 'night' && !g.sky.isNight && d > 30;

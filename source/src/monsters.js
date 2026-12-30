@@ -10,7 +10,7 @@ import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 let NID = 1;
 // the order is what friends' games go by, so new ones only ever go at the end
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider', 'vampire', 'vampire_lady', 'vampire_young', 'count'];
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider', 'vampire', 'vampire_lady', 'vampire_young', 'count', 'batmother'];
 export const MAKERS = {}; // monsters with a mind of their own (drac/vamps.js) say here how they are made
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });
@@ -280,7 +280,7 @@ export class Monsters {
   }
   update(dt) {
     const g = this.g;
-    if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
+    if (this.net) { for (let i = this.list.length - 1; i >= 0; i--) { const m = this.list[i]; if (m.held && m.alive) { g.claws.mon(m, dt); continue; } if (m.update(dt)) { m.dispose(); this.list.splice(i, 1); } } return; }
     const night = g.sky.isNight && this.enabled() && g.state === 'play';
     if (night && g.started && !g.riding) { this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = rand(4, 8); if (this.list.filter((m) => m.alive && !m.def.persist && !m.persist).length < this.max) this.trySpawn(); } this.dawnMsg = false; }
     if (g.started) { this.dragonsUpdate(dt); this.raidersUpdate(dt); }
@@ -291,7 +291,7 @@ export class Monsters {
     }
     const P = g.player.pos;
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const m = this.list[i]; let gone = m.update(dt);
+      const m = this.list[i]; if ((m.held || m.falls) && m.alive) { g.claws.mon(m, dt); continue; } /* (in the claws of a dragon) */ let gone = m.update(dt);
       if (m.alive && !m.def.persist && !m.persist && Math.hypot(m.pos.x - P.x, m.pos.z - P.z) > 72 && !(g.net && g.net.isHost && g.net.nearest(m.pos, 72))) gone = true;
       if (gone && m.alive && g.net && g.net.isHost) g.net.send({ t: 'mx', id: m.nid, die: 0 });
       if (!m.alive && !m.leaving) gone = true;

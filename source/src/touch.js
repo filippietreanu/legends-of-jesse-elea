@@ -1,5 +1,7 @@
 // Touch controls: floating thumb-stick (left), drag-to-look (right), action buttons and a utility row.
 // Everything feeds the same `input` state the keyboard/mouse path uses, so gameplay code stays shared.
+// the word on the big button for the old weapons
+const LAB = { battle_axe: 'Chop', mace: 'Thump', scythe: 'Reap', grapple: 'Shoot', greatsword: 'Hold!', daggers: 'Stab', spear: 'Hold!', lance: 'Charge', throwing_axe: 'Throw', hand_cannon: 'Fire!', fire_pot: 'Throw', war_horn: 'Blow' };
 export const USABLE = new Set(['armor_copper', 'armor_iron', 'armor_ruby', 'armor_dragon', 'sky_suit', 'tonic', 'revive', 'lure', 'team_tonic', 'golden_revive', 'star_snack', 'evo_crystal', 'cure', 'power_potion', 'guard_potion', 'swift_potion', 'health_potion', 'big_health_potion', 'cat_potion', 'restore_potion', 'golden_apple', 'honey_cake', 'berry_cake', 'carrot', 'bread', 'pumpkin_pie', 'dates', 'sun_disc', 'fish', 'salmon', 'cooked_fish', 'pufferfish', 'message_bottle', 'seashell', 'treasure_map', 'cupcake', 'smoothie', 'pizza', 'ice_pop', 'sushi', 'bubble_wand', 'confetti', 'ball', 'dino_egg', 'hot_cocoa', 'mega_nuke', 'covrigi', 'papanasi', 'popcorn', 'ice_cream']);
 import { ITEMS } from './blocks.js';
 import { input } from './input.js';
@@ -70,11 +72,11 @@ export class Touch {
   show(v) { this.visible = v; this.el.classList.toggle('hidden', !(v && this.on)); if (!v) this.reset(); }
   // in a vehicle the jump and sneak buttons become Up / Down (helicopter), Hop (kart) or Boost (plane)
   ridingMode(type) {
-    const flyer = type === 'heli' || type === 'dragon' || type === 'suit' || type === 'balloon'; this.el.classList.toggle('riding-soft', type === 'jet' || type === 'balloon'); if (type === 'ride') { this.reset(); }  this.riding = type; const el = this.el; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer);
-    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' || type === 'jetski' ? 'Hop' : type === 'boat' ? 'Horn' : type === 'plane' ? 'Boost' : type === 'jet' ? 'Roll' : type === 'pig' || type === 'camel' || type === 'chariot' ? 'Hop' : type === 'horse' ? 'Leap' : 'Jump';
+    const flyer = type === 'heli' || type === 'dragon' || type === 'suit' || type === 'balloon'; this.el.classList.toggle('riding-soft', type === 'jet' || type === 'balloon'); if (type === 'ride') { this.reset(); }  this.riding = type; const el = this.el, gun = type === 'cannon' || type === 'tank' || type === 'catapult'; el.classList.toggle('riding', !!type); el.classList.toggle('riding-heli', flyer); el.classList.toggle('riding-guns', gun); el.classList.toggle('riding-one', type === 'catapult' || type === 'glider');
+    el.querySelector('#t-jump .lb').textContent = flyer ? 'Up' : type === 'kart' || type === 'jetski' ? 'Hop' : type === 'cannon' ? 'Fly!' : type === 'tank' ? 'Rocket' : type === 'boat' ? 'Horn' : type === 'plane' ? 'Boost' : type === 'jet' ? 'Roll' : type === 'pig' || type === 'camel' || type === 'chariot' ? 'Hop' : type === 'horse' ? 'Leap' : 'Jump';
     el.querySelector('#t-sneak .lb').textContent = flyer ? 'Down' : 'Sneak'; if (type) { input.keys.delete('KeyC'); el.querySelector('#t-sneak').classList.remove('lit'); }
-    el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : 'Mine'; input.vGun = false;
-    const pic = (id, n) => el.querySelector(`#${id} .ic use`).setAttribute('href', '#i-' + n); pic('t-mine', type === 'dragon' ? 'fire' : type === 'heli' ? 'boom' : 'pick'); pic('t-sneak', flyer ? 'fallen' : 'sneak'); pic('t-jump', type === 'jet' ? 'roll' : type === 'plane' ? 'bolt' : type === 'boat' ? 'sound' : 'up');
+    el.querySelector('#t-mine .lb').textContent = type === 'heli' ? 'Rocket' : type === 'dragon' ? 'Fireball' : type === 'cannon' ? 'Zoom' : type === 'tank' ? 'Gun' : 'Mine'; input.vGun = false;
+    const pic = (id, n) => el.querySelector(`#${id} .ic use`).setAttribute('href', '#i-' + n); pic('t-mine', type === 'dragon' ? 'fire' : type === 'heli' ? 'boom' : type === 'cannon' ? 'aim' : type === 'tank' ? 'bullets' : 'pick'); pic('t-sneak', flyer ? 'fallen' : 'sneak'); pic('t-jump', type === 'cannon' ? 'shellman' : type === 'tank' ? 'missile' : type === 'jet' ? 'roll' : type === 'plane' ? 'bolt' : type === 'boat' ? 'sound' : 'up');
     this.heldKey = undefined;
   }
   reset() { this.joyId = this.lookId = null; input.joyX = input.joyY = 0; input.joySprint = false; input.mineHold = false; input.fireHold = false; input.keys.delete('Space'); this.joy.classList.remove('on', 'sprint'); this.el.classList.remove('moving'); this.el.querySelectorAll('.on').forEach((b) => b.classList.remove('on')); }
@@ -87,8 +89,9 @@ export class Touch {
     const it = n > 0 && ITEMS[k];
     if (this.riding === 'heli' || this.riding === 'plane' || this.riding === 'dragon') { mode = this.riding === 'plane' ? 'vbomb' : 'vgun'; label = this.riding === 'heli' ? 'Fire' : this.riding === 'dragon' ? 'Flame' : 'Bomb'; }
     else if (this.riding === 'jet') { mode = 'swing'; label = 'Smoke'; }
+    else if (this.riding === 'cannon' || this.riding === 'tank' || this.riding === 'catapult') { mode = 'vgun'; label = 'Fire!'; }
     else if (n > 0 && k === 'fishing_rod') { mode = 'fish'; label = fishing === 'bite' ? 'Reel!' : fishing && fishing !== 'idle' ? 'Reel in' : 'Cast'; }
-    else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident' || ['longsword', 'war_hammer', 'halberd', 'morning_star', 'shield'].includes(k); mode = melee ? 'swing' : 'fire'; label = k === 'shield' ? 'Bash' : k === 'war_hammer' ? 'Slam' : melee ? 'Swing' : k === 'flail' ? 'Whirl' : k === 'longbow' ? 'Draw' : k === 'crossbow' ? 'Shoot' : k === 'garlic' ? 'Throw' : 'Fire'; }
+    else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident' || ['longsword', 'war_hammer', 'halberd', 'morning_star', 'shield', 'battle_axe', 'mace', 'scythe', 'grapple'].includes(k); mode = melee ? 'swing' : 'fire'; label = LAB[k] ? LAB[k] : k === 'shield' ? 'Bash' : k === 'war_hammer' ? 'Slam' : melee ? 'Swing' : k === 'flail' ? 'Whirl' : k === 'longbow' ? 'Draw' : k === 'crossbow' ? 'Shoot' : k === 'garlic' ? 'Throw' : 'Fire'; }
     else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit || it.bridge ? 'Build' : 'Place'; }
     else if (it && it.seed && n > 0) { mode = 'place'; label = 'Plant'; }
     else if (n > 0 && k === 'firework') { mode = 'place'; label = 'Launch'; }
@@ -99,7 +102,7 @@ export class Touch {
     else if (n > 0 && k.startsWith('b:')) { mode = 'place'; label = 'Place'; }
     this.actMode = mode; const b = this.el.querySelector('#t-act'); b.querySelector('.lb').textContent = label; const img = b.querySelector('img');
     if (this.riding === 'jet') { img.style.display = 'none'; b.dataset.mode = mode; return; }
-    const ik = mode === 'vgun' ? (this.riding === 'dragon' ? 'ember_core' : 'energy_cell') : mode === 'vbomb' ? 'b:115' : k;
+    const ik = mode === 'vgun' ? (this.riding === 'dragon' ? 'ember_core' : this.riding === 'cannon' || this.riding === 'tank' || this.riding === 'catapult' ? this.riding : 'energy_cell') : mode === 'vbomb' ? 'b:115' : k;
     if (ik && (n > 0 || mode === 'vgun' || mode === 'vbomb')) { img.src = itemIcon(ik); img.style.display = ''; } else img.style.display = 'none';
     b.dataset.mode = mode; b.classList.toggle('bite', mode === 'fish' && fishing === 'bite');
   }

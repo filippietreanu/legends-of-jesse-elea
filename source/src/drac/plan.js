@@ -38,4 +38,4 @@ export const RIDES = {
   gate: { x: 233, z: 228 }, plaza: { x: 280, z: 230 }, wheel: { x: 277, z: 200, r: 17 }, ship: { x: 268, z: 189 }, bumper: { x: 252, z: 211, hw: 9, hd: 7 }, carousel: { x: 260, z: 242 }, drop: { x: 304, z: 236 }, ghost: { x: 250, z: 262, hw: 12, hd: 10 }, trees: { x: 277, z: 262 },
   steel: { x: 300, z: 206 }, wooden: { x: 312, z: 262 }, bat: { x: 246, z: 190 },
 };
-export const PLACES = [['Dracula\'s Castle', 121, 107], ['Sunflower Valley', 150, 246], ['Moonlight Park', 284, 228], ['Moon Lake', 268, 94], ['The Misty Wood', 52, 214], ['Airfield', 262, 316], ['Balloon Meadow', 190, 292], ['The Sheepfold', 58, 262], ['Your camp', 184, 184]];
+export const PLACES = [['Dracula\'s Castle', 121, 107], ['Sunflower Valley', 150, 246], ['Moonlight Park', 284, 228], ['Moon Lake', 268, 94], ['The Misty Wood', 52, 214], ['Airfield', 262, 316], ['Balloon Meadow', 190, 292], ['The Sheepfold', 58, 262], ['Your camp', 184, 184], ['The Gun Terrace', 162, 113, 15], ['Top of the Carpathians', 127, 46], ['The Vampires\' Nest', 78, 224, 15]]; // (the fourth number: how far below the mark its name stands on the map)

@@ -14,7 +14,7 @@ import { Voice } from './voice.js';
 import { PLAYER_COLORS } from './player.js';
 import { wait } from './util.js';
 
-const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 3, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
+const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 4, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const COLORS = PLAYER_COLORS;
 export const PHRASES = ['Hi! 👋', 'Follow me!', 'Look at this!', 'Help me!', 'Wow! 😮', 'Let\'s battle!', 'Come here!', 'Haha 😄', 'Good job! ⭐', 'Bye! 👋'];
@@ -127,7 +127,7 @@ export class Net {
       case 'pvb': m.from = rec.id; if (m.to === 0) { if (g.pvp) g.pvp.onMsg(m); } else this.sendTo(m.to, m); break;
       case 'mh': { const mon = g.monsters.list.find((x) => x.nid === m.id && x.alive); if (mon) mon.hurt(m.n, { from: m.f ? tv.set(m.f[0], m.f[1], m.f[2]).clone() : null, by: 'remote', who: rec.id, fire: m.fire, freeze: m.frz, knock: m.k, soft: m.soft }); break; }
       case 'away': if (R) R.away = !!m.on; m.i = rec.id; this.broadcast(m, rec.id); break;
-      case 'loaded': rec.inside = true; rec.insideAt = now(); if (g.drac) g.drac.greet(rec.id); if (g.coasterKit) g.coasterKit.tell(); if (this.voice.on) this.voice.connect(rec.id); break;
+      case 'loaded': rec.inside = true; rec.insideAt = now(); if (g.drac) g.drac.greet(rec.id); if (g.war) g.war.greet(); if (g.warIsle) g.warIsle.greet(); if (g.coasterKit) g.coasterKit.tell(); if (this.voice.on) this.voice.connect(rec.id); break;
       case 'bye': this.dropGuest(rec); break;
     }
   }
@@ -267,11 +267,12 @@ export class Net {
   playFx(m) {
     const c = this.g.combat, d = m.d; this.applying = true;
     try {
-      if (m.k === 'boom') c.explodeFx(new THREE.Vector3(d.p[0], d.p[1], d.p[2]), d.big || 1);
+      if (m.k === 'boom') { const at = new THREE.Vector3(+d.p[0], +d.p[1], +d.p[2]); c.explodeFx(at, Math.min(6, +d.big || 1)); if (d.r) this.g.war.soot.burn(this.g.world, at.x, at.y, at.z, Math.min(9, +d.r * 1.3)); }
+      else if (m.k === 'war' && this.g.war) this.g.war.net(m.i, d);
       else if (m.k === 'proj') c.spawn(d.kind, new THREE.Vector3(d.f[0], d.f[1], d.f[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), { owner: 'ghost', tracer: d.tr, col: d.col });
       else if (m.k === 'tnt') c.prime(d.p[0], d.p[1], d.p[2], d.fuse, true);
       else if (m.k === 'nuke') this.g.nuke && this.g.nuke.netStart(d);
-      else if (m.k === 'arm' && this.g.arms) this.g.arms.show(d);
+      else if (m.k === 'arm' && this.g.arms) this.g.arms.show(d, this.remotes.get(m.i));
       else if (m.k === 'ride' && this.g.rides) this.g.rides.net(m.i, d);
       else if (m.k === 'drac' && this.g.drac) this.g.drac.net(m.i, d);
       else if (m.k === 'kit' && this.g.coasterKit) this.g.coasterKit.net(d);
@@ -289,9 +290,9 @@ export class Net {
     const key = JSON.stringify(pets); if (key !== this.petK) { this.petK = key; this.petV++; } this.myPets = mine; const sel = g.inv && g.inv.selected ? g.inv.selected() : null; return { name: this.myName(), color: this.myColor(), look: g.armor ? g.armor.look() : null, held: sel && g.inv.count(sel) > 0 && !g.riding ? sel : null, pets, pv: this.petV, mic: this.voice.on ? 1 : 0 };
   }
   state() {
-    const g = this.g, P = g.player, v = g.riding; const f = (P.crouch ? 1 : 0) | (P.throwT > 0.2 ? 2 : 0) | (g.state === 'battle' ? 4 : 0) | (g.armor && g.armor.flying ? 8 : 0) | (g.health && g.health.down > 0 ? 32 : 0) | (P.heldSwing > 0.6 ? 128 : 0) | (g.chute && g.chute.open ? 64 : 0);
+    const g = this.g, P = g.player, v = g.riding; const f = (P.crouch ? 1 : 0) | (P.throwT > 0.2 ? 2 : 0) | (g.state === 'battle' ? 4 : 0) | (g.armor && g.armor.flying ? 8 : 0) | (g.health && g.health.down > 0 ? 32 : 0) | (P.capeT > 0 ? 16 : 0) | (P.heldSwing > 0.6 ? 128 : 0) | (g.chute && g.chute.open ? 64 : 0);
     const m = { t: 's', i: this.myId, n: ++this.seq, T: Math.round(now()), p: [r2(P.pos.x), r2(P.pos.y), r2(P.pos.z)], y: r2(P.yaw), q: r2(P.pitch), v: [r1(P.vel.x), r1(P.vel.y), r1(P.vel.z)], f };
-    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; else if (v.k) m.rc = v.k; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0) | (v.tuck > 0.4 ? 8 : 0)]; }
+    if (v && v.pos) { m.r = String(v.type); if (v.color !== undefined) m.rc = typeof v.color === 'number' ? v.color : 0; else if (v.k) m.rc = v.k; m.vp = v.netPose ? v.netPose() : [r2(v.pos.x), r2(v.pos.y), r2(v.pos.z), r2(v.h), r2(v.pitch), r2(v.roll), r2(v.spin), (v.onGround ? 1 : 0) | (v.breathing ? 2 : 0) | (v.vy > 2 ? 4 : 0) | (v.tuck > 0.4 ? 8 : 0)]; if (v.def && v.def.net && !v.netPose) m.vp.push(...v.def.net(v).map(r2)); }
     if (this.myPets.length && this.seq % 2 === 0) m.pt = [this.petV, ...this.myPets.map((p) => [r1(p.pos.x), r2(p.pos.y), r1(p.pos.z), r2(p.heading !== undefined && p.sp ? p.heading : p.yaw), (p.air ? 1 : 0) | (p.sitT > 2 || p.mode === 'stay' ? 2 : 0) | (p.napT > 1.5 ? 4 : 0) | (!p.root.visible ? 8 : 0) | (p.happyT > 0 ? 16 : 0) | ((p.poseCode || 0) << 5)])];
     return m;
   }
