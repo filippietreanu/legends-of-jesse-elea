@@ -63,4 +63,4 @@ async def main():
                 await A.evaluate("() => VOX.save()"); await A.reload(); await cont(A); r = await until(A, "() => VOX.net.isHost && VOX.net.code", 40); ok('the owner reloads: the same code again', r == code, [r, code]); r = await until(B, "() => !!VOX.net.link && VOX.state === 'play'", 90); ok('the friend comes back by itself', bool(r)); await both_see(A, B, ok, 'after the owner reloads', 40)
             bad = ok.done([e for e in ea + eb + allerr if 'ERR_CONNECTION_REFUSED' not in e and 'WebSocket' not in e]); await b.close(); return bad
     finally: srv.kill()
-sys.exit(asyncio.run(main()))
+if __name__ == '__main__': sys.exit(asyncio.run(main()))

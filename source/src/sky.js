@@ -18,6 +18,7 @@ const AIR = {
   lava: { top: HEX(0x5a4038), hor: HEX(0xe8a878), nTop: L(0.012, 0.006, 0.01), nHor: L(0.085, 0.02, 0.012), glow: L(1.5, 0.42, 0.1), sun: L(1, 0.82, 0.66), haze: 0.0034, mist: 0.2, ground: L(0.2, 0.1, 0.06) },
   norse: { top: HEX(0x2a66c4), hor: HEX(0xc4dff2), nTop: L(0.0028, 0.0085, 0.028), nHor: L(0.009, 0.03, 0.06), glow: L(1.25, 0.48, 0.26), sun: L(1, 0.98, 0.95), haze: 0.0012, mist: 0.2, ground: L(0.3, 0.32, 0.3) },
   egypt: { top: HEX(0x2f7cd8), hor: HEX(0xeadfc6), nTop: L(0.006, 0.0085, 0.03), nHor: L(0.03, 0.022, 0.05), glow: L(1.5, 0.56, 0.14), sun: L(1.04, 0.98, 0.9), haze: 0.0019, mist: 0.05, ground: L(0.42, 0.33, 0.2) },
+  dracula: { top: HEX(0x2c70d4), hor: HEX(0xc2dcf0), nTop: L(0.0062, 0.0056, 0.027), nHor: L(0.028, 0.021, 0.06), glow: L(1.45, 0.46, 0.2), sun: L(1, 0.985, 0.95), haze: 0.0012, mist: 0.12, ground: L(0.2, 0.2, 0.11), fog: 1.5, base: 37 },
   dino: { top: HEX(0x3a7ac8), hor: HEX(0xd6e0d2), nTop: L(0.004, 0.01, 0.022), nHor: L(0.018, 0.03, 0.036), glow: L(1.4, 0.55, 0.16), sun: L(1, 0.97, 0.9), haze: 0.0024, mist: 0.22, ground: L(0.17, 0.2, 0.09) },
 };
 export const setAir = (name, o) => { AIR[name] = o; };
@@ -131,7 +132,7 @@ export class Sky {
     // ---- daylight from the whole sky, and light thrown back up by the ground
     const amb = 1 + grey * 0.35 * (1 - wx.dim); S.uIrrUp.value.copy(top).lerp(hor, 0.42).multiplyScalar(1.12 * amb); S.uIrrSide.value.copy(top).lerp(hor, 0.6).multiplyScalar(0.7 * amb); const bounce = S.uIrrDown.value.copy(S.uSunCol.value).multiplyScalar(0.2 + 0.25 * Math.max(ld.y, 0)).add(_c.copy(S.uIrrUp.value).multiplyScalar(0.55)); bounce.multiply(_c.copy(A.ground).multiplyScalar(1.5)); S.uIrrSide.value.add(_c.copy(bounce).multiplyScalar(0.55));
     const n0 = night * (this.lava ? 1.5 : 1); S.uIrrUp.value.add(_c.setRGB(0.028, 0.041, 0.075).multiplyScalar(n0)); S.uIrrSide.value.add(_c.setRGB(0.022, 0.032, 0.056).multiplyScalar(n0)); S.uIrrDown.value.add(_c.setRGB(0.01, 0.013, 0.02).multiplyScalar(n0)); S.uAmbMin.value.setRGB(0.011, 0.0125, 0.016);
-    S.uHaze.value = (A.haze + 0.0007 * tw + wx.rain * 0.004 + wx.mist * 0.004); S.uMist.value = A.mist + tw * 0.32 * (e > 0 && this.time < 0.5 ? 1.5 : 1) + night * 0.16 + wx.mist; S.uFogFar.value = this.viewDist * 0.98; S.uCloudShadow.value = useMoon ? 0 : 0.62 * up * (1 - grey);
+    S.uHaze.value = (A.haze + 0.0007 * tw + wx.rain * 0.004 + wx.mist * 0.004); S.uMist.value = A.mist + tw * 0.32 * (e > 0 && this.time < 0.5 ? 1.5 : 1) + night * (0.16 + (A.fog || 0) * (0.72 + 0.28 * Math.sin(this.time * 90))) + wx.mist + (this.localMist || 0); S.uMistBase.value = A.base || SEA; S.uFogFar.value = this.viewDist * 0.98; S.uCloudShadow.value = useMoon ? 0 : 0.62 * up * (1 - grey);
     // ---- shadows that keep still: the middle of the shadow map moves in whole texels
     const cam = this.sun.shadow.camera, texel = (cam.right * 2) / this.sun.shadow.mapSize.x, lz = _lz.copy(ld).normalize(), lx = _lx.crossVectors(_up, lz);
     if (lx.lengthSq() > 1e-6) { lx.normalize(); const ly = _ly.crossVectors(lz, lx); const px = Math.round(focus.dot(lx) / texel) * texel, py = Math.round(focus.dot(ly) / texel) * texel, pz = focus.dot(lz); _sf.copy(lx).multiplyScalar(px).addScaledVector(ly, py).addScaledVector(lz, pz); } else _sf.set(Math.round(focus.x / texel) * texel, focus.y, Math.round(focus.z / texel) * texel);

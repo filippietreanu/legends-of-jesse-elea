@@ -81,7 +81,7 @@ vec3 air(vec3 c, vec3 wp, float sky) {
   if (uUnder > 0.5) { vec3 f = mix(uWaterShallow, uWaterDeep, 0.55) * (uIrrUp * 1.1 + uSunCol * max(uSunDir.y, 0.0) * 0.5 + uAmbMin) * (0.65 + 0.35 * v.y / max(dist, 0.01)); return mix(c * exp(-dist * vec3(0.12, 0.035, 0.022)), f, 1.0 - exp(-dist * 0.055)); } vec3 d = v / max(dist, 0.001); float edge = smoothstep(uFogFar * 0.7, uFogFar, dist); float haze = 1.0 - exp(-dist * uHaze);
   float k = 0.12, a = exp(-max(cameraPosition.y - uMistBase, 0.0) * k), b = exp(-max(wp.y - uMistBase, 0.0) * k); float dy = wp.y - cameraPosition.y; float dens = abs(dy) < 0.6 ? 0.5 * (a + b) : clamp((a - b) / (dy * k), 0.0, 1.0);
   float mist = 1.0 - exp(-uMist * dens * max(dist - 7.0, 0.0) * 0.014 * (0.75 + 0.5 * vnoise(wp.xz * 0.035 + uTime * 0.04))); float f = 1.0 - (1.0 - haze) * (1.0 - mist); f = max(edge, f * (0.12 + 0.88 * sky));
-  return mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.4 + 0.02, d.z))), f);
+  return mix(c, skyAt(normalize(vec3(d.x, max(d.y, 0.0) * 0.4 + 0.02, d.z))) + vec3(0.022, 0.028, 0.05) * uNight * mist * smoothstep(0.5, 1.3, uMist), f);
 }
 // ray traced light, worked out at half size: pick the neighbours that belong to the same surface
 #ifndef LOOK_VERT

@@ -56,7 +56,7 @@ async def new_game(pg, theme='classic', starter=2, name='Jesse', url=None, prese
     await until(pg, "() => !document.getElementById('starter').classList.contains('hidden')", 400); await pg.wait_for_timeout(700)
     await pg.evaluate("([n]) => document.querySelector('#starter-cards .scard:nth-child(' + n + ') button').click()", [starter])
     await until(pg, "() => VOX.state === 'play'", 90); await pg.wait_for_timeout(1200)
-    if not presents: await pg.evaluate("() => { for (const k of ['gift16','gift18','gift19','gift111','gift112','gift114','gift120','gift130']) VOX[k] = true; }")
+    if not presents: await pg.evaluate("() => { for (const k of ['gift16','gift18','gift19','gift111','gift112','gift114','gift120','gift130']) VOX[k] = true; VOX.dracS.me.q.gift = 1; }")
     await pg.evaluate("() => { VOX.sky.time = 0.36; }")
 # continue the saved game from the title
 async def cont(pg, url=None):
@@ -70,7 +70,7 @@ async def cont(pg, url=None):
 def save_at(theme='classic', seed=20261229, time=0.42, **more):
     sv = {'v': 3, 'seed': seed, 'theme': theme, 'time': time, 'day': 1, 'heroName': 'Jesse', 'team': [{'uid': 'a1', 'species': 'mossybara', 'level': 9, 'xp': 0, 'hp': 40, 'radiant': False, 'caughtAt': 1, 'moves': ['pounce']}], 'sanctuary': [], 'companionOut': False, 'inv': {'items': {'orb': 10, 'berry': 4, 'prism': 1, 'pick_wood': 1, 'b:46': 9}, 'slots': ['orb', 'prism', 'berry', 'pick_wood', 'b:46', None, None, None, None], 'sel': 0, 'wear': {}, 'tank': {}}}
     for k in ['gift16', 'gift18', 'gift19', 'gift111', 'gift112', 'gift114', 'gift120', 'gift130']: sv[k] = True
-    sv.update(more); return {'voxlings_save_v1': json.dumps(sv), 'voxlings_slot': '1'}
+    sv['drac'] = {'me': {'q': {'gift': 1}}}; sv.update(more); return {'voxlings_save_v1': json.dumps(sv), 'voxlings_slot': '1'}
 CAM = """([cx, cy, cz, tx, ty, tz]) => { const G = VOX, P = G.player; if (!window._pu) { window._pu = P.update; window._puc = P.updateCamera; } P.update = () => {}; P.updateCamera = (cam) => { cam.position.set(cx, cy, cz); cam.lookAt(tx, ty, tz); }; }"""
 UNCAM = "() => { const P = VOX.player; if (window._pu) { P.update = window._pu; P.updateCamera = window._puc; window._pu = null; } }"
 TP = "([x, y, z]) => { const P = VOX.player; P.pos.set(x, y, z); P.vel.set(0, 0, 0); P.camInit = false; }"

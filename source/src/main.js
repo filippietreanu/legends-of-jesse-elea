@@ -56,6 +56,7 @@ import { CastleQuest, freshDrac, loadDrac } from './drac/quest.js';
 import { SkyPark } from './drac/fliers.js';
 import { Folk } from './drac/folk.js';
 import { CoasterKit } from './drac/coasterkit.js';
+import { Decor, GlassLight } from './drac/decor.js';
 import { Portals, portalArrival } from './portals.js';
 import { BeachClub, SeaLife } from './beach.js';
 import { NoahGames } from './noah.js';
@@ -228,7 +229,7 @@ async function createWorld(seed, sv, theme = 'classic') {
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
   if (G.rides) G.rides.clear(); if (G.world && G.tricks) G.tricks.clear(); if (G.flightfx) G.flightfx.clear();
-  if (G.dragons) { G.dragons.clear(); G.dragons = null; } if (G.portals) { G.portals.clear(); G.portals = null; } if (G.nuke) G.nuke.clear(); if (G.dinoIsle) G.dinoIsle.clear(); if (G.folk) { G.folk.clear(); G.folk = null; } if (G.coasterKit) { G.coasterKit.clear(); G.coasterKit = null; } if (G.drac) { G.drac.dispose(); G.drac = null; } if (G.tomb) { G.tomb.clear(); G.tomb = null; } if (G.beachClub) { G.beachClub.clear(); G.beachClub = null; } if (G.noah) G.noah.clear(); if (G.family) G.family.clear(); if (G.toys) G.toys.clear(); if (G.lifts) { G.lifts.clear(); G.lifts = null; } if (G.bridges) G.bridges.clear(); if (G.seaLife) G.seaLife.clear(); if (G.fishing) G.fishing.clear(); G.homes = null; G.farm = null; if (G.animals) { G.animals.clear(); G.animals = null; }
+  if (G.dragons) { G.dragons.clear(); G.dragons = null; } if (G.portals) { G.portals.clear(); G.portals = null; } if (G.nuke) G.nuke.clear(); if (G.dinoIsle) G.dinoIsle.clear(); if (G.folk) { G.folk.clear(); G.folk = null; } if (G.coasterKit) { G.coasterKit.clear(); G.coasterKit = null; } if (G.decor) { G.decor.clear(); G.decor = null; } if (G.drac) { G.drac.dispose(); G.drac = null; } if (G.tomb) { G.tomb.clear(); G.tomb = null; } if (G.beachClub) { G.beachClub.clear(); G.beachClub = null; } if (G.noah) G.noah.clear(); if (G.family) G.family.clear(); if (G.toys) G.toys.clear(); if (G.lifts) { G.lifts.clear(); G.lifts = null; } if (G.bridges) G.bridges.clear(); if (G.seaLife) G.seaLife.clear(); if (G.fishing) G.fishing.clear(); G.homes = null; G.farm = null; if (G.animals) { G.animals.clear(); G.animals = null; }
   if (G.monsters) G.monsters.clear(); if (G.combat) G.combat.clear(); if (G.skyPark) { G.skyPark.clear(); G.skyPark = null; } if (G.vehicles) G.vehicles.clear();
   if (G.rangers) { G.rangers.build(new Set(sv && sv.seed === seed ? sv.rangers || [] : [])); wireNPCs(); }
   if (G.campfire) { G.scene.remove(G.campfire.grp); buildCampfire(); }
@@ -431,7 +432,7 @@ async function startNew(o = {}) {
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
   if (moved) setTimeout(() => G.ui.toast(`Your new adventure is in Save ${moved}. Your other adventures are safe in Saved Games!`, 'good'), 2500);
   if (G.saveData || theme !== G.world.theme || G.world.edits.size) {
-    document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, theme === 'xmas' ? 'Wrapping up Christmas Isle' : theme === 'norse' ? 'Sailing to Runeheim' : theme === 'egypt' ? 'Sailing up the Nile' : theme === 'dino' ? 'Waking up the dinosaurs' : theme === 'lava' ? 'Warming up the Lava Kingdom' : 'Discovering a new island');
+    document.getElementById('loading').classList.remove('hidden'); G.ui.setLoading(0, theme === 'xmas' ? 'Wrapping up Christmas Isle' : theme === 'norse' ? 'Sailing to Runeheim' : theme === 'egypt' ? 'Sailing up the Nile' : theme === 'dino' ? 'Waking up the dinosaurs' : theme === 'lava' ? 'Warming up the Lava Kingdom' : theme === 'dracula' ? 'Waking up Count Dracula' : 'Discovering a new island');
     G.spawner.clearWild(); store.del(saveKey()); G.saveData = null;
     await createWorld((Math.random() * 2e9) | 0, null, theme);
     document.getElementById('loading').classList.add('hidden');
@@ -667,7 +668,7 @@ function enterPlay(fromSave) {
   if (!G.dracS) G.dracS = freshDrac(); if (G.net && G.net.isGuest) G.dracS.w = freshDrac().w; if (G.drac) G.drac.dispose(); G.drac = new CastleQuest(G);
   if (G.nuke) G.nuke.clear(); G.nuke = new MegaNuke(G);
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
-  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
+  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (G.decor) G.decor.clear(); G.decor = new Decor(G); if (!G.glass) G.glass = new GlassLight(G); else G.glass.reset(); if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
   if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
@@ -685,6 +686,7 @@ function enterPlay(fromSave) {
   else if (!G.gift111) setTimeout(giveGift111, fromSave ? 3200 : 30000);
   else if (!G.gift112) setTimeout(giveGift112, fromSave ? 3200 : 30000);
   else if (!G.gift114) setTimeout(giveGift114, fromSave ? 3200 : 30000);
+  else if (!G.dracS.me.q.gift) setTimeout(giveGift119, fromSave ? 3200 : 40000);
   G.player.camInit = false;
   if (!G.net.role) { if (G.inviteNext) { G.inviteNext = false; setTimeout(() => { if (G.state !== 'play') return; openPause(); G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); G.net.host(); }, 900); } else setTimeout(() => G.net.resume(), 1500); }
   if (fromSave) G.ui.banner(G.heroName ? `Welcome back, ${G.heroName}!` : 'Welcome back', `Day ${G.dayCount}`, 2400);
@@ -712,6 +714,14 @@ async function giveGift114() {
   G.ui.toast('Tata sent you a Dino Egg to hatch, a Bunker Kit, a Mega Nuke and 2 Hot Cocoas!', 'bonus', itemIcon('dino_egg')); save();
   const T = input.touch; const hs = [T ? 'New! Pick the Dino Egg and tap Use: it hatches into a baby dinosaur!' : 'New! Select the Dino Egg and right-click: it hatches into a baby dinosaur!', 'New! Every island now has a castle, a fort, a little village and two bunkers to explore. Look for C, K, V and U on your map!', 'New! A dragon egg waits on the roof of every castle, and each island\'s egg hatches into a different kind of dragon!', 'New! The Mega Nuke makes a GIANT crater. Aim far away, and hide in a bunker!', 'New! Sail to Dino Island to meet the dinosaurs, Dr. Digby and Granny Tundra!'];
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; G.ui.hint(h, 8000); }
+  setTimeout(giveGift119, 60000);
+}
+// the v1.19 present: a roller coaster of your own, and something for the vampires
+async function giveGift119() {
+  if (!G.started || G.state === 'title' || !G.dracS || G.dracS.me.q.gift || (G.net && G.net.isGuest)) return; if (G.state !== 'play' || G.riding) { setTimeout(giveGift119, 4000); return; } G.dracS.me.q.gift = 1;
+  for (const [k, n] of [['kit_coaster', 1], ['covrigi', 2], ['garlic', 4]]) G.inv.add(k, n); G.inv.assign('kit_coaster'); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A Roller Coaster Kit · Covrigi · Garlic', 3800);
+  G.ui.toast('Tata sent you a Roller Coaster Kit, 2 warm Covrigi and some Garlic. You will see what the garlic is for…', 'bonus', itemIcon('kit_coaster')); save(); const T = input.touch; const hs = [T ? 'New! Pick the Roller Coaster Kit, point at flat ground and tap Build. Then add climbs, drops and loops!' : 'New! Pick the Roller Coaster Kit and right-click flat ground. Then add climbs, drops and loops!', 'New island! Open the menu and tap Sail to go to Transylvania: Dracula\'s castle, eleven rides, a fast train and a very special dragon', 'New! A jet and a hot-air balloon wait near the camp on every island. Jump out whenever you like: you have a parachute!'];
+  for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding) G.ui.hint(h, 8000); }
 }
 // the v1.11 present: a fishing rod and a jet ski, so the beach and fishing update can be tried straight away
 async function giveGift111() {
@@ -796,7 +806,7 @@ function toggleView() { const P = G.player; P.camMode = P.camMode === 'first' ? 
 function closeMenus() { G.ui.closePanels(); G.menus.close(); G.state = 'play'; G.audio.sfx('close'); requestLock(); }
 // ---------------------------------------------------------------- sailing between islands: your Voxlings, bag, pets, badges and coins come
 // with you, and every island remembers what you built, planted and beat there
-const ISLE_NAME = { classic: 'the Wild Isles', xmas: 'Christmas Isle', lava: 'the Lava Kingdom', norse: 'Runeheim', egypt: 'Sunsand Egypt', dino: 'Dino Island' };
+const ISLE_NAME = { classic: 'the Wild Isles', xmas: 'Christmas Isle', lava: 'the Lava Kingdom', norse: 'Runeheim', egypt: 'Sunsand Egypt', dino: 'Dino Island', dracula: 'Transylvania' };
 function islandState() {
   const P = G.player; let px = P.pos.x, py = P.pos.y, pz = P.pos.z;
   if (G.riding) { const v = G.riding; px = v.pos.x + 2; pz = v.pos.z; py = Math.max(G.world.groundAt(px, pz) + 1, SEA + 1); }
@@ -829,7 +839,8 @@ async function travelTo(theme, opts = {}) {
     else { const gy = Math.max(G.world.groundAt(arr.pos.x, arr.pos.z) + 1, SEA + 1); G.player.pos.set(arr.pos.x, gy, arr.pos.z); }
     if (G.portals) G.portals.cool = 3;
     G.ui.banner(`Whoosh! ${ISLE_NAME[theme][0].toUpperCase() + ISLE_NAME[theme].slice(1)}!`, `Fly back through the ${ISLE_NAME[from].replace(/^the /, '')} portal to go home`, 3800);
-  } else G.ui.banner(`Welcome to ${ISLE_NAME[theme]}!`, dest ? 'Just as you left it' : 'A brand-new island to explore', 3600);
+  } else if (theme === 'dracula') { G.ui.banner('Bine ai venit în Transilvania!', 'Welcome to Transylvania', 4200); if (!dest) setTimeout(() => { if (G.world.dracula && G.state === 'play') G.ui.hint('Everybody with a golden ! has something for you. Start with Ranger Andrei: he knows the way!', 9000); }, 5200); }
+  else G.ui.banner(`Welcome to ${ISLE_NAME[theme]}!`, dest ? 'Just as you left it' : 'A brand-new island to explore', 3600);
   // who sailed along
   const crew = [...(G.pets ? G.pets.list.filter((p) => p.with && p.ownMode).map((p) => p.name) : []), ...(G.companion && G.companion.sp ? [G.companion.sp.name] : [])];
   if (crew.length) setTimeout(() => G.ui.toast(`${crew.length > 1 ? crew.slice(0, -1).join(', ') + ' and ' + crew[crew.length - 1] : crew[0]} sailed with you!`, 'good'), 1800);
@@ -1271,7 +1282,7 @@ function update(dt) {
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
     if (G.pets && G.started && (st === 'play' || st === 'battle')) safely('pets', () => G.pets.update(dt));
-    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('folk', () => G.folk && G.folk.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('arms', () => G.arms && G.arms.update(dt)); safely('drac', () => G.drac && G.drac.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
+    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('folk', () => G.folk && G.folk.update(dt)); safely('decor', () => G.decor && G.decor.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('arms', () => G.arms && G.arms.update(dt)); safely('drac', () => G.drac && G.drac.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
     if (G.started && st === 'play') {
       if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
       G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
@@ -1284,7 +1295,7 @@ function update(dt) {
   if (G.sky.time < prevTime && prevTime > 0.9) G.dayCount++; prevTime = G.sky.time;
   heldLight(); if (G.lights) G.lights.update(paused ? 0 : dt, G.world, focus);
   if (G.started && (st === 'play')) G.audio.setMode(musicMode());
-  G.terrain.update(cam.position);
+  G.terrain.update(cam.position); if (G.glass && G.started) safely('glass', () => G.glass.update(paused ? 0 : dt));
   updateCampfire(dt);
   G.vfx.ambient(dt, G); G.vfx.update(paused ? 0 : dt); G.flightfx.update(paused ? 0 : dt, cam); G.shows.update(paused ? 0 : dt);
   G.audio.ambience(dt, { night: G.sky.isNight, birds: !G.sky.isNight, high: P.pos.y > SEA + 30, ocean: G.world.biomeAt(P.pos.x, P.pos.z) <= 1 });
