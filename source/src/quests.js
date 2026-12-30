@@ -23,6 +23,8 @@ const POOL = [
   { id: 'feed', text: (n) => `Feed your dragon from your hand ${n > 1 ? n + ' times' : ''}`.trim(), n: [1, 2], reward: [['star_snack', 1], ['berry', 3]], ok: (g) => !!(g.pets && g.pets.dragon) },
   { id: 'trick', text: (n) => `Use ${n} flying tricks`, n: [3, 5], reward: [['star_snack', 1], ['energy_cell', 8]], ok: (g) => dragonLv(g) >= 2 },
   { id: 'super', text: () => 'Fly faster than sound', n: [1, 1], reward: [['prism', 1], ['star_snack', 1]], ok: (g) => dragonLv(g) >= 5 },
+  { id: 'race', text: () => 'Drive in a race', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.race && g.race.on) },
+  { id: 'tank', text: () => 'Fight a tank battle', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.tanks && g.tanks.on) },
   { id: 'saved', text: () => 'Jump from high up and let your dragon catch you', n: [1, 1], reward: [['prism', 1], ['rune', 1]], ok: (g) => dragonLv(g) >= 5 },
 ];
 export class Quests {

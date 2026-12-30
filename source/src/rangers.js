@@ -111,7 +111,7 @@ class NPC {
     this.face.update(dt, { look: near ? clamp(to * 2, -1, 1) : undefined, talk: this.waveT > 0 || (g.state === 'battle' && g.battle.ranger === this && g.battle.talking) ? 1 : 0, happy: this.happyT > 0 }); if (this.happyT > 0) this.happyT -= dt;
     if ((this.kind === 'kid' || this.kind === 'vkid' || this.kind === 'ekid') && d > 6) p.torso.position.y += Math.max(0, Math.sin(this.t * 5 + this.id)) * 0.05; // little bounces
     if (this.kind === 'folk' && !this.greeted && d < 9 && g.state === 'play') { this.greeted = true; this.waveT = 2; }
-    if (!this.greeted && d < 9 && g.state === 'play' && !(g.world.dracula && g.folk && g.folk.t < 16) && !(g.riding && g.riding.isRide) && (this.canBattle || this.d.noBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
+    if (!(g.game && g.game()) && !this.greeted && d < 9 && g.state === 'play' && !(g.world.dracula && g.folk && g.folk.t < 16) && !(g.riding && g.riding.isRide) && (this.canBattle || this.d.noBattle || this.kind === 'santa' || this.kind === 'chief' || this.kind === 'queen' || this.kind === 'tata' || this.boss)) {
       this.greeted = true; this.waveT = 2.2; g.ui.toast(`${this.name}: “${this.line((this.kind === 'tata' || this.boss) && !this.locked && !this.defeated ? 'ready' : this.defeated && this.boss ? 'after' : 'greet')}”`, 'bonus'); g.audio.sfx('notice');
     }
     if (this.d.key === 'smelly') { this.stinkT = (this.stinkT || 0) - dt; if (this.stinkT < 0 && cd < 40) { this.stinkT = rand(0.5, 1.1); this.g.vfx.burst('smoke', new THREE.Vector3(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.3, 1.2), this.pos.z + rand(-0.4, 0.4)), 1, { color: [0.55, 0.78, 0.22] }); } }

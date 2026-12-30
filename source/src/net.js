@@ -14,7 +14,7 @@ import { Voice } from './voice.js';
 import { PLAYER_COLORS } from './player.js';
 import { wait } from './util.js';
 
-const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 5, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
+const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 6, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const COLORS = PLAYER_COLORS;
 export const PHRASES = ['Hi! 👋', 'Follow me!', 'Look at this!', 'Help me!', 'Wow! 😮', 'Let\'s battle!', 'Come here!', 'Haha 😄', 'Good job! ⭐', 'Bye! 👋'];
@@ -252,7 +252,7 @@ export class Net {
   hurtRemote(r, n, from, kind) { this.sendTo(r.id, { t: 'dmg', n, f: from ? [r2(from.x), r2(from.y), r2(from.z)] : null, k: kind, slow: kind === 'snowball' }); r.mat.userData.u.uFlashColor.value.setRGB(2, 0.4, 0.4); r.mat.userData.u.uFlash.value = 1; }
   // hop over to a friend: next to them, or on the ground below if they are flying
   goTo(id) {
-    const r = this.remotes.get(id), g = this.g, P = g.player; if (!r || !r.has || g.state === 'battle') return false; if (g.riding) g.vehicles.dismount(true); const w = g.world;
+    const r = this.remotes.get(id), g = this.g, P = g.player; if (!r || !r.has || g.state === 'battle') return false; if (g.riding) g.vehicles.dismount(true); const w = g.world, up = (g.games || []).map((q) => q.home(r.pos, true)).find((q) => q); if (up) { P.pos.set(up.x, up.y, up.z); P.vel.set(0, 0, 0); P.camInit = false; if (g.pets) g.pets.placeAll(); g.audio.sfx('fanfare'); return true; } /* (they are on the race track: you meet at the stand) */
     for (let k = 0; k < 14; k++) { const a = r.yaw + Math.PI + k * 1.1, d = 2.2 + (k % 3) * 0.7, x = r.pos.x + Math.sin(a) * d, z = r.pos.z + Math.cos(a) * d; const f = w.floorBelow(x, r.pos.y + 2.2, z, 80); if (f > 0 && !P.colliding(x, f + 0.05, z)) { g.vfx.burst('sparkle', tv.set(P.pos.x, P.pos.y + 1, P.pos.z), 20); P.pos.set(x, f + 0.05, z); P.vel.set(0, 0, 0); P.yaw = Math.atan2(-(r.pos.x - x), -(r.pos.z - z)); P.camInit = false; if (g.pets) g.pets.placeAll(); g.vfx.burst('success', tv.set(x, f + 1, z), 24, { speed: 0.6 }); g.audio.sfx('fanfare'); return true; } }
     return false;
   }

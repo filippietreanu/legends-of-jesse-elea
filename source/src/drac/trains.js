@@ -63,7 +63,7 @@ function carShape(kind, first, last) {
 function barShape(kind) { const S = new Shape(), c = kind === 'bat' ? 0xb46cff : 0xffd24a; S.tube([[-0.55, 0, 0], [-0.55, 0.05, 0.44], [0.55, 0.05, 0.44], [0.55, 0, 0]], 0.055, 0x3a3c44, { sides: 5 }); for (const x of [-0.32, 0.32]) S.box(x - 0.2, 0, 0.36, x + 0.2, 0.13, 0.52, c, kind === 'bat' ? 0.5 : 0); return S; }
 
 // people who came to the park for the day
-const GUESTS = [
+export const GUESTS = [
   { skin: 0xf0c39c, hair: 0x7a4a24, hairStyle: 'long', jacket: 0xe8517a, jacketD: 0xb43a5c, pants: 0x4a5a86, style: 'none' }, { skin: 0xd8a076, hair: 0x1f1712, hairStyle: 'short', jacket: 0x3f9ad8, jacketD: 0x2b6da0, pants: 0x3a3a44, style: 'cap', hat: 0xffd24a, hatD: 0xd09a20 }, { skin: 0xf6d2b0, hair: 0xe0b45a, hairStyle: 'short', jacket: 0x6bbf59, jacketD: 0x4a8d3c, pants: 0x6b4a34, style: 'none' }, { skin: 0xc08a5e, hair: 0x2a1a12, hairStyle: 'bun', jacket: 0xf0a030, jacketD: 0xb87418, pants: 0x35506b, style: 'none' },
 ];
 export function guestModel(k, scale = 0.86) { const o = GUESTS[k % GUESTS.length], i = instantiate('park_guest' + (k % GUESTS.length), humanBuilder(Object.assign({ pack: false }, o)), makeCreatureMaterial()); i.root.scale.setScalar(0.93 * scale); i.k = k; return i; }

@@ -446,7 +446,7 @@ export class Combat {
     // hurt monsters, make Voxlings dizzy, push everyone back (your own blasts never hurt you)
     const reach = r * 1.8, dmg = o.dmg || 10;
     if (g.monsters && !o.foe) for (const m of g.monsters.list) { if (!m.alive) continue; const d = m.center(tv).distanceTo(pos) - m.radius * 0.5; if (d < reach) m.hurt(Math.max(2, Math.round(dmg * (1 - Math.max(0, d) / reach * 0.7))), { from: pos, by: o.by || 'player', knock: 9, fire: !!o.tnt || !!o.fire }); }
-    for (const t of [...war.targets]) { if (t.alive === false || (o.foe && !t.mine) || t === o.not) continue; const d = t.center(tv).distanceTo(pos) - (t.radius || 1); if (d < reach * 0.8) t.hurt(Math.max(2, dmg * (1 - Math.max(0, d) / reach * 0.75)), { from: pos, by: o.by || 'player', blast: r, side: o.side }); }
+    for (const t of [...war.targets]) { if (t.alive === false || (o.foe && !t.mine) || t === o.not) continue; const d = t.center(tv).distanceTo(pos) - (t.radius || 1); if (d < reach * 0.8) t.hurt(Math.max(2, dmg * (1 - Math.max(0, d) / reach * 0.75)), { from: pos, by: o.by || 'player', n: o.n, blast: r, side: o.side }); }
     if (g.people && !(o.quiet && r < 1.6)) g.people.blast(pos, reach * 0.9, dmg, { by: o.by, side: o.side }); if (g.rides && g.rides.blast && !o.quiet) g.rides.blast(pos, r);
     if (g.animals) g.animals.blast(pos, reach, o.war || o.tnt ? dmg : 0);
     for (const c of g.spawner.list) { if (!c.wild || c.busy || !c.root.visible) continue; if (c.center(tv).distanceTo(pos) < reach) this.dizzy(c, 8, pos); }
