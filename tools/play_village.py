@@ -1,5 +1,5 @@
 # The first quarter of an hour in Transylvania, played like a new child would: from the title to the first thank-you
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from kid import *
 async def main():
     async with async_playwright() as p:

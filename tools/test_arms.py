@@ -1,5 +1,5 @@
 # The medieval weapons: each one hits in its own way. Pictures of every one in use, and of their icons
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 bad = []
 def check(ok, what):

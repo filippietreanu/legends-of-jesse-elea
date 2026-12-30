@@ -1,5 +1,5 @@
 # Clean pictures in the castle without the game screen: python3 shots_castle.py [names]
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 W = {'bridge': 1, 'key': 1, 'hall': 1, 'st': None, 'gate': 1, 'shelf': 1, 'clock': 12, 'm': [0, 0, 0], 'moon': 1, 'vk': 2, 'silver': 1, 'arm': 1, 'cells': [0, 0, 0, 0], 'round': 1, 'count': 0, 'day': 0, 'tower': 1}
 DONE = {'w': W, 'me': {'arms': {'longsword': 1, 'flail': 1, 'halberd': 1}, 'cells': {}}}

@@ -1,5 +1,5 @@
 # The same places every time, for looking at with fresh eyes: python3 review.py [island] [names]   Q=high|medium  OUTN=prefix
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 V = { 'dracula': { # name: (time, camera, look at, field of view)
  'arrive': (0.40, (184.5, 43.6, 194.5), (172, 47, 150), 70), 'square': (0.36, (150, 41.2, 258), (149, 40, 240), 70), 'street': (0.40, (172, 40, 240.4), (140, 39.5, 240.4), 66), 'church': (0.33, (131, 42, 243), (119, 48, 226), 70), 'fields': (0.38, (205, 42, 262), (232, 38, 250), 70),

@@ -1,5 +1,5 @@
 # The Night Balaur from the first tap on the black egg to the third trick, played the way a player would: python3 test_balaur.py
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 bad = 0
 def ok(c, what, extra=''):

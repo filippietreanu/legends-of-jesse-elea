@@ -1,5 +1,5 @@
 # Helping everybody in Transylvania, the way a player would: python3 test_folk.py
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 bad = 0
 def ok(c, what, extra=''):

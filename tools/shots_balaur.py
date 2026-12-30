@@ -1,5 +1,5 @@
 # The Night Balaur at every size, on the ground, flying, asleep, its egg, and its tricks
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 async def main():
     async with async_playwright() as p:

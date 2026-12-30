@@ -1,5 +1,5 @@
 # Plays every ride of Transylvania from getting on to getting off, jumps off the wild ones, and checks the numbers.
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 ONLY = sys.argv[1].split(',') if len(sys.argv) > 1 else None
 bad = []

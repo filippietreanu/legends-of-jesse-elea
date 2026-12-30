@@ -1,6 +1,6 @@
 # The people of Transylvania on foot: the covrigi run against the clock, lost sheep, the hay cart over the covered bridge, hide and seek, the bear, flowers. Real keys only.
 # python3 play_quests.py [run,sheep,cart,seek,bear,flowers,park]
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from kid import *
 WHAT = sys.argv[1].split(',') if len(sys.argv) > 1 else ['run', 'sheep', 'cart', 'seek', 'bear', 'flowers', 'park']
 async def main():

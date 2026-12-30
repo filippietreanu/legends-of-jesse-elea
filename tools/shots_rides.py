@@ -1,5 +1,5 @@
 # Pictures and checks of the rides: get on, ride, look from every camera, get off, jump off.
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 WHAT = sys.argv[1].split(',') if len(sys.argv) > 1 else ['bear', 'zmeu', 'bat', 'train']
 STEP = "([s]) => VOX.debug.step(s)"

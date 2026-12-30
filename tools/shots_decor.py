@@ -1,5 +1,5 @@
 # Transylvania's finishing touches: python3 shots_decor.py [names]   falls, mill, signs, hall, church, night, misty, castle_night
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 SPOTS = { # name: (time, camera, look at, field of view, where the player stands)
  'falls': (0.42, (262, 38, 140), (262, 45, 117), 62, None), 'falls2': (0.42, (250, 34, 128), (262, 42, 117), 62, None), 'mill': (0.4, (93, 38, 246), (103, 35, 257), 60, None), 'signs': (0.42, (272, 39.6, 222), (277, 39, 208), 66, None), 'signs2': (0.42, (304, 39.4, 246), (304, 40, 238), 66, None),

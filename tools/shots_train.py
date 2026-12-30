@@ -1,5 +1,5 @@
 # Pictures of the train (at a station, from a seat, from outside) and of the park at night
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 async def main():
     async with async_playwright() as p:

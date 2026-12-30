@@ -1,5 +1,5 @@
 # The new building kits and the build-your-own coaster, on a normal island: python3 test_kits.py  (pictures: out/kit_*.png)
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 bad = 0
 def ok(c, what, extra=''):

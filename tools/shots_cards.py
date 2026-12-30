@@ -1,6 +1,6 @@
 # Pictures for the island cards: python3 shots_cards.py [island,…]   six views of each island (out/card_<island>_<k>.png), to choose from
 #   python3 shots_cards.py save classic:2,xmas:0,…   makes web/static/isle-*.jpg from the chosen ones
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 A = sys.argv[1] if len(sys.argv) > 1 else 'classic,xmas,lava,norse,egypt,dino,dracula'
 if A == 'save':

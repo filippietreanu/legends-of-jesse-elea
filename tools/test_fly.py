@@ -1,5 +1,5 @@
 # The jet and the hot-air balloon: they stand somewhere sensible on every island, take off, fly, and you can jump out of them
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 ISLES = sys.argv[1].split(',') if len(sys.argv) > 1 else ['classic', 'xmas', 'lava', 'norse', 'egypt', 'dino', 'dracula']
 bad = []

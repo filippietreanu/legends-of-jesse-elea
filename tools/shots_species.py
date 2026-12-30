@@ -1,5 +1,5 @@
 # Portraits of Voxlings: python3 shots_species.py id,id,… (front and side)
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 L = (sys.argv[1] if len(sys.argv) > 1 else 'covrigel,usturel,usturion,lupling,lunupus,gargolet,gargolord,wispwick,candelume,weavelet,cloudewe,tufflynx,barzelle,solflora,haystomp,maiastra').split(',')
 async def main():

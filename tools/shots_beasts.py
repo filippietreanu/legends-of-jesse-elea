@@ -1,5 +1,5 @@
 # Portraits of the animals: python3 shots_beasts.py bear,cub,… (three-quarter view and side, each in its own pose)
-import sys, base64; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys, base64
 from common import *
 L = (sys.argv[1] if len(sys.argv) > 1 else 'bear,cub,wolf,stag,doe,lynx,stork,sheepdog,cart').split(',')
 POSES = [('a', 0.5, {}), ('b', 1.6, {}), ('c', 0.7, {'sit': 1, 'up': 0, 'howl': 0}), ('d', 0.7, {'sit': 0, 'up': 1, 'howl': 1})]

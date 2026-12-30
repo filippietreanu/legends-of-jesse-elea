@@ -1,6 +1,6 @@
 # Dracula's castle on foot, like a child would do it: from the camp over the bridge, every puzzle, real fights with a real weapon, up the tallest tower.
 # python3 play_castle.py [seed]
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from kid import *
 MORE = r"""() => { const G = VOX, K = KID; K.spot = (k) => { const s = G.drac.spots.find((q) => q.k === k); if (!s) return null; const w = G.world, P = G.player; for (let r = 0; r < 2.4; r += 0.3) for (let a = 0; a < 6.28; a += 0.52) { const x = s.at.x + Math.sin(a) * r, z = s.at.z + Math.cos(a) * r, f = w.floorBelow(x, s.at.y + 1.2, z, 3); if (f > 0 && Math.abs(f - s.at.y) < 1.6 && !P.colliding(x, f + 0.05, z) && Math.hypot(x - s.at.x, z - s.at.z) < s.r * 0.8) return { x, y: f, z, sx: s.at.x, sz: s.at.z, on: s.on(), text: s.text() }; } return null; };
   K.hero = () => { const h = G.health; return [+(h.hp).toFixed(1), h.max || 20, h.down || 0]; };

@@ -1,5 +1,5 @@
 # Dracula's castle from the horn to the Count's farewell, pressing E at every place like a player would. Pictures on the way.
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 bad = []; SHOTS = os.environ.get('SHOTS', '1') == '1'
 def check(ok, what):

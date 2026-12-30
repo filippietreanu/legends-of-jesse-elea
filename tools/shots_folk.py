@@ -1,5 +1,5 @@
 # The people of Transylvania: a picture of each of them where they stand, and their windows. python3 shots_folk.py [people|panels|phone|all]
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 WHAT = sys.argv[1] if len(sys.argv) > 1 else 'all'
 WHO = (sys.argv[2].split(',') if len(sys.argv) > 2 else ['ileana', 'radu', 'viorica', 'costel', 'toma', 'ilie', 'vasile', 'ana', 'luca', 'gheorghe', 'mariuca', 'elena', 'ion', 'grigore', 'stela', 'matei', 'ioana', 'stefan', 'petre', 'smaranda', 'andrei'])

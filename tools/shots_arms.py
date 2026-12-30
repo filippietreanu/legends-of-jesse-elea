@@ -1,5 +1,5 @@
 # Close-up pictures of the weapons: in your own hands (your eyes) and from the front and side
-import sys; sys.path.insert(0, '/home/claude/legends-of-jesse-elea/tools')
+import sys
 from common import *
 K = sys.argv[1].split(',') if len(sys.argv) > 1 else ['longsword','war_hammer','flail','halberd','crossbow','longbow','shield','morning_star']
 async def main():
