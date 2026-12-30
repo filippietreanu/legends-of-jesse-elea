@@ -11,7 +11,7 @@ async def main():
     async with async_playwright() as p:
         b = await browser(p)
         for th in ISLES:
-            pg, errs = await page(b, 1280, 720, storage=save_at(th), settings={'quality': 'low' if len(ISLES) > 2 else 'high', 'viewDist': 128}); await cont(pg); await pg.evaluate("() => { VOX.weather.force('clear'); VOX.sky.time = 0.42; }"); print(th)
+            pg, errs = await page(b, 1280, 720, storage=save_at(th), settings={'quality': 'low' if len(ISLES) > 2 else 'high', 'viewDist': 128}); await cont(pg); await pg.evaluate("() => { VOX.weather.force('clear'); VOX.sky.time = 0.42; VOX.spawner.clearWild(); VOX.spawner.enabled = false; /* (a bold Voxling would start a battle) */ }"); print(th)
             r = await pg.evaluate("() => { const G = VOX, c = G.world.camp; return G.skyPark.list.map((v) => ({ t: v.type, at: v.pos.toArray().map((q) => +q.toFixed(1)), d: Math.round(Math.hypot(v.pos.x - c.x, v.pos.z - c.z)), ground: G.world.groundAt(v.pos.x, v.pos.z) + 1 })); }"); print('      ', r)
             check(any(q['t'] == 'jet' for q in r) and any(q['t'] == 'balloon' for q in r), f'{th}: a jet and a balloon'); check(all(abs(q['ground'] - q['at'][1]) < 1.1 for q in r), f'{th}: they stand on the ground')
             for t in ['balloon', 'jet']:

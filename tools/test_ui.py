@@ -33,7 +33,7 @@ async def main():
             for name, (w, h) in sizes.items():
                 if ONLY and name not in ONLY: continue
                 await pg.set_viewport_size({'width': w, 'height': h}); await pg.wait_for_timeout(500)
-                await pg.evaluate(QUIET); await pg.wait_for_timeout(700); m = await pg.evaluate(MEASURE, IDS); await pg.screenshot(path=out(f'hud_{name}_walk')); calm = {'#tbtns', '#minimap-wrap', '#hotbar', '#hearts', '#crosshair', '#t-act', '#t-mine', '#t-jump', '#t-sneak', '#t-joyhint', '#prompt .key', '.np', '#item-name'}
+                await pg.evaluate(QUIET); await pg.wait_for_timeout(700); await until(pg, "() => !document.getElementById('say').classList.contains('show')", 15); m = await pg.evaluate(MEASURE, IDS); await pg.screenshot(path=out(f'hud_{name}_walk')); calm = {'#tbtns', '#minimap-wrap', '#hotbar', '#hearts', '#crosshair', '#t-act', '#t-mine', '#t-jump', '#t-sneak', '#t-joyhint', '#prompt .key', '.np', '#item-name'}
                 extra = [i for i in m['ids'] if i.split('~')[0] not in calm]; ok(f'{name}: a clean screen while walking', not extra and not m['ov'] and not m['off'], '; '.join(extra + m['ov'] + m['off']))
                 for st, a in (('busy', [False, False]), ('flying', [True, False]), ('together', [False, True])):
                     await pg.evaluate(BUSY, a); await pg.wait_for_timeout(900); m = await pg.evaluate(MEASURE, IDS); await pg.screenshot(path=out(f'hud_{name}_{st}')); ok(f'{name}: {st}', not m['ov'] and not m['off'] and len(m['ids']) > 6, '; '.join(m['ov'] + ['off the edge: ' + x for x in m['off']]))
