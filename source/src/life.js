@@ -1,5 +1,6 @@
 // What makes people and things in hands look alive: faces that blink, look about and talk, a body that leans, breathes and lands
 // softly, and held items as little solid models instead of flat pictures.
+import { armGeo, firstArm, isArmModel, thirdArm } from './drac/armmodels.js';
 import * as THREE from 'three';
 import { Part, meshPart } from './creatures/voxmodel.js';
 import { BLOCKS } from './blocks.js';
@@ -25,7 +26,7 @@ export class Face {
 export function poseBody(P, o) {
   const { ph, a, t } = o, run = o.run || 0, k = o.air || 0, w = o.swim || 0, S = Math.sin(ph), up = clamp((o.vy || 0) * 0.1, -0.6, 0.6), br = Math.sin(t * 1.9) * 0.03; const legs = (0.8 + run * 0.25) * a * (1 - k) * (1 - w), arms = (0.7 + run * 0.4) * a * (1 - k) * (1 - w);
   P.legL.rotation.set(S * legs + k * (0.25 + up * 0.5) + w * Math.sin(t * 9) * 0.5, 0, 0); P.legR.rotation.set(-S * legs - k * (0.35 - up * 0.3) - w * Math.sin(t * 9) * 0.5, 0, 0);
-  P.armL.rotation.set(-S * arms - k * (0.5 + up * 0.8) + w * (-1.6 + Math.sin(t * 4) * 1.3) + br * (1 - a), 0, -0.05 - run * 0.1 - k * 0.55 - Math.abs(br)); P.armR.rotation.set(S * arms - k * (0.3 + up * 0.6) + w * (-1.6 - Math.sin(t * 4) * 1.3) - br * (1 - a) - (o.hold ? 0.32 * (1 - k) * (1 - a * 0.5) : 0), 0, 0.05 + run * 0.1 + k * 0.45 + Math.abs(br));
+  P.armL.rotation.set(-S * arms - k * (0.5 + up * 0.8) + w * (-1.6 + Math.sin(t * 4) * 1.3) + br * (1 - a) - (o.hold ? 0.32 * (1 - k) * (1 - a * 0.5) : 0), 0, -0.05 - run * 0.1 - k * 0.55 - Math.abs(br)); P.armR.rotation.set(S * arms - k * (0.3 + up * 0.6) + w * (-1.6 - Math.sin(t * 4) * 1.3) - br * (1 - a), 0, 0.05 + run * 0.1 + k * 0.45 + Math.abs(br));
   P.torso.position.y = P.torso.userData.base.y + Math.abs(S) * (0.05 + run * 0.03) * a * (1 - k) - (o.crouch ? 0.18 : 0) + Math.sin(t * 1.9) * 0.008 * (1 - a); P.torso.rotation.x = (o.crouch ? 0.35 : a * 0.06 + run * 0.16) + w * 0.95; P.torso.rotation.y = S * 0.1 * a * (1 - w);
   if (o.hang) { const q = Math.sin(t * 1.7) * 0.12; P.armL.rotation.set(-2.75, 0, -0.22); P.armR.rotation.set(-2.75, 0, 0.22); P.legL.rotation.set(-0.35 + q, 0, 0); P.legR.rotation.set(-0.15 - q, 0, 0); P.torso.rotation.x = 0; P.torso.rotation.y = 0; } // under a parachute
 }
@@ -52,12 +53,14 @@ export function heldModel(key, url, done) {
     const r = { geo: meshPart(p, 1 / N), block: false }; cache.set(key, r); done(r); } catch (e) { done(null); } }; im.onerror = () => done(null); im.src = url;
 }
 // one hand's worth: a mesh that changes with what is held. Tools and swords point forwards and up, blocks sit on the palm.
-const LONG = /^(sword|pick_|.*staff|trident|dragonfang|fishing|bubble_wand|stick|blaster|flamethrower|rocket_launcher|freeze_ray|.*sword|.*hammer|flail|halberd|crossbow|longbow|longsword)/;
+const LONG = /^(sword|pick_|.*staff|trident|dragonfang|fishing|bubble_wand|stick|blaster|flamethrower|rocket_launcher|freeze_ray|.*sword|.*hammer|flail|halberd|crossbow|longbow|longsword|morning_star)/;
 export class Held {
   constructor(mat) { this.key = null; this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat); this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.mesh.visible = false; this.ready = false; this.mesh.rotation.order = 'YXZ'; }
-  set(key, url) { if (key === this.key) return; this.key = key; this.ready = false; this.mesh.visible = false; if (!key || !url) return; heldModel(key, url, (r) => { if (this.key !== key || !r) return; this.mesh.geometry = r.geo; this.block = r.block; this.long = LONG.test(key); this.ready = true; }); }
+  set(key, url) { if (key === this.key) return; this.key = key; this.ready = false; this.arm = null; this.mesh.visible = false; if (!key || !url) return; if (isArmModel(key)) { this.arm = key; this.v = ''; this.mesh.geometry = armGeo(key); this.block = false; this.long = true; this.ready = true; return; } heldModel(key, url, (r) => { if (this.key !== key || !r) return; this.mesh.geometry = r.geo; this.block = r.block; this.long = LONG.test(key); this.ready = true; }); }
   get show() { return this.ready; }
-  first(cam, bob, sw, t) { const m = this.mesh; if (m.parent !== cam) cam.add(m); const sway = Math.sin(t * 1.4) * 0.004; if (this.block) { m.scale.setScalar(0.2); m.position.set(0.38 - sw * 0.16, -0.31 + bob + sway - sw * 0.06, -0.62 - sw * 0.12); m.rotation.set(0.12 - sw * 0.9, 0.72, 0); } else { m.scale.setScalar(this.long ? 0.5 : 0.27); m.position.set(0.4 - sw * 0.24, (this.long ? -0.2 : -0.26) + bob + sway - sw * 0.05, (this.long ? -0.72 : -0.6) - sw * 0.12); m.rotation.set(-sw * 0.5, this.long ? 1.95 - sw * 0.25 : -0.5 + sw * 0.35, this.long ? 0.1 - sw * 1.0 : 0.05); } }
-  third(arm) { const m = this.mesh; if (m.parent !== arm) arm.add(m); if (this.block) { m.scale.setScalar(0.32); m.position.set(0.04, -0.6, 0.19); m.rotation.set(0, 0.6, 0); } else if (this.long) { m.scale.setScalar(0.8); m.position.set(0.1, -0.27, 0.27); m.rotation.set(0, -Math.PI / 2 + 0.7, 0.1); } else { m.scale.setScalar(0.42); m.position.set(0.08, -0.55, 0.2); m.rotation.set(0.1, -0.5, 0); } }
+  // the longbow bends as you draw it, the flail loses its ball while it whirls, the crossbow loads itself again
+  shape(A) { if (!this.arm || !A) return; const k = this.arm, v = k === 'longbow' ? (A.draw > 0.02 ? String(Math.ceil(A.draw * 4) / 4) : '') : k === 'flail' ? (A.ball ? 'out' : '') : k === 'crossbow' ? (A.reload > 0.35 ? 'loose' : '') : ''; if (v !== this.v) { this.v = v; this.mesh.geometry = armGeo(k, v); } }
+  first(cam, bob, sw, t, A) { const m = this.mesh; if (m.parent !== cam) cam.add(m); if (this.arm) { firstArm(m, this.arm, bob, sw, t, A); return; } if (m.rotation.order !== 'YXZ') m.rotation.order = 'YXZ'; const sway = Math.sin(t * 1.4) * 0.004; if (this.block) { m.scale.setScalar(0.2); m.position.set(0.38 - sw * 0.16, -0.31 + bob + sway - sw * 0.06, -0.62 - sw * 0.12); m.rotation.set(0.12 - sw * 0.9, 0.72, 0); } else { m.scale.setScalar(this.long ? 0.5 : 0.27); m.position.set(0.4 - sw * 0.24, (this.long ? -0.2 : -0.26) + bob + sway - sw * 0.05, (this.long ? -0.72 : -0.6) - sw * 0.12); m.rotation.set(-sw * 0.5, this.long ? 1.95 - sw * 0.25 : -0.5 + sw * 0.35, this.long ? 0.1 - sw * 1.0 : 0.05); } }
+  third(arm, A) { const m = this.mesh; if (m.parent !== arm) arm.add(m); if (this.arm) { thirdArm(m, this.arm, A); return; } if (m.rotation.order !== 'YXZ') m.rotation.order = 'YXZ'; if (this.block) { m.scale.setScalar(0.32); m.position.set(0.04, -0.6, 0.19); m.rotation.set(0, 0.6, 0); } else if (this.long) { m.scale.setScalar(0.8); m.position.set(0.1, -0.27, 0.27); m.rotation.set(0, -Math.PI / 2 + 0.7, 0.1); } else { m.scale.setScalar(0.42); m.position.set(0.08, -0.55, 0.2); m.rotation.set(0.1, -0.5, 0); } }
 }
 void hexRgb;

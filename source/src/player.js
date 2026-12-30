@@ -277,8 +277,8 @@ export class Player {
   rebuild() { const keep = this.model ? this.model.visible : true; this.buildModel(this.g.world && this.g.world.xmas); this.model.visible = keep; this.bodyYaw = undefined; }
   setHeld(key, iconUrl) { if (key === this.heldKey) return; this.heldKey = key; this.held.set(key, iconUrl); }
   updateHeld(cam, dt) {
-    const h = this.held; if (this.heldSwing > 0) this.heldSwing = Math.max(0, this.heldSwing - dt * 3.2); if (!this.heldKey || !h.show) { h.mesh.visible = false; return; } const sw = Math.sin(this.heldSwing * Math.PI);
-    if (this.camMode === 'first' && this.g.state === 'play') { const hs = Math.hypot(this.vel.x, this.vel.z); h.first(cam, this.onGround ? Math.sin(this.bob * 2) * 0.012 * Math.min(1, hs / 5) : 0, sw, performance.now() / 1000); h.mesh.visible = true; } else { h.third(this.parts.armR); h.mesh.visible = (this.g.state === 'play' || this.g.state === 'battle') && this.model.visible; }
+    const h = this.held; if (this.heldSwing > 0) this.heldSwing = Math.max(0, this.heldSwing - dt * (this.swingRate || 3.2)); if (!this.heldKey || !h.show) { h.mesh.visible = false; return; } const sw = Math.sin(Math.min(1, this.heldSwing) * Math.PI); h.shape(this.g.arms);
+    if (this.camMode === 'first' && this.g.state === 'play') { const hs = Math.hypot(this.vel.x, this.vel.z); h.first(cam, this.onGround ? Math.sin(this.bob * 2) * 0.012 * Math.min(1, hs / 5) : 0, sw, performance.now() / 1000, this.g.arms); h.mesh.visible = true; } else { h.third(this.parts.armL, this.g.arms); h.mesh.visible = (this.g.state === 'play' || this.g.state === 'battle') && this.model.visible; }
   }
   get eye() { return this.crouch ? 1.32 : 1.62; }
   colliding(x, y, z) {
@@ -399,7 +399,8 @@ export class Player {
     } else {
       poseBody(P, { ph, a, t, run: this.runK, air: this.airK, swim: this.swimK, vy: this.vel.y, hold: !!this.heldKey, crouch: this.crouch, hang: !!(this.g.chute && this.g.chute.open) });
     }
-    if (this.throwT > 0) { const k = this.throwT / 0.45; P.armR.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
+    if (this.throwT > 0) { const k = this.throwT / 0.45; P.armL.rotation.x = k > 0.5 ? -2.6 * (1 - k) * 2 : -2.6 + (0.5 - k) * 4; }
+    if (this.g.arms) { this.g.arms.posed(P, dt); const tb = this.g.arms.turnBody; if (tb) m.rotation.y += tb; }
     const sq = this.squash; if (fly) { P.torso.position.y = P.torso.userData.base.y; P.torso.rotation.x = clamp(hs / 15, 0, 1) * 0.55; P.torso.rotation.y = 0; } P.torso.rotation.z = -this.turnK * 0.028 * (0.4 + a) + Math.sin(ph) * 0.015 * a; m.scale.set(0.93 * (1 + sq * 0.5), 0.93 * (1 - sq), 0.93 * (1 + sq * 0.5));
     const headYaw = clamp(angleDiff(this.bodyYaw, this.yaw + Math.PI), -0.9, 0.9);
     // standing about for a while: look around, shift your weight

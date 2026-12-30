@@ -271,6 +271,7 @@ export class Net {
       else if (m.k === 'proj') c.spawn(d.kind, new THREE.Vector3(d.f[0], d.f[1], d.f[2]), new THREE.Vector3(d.v[0], d.v[1], d.v[2]), { owner: 'ghost', tracer: d.tr, col: d.col });
       else if (m.k === 'tnt') c.prime(d.p[0], d.p[1], d.p[2], d.fuse, true);
       else if (m.k === 'nuke') this.g.nuke && this.g.nuke.netStart(d);
+      else if (m.k === 'arm' && this.g.arms) this.g.arms.show(d);
       else if (m.k === 'ride' && this.g.rides) this.g.rides.net(m.i, d);
       else if (m.k === 'drac' && this.g.drac) this.g.drac.net(m.i, d);
       else if (m.k === 'trick' && this.g.tricks && d && Array.isArray(d.p)) this.g.tricks.show(d, this.remotes.get(m.i));

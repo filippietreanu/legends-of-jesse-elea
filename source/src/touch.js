@@ -88,7 +88,7 @@ export class Touch {
     if (this.riding === 'heli' || this.riding === 'plane' || this.riding === 'dragon') { mode = this.riding === 'plane' ? 'vbomb' : 'vgun'; label = this.riding === 'heli' ? 'Fire' : this.riding === 'dragon' ? 'Flame' : 'Bomb'; }
     else if (this.riding === 'jet') { mode = 'swing'; label = 'Smoke'; }
     else if (n > 0 && k === 'fishing_rod') { mode = 'fish'; label = fishing === 'bite' ? 'Reel!' : fishing && fishing !== 'idle' ? 'Reel in' : 'Cast'; }
-    else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident'; mode = melee ? 'swing' : 'fire'; label = melee ? 'Swing' : 'Fire'; }
+    else if (it && it.weapon) { const melee = k.startsWith('sword_') || k === 'dragonfang' || k === 'trident' || ['longsword', 'war_hammer', 'halberd', 'morning_star', 'shield'].includes(k); mode = melee ? 'swing' : 'fire'; label = k === 'shield' ? 'Bash' : k === 'war_hammer' ? 'Slam' : melee ? 'Swing' : k === 'flail' ? 'Whirl' : k === 'longbow' ? 'Draw' : k === 'crossbow' ? 'Shoot' : k === 'garlic' ? 'Throw' : 'Fire'; }
     else if (it && (it.vehicle || it.place)) { mode = 'place'; label = it.kit || it.bridge ? 'Build' : 'Place'; }
     else if (it && it.seed && n > 0) { mode = 'place'; label = 'Plant'; }
     else if (n > 0 && k === 'firework') { mode = 'place'; label = 'Launch'; }

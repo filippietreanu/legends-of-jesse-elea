@@ -1,3 +1,4 @@
+import { ARM_ITEMS, DRAC_ITEMS } from './drac/items.js';
 // Block registry. kind: cube | cross | liquid | none
 export const B = {
   AIR: 0, GRASS: 1, DIRT: 2, STONE: 3, SAND: 4, WATER: 5, OAK_LOG: 6, OAK_LEAVES: 7, CHERRY_LEAVES: 8,
@@ -423,6 +424,7 @@ export const ITEMS = {
   hot_cocoa: { name: 'Hot Cocoa', desc: 'Granny Tundra\'s famous hot cocoa with marshmallows on top. Restores 3 hearts and warms up your whole team.' },
   kit_igloo: { name: 'Igloo Kit', desc: 'A snug snow-brick igloo with a crawl tunnel, a fur rug, a bed and a lantern. Your first house becomes your base!', place: true, kit: true },
   sushi: { name: 'Sushi Roll', desc: 'Fish and wheat rolled up in a leaf. Restores 4 hearts, and your pets love the fishy smell.' },
+  ...ARM_ITEMS, ...DRAC_ITEMS, // ---- v1.19: from Transylvania
   // ---- v1.19: more ways into the sky
   jet: { name: 'Sky Jet', desc: 'The fastest thing with wings, with coloured smoke behind it! Push forward to take off, steer by looking around, and jump out whenever you like: your parachute opens by itself.', vehicle: true },
   balloon: { name: 'Hot-Air Balloon', desc: 'Light the burner and float up over the island. Space to rise, C to sink. Jump out whenever you like!', vehicle: true },

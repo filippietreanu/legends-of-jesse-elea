@@ -7,6 +7,7 @@ import { clamp, rand, hash3 } from './util.js';
 import { W, D, H, SEA } from './world.js';
 import { input } from './input.js';
 import { DRAGON_POWERS } from './dragon.js';
+import { ARM_WEAPONS } from './drac/arms.js';
 
 export const WEAPONS = {
   sword_wood: { kind: 'melee', dmg: 3, reach: 3.3, rate: 0.42, power: 0.55 },
@@ -23,6 +24,7 @@ export const WEAPONS = {
   flamethrower: { kind: 'flame', ammo: 'fuel', every: 0.45, range: 7.5 },
   rocket_launcher: { kind: 'gun', ammo: 'rocket', rate: 0.85, dmg: 14, speed: 30, proj: 'rocket', radius: 2.8 },
 };
+Object.assign(WEAPONS, ARM_WEAPONS); // the ones from Dracula's castle fight in their own ways (drac/arms.js)
 export const isWeapon = (k) => !!(k && WEAPONS[k]);
 const FLAMMABLE = new Set([B.TALL_GRASS, B.FERN, B.FLOWER_RED, B.FLOWER_YELLOW, B.FLOWER_BLUE, B.FLOWER_WHITE, B.FLOWER_PINK, B.DEAD_BUSH, B.BUSH_EMPTY, B.POINSETTIA, B.OAK_LEAVES, B.BIRCH_LEAVES, B.AUTUMN_LEAVES, B.CHERRY_LEAVES, B.PINE_LEAVES, B.SNOWY_PINE, B.EMBER_LEAVES, B.SNOW, B.ICE, B.CACTUS,
   B.OAK_LOG, B.BIRCH_LOG, B.CHERRY_LOG, B.PINE_LOG, B.CHARRED_LOG, B.PLANKS, B.DARK_PLANKS, B.CARVED_WOOD, B.THATCH, B.CANVAS, B.BOOKSHELF, B.HEATHER, B.FROSTBLOOM, B.GLOWSHROOM, B.BERRY_BUSH, B.SNOW_GRASS,
@@ -83,7 +85,7 @@ export class Combat {
   // ---------------------------------------------------------------- player weapons (called every frame while a weapon is held)
   handle(sel, dt, o) {
     const g = this.g, wd = WEAPONS[sel]; if (!wd) { this.stopFlame(); return; }
-    this.cool -= dt;
+    this.cool -= dt; if (wd.arm) { this.stopFlame(); if (g.arms) g.arms.handle(sel, wd, dt, o); return; }
     if (wd.kind === 'melee') { this.stopFlame(); if (o.click && this.cool <= 0) { this.cool = wd.rate; if (this.swing(wd)) g.inv.wearOut(sel); } return; }
     const firing = o.held || o.click;
     if (wd.kind === 'flame') { if (firing) this.flame(dt, wd, sel); else this.stopFlame(); return; }

@@ -15,6 +15,7 @@ export class Health {
       if (!this._shieldTip || performance.now() - this._shieldTip > 8000) { this._shieldTip = performance.now(); g.ui.toast('Hera\'s Shield Rune blocked the hit!', 'good'); }
       return false;
     }
+    if (g.arms && g.arms.blocks(o.from)) { this.invuln = 0.35; return false; }
     if (g.armor && g.armor.worn) { n = g.armor.absorb(n); if (n <= 0) { this.invuln = 0.5; return false; } }
     this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; g.buzz && g.buzz(45); this.since = 0; this.hurtFx = 1; this._key = '';
     g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);

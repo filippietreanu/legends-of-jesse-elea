@@ -140,6 +140,17 @@ export class Audio {
       case 'moan': this.tone(150 * p, t, 1.0, { vol: 0.05, type: 'sawtooth', to: 110 * p, lp: 600, vib: 6, vibAmt: 8 }); break;
       case 'squeak': this.tone(1800 * p, t, 0.08, { vol: 0.025, to: 2400 * p }); break;
       case 'portal': this.noise(t, 0.9, { f: 300, fTo: 3200, ft: 'bandpass', q: 1.5, vol: 0.2, a: 0.1, verb: 0.6 }); [72, 79, 84, 91, 96].forEach((n, i) => this.tone(NOTE(n), t + 0.1 + i * 0.06, 0.7, { vol: 0.06, type: 'triangle', verb: 0.7 })); break;
+      // ---- the weapons of the castle
+      case 'clang': this.tone(740 * p, t, 0.5, { vol: 0.1, type: 'triangle', verb: 0.35 }); this.tone(1180 * p, t, 0.38, { vol: 0.07, type: 'square', lp: 4200, verb: 0.3 }); this.tone(1965 * p, t, 0.3, { vol: 0.045, verb: 0.3 }); this.noise(t, 0.05, { f: 5200, ft: 'highpass', vol: 0.16 }); break;
+      case 'slam': this.noise(t, 0.7, { f: 700, fTo: 60, vol: 0.5 * p, a: 0.003, verb: 0.3 }); this.tone(110, t, 0.55, { vol: 0.42 * p, to: 32 }); this.noise(t + 0.08, 0.5, { f: 2200, fTo: 400, ft: 'bandpass', q: 0.6, vol: 0.13 * p }); break;
+      case 'xbow': this.noise(t, 0.05, { f: 3200, ft: 'bandpass', q: 1, vol: 0.24 }); this.tone(320, t, 0.12, { vol: 0.13, type: 'square', to: 120, lp: 1800 }); this.noise(t + 0.02, 0.3, { f: 2400, fTo: 5200, ft: 'bandpass', q: 1.4, vol: 0.1 }); break;
+      case 'ratchet': for (let i = 0; i < 4; i++) { this.noise(t + i * 0.09, 0.03, { f: 3000 + i * 250, ft: 'bandpass', q: 3, vol: 0.1 }); this.tone(500 + i * 60, t + i * 0.09, 0.03, { vol: 0.03, type: 'square', lp: 2600 }); } break;
+      case 'bowdraw': this.tone(150, t, 0.6, { vol: 0.045, type: 'sawtooth', to: 280, lp: 900, q: 6, vib: 22, vibAmt: 14, a: 0.1 }); break;
+      case 'bowshot': this.tone(210 * p, t, 0.28, { vol: 0.16, type: 'triangle', to: 95 * p, vib: 34, vibAmt: 28 }); this.noise(t, 0.26, { f: 1800, fTo: 5200, ft: 'bandpass', q: 1.6, vol: 0.12, a: 0.01 }); break;
+      case 'chainy': for (let i = 0; i < 6; i++) this.tone(1500 + Math.random() * 900, t + i * 0.045, 0.05, { vol: 0.03, type: 'square', lp: 5000 }); break;
+      case 'thunk': this.noise(t, 0.07, { f: 1100, fTo: 300, vol: 0.2 }); this.tone(190, t, 0.12, { vol: 0.13, type: 'triangle', to: 120, vib: 40, vibAmt: 18 }); break;
+      case 'starwave': [88, 93, 100].forEach((n, i) => this.tone(NOTE(n), t + i * 0.03, 0.45, { vol: 0.05, verb: 0.6 })); this.noise(t, 0.4, { f: 1500, fTo: 7000, ft: 'bandpass', q: 1.2, vol: 0.11, a: 0.02 }); break;
+      case 'splat': this.noise(t, 0.16, { f: 900, fTo: 250, vol: 0.24 }); this.tone(320, t, 0.12, { vol: 0.09, to: 130 }); break;
       // ---- rides: the chain, the wheels, happy screams, the train
       case 'clunk': this.noise(t, 0.12, { f: 1500, fTo: 300, vol: 0.2 }); this.tone(170, t, 0.13, { vol: 0.16, type: 'square', to: 80, lp: 900 }); this.tone(240, t + 0.11, 0.09, { vol: 0.09, type: 'square', to: 150, lp: 1200 }); break;
       case 'clank': this.tone(310, t, 0.05, { vol: 0.055 * p, type: 'square', to: 190, lp: 1700 }); this.noise(t, 0.045, { f: 2600, ft: 'bandpass', q: 2, vol: 0.075 * p }); this.tone(1150, t + 0.004, 0.05, { vol: 0.012 * p }); break;

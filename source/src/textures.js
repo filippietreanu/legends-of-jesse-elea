@@ -1,3 +1,4 @@
+import { armIcon, hasArmIcon } from './drac/armicons.js';
 import * as THREE from 'three';
 import { BLOCKS, B } from './blocks.js';
 import { mulberry32, clamp, shade, hexRgb } from './util.js';
@@ -672,7 +673,7 @@ export function blockIcon(id) {
 export function itemIcon(key) {
   if (key.startsWith('b:')) return blockIcon(+key.slice(2));
   if (iconCache[key]) return iconCache[key];
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); if (hasArmIcon(key)) { armIcon(g, key); return (iconCache[key] = c.toDataURL()); }
   // a glossy solid orb with a star on the front and a little gem on top (no rings)
   const orb = (hi, mid, low, starCol, starEdge, gemCol, seamCol) => {
     g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(33, 57, 16, 4, 0, 0, Math.PI * 2); g.fill();

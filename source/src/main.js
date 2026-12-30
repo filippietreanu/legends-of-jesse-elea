@@ -51,6 +51,7 @@ import { arenaLocal } from './structures.js';
 import { MegaNuke } from './nuke.js';
 import { Rides } from './drac/rides.js';
 import { Chute } from './drac/chute.js';
+import { Arms } from './drac/arms.js';
 import { SkyPark } from './drac/fliers.js';
 import { Portals, portalArrival } from './portals.js';
 import { BeachClub, SeaLife } from './beach.js';
@@ -176,7 +177,7 @@ async function boot() {
     const raw = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
     // light smoothing of the frame delta removes judder from uneven frame pacing
     dtS += (raw - dtS) * (Math.abs(raw - dtS) > 0.03 ? 0.6 : 0.2);
-    const dt = Math.min(0.05, dtS); G.rawDt = raw;
+    const dt = G.debug && G.debug.freeze ? 1e-6 : Math.min(0.05, dtS); G.rawDt = raw;
     try { update(dt); } catch (e) { console.error(e); }
     endFrame();
     requestAnimationFrame(loop);
@@ -660,7 +661,7 @@ function enterPlay(fromSave) {
   if (G.dinoIsle) G.dinoIsle.clear(); G.dinoIsle = new DinoIsle(G); if (!G.dino) G.dino = freshDino();
   if (G.nuke) G.nuke.clear(); G.nuke = new MegaNuke(G);
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
-  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (!G.chute) G.chute = new Chute(G); else G.chute.clear();
+  if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
   if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
@@ -1256,7 +1257,7 @@ function update(dt) {
   if (!paused) {
     G.spawner.update(dt); G.capture.update(dt); G.rangers.update(dt);
     if (G.pets && G.started && (st === 'play' || st === 'battle')) safely('pets', () => G.pets.update(dt));
-    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
+    if (G.started && st === 'play') { G.monsters.update(dt); G.combat.update(dt); safely('tricks', () => G.tricks.update(dt)); G.vehicles.update(dt); G.health.update(dt); safely('dragons', () => G.dragons && G.dragons.update(dt)); safely('dinoisle', () => G.dinoIsle && G.dinoIsle.update(dt)); safely('sites', () => checkSites(dt)); safely('nuke', () => G.nuke && G.nuke.update(dt)); safely('rides', () => G.rides && G.rides.update(dt)); safely('chute', () => G.chute && G.chute.update(dt)); safely('arms', () => G.arms && G.arms.update(dt)); safely('skypark', () => G.skyPark && G.skyPark.update(dt)); safely('portals', () => G.portals && G.portals.update(dt)); safely('tomb', () => G.tomb && G.tomb.update(dt)); safely('beach', () => G.beachClub && G.beachClub.update(dt)); safely('noah', () => G.noah && G.noah.update(dt)); safely('family', () => G.family && G.family.update(dt)); safely('toys', () => G.toys && G.toys.update(dt)); safely('lifts', () => G.lifts && G.lifts.update(dt)); safely('bridges', () => G.bridges && G.bridges.update(dt)); safely('sealife', () => G.seaLife && G.seaLife.update(dt)); safely('fishing', () => G.fishing && G.fishing.update(dt)); safely('homes', () => G.homes && G.homes.update(dt)); safely('farm', () => G.farm && G.farm.update(dt)); safely('animals', () => G.animals && G.animals.update(dt)); safely('armor', () => G.armor.update(dt)); }
     if (G.started && st === 'play') {
       if (G.potionDay !== G.dayCount) { G.potionDay = G.dayCount; scatterPotions(5); }
       G._shrT = (G._shrT || 0) - dt; if (G._shrT < 0) { G._shrT = 0.4; for (const A of G.world.arenas) if (A.shrine && G.shrineDays[shrineKey(A)] !== G.dayCount && Math.hypot(A.shrine.x - P.pos.x, A.shrine.z - P.pos.z) < 40) G.vfx.burst('sparkle', tmpV.set(A.shrine.x + 0.5, A.shrine.y + 1.3, A.shrine.z + 0.5), 3); }
@@ -1621,6 +1622,7 @@ function buildPlates() {
 
 const GYM_COLOR = { bloom: '#5fd068', tide: '#3fa8ff', ember: '#ff7a3a', volt: '#ffd23a', stone: '#b59a7a', gale: '#7fe0c8', frost: '#8fe8ff', shade: '#a07aff' };
 G.debug = {
+  Monster,
   species: () => SPECIES.map((x) => x.id), Creature,
   // run the game forward without drawing it (for tests: much faster than waiting)
   step: (secs, dt = 1 / 30) => { const r = G.post.render, n = Math.max(1, Math.round(secs / dt)); G.post.render = () => {}; try { for (let i = 0; i < n; i++) { G.rawDt = dt; update(dt); endFrame(); } } finally { G.post.render = r; } return n; },
