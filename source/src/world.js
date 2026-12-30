@@ -27,6 +27,8 @@ const FO = { cd: hexRgb(0x6e9a62), cw: hexRgb(0x468a5a), wd: hexRgb(0x88a83e), w
 
 // grass and leaves in quiet, natural greens instead of bright neon ones
 export const calm = (c) => [Math.min(255, c[0] * 0.7 + c[1] * 0.22 + 4), c[1] * 0.9, Math.min(255, c[2] * 0.8 + 4)];
+// what somebody has to put there himself. (A lost potion, a berry that grows back or the ice under a dragon's breath come by themselves: they don't make a hole yours.)
+const BUILT = (b) => IS_SOLID[b] && !IS_CROSS[b] && !isLeaves(b) && b !== B.ICE && b !== B.FARMLAND && b !== B.TREASURE && b !== B.BERRY_BUSH && b !== B.BUSH_EMPTY;
 export class World {
   constructor(seed, theme = 'classic') {
     this.seed = seed | 0; this.theme = theme; this.xmas = theme === 'xmas'; this.lava = theme === 'lava'; this.norse = theme === 'norse'; this.egypt = theme === 'egypt'; this.dino = theme === 'dino'; this.dracula = theme === 'dracula'; this.digSite = null; this.rexValley = null; this.iglooVillage = null; this.nests = []; this.mammothBones = []; this.pyramid = null; this.sphinx = null; this.temple = null; this.egyptVillage = null; this.oases = []; this.nile = null; this.worldTree = null; this.skyHall = null; this.norseVillage = null; this.dragonLair = null; this.olympus = null; this.runeStones = []; this.springs = []; this.fjords = []; this.volcano = null; this.fortress = null; this.rangers = []; this.friends = []; this.geodes = []; this.potions = [];
@@ -68,7 +70,7 @@ export class World {
   setBlock(x, y, z, b) {
     if (!this.inBounds(x, y, z)) return false;
     const i = (x * D + z) * H + y; if (this.data[i] === b) return false;
-    this.data[i] = b; this.edits.set(i, b); if (this.hurt.size) { this.hurt.delete(i); if (b !== B.AIR) this.claim(x, y, z); }
+    this.data[i] = b; this.edits.set(i, b); if (this.hurt.size) { this.hurt.delete(i); if (BUILT(b)) this.claim(x, y, z); }
     this.recomputeColumn(x, z);
     if (this.onChange) this.onChange(x, y, z, b);
     return true;

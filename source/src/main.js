@@ -1094,7 +1094,7 @@ function scatterPotions(n) {
     if (x < 4 || z < 4 || x >= W - 4 || z >= D - 4 || w.arenaAt(x, z, 2)) continue;
     const g = w.groundAt(x, z); if (g <= SEA || g + 2 >= H) continue; const top = w.get(x, g, z), above = w.get(x, g + 1, z);
     if (![B.GRASS, B.SAND, B.SNOW_GRASS, B.SNOW, B.DIRT, B.GRAVEL].includes(top) || (above !== B.AIR && !IS_CROSS[above])) continue;
-    w.setBlock(x, g + 1, z, B.POTION_FLASK); placed++;
+    if (w.hurt.size && [0, 1, 2, 3].some((k) => w.hurt.has((x * D + z) * H + g + k))) continue; /* (not into a hole that is filled again tonight) */ w.setBlock(x, g + 1, z, B.POTION_FLASK); placed++;
   }
 }
 // a golden chest from Sunsand: gold, gems, golden scarabs and coins (the one before the Pharaoh's coffin hides the Golden Mask)
