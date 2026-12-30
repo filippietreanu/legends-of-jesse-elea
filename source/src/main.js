@@ -818,7 +818,7 @@ async function travelTo(theme, opts = {}) {
   const from = G.world.theme; if (theme === from) return;
   if (G.net && G.net.isGuest) { G.ui.toast(`Only ${G.net.hostName} can sail this boat. Ask for a trip!`, 'fail'); G.state = 'play'; return; }
   const portal = opts.portal ? opts.portal : 0; // flying through a dragon portal (the number says which way you went through)
-  if (portal) G.state = 'loading';
+  G.state = 'loading'; // (nothing walks about on an island that is only half built)
   const crewed = G.net && G.net.isHost; if (crewed) G.net.setSail(ISLE_NAME[theme], portal); G.isles = G.isles || {}; G.isles[from] = islandState(); const dest = G.isles[theme] || null;
   if (G.riding) G.vehicles.dismount(true);
   const pets = G.pets ? G.pets.toJSON() : G._petSave; G.ui.closePanels();
