@@ -5,6 +5,7 @@
 import { B, BLOCKS } from './blocks.js';
 import { W, D, H } from './world.js';
 
+const SHADE = 13; // (how high a space must be to count as open air)
 const N = W * D * H, COL = H, ROW = D * H; // steps to the next z and the next x
 // how much light a block swallows: 15 = nothing gets through
 export const DIM = new Uint8Array(256);
@@ -45,6 +46,12 @@ export class LightField {
       for (; y >= 0; y--) { const d = DIM[data[base + y]]; if (d >= 15) break; s = s - 1 - d + (s === 15 ? 1 : 0); if (s <= 0) break; L[base + y] = s; room(qn + 1); queue[qn++] = base + y; }
       for (let q = 0; q < H; q++) if (GLOW[data[base + q]]) lamps.push(base + q);
     }
+    // under a floating island or a giant tree it is shady, not pitch dark: a high open space with sky to be seen on two sides or more
+    const lo = (this.shadeLo = new Uint8Array(W * D)), hi = (this.shadeHi = new Uint8Array(W * D)), free = (x, y, z, dx, dz) => { for (let k = 1; k <= 44; k++) { const X = x + dx * k, Z = z + dz * k; if (X < 0 || Z < 0 || X >= W || Z >= D) return true; const q = X * D + Z; if (DIM[data[q * H + y]] >= 15) return false; if (top[q] <= y) return true; } return false; };
+    for (let c = 0; c < W * D; c++) {
+      if (top[c] < SHADE + 24) continue; const base = c * H; let y = top[c] - 1; while (y > 0 && (L[base + y] & 15) >= 8) y--; while (y > 0 && DIM[data[base + y]] !== 0) y--; const y1 = y; while (y > 0 && DIM[data[base + y]] < 15) y--; const g = y1 - y; if (g < SHADE) continue; const x = (c / D) | 0, z = c % D, m = y + 1 + (g >> 1); let n = 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (free(x, m, z, dx, dz)) n++; if (n < 2) continue;
+      lo[c] = y + 1; hi[c] = y1; room(qn + g + 1); for (let q = y + 1; q <= y1; q++) if (DIM[data[base + q]] < 15 && (L[base + q] & 15) < 10) { L[base + q] = 10; queue[qn++] = base + q; }
+    }
     // daylight creeps in sideways wherever a column next door is roofed over
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) { const c = x * D + z, a = top[c]; let hi = a; if (x > 0) hi = Math.max(hi, top[c - D]); if (x < W - 1) hi = Math.max(hi, top[c + D]); if (z > 0) hi = Math.max(hi, top[c - 1]); if (z < D - 1) hi = Math.max(hi, top[c + 1]); room(qn + hi - a); for (let y = a; y < hi; y++) queue[qn++] = c * H + y; }
     this.spreadSky(qn, 0, 0, 0, W - 1, H - 1, D - 1); qn = 0; room(lamps.length + this.virtual.size); for (const i of lamps) { L[i] |= GLOW[data[i]]; queue[qn++] = i; } for (const [i, v] of this.virtual) { this.mixIn(i, v); queue[qn++] = i; } this.spreadLamps(qn, 0, 0, 0, W - 1, H - 1, D - 1); this.ms = performance.now() - t0; return this;
@@ -77,7 +84,7 @@ export class LightField {
     const data = this.w.data, L = this.L, sx = x1 - x0 + 1, sy = y1 - y0 + 1, sz = z1 - z0 + 1; const old = new Uint16Array(sx * sy * sz); let k = 0; for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const b = (x * D + z) * H + y0; old.set(L.subarray(b, b + sy), k); L.fill(0, b, b + sy); k += sy; }
     let qn = 0; room(sx * sy * sz + 2 * (sx * sy + sy * sz + sx * sz) + 64);
     // straight down from above the box
-    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const c = x * D + z, base = c * H; let s = y1 === H - 1 ? 15 : L[base + y1 + 1] & 15; if (s === 15) for (let y = y1; y >= y0; y--) { const d = DIM[data[base + y]]; if (d >= 15) break; s = s === 15 && d === 0 ? 15 : s - 1 - d + (s === 15 ? 1 : 0); if (s <= 0) break; L[base + y] = s; queue[qn++] = base + y; } }
+    for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { const c = x * D + z, base = c * H; let s = y1 === H - 1 ? 15 : L[base + y1 + 1] & 15; if (s === 15) for (let y = y1; y >= y0; y--) { const d = DIM[data[base + y]]; if (d >= 15) break; s = s === 15 && d === 0 ? 15 : s - 1 - d + (s === 15 ? 1 : 0); if (s <= 0) break; L[base + y] = s; queue[qn++] = base + y; } if (this.shadeHi && this.shadeHi[c]) for (let y = Math.max(y0, this.shadeLo[c]); y <= Math.min(y1, this.shadeHi[c]); y++) if (DIM[data[base + y]] < 15 && (L[base + y] & 15) < 10) { L[base + y] = 10; queue[qn++] = base + y; } }
     // and in from the sides
     const edge = (f) => { if (x0 > 0) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) f(((x0 - 1) * D + z) * H + y); if (x1 < W - 1) for (let z = z0; z <= z1; z++) for (let y = y0; y <= y1; y++) f(((x1 + 1) * D + z) * H + y); if (z0 > 0) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) f((x * D + z0 - 1) * H + y); if (z1 < D - 1) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) f((x * D + z1 + 1) * H + y); for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) { if (y0 > 0) f((x * D + z) * H + y0 - 1); if (y1 < H - 1) f((x * D + z) * H + y1 + 1); } };
     edge((i) => { if ((L[i] & 15) > 1) queue[qn++] = i; }); this.spreadSky(qn, x0, y0, z0, x1, y1, z1); qn = 0;
