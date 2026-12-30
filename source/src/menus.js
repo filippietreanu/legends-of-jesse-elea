@@ -151,6 +151,39 @@ const RECIPES = [
   { cat: 'Stone & Metal', out: ['b:' + B.BONE_BLOCK, 2], need: [['fossil', 1]], label: 'Bone Block ×2' },
   { cat: 'Stone & Metal', out: ['b:' + B.ICE_BRICK, 4], need: [[['b:' + B.ICE, 'b:' + B.SNOW, 'b:' + B.GLACIER], 4]], label: 'Ice Bricks ×4' },
   { cat: 'Stone & Metal', out: ['b:' + B.MAGMA_BRICK, 2], need: [['b:' + B.BRICKS, 2], [['ember_core', 'b:' + B.MAGMA_ROCK, 'sunstone'], 1]], label: 'Magma Bricks ×2' },
+  // ---- the village and the castle of Transylvania, block by block, on any island
+  { cat: 'Village & Castle', out: ['b:' + B.ROOF_RED, 4], need: [['b:' + B.CLAY, 2]], label: `${BLOCKS[B.ROOF_RED].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.ROOF_DARK, 4], need: [['b:' + B.CLAY, 2], ['coal', 1]], label: `${BLOCKS[B.ROOF_DARK].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.ROOF_WOOD, 4], need: [['b:' + B.PLANKS, 2]], label: `${BLOCKS[B.ROOF_WOOD].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.ROOF_STRAW, 4], need: [[['wheat', 'fiber'], 3]], label: `${BLOCKS[B.ROOF_STRAW].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PLASTER_WHITE, 4], need: [['b:' + B.SAND, 2], ['b:' + B.CLAY, 1]], label: `${BLOCKS[B.PLASTER_WHITE].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PLASTER_BLUE, 4], need: [['b:' + B.PLASTER_WHITE, 4], [DYE.blue, 1]], label: `${BLOCKS[B.PLASTER_BLUE].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PLASTER_YELLOW, 4], need: [['b:' + B.PLASTER_WHITE, 4], [DYE.yellow, 1]], label: `${BLOCKS[B.PLASTER_YELLOW].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PLASTER_GREEN, 4], need: [['b:' + B.PLASTER_WHITE, 4], [DYE.green, 1]], label: `${BLOCKS[B.PLASTER_GREEN].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PLASTER_PINK, 4], need: [['b:' + B.PLASTER_WHITE, 4], [DYE.pink, 1]], label: `${BLOCKS[B.PLASTER_PINK].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.FOLK_BAND, 4], need: [['b:' + B.PLASTER_WHITE, 4], [DYE.red, 1]], label: `${BLOCKS[B.FOLK_BAND].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.TIMBER_WALL, 4], need: [['b:' + B.PLASTER_WHITE, 2], ['b:' + B.DARK_PLANKS, 2]], label: `${BLOCKS[B.TIMBER_WALL].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CARVED_OAK, 2], need: [[LOGS, 1]], label: `${BLOCKS[B.CARVED_OAK].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.COSY_WINDOW, 2], need: [['b:' + B.GLASS, 1], ['b:' + B.PLANKS, 1]], label: `${BLOCKS[B.COSY_WINDOW].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.FLOWER_BOX, 2], need: [['b:' + B.PLANKS, 1], [FLOWERS, 2]], label: `${BLOCKS[B.FLOWER_BOX].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.FENCE_WOOD, 4], need: [['b:' + B.PLANKS, 2]], label: `${BLOCKS[B.FENCE_WOOD].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.HAY, 2], need: [[['wheat', 'fiber'], 4]], label: `${BLOCKS[B.HAY].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.CASTLE_STONE, 4], need: [['b:' + B.COBBLE, 4], ['b:' + B.SAND, 1]], label: `${BLOCKS[B.CASTLE_STONE].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CASTLE_DARK, 4], need: [['b:' + B.COBBLE, 4], ['coal', 1]], label: `${BLOCKS[B.CASTLE_DARK].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CASTLE_WINDOW, 2], need: [['b:' + B.GLASS, 1], ['b:' + B.COBBLE, 2]], label: `${BLOCKS[B.CASTLE_WINDOW].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.STAINED_ROSE, 2], need: [['b:' + B.GLASS, 2], [DYE.red, 1], [DYE.yellow, 1]], label: `${BLOCKS[B.STAINED_ROSE].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.STAINED_MOON, 2], need: [['b:' + B.GLASS, 2], [DYE.blue, 1], [DYE.yellow, 1]], label: `${BLOCKS[B.STAINED_MOON].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.FENCE_STONE, 4], need: [['b:' + B.COBBLE, 2]], label: `${BLOCKS[B.FENCE_STONE].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.IRON_BARS, 4], need: [['iron', 1]], label: `${BLOCKS[B.IRON_BARS].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.FENCE_IRON, 4], need: [['iron', 1], ['coal', 1]], label: `${BLOCKS[B.FENCE_IRON].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CHAIN, 4], need: [['iron', 1]], label: `${BLOCKS[B.CHAIN].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CANDLES, 2], need: [['fiber', 1], ['coal', 1]], label: `${BLOCKS[B.CANDLES].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.BANNER_RED, 2], need: [['fiber', 2], [DYE.red, 1]], label: `${BLOCKS[B.BANNER_RED].name} ×2` },
+  { cat: 'Village & Castle', out: ['b:' + B.CARPET_RED, 4], need: [['fiber', 2], [DYE.red, 1]], label: `${BLOCKS[B.CARPET_RED].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.CHECKER, 4], need: [['b:' + B.MARBLE, 2], ['coal', 1]], label: `${BLOCKS[B.CHECKER].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.STREET, 4], need: [['b:' + B.COBBLE, 4]], label: `${BLOCKS[B.STREET].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.PAVING, 4], need: [['b:' + B.SAND, 2], ['b:' + B.COBBLE, 2]], label: `${BLOCKS[B.PAVING].name} ×4` },
+  { cat: 'Village & Castle', out: ['b:' + B.JACK_LANTERN, 1], need: [['pumpkin', 1], ['b:' + B.TORCH, 1]], label: `${BLOCKS[B.JACK_LANTERN].name} ×1` },
   ...Object.entries(LAMPS).map(([c, id]) => ({ cat: 'Lights', out: ['b:' + id, 2], need: [['b:' + B.GLASS, 2], [{ cyan: 'cobalt', pink: 'berry', green: 'verdite', gold: 'sunstone' }[c], 1], ['copper', 1]], label: `${BLOCKS[id].name} ×2` })),
   ...Object.entries(STAINED).map(([c, id]) => ({ cat: 'Windows', out: ['b:' + id, 4], need: [['b:' + B.GLASS, 4], [DYE[c], 1]], label: `${BLOCKS[id].name} ×4` })),
   ...Object.entries(CLOTH).map(([c, [id]]) => ({ cat: 'Cloth', out: ['b:' + id, 2], need: c === 'white' ? [['fiber', 3]] : [['fiber', 3], [DYE[c], 1]], label: `${BLOCKS[id].name} ×2` })),
@@ -162,10 +195,10 @@ for (const r of RECIPES) r.cat = r.out[0] === 'restore_potion' ? 'Voxling Potion
 const CAT_GROUPS = [
   ['Gear', ['Basics', 'Tools', 'Weapons', 'Armour', 'Repair', 'Ammo & Boom', 'Vehicles']],
   ['Potions & food', ['Capture', 'Voxling Potions', 'Health & Pets', 'Food & Farm']],
-  ['Build', ['Houses', 'Fun Builds', 'Toys', 'Building', 'Stone & Metal', 'Colours']],
+  ['Build', ['Houses', 'Fun Builds', 'Toys', 'Building', 'Village & Castle', 'Stone & Metal', 'Colours']],
 ];
 const CAT_ORDER = CAT_GROUPS.flatMap(([, c]) => c);
-const CAT_ICON = { Basics: 'log', Tools: 'pick', Weapons: 'swords', Armour: 'shield', Repair: 'wrench', 'Ammo & Boom': 'boom', Vehicles: 'heli', Capture: 'orb', 'Voxling Potions': 'potion', 'Health & Pets': 'heart', 'Food & Farm': 'pizza', Houses: 'home', 'Fun Builds': 'tent', Toys: 'teddy', Building: 'bricks', 'Stone & Metal': 'rock', Colours: 'palette' };
+const CAT_ICON = { Basics: 'log', Tools: 'pick', Weapons: 'swords', Armour: 'shield', Repair: 'wrench', 'Ammo & Boom': 'boom', Vehicles: 'heli', Capture: 'orb', 'Voxling Potions': 'potion', 'Health & Pets': 'heart', 'Food & Farm': 'pizza', Houses: 'home', 'Fun Builds': 'tent', Toys: 'teddy', Building: 'bricks', 'Village & Castle': 'castle', 'Stone & Metal': 'rock', Colours: 'palette' };
 const ORDERED = RECIPES.map((r, i) => [r, i]).sort((a, b) => (CAT_ORDER.indexOf(a[0].cat) - CAT_ORDER.indexOf(b[0].cat)) || a[1] - b[1]);
 const dirName = (dx, dz) => { const a = Math.atan2(dx, -dz); return ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8]; };
 const TABS = [['team', 'paw', 'Voxlings'], ['items', 'bag', 'Bag'], ['craft', 'hammer', 'Craft'], ['map', 'map', 'Map'], ['journal', 'book', 'Journal'], ['pets', 'dog', 'Pets']];
