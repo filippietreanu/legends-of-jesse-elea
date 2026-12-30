@@ -28,10 +28,18 @@ class Kid:
         await self.ev("() => { if (VOX.state === 'menu') { const b = document.querySelector('#pause [data-x], #hub [data-x], .pclose'); if (b) b.click(); if (VOX.state === 'menu') { VOX.ui.closePanels(); VOX.state = 'play'; VOX.menuKind = null; } KID.step(0.2); } }"); left = mx; r = None; tot = 0; st = 0
         while left > 0:
             r = await self.ev("([g, m, n, run]) => KID.walk(g, m, n, run)", [{'x': x, 'y': y, 'z': z}, min(left, 12), near, run]); await self.notes(); tot += r.get('t', 0); st += r.get('stuck', 0); left -= max(1, r.get('t', 12))
+            if r.get('state') == 'battle': await self.flee(); left += 6; continue
             if r['ok'] or r.get('why') or r.get('state') != 'play' or r.get('t', 0) < 11.5: break
         ok = r['ok']; print(('  ok   ' if ok else '  BAD  ') + f"walk to {what}: {tot:.0f} s" + (f', stuck {st}x' if st else '') + ('' if ok else f'  {r}')); 
         if not ok or st > 1: self.bad.append(f'walk to {what} {r}')
         return ok
+    # a bold wild Voxling dared us: tap Run, like a child who is on the way to somewhere else
+    async def flee(self):
+        self.dares = getattr(self, 'dares', 0) + 1; print('       a wild Voxling dares us; we run')
+        for _ in range(40):
+            if await self.ev("() => VOX.state") != 'battle': return
+            await self.ev("() => { const b = [...document.querySelectorAll('#bacts button, #battle-ui button')].find((q) => /run/i.test(q.textContent) && q.offsetParent); if (b) b.click(); VOX.debug.step(0.3); }"); await self.pg.wait_for_timeout(350)
+        self.bad.append('could not run from a battle'); print('  BAD  could not run from a battle'); await self.ev("async () => { await Promise.race([VOX.battle.end('fled'), new Promise((r) => setTimeout(r, 2000))]); }")
     async def to(self, k, mx=120, run=False):
         w = await self.ev("([k]) => KID.who(k)", [k]);
         if not w: print('  BAD  nobody called', k); self.bad.append(k); return False

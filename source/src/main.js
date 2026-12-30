@@ -657,7 +657,7 @@ async function hintSequence() {
 }
 function enterPlay(fromSave) {
   G.state = 'play'; G.spawner.enabled = true; G.spawner.max = G.mobileMax || 24; G.ui.show('hud'); G.ui.closePanels(); G.audio.setMode(musicMode());
-  G.ui.teamKey = ''; G.ui.hotKey = ''; G.ui.lastBiome = -1;
+  G.ui.teamKey = ''; G.ui.hotKey = ''; G.ui.lastBiome = -1; G.daredT = 0;
   respawnCompanion();
   if (!G.pets) { G.pets = new Pets(G); if (G._petSave) G.pets.load(G._petSave); G._petSave = null; } else G.pets.placeAll();
   G.hera = G.pets.hera;
