@@ -92,8 +92,9 @@ export class AirField extends TankField {
     const f = v.floorAt(v.pos.x, v.pos.y + 0.9, v.pos.z, 30), high = f > 0 ? v.pos.y - f : 40; pose(v.parts, clamp(t.sp / 60, 0, 1.4), high, 4); if (high > 1 && t.sp > 16 && g.flightfx && v.pos.distanceTo(g.camera.position) < 230) { v.root.updateMatrixWorld(); g.flightfx.ribbon(`f${v.id2}`, v.root.localToWorld(tv2.set(0, 1.6, -4.7)), 0.5, v.trail, 0.24); } const u = v.mat.userData.u, q = c.hp / c.max; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); if (u.uSoot) u.uSoot.value = q < 0.72 ? Math.min(0.6, (0.72 - q) * 0.95) : 0; if (q < 0.45 && Math.random() < dt * 14) g.vfx.burst('smoke', tv.set(v.pos.x, v.pos.y + 1.4, v.pos.z), 1, { color: [0.25, 0.25, 0.28] });
   }
   net(from, d) {
-    if (this.on && d.k === this.letter && d.id === this.id && this.fighting) { const c = this.crew[d.i]; if (d.a === 'b' && c && c.v && !this.lead) { c.salvo = 0.75; c.sj = d.j | 0; return true; } if (d.a === 'w' && c) { c.warn = 3.2; return true; } } return super.net(from, d);
+    if (this.on && d.k === this.letter && d.id === this.id && this.fighting) { const c = this.crew[d.i]; if (d.a === 'b' && c && c.v && !this.lead) { c.salvo = 0.75; c.sj = d.j | 0; return true; } if (d.a === 'w' && c) { c.warn = 3.2; return true; } if (this.mode === 'free' && this.heat.on) { if (this.heat.net(from, d)) return true; if (d.a === 'm' && !this.lead && Array.isArray(d.c)) this.heat.hear(d); } } return super.net(from, d);
   }
+  say(d) { if (d.a === 'm' && this.mode === 'free') d.h = Math.round(this.heat.heat * 100); super.say(d); }
   goals() { super.goals(); }
   tins() { this.heat.start(); }
 

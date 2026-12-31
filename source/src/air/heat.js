@@ -52,6 +52,11 @@ export class Heat {
     const g = this.g, p = q.p.clone(), K = q.K, big = { balloon: 0, drone: 0.7, cargo: 1.7, blimp: 2.8, dragon: 1, ufo: 1.6 }[q.k]; if (q.k === 'balloon') { g.vfx.burst('success', p, 40, { speed: 1.3 }); g.audio.near('ding', p, 1, 1.4, 160); g.audio.near('boing', p, 0.7, 1.6, 160); } else { g.combat.explodeFx(p, big); g.audio.sfx('boom', clamp(1.15 - p.distanceTo(g.player.pos) / 170, 0.1, 1)); if (q.k !== 'dragon') for (let i = 0; i < (q.k === 'drone' ? 6 : 26); i++) g.war.rubble.add(p.x + rand(-2, 2), p.y + rand(-1, 1), p.z + rand(-2, 2), q.v.x * 0.5 + rand(-9, 9), rand(-3, 9), q.v.z * 0.5 + rand(-9, 9), rand(0.4, 1.1), 81, { hot: Math.random() < 0.4 ? 2 : 0 }); if (q.k === 'blimp') for (let i = 1; i < 6; i++) setTimeout(() => { if (this.on) g.combat.explodeFx(new THREE.Vector3(p.x - Math.sin(q.h) * (i - 3) * 4.5, p.y - i * 2.2, p.z - Math.cos(q.h) * (i - 3) * 4.5), 1.7); }, i * 260); }
     if (q.k === 'dragon') { g.vfx.burst('sparkle', p, 50, { speed: 1.4 }); g.audio.near('roar', p, 0.8, 0.8, 200); } this.hide(q); q.back = this.T.t + K.back; q.sm = 0; if (mine) { this.shot[q.k] = (this.shot[q.k] || 0) + 1; this.score(K.pts, K.say, 0); } if (this.T.lead) this.warm(K.heat);
   }
+  // on a friend's device: the stars and the interceptors are those of whoever started the flight
+  hear(d) {
+    const T = this.T; for (let k = 0; k + 8 < d.c.length; k += 9) { const q = T.crew[d.c[k]]; if (!q || q.who !== 'ai' || q.id < this.first) continue; if (d.c[k + 8] > 0) { if (!q.v && !(q.hush > T.clk)) q.dead = 0; } else if (q.v) this.leave(q); } const h = Math.max(0, Math.min(6, (+d.h || 0) / 100)); this.heat = h; this.star(Math.floor(h));
+  }
+  star(s) { if (s === this.stars) return; const T = this.T; if (s > this.stars) { this.g.audio.sfx('horn', 0.6 + s * 0.08); T.hud.big(['', 'One star!', 'Two stars!', 'Three stars!', 'Four stars!', 'Five stars!'][s] || '', ['', 'An interceptor is on its way!', 'They are looking for you!', 'Three of them now!', 'The whole squadron is after you!', 'They have sent the Ace!'][s] || '', 2); } this.stars = s; this.top = Math.max(this.top, s); }
   warm(k) { this.heat = Math.min(5.95, this.heat + k); this.calm = 0; }
   score(n, word, heat) { this.combo = this.comboT > 0 ? Math.min(5, this.combo + 1) : 1; this.comboT = 7; const p = n * this.combo; this.points += p; const g = this.g; g.ui.trickName(`${word}! +${p}${this.combo > 1 ? `  ×${this.combo}` : ''}`); g.audio.sfx('coin', 1 + this.combo * 0.08); if (heat) this.warm(heat); }
   // somebody got me
@@ -75,7 +80,7 @@ export class Heat {
     // the stars, and who comes for them
     if (T.lead) {
       const J = T.crew.slice(this.first).filter((c) => c.v), low = me && me.v && me.v.high !== undefined && me.v.high < 12 && !me.v.onGround, far = !J.some((c) => c.v.pos.distanceTo(P) < 140), home = me && me.v && me.v.onGround && me.v.speed < 6; this.calm += dt; if (this.calm > 9 && (far || low || home)) this.heat = Math.max(0, this.heat - dt * (home ? 0.7 : low ? 0.2 : 0.09)); const s = Math.floor(this.heat), want = home ? 0 : Math.min(POOL, s); this.nextJet -= dt; if (J.length < want && this.nextJet <= 0) { this.nextJet = 5.5 - s * 0.6; this.jet(s); } if (!want && J.length && this.calm > 6) this.leave(J[0]);
-      if (s !== this.stars) { if (s > this.stars) { g.audio.sfx('horn', 0.6 + s * 0.08); T.hud.big(['', 'One star!', 'Two stars!', 'Three stars!', 'Four stars!', 'Five stars!'][s] || '', ['', 'An interceptor is on its way!', 'They are looking for you!', 'Three of them now!', 'The whole squadron is after you!', 'They have sent the Ace!'][s] || '', 2); } this.stars = s; this.top = Math.max(this.top, s); }
+      this.star(s);
     } for (const c of T.crew.slice(this.first)) if (c.v && T.lead && c.brain) c.sk = 1.2 + this.stars * 1.7;
   }
   // a wild dragon spits fire at whoever comes too close
@@ -83,7 +88,7 @@ export class Heat {
   jet(s) { const T = this.T, c = T.crew.slice(this.first).find((q) => !q.v && (q.id - this.first < 5 || s >= 5)); if (!c) return; const P = this.g.player.pos, a = rand(0, TAU); c.hp0 = c.id - this.first === 5 ? 230 : 55 + s * 12; c.dead = 0; T.spawn(c); c.v.pos.set(clamp(P.x + Math.cos(a) * 150, 24, 360), rand(60, 88), clamp(P.z + Math.sin(a) * 150, 24, 360)); c.v.h = Math.atan2(P.x - c.v.pos.x, P.z - c.v.pos.z); c.shield = 0; c.sk = 1.2 + s * 1.7; }
   leave(c) { const T = this.T, v = c.v; if (c.tg) this.g.war.targets.delete(c.tg); c.tg = null; if (v) { this.g.vfx.burst('sparkle', v.pos, 20); v.dispose(); } c.v = null; c.brain = null; c.dead = 1e9; void T; }
   // one of the interceptors is down
-  jetDown(c, by) { c.dead = 1e9; const ace = c.id - this.first === 5; if (by && by.who === 'me') { this.shot.jet = (this.shot.jet || 0) + 1; this.score(ace ? 600 : 100, ace ? 'You got the Ace' : `${c.name} is down`, 0); } if (this.T.lead) this.warm(0.3); }
+  jetDown(c, by) { c.dead = 1e9; c.hush = this.T.clk + 1.5; const ace = c.id - this.first === 5; if (by && by.who === 'me') { this.shot.jet = (this.shot.jet || 0) + 1; this.score(ace ? 600 : 100, ace ? 'You got the Ace' : `${c.name} is down`, 0); } if (this.T.lead) this.warm(0.3); }
   net(from, d) { if (d.a !== 'z') return false; const q = this.L.find((e) => e.id === d.i); if (q && q.m) this.down1(q, false); return true; }
   dots() { return this.on ? this.L.filter((q) => q.m).map((q) => ({ p: q.p, css: { balloon: '#ff9ac0', drone: '#ffc83a', cargo: '#9ad0ff', blimp: '#ffffff', dragon: '#ff7a3a', ufo: '#7affb0' }[q.k] })) : []; }
 }
