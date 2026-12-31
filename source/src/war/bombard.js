@@ -13,7 +13,7 @@ export function bombardModel(mat) {
   for (const [z, r, w] of [[-1.7, 0.53, 0.1], [-0.55, 0.53, 0.1], [-0.3, 0.73, 0.14], [0.9, 0.69, 0.1], [2.1, 0.65, 0.1], [3.2, 0.63, 0.1]]) B.ring([0, 0, z], r, 0.08, w, GOLD, { axis: 'z', n: 18 }); for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283; B.beam([Math.cos(a) * 0.68, Math.sin(a) * 0.68, 0.1], [Math.cos(a) * 0.66, Math.sin(a) * 0.66, 0.75], 0.07, 0.07, k & 1 ? GOLD : BR2); B.ball(Math.cos(a) * 0.65, Math.sin(a) * 0.65, 1.5, 0.07, GOLD, 0, 1, 6); } B.beam([-0.85, 0, 0], [0.85, 0, 0], 0.22, 0.22, IRON); B.box(-0.05, 0.5, -1.35, 0.05, 0.6, -1.1, GOLD);
   // a crescent and a star on top of the barrel
   for (let k = 0; k < 9; k++) { const a = -2.2 + k * 0.55, b = a + 0.55, y = (x, z) => Math.sqrt(Math.max(0, 0.63 * 0.63 - x * x)) + 0.03, w = (t) => 0.11 * Math.sin(((t + 2.2) / 4.95) * Math.PI); const P = (t, r) => { const x = Math.sin(t) * r, z = 2.65 + Math.cos(t) * r; return [x, y(x, z), z]; }; B.quad(P(a, 0.3), P(b, 0.3), P(b, 0.3 - w(b)), P(a, 0.3 - w(a)), GOLD, 0.1); B.quad(P(a, 0.3 - w(a)), P(b, 0.3 - w(b)), P(b, 0.3), P(a, 0.3), GOLD, 0.1); }
-  barrel.add(B.mesh(mat)); return { root, parts: { barrel, body }, mesh: barrel.children[0] };
+  barrel.add(B.mesh(mat, { brown: 6 })); return { root, parts: { barrel, body }, mesh: barrel.children[0] };
 }
 function upd(v, dt, c) {
   const g = v.g, P = g.player, Q = v.parts; v.kick = damp(v.kick || 0, 0, 2.6, dt); if (v.cool > 0) v.cool -= dt; v.onGround = true; v.speed = 0; v.vel.set(0, 0, 0); v.pitch = v.roll = 0; v.spin = 0; v.fuel = 100;

@@ -2,10 +2,12 @@
 // so they stand in the same light. Colours are given as 0xrrggbb; glow is how much a face shines by itself.
 import * as THREE from 'three';
 import { srgbToLin, hexRgb } from '../util.js';
-import { makeCreatureMaterial } from '../creatures/voxmodel.js';
+import { K, makeCreatureMaterial } from '../creatures/voxmodel.js';
 
 const memo = new Map(); const lin = (h) => { let v = memo.get(h); if (!v) { v = hexRgb(h).map(srgbToLin); memo.set(h, v); } return v; };
 const X = [1, 0, 0], Y = [0, 1, 0]; const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+// what something is made of follows from its colour: browns are wood with a grain, greys and brass are metal that shines, all other colours are paint
+export const stuff = (r, g, b) => { const M = Math.max(r, g, b), m = Math.min(r, g, b), d = M - m; if (d < M * 0.3 + 0.004) return M < 0.42 ? K.metal : K.plain; const h = r >= g && g >= b ? (g - b) / d : -1; if (h > 0.5 && h < 0.8 && r > 0.5) return K.metal; return h > 0.13 && h <= 0.62 && r < 0.62 ? K.wood : K.paint; };
 export class Shape {
   constructor() { this.p = []; this.n = []; this.c = []; this.g = []; this.i = []; this.m = null; }
   v(p, n, c, g) { this.p.push(p[0], p[1], p[2]); this.n.push(n[0], n[1], n[2]); this.c.push(c[0], c[1], c[2]); this.g.push(g); return this.p.length / 3 - 1; }
@@ -24,8 +26,10 @@ export class Shape {
   // everything added after this is moved by the matrix (or by nothing, if null)
   at(f) { const n0 = this.p.length / 3; f(this); return { move: (m) => { const v = new THREE.Vector3(), q = new THREE.Matrix3().getNormalMatrix(m); for (let k = n0; k < this.p.length / 3; k++) { v.fromArray(this.p, k * 3).applyMatrix4(m).toArray(this.p, k * 3); v.fromArray(this.n, k * 3).applyMatrix3(q).normalize().toArray(this.n, k * 3); } return this; } }; }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.g, 1)); g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1)); g.computeBoundingSphere(); return g; }
-  mesh(mat, o = {}) { const m = new THREE.Mesh(this.geo(), mat || (Shape.mat = Shape.mat || makeCreatureMaterial())); m.castShadow = o.shadow !== false; m.receiveShadow = true; return m; }
+  mesh(mat, o = {}) { const G = this.geo(), g = G.attributes.aGlow.array, c = this.c; if (o.kind !== 0) for (let i = 0; i < g.length; i++) if (g[i] < 0.3) { let k = o.kind ?? stuff(c[i * 3], c[i * 3 + 1], c[i * 3 + 2]); if (k === K.wood && o.brown) k = o.brown; g[i] += 8 * k; } /* (o.brown: what brown things are made of when they are not of wood: bronze, sand-coloured paint) */ const m = new THREE.Mesh(G, mat || (Shape.mat = Shape.mat || makeCreatureMaterial())); m.castShadow = o.shadow !== false; m.receiveShadow = true; return m; }
 }
+// the same material for cloth that is seen from both sides (a plain copy would forget how it is lit)
+export const twoSided = (mat) => { const m = mat.clone(); m.side = THREE.DoubleSide; m.onBeforeCompile = mat.onBeforeCompile; m.customProgramCacheKey = mat.customProgramCacheKey; m.userData = mat.userData; if (mat.defines) m.defines = { ...mat.defines }; return m; };
 // a sign with words on it, painted on a canvas; it glows a little so that it can be read at night
 export function sign(text, o = {}) {
   const c = document.createElement('canvas'), w = o.w || 512, h = o.h || 128; c.width = w; c.height = h; const g = c.getContext('2d'); if (o.bg) { g.fillStyle = o.bg; const r = o.round ?? 26; g.beginPath(); g.roundRect ? g.roundRect(4, 4, w - 8, h - 8, r) : g.rect(4, 4, w - 8, h - 8); g.fill(); if (o.edge) { g.lineWidth = 8; g.strokeStyle = o.edge; g.stroke(); } } const L = String(text).split('\n'); let s = o.size || Math.floor((h / L.length) * 0.62); g.textAlign = 'center'; g.textBaseline = 'middle'; const font = (z) => { g.font = `900 ${z}px Nunito, sans-serif`; }; font(s); while (s > 12 && Math.max(...L.map((t) => g.measureText(t).width)) > w - 44) { s -= 3; font(s); } L.forEach((t, i) => { const y = h / 2 + (i - (L.length - 1) / 2) * s * 1.12 + s * 0.04; g.lineJoin = 'round'; g.lineWidth = s * 0.18; g.strokeStyle = o.ink || 'rgba(10,12,26,.85)'; g.strokeText(t, w / 2, y); g.fillStyle = o.col || '#fff'; g.fillText(t, w / 2, y); });

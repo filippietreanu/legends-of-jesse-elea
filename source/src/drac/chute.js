@@ -16,9 +16,9 @@ export class Chute {
   // you have just been thrown (or have jumped) out of something
   thrown() { this.armed = 9; this.fall = 0; }
   // Hera has a parachute of her own
-  heraOn() { const h = this.g.pets && this.g.pets.hera; if (!h || !h.with || h.injured || h.seat) return; this.hera = h; h.seat = true; this.hs = canopy(3).mesh(); this.hs.scale.setScalar(0.01); this.g.scene.add(this.hs); }
+  heraOn() { const h = this.g.pets && this.g.pets.hera; if (!h || !h.with || h.injured || h.seat) return; this.hera = h; h.seat = true; this.hs = canopy(3).mesh(undefined, { kind: 4 }); this.hs.scale.setScalar(0.01); this.g.scene.add(this.hs); }
   heraOff() { const h = this.hera; if (!h) return; this.hera = null; h.seat = null; h.root.rotation.set(0, h.yaw, 0); h.place(); this.g.scene.remove(this.hs); this.hs.geometry.dispose(); this.hs = null; }
-  show() { const g = this.g; if (this.mesh) g.scene.remove(this.mesh), this.mesh.geometry.dispose(); this.mesh = canopy((g.settings.color ?? 0) + this.n++).mesh(); g.scene.add(this.mesh); }
+  show() { const g = this.g; if (this.mesh) g.scene.remove(this.mesh), this.mesh.geometry.dispose(); this.mesh = canopy((g.settings.color ?? 0) + this.n++).mesh(undefined, { kind: 4 }); g.scene.add(this.mesh); }
   update(dt) {
     const g = this.g, P = g.player, v = P.vel; this.t += dt; if (this.armed > 0) { this.armed -= dt; if (P.onGround && this.armed < 8.6) this.armed = 0; }
     const falling = g.state === 'play' && !g.riding && !P.onGround && !P.inWater && !P.ride && !(g.armor && g.armor.flying) && !(g.health && g.health.down > 0);

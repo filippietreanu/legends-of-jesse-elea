@@ -12,6 +12,7 @@ import { rider } from './ride.js';
 import { clock } from './racehud.js';
 import { DUST, SAND } from '../war/boomfx.js';
 import { Shape, sign } from '../drac/kit.js';
+import { makeCreatureMaterial } from '../creatures/voxmodel.js';
 import { angleDiff, clamp, damp, rand } from '../util.js';
 import { W, D, SEA } from '../world.js';
 
@@ -45,7 +46,7 @@ export class Racing {
     const p0 = t.pos(1, 0), face = Math.atan2(-p0.tx, -p0.tz), b = sign(R.name.toUpperCase(), { w: 1024, h: 150, width: Math.min(9.5, h * 1.55), bg: f1 ? '#11131a' : '#5a3818', edge: '#ffd24a', both: false }); b.position.set(p0.x - p0.tx * 0.42, p0.y - 0.4 + top, p0.z - p0.tz * 0.42); b.rotation.y = face; this.root.add(b); const b2 = sign('FINISH', { w: 1024, h: 150, width: Math.min(9.5, h * 1.55), bg: '#11131a', edge: '#ffd24a', both: false }); b2.position.set(p0.x + p0.tx * 0.42, p0.y - 0.4 + top, p0.z + p0.tz * 0.42); b2.rotation.y = face + Math.PI; this.root.add(b2);
     this.lampOff = new THREE.MeshBasicMaterial({ color: 0x2a0c0c }); this.lampOn = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); this.lampOn.color.multiplyScalar(2.6); const ball = new THREE.SphereGeometry(0.3, 14, 10); this.lights = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Mesh(ball, this.lampOff), q = t.pos(0.55, (i - 2) * 1.05); m.position.set(q.x, p0.y - 0.4 + top - 1.25, q.z); this.root.add(m); return m; });
     // arrows on the road that push you
-    this.pads = R.pads.map((f) => { const s = f * t.len, M = new Shape(); for (let k = 0; k < 3; k++) for (const e of [-1, 1]) { const a = s + k * 1.5, q = [P(a + 1.6, 0, 0.05), P(a + 0.75, 0, 0.05), P(a - 0.6, e * 1.5, 0.05), P(a + 0.25, e * 1.5, 0.05)]; if (e < 0) M.quad(q[1], q[0], q[3], q[2], 0x4ff0ff, 1.8); else M.quad(q[0], q[1], q[2], q[3], 0x4ff0ff, 1.8); } const m = M.mesh(this.padMat = this.padMat || mat.clone()); m.castShadow = false; this.root.add(m); return { s, lat: 0, m }; });
+    this.pads = R.pads.map((f) => { const s = f * t.len, M = new Shape(); for (let k = 0; k < 3; k++) for (const e of [-1, 1]) { const a = s + k * 1.5, q = [P(a + 1.6, 0, 0.05), P(a + 0.75, 0, 0.05), P(a - 0.6, e * 1.5, 0.05), P(a + 0.25, e * 1.5, 0.05)]; if (e < 0) M.quad(q[1], q[0], q[3], q[2], 0x4ff0ff, 1.8); else M.quad(q[0], q[1], q[2], q[3], 0x4ff0ff, 1.8); } const m = M.mesh(this.padMat = this.padMat || makeCreatureMaterial()); m.castShadow = false; this.root.add(m); return { s, lat: 0, m }; });
     this.makeYard(mat); this.fans(); if (f1) this.floods(mat);
   }
   // a yard beside the start with cars to look at, and stairs down to the ground

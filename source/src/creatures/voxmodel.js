@@ -87,7 +87,7 @@ const FINE = /* glsl */`
 float fh(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1.0, 0.0)), f.x), mix(fh(i + vec2(0.0, 1.0)), fh(i + vec2(1.0, 1.0)), f.x), f.y); }
 vec3 fineSkin(vec3 c) {
-  if (uFine < 0.5 || vKind < 0.5) return c; float d = length(vViewPosition), k = 1.0 - smoothstep(7.0, 20.0, d); int m = int(vKind + 0.5); if (m == 6) fineSpec = 0.9; else if (m == 11) fineSpec = 0.55; else if (m == 5) fineSpec = 0.17; else if (m == 2) fineSpec = 0.32; if (k < 0.01) return c;
+  if (uFine < 0.5 || vKind < 0.5) return c; float d = length(vViewPosition), k = 1.0 - smoothstep(7.0, 20.0, d); int m = int(vKind + 0.5); if (m == 6) fineSpec = 0.9; else if (m == 11) fineSpec = 0.55; else if (m == 5) fineSpec = 0.17; else if (m == 2) fineSpec = 0.32; else if (m == 12) { fineSpec = 0.05; k = 1.0 - smoothstep(15.0, 40.0, d); } else if (m == 13) fineSpec = 0.42; if (k < 0.01) return c;
   vec3 an = abs(cross(dFdx(vObj), dFdy(vObj))), q = vObj; vec2 u = an.y > an.x && an.y > an.z ? q.xz : an.x > an.z ? q.zy : q.xy; float s = 1.0;
   if (m == 1) { u.x += sin(u.y * 0.9) * 0.3; s = 0.76 + 0.3 * fn(vec2(u.x * 4.6, u.y * 0.95)) + 0.22 * fn(vec2(u.x * 9.0, u.y * 1.9 + 7.0)); }
   else if (m == 2) { vec2 g = u * vec2(1.05, 1.25); g.x += mod(floor(g.y), 2.0) * 0.5; vec2 f = fract(g) - vec2(0.5, 1.0); float e = length(f * vec2(1.0, 0.86)); s = mix(1.1, 0.74, smoothstep(0.52, 0.86, e)) * (0.95 + 0.1 * fh(floor(g))); fineSpec *= 1.0 - smoothstep(0.5, 0.8, e) * 0.8; }
@@ -100,6 +100,10 @@ vec3 fineSkin(vec3 c) {
   else if (m == 9) { s = 0.8 + 0.24 * fn(u * 0.9) + 0.2 * fn(u * 3.4); }
   else if (m == 10) { float a = abs(fract(u.y * 0.55 + abs(fract(u.x * 0.25) - 0.5)) - 0.5); s = 0.9 + 0.16 * smoothstep(0.04, 0.12, a) + 0.06 * fn(u * 4.0); }
   else if (m == 11) { s = 0.93 + 0.12 * fn(u * vec2(0.7, 1.6)); }
+  else if (m == 12) { // wood: long fibres, broader years, and now and then a knot
+    vec2 w = an.y > an.x && an.y > an.z ? q.zx : an.x > an.z ? q.zy : q.xy; vec2 g = w * vec2(0.034, 0.17), h = fract(g) - 0.5; float r = fh(floor(g) + 3.0), o = r > 0.8 ? exp(-dot(h * vec2(1.0, 0.8), h) * 46.0) : 0.0; w.y += o * 2.6 * sign(h.y);
+    s = 0.8 + 0.24 * fn(vec2(w.x * 0.07, w.y * 1.15)) + 0.17 * fn(vec2(w.x * 0.2, w.y * 4.6)) - 0.3 * o; }
+  else if (m == 13) { s = 0.975 + 0.05 * fn(u * vec2(0.35, 0.8)); }
   return c * mix(1.0, s, k);
 }
 `;
@@ -119,14 +123,14 @@ export function makeCreatureMaterial(plain = false) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * max(vGlow, 0.0) * uGlow * (1.0 - uSoot) + uFlashColor * uFlash;')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float rim = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 3.0) * uRim;\n#ifdef LOOK_LIT\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim * (skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * 1.4 + lvl3(lookLV.gba) * uLampK);\n#else\nreflectedLight.indirectDiffuse += diffuseColor.rgb * rim;\n#endif\n#ifdef LOOK_LIT\nif (fineSpec > 0.01) { vec3 vw = normalize(vViewPosition), sd = normalize((viewMatrix * vec4(uSunDir, 0.0)).xyz); float hl = pow(max(dot(normalize(normal), normalize(vw + sd)), 0.0), mix(18.0, 60.0, fineSpec)); reflectedLight.directDiffuse += uSunCol * hl * fineSpec * 0.5 * lvl(lookLV.r) + mix(vec3(0.6), diffuseColor.rgb, 0.5) * skyIrr(vec3(0.0, 1.0, 0.0)) * lvl(lookLV.r) * fineSpec * 0.35 * pow(1.0 - abs(dot(normalize(normal), vw)), 2.0); }\n#endif\n}');
   };
-  m.customProgramCacheKey = () => 'creature-v5';
+  m.customProgramCacheKey = () => 'creature-v6';
   return m;
 }
 
 // What a figure is made of. Every kind has its own fine structure, drawn by the graphics chip close to the camera: strands of fur, rows of scales,
 // feathers, woven cloth, hair, polished metal, skin, thick hide, stone, bark and leaves. A builder can say it itself (m.kind = number or function),
 // otherwise it follows from the name of the model.
-export const K = { plain: 0, fur: 1, scales: 2, feathers: 3, cloth: 4, hair: 5, metal: 6, skin: 7, hide: 8, stone: 9, leaf: 10, wet: 11 };
+export const K = { plain: 0, fur: 1, scales: 2, feathers: 3, cloth: 4, hair: 5, metal: 6, skin: 7, hide: 8, stone: 9, leaf: 10, wet: 11, wood: 12, paint: 13 };
 export const SKIN = new Map(); // species id → kind (species.js)
 const BY_NAME = [[/^animal_(chicken|duck|stork|rooster|goose|gull|owl|penguin|ibis)|^gull/, K.feathers], [/^animal_(fish|croc|turtle|frog|crab)|dolphin|whale|orca|shark/, K.wet], [/^animal_(elephant|hippo|rhino)|^war_elephant|^mon_(grumble|cinder)/, K.hide], [/^animal_|^dog_|^cat_/, K.fur], [/^dragon_egg/, K.stone], [/^dragon_|^mon_wilddragon|^mon_ptero/, K.scales], [/^mon_mummy|cape|^balloon/, K.cloth], [/^mon_/, K.skin]];
 const CUBES = /^veh_|^proj_|^prop_|tnt|_statue|statue_|dragonfang|sun_staff|bobber|^fx_|crate|chest/; // these stay as they were built

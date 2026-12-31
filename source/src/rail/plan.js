@@ -54,12 +54,17 @@ export const TOP = 1.05; export function stairsOf(w, t, s, e) {
   const m = (e * (a + b)) / 2, shut = !!(foot && !foot.wet && k > 4 && Math.max(low(m, z + 0.7), low(m, z + 1.4)) > foot.y + 0.75);
   return { a, b, y, z, k, foot, sea, shut, at: (x, q) => [O.x + x * ch + q * sh, O.z - x * sh + q * ch], top: O.y };
 }
+// a train must stand level at a platform: there the line is flat, and climbs before and after it
+function level(t, st) {
+  const n = t.n, y = Float32Array.from(t.G), lim = RULE.slope * t.ds, m = Math.round((PLAT / 2 + 12) / t.ds), at = st.map((p) => t.near(p[0], p[1], undefined, 1)).filter(Boolean).map((q) => q.i);
+  for (let k = 0; k < 6; k++) { for (const c of at) { let hi = 0; for (let e = -m; e <= m; e++) hi = Math.max(hi, y[(c + e + n) % n]); for (let e = -m; e <= m; e++) y[(c + e + n) % n] = hi; } for (let i = 0; i < n * 2; i++) { const a = i % n, b = (i + 1) % n; if (y[b] < y[a] - lim) y[b] = y[a] - lim; } for (let i = n * 2; i > 0; i--) { const a = i % n, b = (i - 1) % n; if (y[b] < y[a] - lim) y[b] = y[a] - lim; } } return y;
+}
 export function layRail(w, ex, edits) {
   if (!hasRail(w)) return; const T = (ex.tracks = ex.tracks && typeof ex.tracks === 'object' ? ex.tracks : {}); let d = T.rail, ground;
   if (!d || !Array.isArray(d.p) || !Array.isArray(d.st)) {
     const top = new Map(), own = new Uint8Array(W * D); if (edits) for (let k = 0; k < edits.length; k += 2) { const b = edits[k + 1], i = edits[k], y = i % H, c = (i - y) / H; own[c] = 1; if (IS_SOLID[b] && (top.get(c) || 0) < y) top.set(c, y); } ground = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? 0 : Math.max(bare(w, x, z), top.get(x * D + z) || 0));
     const s = idea(w, ground, own); d = T.rail = { p: s.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), st: s.st.map((p) => p.map((v) => Math.round(v * 10) / 10)) };
   }
-  const O = { ...RULE, pts: d.p, ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(t.G, (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } t.Y = t.blur(t.Y, 4, 2); t.G = Float32Array.from(t.Y); /* (the numbers that are written down are rounded: a train feels every little step) */ w.rail = t; w.railStops = d.st.map((p) => { const q = t.near(p[0], p[1], undefined, 1); return q ? q.s : 0; });
+  const O = { ...RULE, pts: d.p, ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(level(t, d.st), (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } t.Y = t.blur(t.Y, 4, 2); t.G = Float32Array.from(t.Y); /* (the numbers that are written down are rounded: a train feels every little step) */ w.rail = t; w.railStops = d.st.map((p) => { const q = t.near(p[0], p[1], undefined, 1); return q ? q.s : 0; });
   clearWay(w, t, (s) => (w.railStops.some((e) => { const a = Math.abs(s - e); return Math.min(a, t.len - a) < PLAT / 2 + 4; }) ? SIDE + 3 : 1.1), w.railStops.flatMap((s) => { const e = sideOf(w, t, s), S = stairsOf(w, t, s, e), L = []; for (let z = -PLAT / 2 - 0.5; z < S.z + 3; z += 0.5) for (let x = S.a - 0.7; x < S.b + 0.9; x += 0.5) { const p = S.at(e * x, z), q = Math.max(0, Math.min(S.k, (z + PLAT / 2 - 1.65) / 0.46)); L.push([p[0], p[1], S.top + TOP - q * 0.3 + 0.9]); } return L; })); /* (nor a tree on the stairs of a station) */
 }
