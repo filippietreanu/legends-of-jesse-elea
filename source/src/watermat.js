@@ -38,7 +38,7 @@ void main() {
   #else
   sun *= farSun(vWPos, G);
   #endif
-  vec3 lamps = lvl3(vLit.yzw) * uLampK; float depth = vInfo.y * 16.0, path = depth / max(abs(V.y), 0.3); if (!top) path = max(path, 1.5);
+  vec3 lamps = lvl3(vLit.yzw) * uLampK; float depth = clamp(vInfo.y, 0.0, 1.0) * 16.0, path = depth / max(abs(V.y), 0.3); if (!top) path = max(path, 1.5);
   float clear = exp(-path * 0.23) * 0.94; vec3 lit = uSunCol * sun * 0.42 + uIrrUp * light * 0.75 + lamps * 0.5 + uAmbMin; vec3 body = mix(uWaterShallow, uWaterDeep, 1.0 - exp(-path * 0.16)) * lit;
   float nv = clamp(dot(N, V), 0.0, 1.0); float F = 0.02 + 0.98 * pow(1.0 - nv, 5.0); F = min(F, 0.92); vec3 refl = vec3(0.0);
   if (below < 0.5) {

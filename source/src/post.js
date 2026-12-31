@@ -6,7 +6,7 @@ import { shared, attach, LOOK, REAL_CAMERA } from './look.js';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const DOWN = `uniform sampler2D tSrc; uniform vec2 uPx; varying vec2 vUv;
-vec3 at(float x, float y) { return texture2D(tSrc, vUv + vec2(x, y) * uPx).rgb; }
+vec3 at(float x, float y) { return max(texture2D(tSrc, vUv + vec2(x, y) * uPx).rgb, 0.0); }
 float w(vec3 c) { return 1.0 / (1.0 + max(c.r, max(c.g, c.b))); }
 void main() {
   vec3 a = at(-2.0, 2.0), b = at(0.0, 2.0), c = at(2.0, 2.0), d = at(-2.0, 0.0), e = at(0.0, 0.0), f = at(2.0, 0.0), g = at(-2.0, -2.0), h = at(0.0, -2.0), i = at(2.0, -2.0), j = at(-1.0, 1.0), k = at(1.0, 1.0), l = at(-1.0, -1.0), m = at(1.0, -1.0);

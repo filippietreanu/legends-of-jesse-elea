@@ -88,9 +88,9 @@ void main() {
     if (tx.a < 0.5) discard;
     #endif
     bool twig = vMisc.w > 0.41 && vMisc.w < 0.47; if (twig) { vec2 q = vTUv * 2.0 - 1.0; if (dot(q, q) + (0.5 - dot(tx.rgb, vec3(0.3, 0.5, 0.2)) * 1.6) * 0.85 > 0.86) discard; }
-    glow = step(0.9, tx.a) * vMisc.y; alb = tx.rgb * vTint;
+    glow = step(0.9, tx.a) * vMisc.y; alb = tx.rgb * clamp(vTint, 0.0, 1.0);
   #else
-    float tm = vMisc.y > 0.0 ? 0.0 : tx.a; glow = vMisc.y > 0.0 ? tx.a * vMisc.y : 0.0; alb = tx.rgb * mix(vec3(1.0), vTint, tm);
+    float tm = vMisc.y > 0.0 ? 0.0 : tx.a; glow = vMisc.y > 0.0 ? tx.a * vMisc.y : 0.0; alb = tx.rgb * mix(vec3(1.0), clamp(vTint, 0.0, 1.0), tm);
   #endif
   float smoothK = 0.0, metal = 0.0, pud = 0.0; vec3 G = N;
   #if TIER >= 1
@@ -105,7 +105,7 @@ void main() {
     vec4 e = on * smoothstep(vec4(1.0 - wd), vec4(1.0), vec4(fu.x, 1.0 - fu.x, fu.y, 1.0 - fu.y)); vec2 b = vec2(e.x - e.y, e.z - e.w) * near; vec3 T = abs(G.y) > 0.95 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(G.z, 0.0, -G.x)), Bt = cross(G, T); N = normalize(N + (T * b.x + Bt * b.y) * (bend > 0.5 && bend < 1.5 ? 1.25 : 0.95)); alb *= 1.0 + (bend > 0.5 ? 0.05 : 0.16) * max(max(e.x, e.y), max(e.z, e.w)) * near * (1.0 - metal);
   }
   #endif
-  float sky = vLit.x, ao = vMisc.x, open = smoothstep(0.92, 1.0, sky), up = smoothstep(0.4, 0.9, G.y);
+  float sky = vLit.x, ao = clamp(vMisc.x, 0.0, 1.0), open = smoothstep(0.92, 1.0, sky), up = smoothstep(0.4, 0.9, G.y);
   // big soft patches so that fields and beaches don't look tiled
   alb *= 0.95 + 0.1 * vnoise(vWPos.xz * 0.06 + vWPos.y * 0.03);
   #if TIER >= 1

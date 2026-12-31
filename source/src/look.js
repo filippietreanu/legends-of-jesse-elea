@@ -41,8 +41,8 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
 // a light level (0 to 1) as brightness: strong near the source, then fading away gently
-float lvl(float l) { return l / (4.0 - 3.0 * l); }
-vec3 lvl3(vec3 l) { return max(exp2((l - 1.0) * 4.829) - 0.0352, 0.0) * 1.036; } // each step away from a lamp keeps its colour and takes a fifth of its light
+float lvl(float l) { l = clamp(l, 0.0, 1.0); return l / (4.0 - 3.0 * l); } // (at the very edge of a triangle the graphics chip reaches a little beyond its corners: more than full light would tear holes into the picture)
+vec3 lvl3(vec3 l) { return max(exp2((min(l, 1.0) - 1.0) * 4.829) - 0.0352, 0.0) * 1.036; } // each step away from a lamp keeps its colour and takes a fifth of its light
 // the colour of the air in a direction, without the sun itself
 vec3 skyAt(vec3 d) {
   float h = clamp(d.y, 0.0, 1.0); float face = dot(normalize(d.xz + 1e-4), normalize(uSunReal.xz + 1e-4)) * 0.5 + 0.5; float f3 = face * face * face;
