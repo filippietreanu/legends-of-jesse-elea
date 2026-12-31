@@ -8,7 +8,7 @@ import { DRAGON_COLORS, FOODS, DRAGON_POWERS, DRAGON_UPS, DRAGON_RUNES, STAGES a
 import { PERS, TRICKS, BOND_NAME, bondPart, levelOf } from './bond.js';
 import { ODD } from './petlife.js';
 const FOOD_LIST = Object.keys(FOODS);
-import { typeDot, typeTag } from './ui.js';
+import { mapDot, typeDot, typeTag } from './ui.js';
 import { icon, iconImage, dress } from './icons.js';
 import { USABLE } from './touch.js';
 import { GYMS, GYM_ORDER } from './npcs.js';
@@ -340,6 +340,7 @@ export class Menus {
     const g = this.g, LB = [], name = (t, x, z, o) => LB.push({ t, x, z, s: 9, r: 7, p: 0, ...o });
     const c = $('bigmap').getContext('2d'); c.save(); c.scale(2, 2); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
     if (g.world.trackLine) { c.save(); c.lineJoin = 'round'; for (const [w, col] of [[6.4, '#20222c'], [3.8, '#eef0f6']]) { c.lineWidth = w; c.strokeStyle = col; c.stroke(g.world.trackLine); } c.restore(); }
+    { const w = g.world; for (const [q, n] of [[w.flats, 'Fossil Flats'], [w.port, 'Sky Harbour'], [w.harbour && w.harbour.light, 'Pirate Harbour']]) if (q) name(n, q.x, q.z, { s: 10, r: 14, p: 2 }); for (const Q of g.games || []) for (const q of (Q.dots && Q.dots()) || []) { const o = q.p || q; mapDot(c, q, o.x, o.z, 1.3); } }
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
     for (const cr of g.world.crates) if (Math.hypot(cr.x - P.x, cr.z - P.z) < 90 && isCrate(g.world.get(cr.x, cr.y, cr.z))) { c.fillStyle = '#ffcf4a'; c.fillRect(cr.x - 2, cr.z - 2, 4, 4); }
     for (const r of g.rangers.list) { if (r.kind !== 'friend') continue; c.fillStyle = r.d.noBattle ? '#ffb0d8' : r.canBattle ? '#7dffb2' : '#8a93a6'; c.strokeStyle = '#000'; c.lineWidth = 1.2; c.beginPath(); c.arc(r.pos.x, r.pos.z, 4, 0, 6.3); c.fill(); c.stroke(); name(r.label || r.short.split(' ')[0], r.pos.x, r.pos.z); }

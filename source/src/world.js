@@ -14,6 +14,7 @@ import { BIOMES as DRAC_BIOME_NAMES } from './drac/plan.js';
 import { layTrack } from './race/plan.js';
 import { layFlats } from './tanks/plan.js';
 import { layAirport } from './air/plan.js';
+import { layHarbour } from './ships/plan.js';
 
 export const W = 384, D = 384, H = 96, SEA = 30;
 export const BIOME = { OCEAN: 0, BEACH: 1, MEADOW: 2, FOREST: 3, CHERRY: 4, AUTUMN: 5, DESERT: 6, TUNDRA: 7, MOUNTAIN: 8, SNOWPEAK: 9, RIVER: 10 };
@@ -100,6 +101,7 @@ export class World {
     this.extras = ex; buildSites(this, ex.sites); if (this.dracula) { if (!ex.war) ex.war = pickWar(this, edits); try { buildWar(this, ex.war, edits); } catch (e) { console.warn('war', e); } }
     if (this.lava || this.egypt) { try { layTrack(this, ex, edits); } catch (e) { console.warn('track', e); } }
     if (this.dino) { try { layFlats(this, ex, edits); } catch (e) { console.warn('flats', e); } }
+    if (this.norse) { try { layHarbour(this, ex, edits); } catch (e) { console.warn('harbour', e); } }
     if (this.theme === 'classic') { try { layAirport(this, ex, edits); } catch (e) { console.warn('port', e); } }
     if (ex.craters.length) { const ed = new Set(); if (edits) for (let k = 0; k < edits.length; k += 2) ed.add(edits[k]); for (const c of ex.craters) replayCrater(this, c, ed); }
   }

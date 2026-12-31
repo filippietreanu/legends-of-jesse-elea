@@ -289,8 +289,8 @@ export class Player {
     this.crouch = !flying && controls && (down('KeyC') || down('ControlLeft'));
     this.sprinting = controls && (down('ShiftLeft') || input.joySprint) && fwd > 0.3 && !this.crouch;
     const feetB = w.getF(p.x, p.y + 0.3, p.z), bodyB = w.getF(p.x, p.y + 1.0, p.z);
-    this.inWater = feetB === B.WATER || bodyB === B.WATER;
-    this.headInWater = w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
+    const dry = this.hull && this.hull.on; /* (inside a ship it is dry, wherever the sea is) */ this.inWater = !dry && (feetB === B.WATER || bodyB === B.WATER);
+    this.headInWater = !dry && w.getF(p.x, p.y + this.eye, p.z) === B.WATER;
     const sandals = this.g.inv && this.g.inv.count('winged_sandals') > 0;
     let speed = (this.crouch ? 2.2 : this.sprinting ? 7.4 : 4.7) * (this.speedMul || 1) * (sandals ? 1.22 : 1); if (this.inWater) speed *= 0.62;
     if (flying) speed = this.sprinting ? 15 : 9.5;
@@ -423,7 +423,7 @@ export class Player {
     const tgt = head.clone().addScaledVector(right, this.sideCur);
     const back = dir.clone().multiplyScalar(-1);
     // leaves don't push the camera in (it would pump constantly in forests); solid blocks do
-    const free = w.rayClear(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, far + 0.4, true) - 0.3;
+    let free = w.rayClear(tgt.x, tgt.y, tgt.z, back.x, back.y, back.z, far + 0.4, true) - 0.3; if (this.g.hulls && this.g.hulls.L.length && !this.g.riding) free = Math.min(free, this.g.hulls.free(tgt, back, far + 0.4) - 0.3);
     const wantDist = clamp(free, 0.5, far);
     // pull in fast (but not in a single frame) when blocked, ease back out smoothly
     this.camDistCur = wantDist < this.camDistCur ? Math.max(wantDist, damp(this.camDistCur, wantDist, 30, dt)) : damp(this.camDistCur, wantDist, 4, dt);

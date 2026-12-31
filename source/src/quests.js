@@ -24,6 +24,9 @@ const POOL = [
   { id: 'trick', text: (n) => `Use ${n} flying tricks`, n: [3, 5], reward: [['star_snack', 1], ['energy_cell', 8]], ok: (g) => dragonLv(g) >= 2 },
   { id: 'super', text: () => 'Fly faster than sound', n: [1, 1], reward: [['prism', 1], ['star_snack', 1]], ok: (g) => dragonLv(g) >= 5 },
   { id: 'race', text: () => 'Drive in a race', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.race && g.race.on) },
+  { id: 'pirate', text: () => 'Beat a pirate ship', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.ships && g.ships.on) },
+  { id: 'dogfight', text: () => 'Fight a dogfight in a jet', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.air && g.air.on) },
+  { id: 'fly', text: () => 'Score points in a free flight', n: [1, 1], reward: [['star_snack', 2]], ok: (g) => !!(g.air && g.air.on) },
   { id: 'tank', text: () => 'Fight a tank battle', n: [1, 1], reward: [['star_snack', 1], ['prism', 1]], ok: (g) => !!(g.tanks && g.tanks.on) },
   { id: 'saved', text: () => 'Jump from high up and let your dragon catch you', n: [1, 1], reward: [['prism', 1], ['rune', 1]], ok: (g) => dragonLv(g) >= 5 },
 ];

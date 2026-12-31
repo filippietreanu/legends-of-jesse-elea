@@ -20,6 +20,8 @@ export class Hulls {
   add(h) { this.L.push(h); return h; }
   remove(h) { const i = this.L.indexOf(h); if (i >= 0) this.L.splice(i, 1); const P = this.g.player; if (P && P.hull === h) P.hull = null; }
   clear() { this.L = []; if (this.g.player) this.g.player.hull = null; }
+  // the one a friend means: 'm' is their own ship, which is called 'f' and their number here
+  find(k, from, me) { const q = k === 'm' ? 'f' + from : k === 'f' + me ? 'm' : k; return this.L.find((h) => h.key === q) || null; }
   // before you walk: the one you stand on has moved on
   carry(P) { const h = P.hull; if (!h || !h.on) return; h.into(P.pos, a, true); h.out(a, P.pos); const e = h.h - h.h0; if (e) { P.yaw += e; if (P.bodyYaw !== undefined) P.bodyYaw += e; } h.p0.copy(h.pos); h.h0 = h.h; }
   // after you have walked: floors hold you, walls stop you

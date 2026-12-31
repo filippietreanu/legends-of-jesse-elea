@@ -1,7 +1,7 @@
 // Procedural audio: synthesized SFX, creature cries, ambience and generative music
 const NOTE = (n) => 440 * Math.pow(2, (n - 69) / 12);
 // engine voices: [base pitch Hz, noise band Hz, noise level] (boats burble and slosh, jet skis whine and spray)
-const ENGINES = { kart: [60, 900, 0.3], heli: [38, 320, 0.9], plane: [80, 900, 0.3], boat: [46, 650, 0.55], jetski: [88, 1500, 0.5], jet: [70, 2100, 1.15], tank: [31, 210, 1.1], racer: [104, 2600, 0.42], crosser: [92, 1500, 0.4], motorbike: [70, 1200, 0.4] };
+const ENGINES = { kart: [60, 900, 0.3], heli: [38, 320, 0.9], plane: [80, 900, 0.3], boat: [46, 650, 0.55], jetski: [88, 1500, 0.5], jet: [70, 2100, 1.15], tank: [31, 210, 1.1], fighter: [64, 2300, 1.2], racer: [104, 2600, 0.42], crosser: [92, 1500, 0.4], motorbike: [70, 1200, 0.4] };
 export class Audio {
   constructor() { this.ctx = null; this.vol = { master: 0.8, music: 0.45, sfx: 0.8 }; this.mode = 'title'; this.beat = 0; this.next = 0; this.started = false; this.ambT = 0; }
   init() {

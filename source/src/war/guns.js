@@ -20,11 +20,16 @@ export const SHOTS = {
   stone: { grav: 12, r: 5.2, dmg: 74, life: 12, size: 0.62, trail: 0.035, smoke: SMOKE, fx: 2.2, spin: 3 },
   batball: { grav: 0, r: 1.7, dmg: 14, life: 3.4, size: 0.2, trail: 0.05, smoke: [0.24, 0.14, 0.34], fx: 0.6, hot: 0.2, soft: true },
   bullet: { grav: 0, r: 0, dmg: 4, life: 1.6, size: 0, trail: 0 },
+  runeball: { grav: 13, r: 4.6, dmg: 60, life: 12, size: 0.34, trail: 0.022, smoke: [0.35, 0.75, 0.95], fx: 1.7, hot: 0.3 }, frostball: { grav: 7, r: 1.8, dmg: 20, life: 7, size: 0.4, trail: 0.03, smoke: [0.75, 0.9, 1], fx: 0.6 }, // runes from your best cannons, and what the sea serpent spits
+  firespit: { grav: 0, r: 2.1, dmg: 17, life: 3.4, size: 0.34, trail: 0.03, smoke: DARK, fx: 0.9, hot: 1 }, // what a wild dragon spits
 };
 const MAKE = {
   stone: (S) => { S.ball(0, 0, 0, 0.56, 0x8f8b84, 0, 1, 10); for (const [x, y, z] of [[0.3, 0.36, 0.2], [-0.35, -0.2, 0.32], [0.1, -0.42, -0.3]]) S.ball(x, y, z, 0.16, 0x7a766f, 0, 1, 6); }, batball: (S) => { S.ball(0, 0, 0, 0.17, 0x2a2036, 0.2, 1, 8); for (const s of [-1, 1]) { S.tri([s * 0.1, 0.02, 0.05], [s * 0.62, 0.2, -0.1], [s * 0.2, -0.04, -0.22], 0x4a2a5e, 0.3); S.tri([s * 0.2, -0.04, -0.22], [s * 0.62, 0.2, -0.1], [s * 0.1, 0.02, 0.05], 0x4a2a5e, 0.3); S.ball(s * 0.07, 0.05, 0.14, 0.04, 0xff3a2a, 3, 1, 5); } },
   ball: (S) => S.ball(0, 0, 0, 0.34, 0x2c2e36, 0, 1, 12), fireball: (S) => { S.ball(0, 0, 0, 0.3, 0x4a2a1c, 0.2, 1, 10); S.ball(0, 0, 0, 0.36, 0xff8a2a, 2.4, 0.92, 8); },
   shell: (S) => { S.pole([0, 0, -0.34], [0, 0, 0.16], 0.13, 0xc9a24a, { sides: 8, g: 0.4 }); S.tube([[0, 0, 0.16], [0, 0, 0.3], [0, 0, 0.46]], (k) => 0.13 * (1 - k * k), 0xff9a4a, { sides: 8, g: 1.6 }); },
+  runeball: (S) => { S.ball(0, 0, 0, 0.34, 0x24465a, 0.2, 1, 14); for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; S.ball(Math.sin(a) * 0.31, Math.cos(a * 2) * 0.12, Math.cos(a) * 0.31, 0.075, 0x5ff0ff, 3, 1, 6); } },
+  frostball: (S) => { S.ball(0, 0, 0, 0.4, 0xbfe8ff, 0.7, 1, 12); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = 1 - (i / 6) * 2, r = Math.sqrt(Math.max(0, 1 - y * y)); S.ball(Math.sin(a) * r * 0.38, y * 0.38, Math.cos(a) * r * 0.38, 0.13, 0xffffff, 0.8, 1, 5); } },
+  firespit: (S) => { S.ball(0, 0, 0, 0.42, 0xffa040, 2.6, 1, 10); S.ball(0, 0, 0.12, 0.26, 0xfff0b0, 3.4, 1, 8); },
   missile: (S) => { S.pole([0, 0, -0.55], [0, 0, 0.45], 0.1, 0xeef1f6, { sides: 8 }); S.tube([[0, 0, 0.45], [0, 0, 0.6], [0, 0, 0.76]], (k) => 0.1 * (1 - k * k), 0xd8352c, { sides: 8 }); for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { S.beam([x * 0.1, y * 0.1, -0.52], [x * 0.27, y * 0.27, -0.6], 0.02, 0.2, 0xd8352c); S.beam([x * 0.1, y * 0.1, 0.18], [x * 0.2, y * 0.2, 0.12], 0.02, 0.12, 0x9aa4b4); } S.ball(0, 0, -0.6, 0.1, 0xffc060, 3, 1, 6); },
   slug: (S) => S.ball(0, 0, 0, 0.13, 0x3a3c46, 0.1, 1, 8), boulder: (S) => { for (const [x, y, z, r, c] of [[0, 0, 0, 0.62, 0x8a8782], [0.25, 0.2, 0.1, 0.42, 0x9a9690], [-0.28, -0.12, 0.2, 0.4, 0x7a7772], [0.05, -0.2, -0.28, 0.44, 0x85827c]]) S.ball(x, y, z, r, c, 0, 0.92, 6); },
 };
@@ -52,7 +57,7 @@ export class Guns {
   // o: by ('player' | 'dragon'), foe (somebody else is shooting), not (never hits this), dmg, r, to (what a missile follows), noSay
   fire(kind, from, vel, o = {}) {
     const g = this.g, K = SHOTS[kind]; let m; if (o.mesh) m = o.mesh; /* (something a dragon tore off) */ else if (kind === 'bullet') { m = new THREE.Mesh(g.combat.geo.bolt, o.foe ? (this.red = this.red || new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 0.7, 0.4) })) : g.combat.mat.tracer); m.scale.set(1.3, 1.3, 1.9); } else { m = new THREE.Mesh(geoOf(kind), (Shape.mat = Shape.mat || new Shape().mesh().material)); m.castShadow = true; }
-    m.position.copy(from); g.scene.add(m); const s = { kind, K, m, p: m.position, v: vel.clone(), life: K.life, r: o.r ?? K.r, dmg: o.dmg ?? K.dmg, foe: !!o.foe, ghost: !!o.ghost, by: o.by || 'player', not: o.not || null, to: o.to || null, t: 0, tr: 0, spin: rand(-1, 1) * (K.spin || 0), n: o.n || 0, on: o.on || null, side: o.side, cells: o.cells || null, own: !!o.mesh }; this.L.push(s); if (this.L.length > 90) this.away(this.L.shift());
+    m.position.copy(from); g.scene.add(m); const s = { kind, K, m, p: m.position, v: vel.clone(), life: K.life, r: o.r ?? K.r, dmg: o.dmg ?? K.dmg, foe: !!o.foe, ghost: !!o.ghost, by: o.by || 'player', not: o.not || null, to: o.to || null, t: 0, tr: 0, spin: rand(-1, 1) * (K.spin || 0), n: o.n || 0, on: o.on || null, side: o.side, cells: o.cells || null, own: !!o.mesh }; this.L.push(s); if (this.L.length > 170) this.away(this.L.shift());
     if (!s.ghost && !o.quiet) g.war.tell({ k: 's', q: kind, f: [r2(from.x), r2(from.y), r2(from.z)], v: [r2(vel.x), r2(vel.y), r2(vel.z)], e: o.foe ? 1 : 0 }); return s;
   }
   away(s) { this.g.scene.remove(s.m); if (s.own) s.m.traverse((q) => { if (q.geometry) q.geometry.dispose(); }); }
@@ -85,7 +90,7 @@ export class Guns {
   // the first thing that is in the way
   struck(s) {
     const g = this.g, p = s.p, e = s.kind === 'bullet' ? 0.3 : 0.42; if (!s.foe) { for (const m of g.monsters.list) if (m.alive && !m.leaving && m !== s.not && m.center(tv).distanceTo(p) < m.radius + e) return m; } for (const t of g.war.targets) { if (t.alive === false || t === s.not || (s.foe ? !t.mine : t.mine)) continue; if (t.hitTest ? t.hitTest(p, e) : t.center(tv).distanceTo(p) < (t.radius || 1) + e) return t; }
-    if (s.foe) { const R = g.riding; if (!g.settings.peaceful) { if (R && !R.isRide) { if (R.hitTest ? R.hitTest(p) : R.pos.distanceTo(p) < (R.def && R.def.hitR) || 1.8) return R; } else if (!R && g.state === 'play' && tv.set(g.player.pos.x, g.player.pos.y + 0.9, g.player.pos.z).distanceTo(p) < 0.75) return g.player; } return null; }
+    if (s.foe) { const R = g.riding; if (!g.settings.peaceful) { if (R && !R.isRide) { if (R.hitTest ? R.hitTest(p) : R.def && R.def.hitTest ? R.def.hitTest(R, p, e) : R.tf && R.tf.who === 'me' && g.game() && g.game().box ? g.game().box(R.tf, p, e) : tv.set(R.pos.x, R.pos.y + 0.9, R.pos.z).distanceTo(p) < ((R.def && R.def.hitR) || 1.8) + e) return R; } else if (!R && g.state === 'play' && tv.set(g.player.pos.x, g.player.pos.y + 0.9, g.player.pos.z).distanceTo(p) < 0.75) return g.player; } return null; }
     if (g.people) { const n = g.people.hitAt(p, e * 0.7); if (n) return { person: n }; } if (g.animals) { const a = g.animals.hitAt(p, e); if (a) return { animal: a }; } for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && c.center(tv).distanceTo(p) < c.radius + e) return { vox: c };
     for (const v of g.vehicles.list) if (v !== g.riding && v !== s.not && (v.def && v.def.hitTest ? v.def.hitTest(v, p, e) : v.pos.distanceTo(p) < ((v.def && v.def.hitR) || 1.3) + e)) return v; if (g.war.foes) { const r = g.war.foes(p, e); if (r) return r; } return null;
   }
