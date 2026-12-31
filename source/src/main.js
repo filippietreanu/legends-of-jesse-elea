@@ -1549,7 +1549,7 @@ function rideControls(dt) {
 }
 // in a vehicle: drive or fly, and you can still fire blasters and rockets
 function ridingControls(dt) {
-  if (commonKeys()) return; { const q = G.riding.race || G.riding.tf || G.riding.ship || G.riding.rail ? G.game() : null; if (q && hit('KeyE')) { q.key(); if (G.state !== 'play' || !G.riding) return; } } /* (a race or a battle asks before it stops) */
+  if (commonKeys()) return; { const q = G.riding.race || G.riding.tf || G.riding.ship || G.riding.rail ? G.game() : null; if (q && hit('KeyE')) { q.key(); return; } } /* (a race or a battle asks before it stops) */
   if (G.riding.type === 'dragon') dragonKeys(G.riding); G.vehicles.control(dt); if (!G.riding) return;
   outline.visible = false; crack.visible = false; G.ui.breakbar(0); mining.active = false; G.ui.crosshair(null);
   const v = G.riding; G.combat.bombSight(v, dt);

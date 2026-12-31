@@ -39,7 +39,7 @@ export class ShipNet {
   }
   // a ship that belongs to somebody else: it glides to where it is said to be
   move(S, dt) {
-    const T = S.to; if (S.down > 0) { S.v.update(dt, null); return; } if (T) { const k = 1 - Math.exp(-5 * dt); T.x += Math.sin(T.h) * T.sp * dt; T.z += Math.cos(T.h) * T.sp * dt; if (Math.hypot(T.x - S.pos.x, T.z - S.pos.z) > 30) { S.pos.x = T.x; S.pos.z = T.z; S.v.h = T.h; S.hull.moved = false; } S.pos.x += (T.x - S.pos.x) * k; S.pos.z += (T.z - S.pos.z) * k; const e = angleDiff(S.v.h, T.h); S.v.h += e * k; S.alt += (T.alt - S.alt) * k; S.sf = damp(S.sf, T.sf, 4, dt); S.v.speed = T.sp; S.v.vel.set(Math.sin(S.v.h) * T.sp, 0, Math.cos(S.v.h) * T.sp); S.t += dt; S.place(dt, clamp(e * 2, -0.4, 0.4)); }
+    const T = S.to; if (S.down > 0) { S.go(dt); return; } if (T) { const k = 1 - Math.exp(-5 * dt); T.x += Math.sin(T.h) * T.sp * dt; T.z += Math.cos(T.h) * T.sp * dt; if (Math.hypot(T.x - S.pos.x, T.z - S.pos.z) > 30) { S.pos.x = T.x; S.pos.z = T.z; S.v.h = T.h; S.hull.moved = false; } S.pos.x += (T.x - S.pos.x) * k; S.pos.z += (T.z - S.pos.z) * k; const e = angleDiff(S.v.h, T.h); S.v.h += e * k; S.alt += (T.alt - S.alt) * k; S.sf = damp(S.sf, T.sf, 4, dt); S.v.speed = T.sp; S.v.vel.set(Math.sin(S.v.h) * T.sp, 0, Math.cos(S.v.h) * T.sp); S.t += dt; S.place(dt, clamp(e * 2, -0.4, 0.4)); }
   }
   glide(dt) { for (const f of this.friends.values()) if (f.S && !f.S.gone) this.move(f.S, dt); }
   update(dt) {
