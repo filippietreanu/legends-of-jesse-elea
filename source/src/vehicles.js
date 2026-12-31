@@ -163,7 +163,7 @@ export class Vehicle {
     if (this.parts.prop) this.parts.prop.rotation.z += this.spin * dt;
     // smoke when damaged, sparks when nearly wrecked
     const f = this.hp / this.maxHp; if (f < 0.45) { this.smokeT -= dt; if (this.smokeT <= 0) { this.smokeT = 0.05 + f * 0.4; this.g.vfx.burst('smoke', tv.set(this.pos.x + rand(-0.3, 0.3), this.pos.y + 1.1, this.pos.z + rand(-0.3, 0.3)), 1, { color: f < 0.2 ? [0.2, 0.2, 0.22] : [0.5, 0.5, 0.52] }); if (f < 0.2 && Math.random() < 0.5) this.g.vfx.burst('ember', tv, 1, { speed: 0.6 }); } }
-    const fu = this.mat.userData.u; if (fu.uFlash.value > 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
+    const fu = this.mat.userData.u; if (fu.uSoot) fu.uSoot.value = f < 0.72 ? Math.min(0.6, (0.72 - f) * 0.95) : 0; /* (it gets black where it has been hit) */ if (fu.uFlash.value > 0) fu.uFlash.value = Math.max(0, fu.uFlash.value - dt * 3);
   }
   updKart(dt, c) {
     if (c) this.burn(dt, Math.min(1, Math.abs(this.speed) / 15) * 0.8 + 0.2); const out = this.empty;

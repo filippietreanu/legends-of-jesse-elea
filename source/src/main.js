@@ -703,6 +703,7 @@ function enterPlay(fromSave) {
   else if (!G.gift114) setTimeout(giveGift114, fromSave ? 3200 : 30000);
   else if (!G.dracS.me.q.gift) setTimeout(giveGift119, fromSave ? 3200 : 40000);
   else if (!G.dracS.me.q.gift20) setTimeout(giveGift120, fromSave ? 3200 : 45000);
+  else if ((G.fun.news | 0) < 23) setTimeout(news123, fromSave ? 3200 : 60000);
   G.player.camInit = false;
   if (!G.net.role) { if (G.inviteNext) { G.inviteNext = false; setTimeout(() => { if (G.state !== 'play') return; openPause(); G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); G.net.host(); }, 900); } else setTimeout(() => G.net.resume(), 1500); }
   if (fromSave) G.ui.banner(G.heroName ? `Welcome back, ${G.heroName}!` : 'Welcome back', `Day ${G.dayCount}`, 2400);
@@ -746,6 +747,13 @@ async function giveGift120() {
   for (const [k, n] of [['cannon', 1], ['glider', 1], ['fuel', 5]]) G.inv.add(k, n); G.inv.assign('cannon'); G.ui.hotKey = ''; G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A real cannon · a hang glider', 3800); G.ui.toast('Tata sent you a big bronze cannon and a hang glider. Please aim at something that is not Tata!', 'bonus', itemIcon('cannon')); save();
   const T = input.touch, hs = [T ? 'New! Put the cannon down, climb on and look at what you want to hit. Everything can be blown up, and in the night it is all mended again!' : 'New! Right-click to put the cannon down, press E to climb on, and click: FIRE! Everything can be blown up, and in the night it is all mended again!', 'New! Near the camp on every island stands a catapult. Climb in, look where you want to go, and let go!', T ? 'New! Flying your dragon? Tap the claw to grab people, monsters, trees, even a tank, and drop them from high up!' : 'New! Flying your dragon? Press F to grab people, monsters, trees, even a tank, and drop them from high up!', 'New in Transylvania! Castle cannons, a nest of vampires, twelve old weapons in beams of light, a jump off the highest mountain, and an iron beast asleep in the woods…'];
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding) G.ui.hint(h, 8000); }
+}
+// v1.23: somewhere to race and somewhere to fight, and a motorbike to get there
+async function news123() {
+  if (!G.started || G.state === 'title' || (G.net && G.net.isGuest) || (G.fun.news | 0) >= 23) return; if (G.state !== 'play' || G.riding || G.game()) { setTimeout(news123, 4000); return; } G.fun.news = 23;
+  G.inv.add('motorbike', 1); G.inv.add('fuel', 5); G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A motorbike of your own', 3800); G.ui.toast('Tata sent you a motorbike and 5 Fire Fuel. Helmet on, please!', 'bonus', itemIcon('motorbike')); save();
+  const hs = ['New in the Lava Kingdom! A Formula 1 track high up in the air. Eight cars, three laps, and turbo when you drive well.', 'New in Sunsand Egypt! Motocross with jumps, waves and somersaults.', 'New on Dino Island! Tank battles on Fossil Flats, four against four.', `Each one has a stand with two flags near the camp, and you find it on the map. Step up and ${input.touch ? 'tap the hand' : 'press E'}. With a friend you can do all of it together!`];
+  for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding && !G.game()) G.ui.hint(h, 8000); }
 }
 // the v1.11 present: a fishing rod and a jet ski, so the beach and fishing update can be tried straight away
 async function giveGift111() {
