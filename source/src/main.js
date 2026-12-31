@@ -797,10 +797,11 @@ function openPause() {
   const together = ['Play together', () => { G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); }];
   const sail = ['Sail to another island', async () => { G.ui.closePanels(); const t = await G.ui.mapSelect({ travel: true, current: G.world.theme, visited: Object.keys(G.isles || {}) }); if (t && t !== G.world.theme) { if (G.pets) openCompanions(() => travelTo(t), { boat: t, cancel: () => { G.state = 'play'; openPause(); } }); else travelTo(t); } else { G.state = 'play'; openPause(); } }];
   const view = [G.player.camMode === 'first' ? 'See yourself from behind' : 'Look through your own eyes', () => { closeMenus(); toggleView(); }];
-  if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], together, view, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
+  const q = G.game(), leave = q && q.exit ? [((e) => [e[0], () => { closeMenus(); e[1](); }])(q.exit())] : []; /* (in the middle of a race or a battle) */
+  if (G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], ...leave, together, view, ['Back to my island', () => { save(); location.replace(location.href.split('?')[0].split('#')[0]); }]] });
   const saveNow = ['Save game', () => { save(); G.audio.sfx('pickup'); G.ui.toast(`Saved! (Save ${slot}. It also saves itself every 45 seconds.)`, 'good'); }];
   const app = G.app.waiting ? ['Update the game', () => G.app.update()] : [G.app.installed ? 'Bring my games' : 'Get the app', () => { G.ui.show('hub', false); G.menuKind = 'app'; G.app.open(() => { G.state = 'play'; openPause(); }); }];
-  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], saveNow, together, sail, view, app, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
+  if (!G.net.isGuest) G.ui.pause({ title: 'Paused', buttons: [['Resume', closeMenus, 'primary'], ...leave, saveNow, together, sail, view, app, ['Change name', () => { G.ui.closePanels(); renameHero(); }], ['Save & Quit to Title', () => { save(); G.net.stop(); G.saveData = loadSave(); G.ui.closePanels(); if (G.riding) G.vehicles.dismount(true); G.monsters.clear(); G.combat.clear(); removeCompanion(); G.started = false; toTitle(); }]] });
 }
 // ---- the installable app: your saved games as one piece of text, to copy from the browser into the app (or onto another device)
 G.app = new App(G, {

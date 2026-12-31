@@ -43,7 +43,7 @@ export class RaceClub {
     const g = this.g, me = this.me, f1 = this.kind === 'f1', T = this.touch, mates = this.mates(), first = !me.n, own = me.goals.own, tiles = [[icon('flag'), first ? 'Race!' : me.lvl > 1 ? `Cup ${me.lvl}` : 'Race!', first ? 'Three laps, seven drivers' : 'The others get faster', () => this.go('race'), 1]];
     if (mates.length) tiles.push([icon('friends'), mates.length === 1 ? `Race with ${mates[0].name}` : 'Race with your friends', 'Everybody gets a car', () => this.invite(), 1]); tiles.push([icon('timer'), 'Practice', 'The track is all yours', () => this.go('free')]); if (from === 'stand') tiles.push([icon('eye'), 'Look at the cars'.replace('cars', f1 ? 'cars' : 'bikes'), 'Go up to the start', () => this.fade(() => this.R.leave())]); else tiles.push([icon('tent'), 'Back to the camp', '', () => this.fade(() => this.camp())]);
     const say = first ? (f1 ? `Brake before the tight bends, and keep your TURBO for the straights! ${T ? 'Stick up: drive. Stick down: brake.' : 'W drives, S brakes, Shift is your turbo.'}` : `Jump over the dunes and don't fall off! ${T ? 'Stick up: ride. In the air the stick turns you over.' : 'W rides, Shift is your turbo. In the air W and S turn you over.'}`) : `${me.wins ? `You have won ${me.wins} race${me.wins > 1 ? 's' : ''}.` : `Your best place so far: ${me.pos}${nth(me.pos)}.`}${me.best ? ` Your best lap: ${clock(me.best)}.` : ''}${own ? '' : me.wins ? ` ${3 - me.wins} more and the ${f1 ? 'car' : 'bike'} is yours!` : ''}`;
-    this.panel({ title: this.name, say, body: this.body(), tiles });
+    this.panel({ title: this.name, say, body: this.body(), first: true, tiles });
   }
   body() { const C = this.kind === 'f1' ? TEAMS.slice(0, 8) : PAINTS, me = this.me, R = this.R; return `<div class="fkl"><b>Your colours</b><div class="paints">${C.map((c, i) => `<button data-paint="${i}" class="${i === me.paint ? 'on' : ''}" aria-label="Colour ${i + 1}" style="background:linear-gradient(135deg, ${css(c[0])} 55%, ${css(c[1])} 56%)"></button>`).join('')}</div></div><div class="fkl"><b>To win here</b>${GOALS[this.kind].map(([k, t, p]) => `<div class="${me.goals[k] ? 'ok' : ''}"><span>${me.goals[k] ? '✓' : '○'} ${t.replace('{par}', clock(R.par))}</span>${me.goals[k] ? '' : `<small>${p}</small>`}</div>`).join('')}</div>`; }
   panel(o) {
@@ -59,6 +59,7 @@ export class RaceClub {
   // ---------------------------------------------------------------- there and back
   fade(fn) { if (this.fading) return; this.fading = true; this.timer = blink(() => { this.fading = false; fn(); }, () => { this.fading = false; return this.g.race === this; }); }
   go(mode) { this.ask = null; this.fade(() => { this.said = null; this.R.start(mode, this.me.paint); }); }
+  exit() { return [this.R.mode === 'race' ? 'Leave the race' : 'Back to the camp', () => this.fade(() => this.camp())]; }
   camp() { this.R.clearRace(); putAt(this.g, this.stand.front, this.h + Math.PI); }
   // where a saved game should put you: never up on the track (null: just where you are)
   home(P) { if (!this.on) return null; const f = this.g.floors.under(P.x, P.y + 1, P.z); if (!this.racing && !(f > 0 && f > this.g.world.groundAt(clamp(Math.floor(P.x), 0, 383), clamp(Math.floor(P.z), 0, 383)) + 2.5)) return null; const q = this.stand.front; return { x: q.x, y: q.y + 0.1, z: q.z }; }

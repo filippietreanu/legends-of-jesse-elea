@@ -39,7 +39,7 @@ export function layTrack(w, ex, edits) {
     // houses and towers count as hills
     const top = new Map(); if (edits) for (let k = 0; k < edits.length; k += 2) { const b = edits[k + 1], i = edits[k], y = i % H, c = (i - y) / H; if (IS_SOLID[b] && (top.get(c) || 0) < y) top.set(c, y); } ground = (x, z) => Math.max(w.groundAt(x, z), top.get(x * D + z) || 0); d = T[kind] = { p: pickPlace(w, kind, ground).map((v) => Math.round(v * 1000) / 1000) };
   }
-  const t = new Track(w, { ...R, pts: turn(LINE[kind], d.p), ground }, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) d.y = Array.from(t.G, (y) => Math.round(y * 20)); w.track = t; w.trackKind = kind; clearWay(w, t);
+  const O = { ...R, pts: turn(LINE[kind], d.p), ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(t.G, (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } /* (once more with the numbers that are written down: then it is the same to the centimetre for everybody) */ w.track = t; w.trackKind = kind; clearWay(w, t);
 }
 // trees that would stand in the road are cut down, whole ones, with everything that hangs on them. Trees below the road stay
 function clearWay(w, t) {

@@ -38,7 +38,7 @@ export class War {
     const O = w.olympus, V = w.dragonLair; if (O && O.stair) ring(O.stair.x, O.stair.z, 8, 0); if (V) ring(V.x, V.z, 3, 0); if (w.castle) ring(127, 107, 46); return L;
   }
   rule(x, y, z, b, Z, war) {
-    if (NEVER[b] || isCrate(b) || y < 1) return 0; const g = this.g, w = g.world, d = BLOCKS[b]; if (!d) return 0; if (g.drac && g.drac.guarded(x, y, z)) return 0; let k = war || d.hardness < 0 ? 2 : 1;
+    if (NEVER[b] || isCrate(b) || y < 1) return 0; const g = this.g, w = g.world, d = BLOCKS[b]; if (!d) return 0; if (g.drac && g.drac.guarded(x, y, z)) return 0; if ((w.flats && w.flats.keep(x, y, z)) || (w.port && w.port.keep(x, y, z))) return 0; let k = war || d.hardness < 0 ? 2 : 1;
     if (Z) for (const q of Z) { const e = (x + 0.5 - q[0]) ** 2 + (z + 0.5 - q[1]) ** 2; if (e < q[2]) { if (!q[3]) return 0; k = 2; } }
     if (k === 1 && (w.arenaAt(x, z, 1) || (g.homes && g.homes.protects(x, y, z)) || w.edits.has((x * D + z) * H + y))) k = 2; return k;
   }
@@ -158,7 +158,7 @@ export class War {
   hitCone(from, dir, range, cone, dmg, o) { return this.others((c, r) => { const x = c.x - from.x, y = c.y - from.y, z = c.z - from.z, d = Math.hypot(x, y, z) || 1; return d < range + r && (x * dir.x + y * dir.y + z * dir.z) / d > cone - Math.min(0.2, r * 0.08); }, dmg, o); }
   // whoever stands underneath
   crush(p) {
-    const g = this.g, pts = p.probe.map((c) => this.at(p, c, new THREE.Vector3())), hit = (q, r) => pts.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 1.3 + r && v.y - q.y < 5 && v.y - q.y > -1.5); const dmg = 12 + p.C.length * 0.08; for (const m of g.monsters.list) if (m.alive && !m.leaving && hit(m.pos, m.radius * 0.6)) m.hurt(dmg, { from: p.piv, by: 'player', knock: 5 }); for (const t of this.targets) if (t.alive !== false && hit(t.pos, t.radius || 1)) t.hurt(dmg, { from: p.piv, by: 'player' }); if (g.people) g.people.crush(hit); if (g.vehicles) for (const v of [...g.vehicles.list]) if (v !== g.riding && hit(v.pos, 1)) v.damage(dmg); if (hit(g.player.pos, 0.2) && !g.riding && !g.settings.peaceful && g.health) g.health.damage(4, { from: p.piv.clone(), kind: 'hit' });
+    const g = this.g, pts = p.probe.map((c) => this.at(p, c, new THREE.Vector3())), hit = (q, r) => pts.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 1.3 + r && v.y - q.y < 5 && v.y - q.y > -1.5); const dmg = 12 + p.C.length * 0.08; for (const m of g.monsters.list) if (m.alive && !m.leaving && hit(m.pos, m.radius * 0.6)) m.hurt(dmg, { from: p.piv, by: 'player', knock: 5 }); for (const t of this.targets) if (t.alive !== false && hit(t.pos || t.center(new THREE.Vector3()), t.radius || 1)) t.hurt(dmg, { from: p.piv, by: 'player' }); if (g.people) g.people.crush(hit); if (g.vehicles) for (const v of [...g.vehicles.list]) if (v !== g.riding && hit(v.pos, 1)) v.damage(dmg); if (hit(g.player.pos, 0.2) && !g.riding && !g.settings.peaceful && g.health) g.health.damage(4, { from: p.piv.clone(), kind: 'hit' });
   }
 
   // ---------------------------------------------------------------- smoke that goes on for a while: craters, wrecks, broken rides

@@ -34,7 +34,7 @@ function balloon(mat, k = 0) {
 
 // ---------------------------------------------------------------- how they fly
 // the top of whatever stands at a place: hills, houses, trees
-function highest(w, x, z) { x = Math.floor(x); z = Math.floor(z); if (x < 0 || z < 0 || x >= W || z >= D) return SEA; for (let y = H - 1; y > SEA; y--) if (IS_SOLID[w.get(x, y, z)]) return y + 1; return SEA; }
+export function highest(w, x, z) { x = Math.floor(x); z = Math.floor(z); if (x < 0 || z < 0 || x >= W || z >= D) return SEA; for (let y = H - 1; y > SEA; y--) if (IS_SOLID[w.get(x, y, z)]) return y + 1; return SEA; }
 function updJet(v, dt, c) {
   const g = v.g, P = g.player, air = !v.onGround; if (c) v.burn(dt, 0.25 + v.thr * 0.75);
   if (c && !v.empty) v.thr = clamp(v.thr + (c.fwd || (c.boost ? 1 : 0)) * dt * (c.fwd < 0 ? 1.1 : 0.9), 0, 1); else v.thr = damp(v.thr, 0, 0.7, dt); const boost = c && c.boost && !v.empty, top = air ? 24 + v.thr * 36 + (boost ? 26 : 0) : v.thr * 40; v.speed = damp(v.speed, c ? top : 0, c ? (boost ? 1.5 : 1.1) : v.onGround ? 1.6 : 0.35, dt); v.boosting = boost;

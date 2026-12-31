@@ -1,0 +1,51 @@
+// Sky Harbour: an airport on an island of its own, off the Wild Isles. A runway of 120 metres with lights, a taxiway, two hangars, a terminal with a
+// departure hall, a control tower with stairs inside, fuel tanks that go up in one big bang, and a helipad. It is laid out once (extras.port).
+import { B } from '../blocks.js';
+import { D, H, SEA, W } from '../world.js';
+import { Mason } from '../drac/build.js';
+import { hash2 } from '../util.js';
+import { firstOwned, heap, ownedSet, seaSpot, take } from '../fun/sea.js';
+
+export const Y = 32, LONG = 62, WIDE = 20, RUN = -11; // the ground (SEA + 2), half its length and width, and the middle line of the runway (v)
+const out = (u, v) => Math.hypot(Math.max(0, Math.abs(u) - LONG + 4), Math.max(0, Math.abs(v) - WIDE + 4)) - 4; // how far outside the edge
+// how high the ground is at (u, v): u along the runway, v across it
+export function level(u, v) { const d = out(u, v); if (d <= 0.2) return Y; if (d > 8) return null; return Math.round(Y - 0.6 - d * 1.15 + (hash2(Math.round(u * 1.7), Math.round(v * 1.7), 5) - 0.5) * 1.4); }
+export function layAirport(w, ex, edits) {
+  let S = ex.port; if (!S || !Number.isFinite(S.x)) { const p = seaSpot(w, 142, 58, edits, { near: 60, far: 175, turn: true }), a = p.t ? 29 : 71, b = p.t ? 71 : 29; S = ex.port = { x: p.x, z: p.z, t: p.t, fo: firstOwned(edits, p.x - a, p.z - b, p.x + a, p.z + b) }; }
+  const cx = S.x, cz = S.z, T = !!S.t, own = ownedSet(S.fo), M = new Mason(w), P = (u, v) => (T ? [cx + v, cz + u] : [cx + u, cz + v]), free = (x, z) => x > 1 && z > 1 && x < W - 2 && z < D - 2 && !own.has(x * D + z), put = (u, y, v, b) => { const [x, z] = P(u, v); if (free(x, z)) M.put(x, y, z, b); };
+  const fill = (u0, y0, v0, u1, y1, v1, b) => { const f = typeof b === 'function'; for (let u = u0; u <= u1; u++) for (let v = v0; v <= v1; v++) for (let y = y0; y <= y1; y++) { const q = f ? b(u, y, v) : b; if (q !== null && q !== undefined) put(u, y, v, q); } }, disc = (u0, v0, r, y0, y1, b) => { const R = Math.ceil(r); for (let u = -R; u <= R; u++) for (let v = -R; v <= R; v++) { const d = Math.hypot(u, v); if (d > r + 0.3) continue; for (let y = y0; y <= y1; y++) { const q = typeof b === 'function' ? b(u, y, v, d) : b; if (q !== null && q !== undefined) put(u0 + u, y, v0 + v, q); } } };
+  { const a = P(-71, -29), b = P(71, 29); take(w, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])); }
+  // ---- the ground: a green island with a stone rim, rocks round it
+  for (let u = -LONG - 9; u <= LONG + 9; u++) for (let v = -WIDE - 9; v <= WIDE + 9; v++) { const h = level(u, v), [x, z] = P(u, v); if (h === null || !free(x, z)) continue; const d = out(u, v); heap(w, x, z, h, d > 0.2 ? (hash2(u, v, 3) < 0.45 ? B.MOSSY_COBBLE : B.STONE) : d > -1 ? B.STONE_BRICKS : B.GRASS, d > 0.2 ? B.STONE : B.DIRT); for (let k = h + 1; k < Y + 26; k++) if (k > SEA || d <= 0.2) M.put(x, k, z, B.AIR); }
+  // ---- the runway, with its lines, numbers and lights
+  for (let u = -60; u <= 60; u++) for (let v = RUN - 4; v <= RUN + 4; v++) { const e = Math.abs(v - RUN), a = Math.abs(u), line = e === 4 || (e === 0 && (u + 64) % 8 < 4 && a < 50) || (a > 53 && a < 59 && e > 0 && e % 2 === 1) || (e === 2 && a > 40 && a < 46); put(u, Y, v, line ? B.RUNWAY_LINE : B.RUNWAY); }
+  for (let u = -60; u <= 60; u += 10) for (const v of [RUN - 5, RUN + 5]) put(u, Y, v, Math.abs(u) === 60 ? B.LAMP_GREEN : B.LAMP_GOLD);
+  // ---- the way to it, and the yard in front of the buildings
+  for (let u = -54; u <= 54; u++) for (let v = -2; v <= 1; v++) put(u, Y, v, v === 0 && u % 4 !== 0 ? B.CLOTH_YELLOW : B.RUNWAY); for (const a of [-52, -1, 50]) for (let u = a; u <= a + 3; u++) for (let v = RUN + 5; v <= -3; v++) put(u, Y, v, u === a + 1 ? B.CLOTH_YELLOW : B.RUNWAY);
+  for (let u = -52; u <= 58; u++) for (let v = 2; v <= 19; v++) put(u, Y, v, (u + 60) % 9 === 0 || v % 6 === 1 ? B.STONE_BRICKS : B.STREET);
+  // ---- two hangars with round roofs, open towards the runway
+  const hangars = []; [[-43, 7, B.CLOTH_BLUE], [-24, 7, B.CLOTH_RED]].forEach(([u0, r, C], n) => {
+    for (let v = 8; v <= 19; v++) for (let u = -r; u <= r; u++) { const top = Math.round(3 + Math.sqrt(Math.max(0, r * r - u * u)) * 0.72), side = Math.abs(u) === r; put(u0 + u, Y, v, B.STONE); for (let k = 1; k <= 9; k++) { const roof = k === top || (k > Math.round(3 + Math.sqrt(Math.max(0, r * r - (Math.abs(u) + 1) ** 2)) * 0.72) && k < top) || side; put(u0 + u, Y + k, v, k > top ? B.AIR : roof ? (v === 8 ? C : v % 4 === 0 ? B.BUNKER_STEEL : B.IRON_BLOCK) : v === 19 ? (k === 4 && Math.abs(u) < 4 ? B.GLASS : B.BRICKS) : B.AIR); } }
+    for (const [u, v, b] of [[-5, 17, B.CRATE], [-5, 18, B.DARK_PLANKS], [-4, 18, B.DARK_PLANKS], [5, 18, B.IRON_BLOCK], [5, 17, B.DARK_PLANKS], [4, 18, B.LANTERN]]) if (b !== B.CRATE) put(u0 + u, Y + 1, v, b); put(u0, Y + 7, 13, B.LAMP_GOLD); put(u0 - 3, Y + 7, 10, B.LAMP_GOLD); put(u0 + 3, Y + 7, 16, B.LAMP_GOLD); for (const v of [9, 11, 13, 15]) put(u0, Y, v, B.CLOTH_YELLOW); const q = P(u0, 13); hangars.push({ x: q[0] + 0.5, z: q[1] + 0.5, y: Y + 1, n, h: T ? -Math.PI / 2 : Math.PI });
+  });
+  // ---- the terminal: glass all along, a hall with benches, desks and lamps, and steps to the roof
+  fill(-13, Y, 11, 13, Y, 19, (u, y, v) => ((u + v) & 1 ? B.POLISHED_MARBLE : B.MARBLE)); fill(-13, Y + 1, 11, 13, Y + 6, 19, (u, y, v) => { const k = y - Y, e = Math.abs(u) === 13 || v === 11 || v === 19; if (k === 6) return v === 11 || v === 19 || Math.abs(u) === 13 ? B.STAINED_BLUE : B.PLASTER_WHITE; if (!e) return B.AIR; if (Math.abs(u) <= 1 && v === 11 && k <= 3) return B.AIR; if (u === -13 && v >= 14 && v <= 15 && k <= 3) return B.AIR; if (Math.abs(u) % 4 === 1 && v !== 15) return B.PLASTER_WHITE; return k === 1 || k === 5 ? B.PLASTER_WHITE : B.GLASS; });
+  for (const u of [-9, -5, 5, 9]) { for (const v of [13, 14, 15]) put(u, Y + 1, v, B.CLOTH_CYAN); put(u, Y + 5, 15, B.LAMP_GOLD); } fill(-3, Y + 1, 17, 3, Y + 1, 17, B.DARK_PLANKS); for (const u of [-3, 0, 3]) put(u, Y + 2, 17, u ? B.LANTERN : B.ORB_SHRINE); for (const u of [-12, 12]) { put(u, Y + 1, 12, B.FLOWER_BOX); put(u, Y + 1, 18, B.FLOWER_BOX); } fill(-13, Y + 7, 11, 13, Y + 7, 19, (u, y, v) => (Math.abs(u) === 13 || v === 11 || v === 19 ? (Math.abs(u + v) & 1 ? B.FENCE_IRON : B.IRON_BLOCK) : null));
+  for (let k = 0; k <= 6; k++) { fill(-14 - 0, Y + 1 + k, 19 - k, -14, Y + 1 + k, 19 - k, B.STONE_BRICKS); for (let i = 1; i <= k; i++) put(-14, Y + i, 19 - k, B.STONE_BRICKS); } put(-13, Y + 7, 13, B.AIR); put(-13, Y + 7, 12, B.AIR);
+  // ---- the control tower: stairs inside, a round room of glass on top
+  const tu = 21, tv = 15; disc(tu, tv, 3, Y, Y + 15, (u, y, v, d) => (y === Y ? B.STONE_BRICKS : d > 2.3 ? (y - Y === 5 || y - Y === 10 ? B.CLOTH_RED : v === -3 && u === 0 && y - Y <= 3 ? B.AIR : u === 0 && Math.abs(v) === 3 && y % 4 === 0 ? B.GLASS : B.PLASTER_WHITE) : B.AIR));
+  { const [x, z] = P(tu, tv); if (free(x, z)) M.spiral(x, z, Y + 1, Y + 14, B.STONE_BRICKS, B.IRON_BLOCK); }
+  disc(tu, tv, 5, Y + 14, Y + 19, (u, y, v, d) => { const k = y - Y; if (k === 14) return d > 2.4 ? (d > 4.4 ? B.IRON_BLOCK : B.PLANKS) : null; if (k === 19) return d > 4.4 ? B.CLOTH_RED : B.BUNKER_STEEL; if (d < 4.3) return k === 15 || d > 1.6 ? (d > 1.6 ? B.AIR : null) : B.AIR; return k === 15 ? B.PLASTER_WHITE : k === 18 ? B.IRON_BLOCK : B.GLASS; });
+  for (const [u, v] of [[3, 0], [0, 3], [-3, 0]]) put(tu + u, Y + 15, tv + v, B.DARK_PLANKS); put(tu + 3, Y + 16, tv, B.LANTERN); put(tu - 3, Y + 16, tv, B.LAMP_CYAN); for (let k = 20; k <= 24; k++) put(tu, Y + k, tv, k === 24 ? B.LAMP_PINK : B.FENCE_IRON); { const [x, z] = P(tu, tv - 3); void x; void z; }
+  // ---- fuel: three round tanks behind a low wall. They have been warned about smoking
+  const fuel = []; for (const u0 of [34, 42, 50]) { disc(u0, 14, 3, Y + 1, Y + 6, (u, y, v, d) => (y === Y + 6 ? (d > 2.3 ? B.IRON_BLOCK : B.BUNKER_STEEL) : d > 2.3 ? (y === Y + 4 ? B.CLOTH_RED : B.PLASTER_WHITE) : B.AIR)); const q = P(u0, 14); fuel.push({ x: q[0] + 0.5, y: Y + 3.5, z: q[1] + 0.5 }); } for (let u = 29; u <= 55; u++) { if (u < 41 || u > 43) put(u, Y + 1, 9, B.FENCE_STONE); put(u, Y + 1, 19, B.FENCE_STONE); } for (let v = 9; v <= 19; v++) { put(29, Y + 1, v, B.FENCE_STONE); put(55, Y + 1, v, B.FENCE_STONE); }
+  // ---- the helipad
+  disc(53, 5, 3, Y, Y, (u, y, v, d) => (d > 2.7 ? B.CLOTH_YELLOW : (Math.abs(u) === 1 && Math.abs(v) < 2) || (v === 0 && Math.abs(u) < 2) ? B.CLOTH_WHITE : B.RUNWAY)); for (const [u, v] of [[49, 5], [57, 5]]) put(u, Y, v, B.LAMP_CYAN);
+  // ---- palms? no: apple trees and flowers where no plane needs to go
+  for (const [u, v] of [[-58, 14], [-57, 6], [58, 17]]) { const [x, z] = P(u, v); if (!free(x, z)) continue; for (let k = 1; k <= 4; k++) M.put(x, Y + k, z, B.BIRCH_LOG); for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let k = 3; k <= 6; k++) if (Math.hypot(a, b, (k - 4.4) * 1.1) < 2.4 && M.get(x + a, Y + k, z + b) === B.AIR) M.put(x + a, Y + k, z + b, B.BIRCH_LEAVES); }
+  for (let u = -60; u <= 60; u++) for (const v of [-19, -18, -17, -5, -4]) { if (w.data[(P(u, v)[0] * D + P(u, v)[1]) * H + Y] !== B.GRASS) continue; const q = hash2(u, v, 21); if (q < 0.1) put(u, Y + 1, v, [B.FLOWER_WHITE, B.FLOWER_YELLOW, B.FLOWER_BLUE, B.TALL_GRASS][Math.floor(q * 40)]); }
+  { const a = P(-71, -29), b = P(71, 29); for (let x = Math.min(a[0], b[0]); x <= Math.max(a[0], b[0]); x++) for (let z = Math.min(a[1], b[1]); z <= Math.max(a[1], b[1]); z++) if (x > 0 && z > 0 && x < W && z < D) w.recomputeColumn(x, z); }
+  const c5 = (u, v) => { const [x, z] = P(u, v); return { x: x + 0.5, z: z + 0.5 }; }, back = (x, z) => (T ? [z - cz, x - cx] : [x - cx, z - cz]), dir = T ? 0 : Math.PI / 2; /* (the way u grows, as a heading) */
+  w.port = { x: cx + 0.5, z: cz + 0.5, y: Y + 1, t: T, at: c5, back, dir, r: LONG, hangars, fuel, tower: { ...c5(tu, tv), y: Y + 15 }, pad: { ...c5(53, 5), y: Y + 1 }, keep: (x, y, z) => { const [u, v] = back(x, z), h = y > Y ? null : level(u, v); return h !== null && y <= h; } };
+  const old = w.placeAt; w.placeAt = (x, y, z) => { const [u, v] = back(x, z); return Math.abs(u) < LONG + 3 && Math.abs(v) < WIDE + 3 ? [121, 'Sky Harbour'] : old ? old.call(w, x, y, z) : null; };
+}

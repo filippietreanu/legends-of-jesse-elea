@@ -34,11 +34,11 @@ export const eye = (v, out) => out.set(v.pos.x, v.pos.y + 1.85, v.pos.z);
 export class Brain {
   // T: the battle, c: whose head this is
   constructor(T, c) { this.T = T; this.c = c; this.t = rand(0, 0.4); this.path = null; this.i = 0; this.goal = null; this.pt = 0; this.stuck = 0; this.back = 0; this.foe = null; this.cool = rand(1.5, 3); this.err = new THREE.Vector3(); this.side = Math.random() < 0.5 ? 1 : -1; this.los = false; this.home = false; }
-  skill() { return clamp((this.c.side === this.T.mine ? 2.2 : 0) + this.T.lvl, 1, 12); }
+  skill() { const T = this.T, K = T.K; return clamp(this.c.side === T.mine ? K.mate + T.lvl * K.mateUp : K.foe + T.lvl * K.foeUp, 0, 12); }
   think() {
     const T = this.T, c = this.c, v = c.v, g = T.g, M = T.map; let best = null; for (const o of T.crew) { if (o.side === c.side || !T.up(o)) continue; const p = T.posOf(o), d = Math.hypot(p.x - v.pos.x, p.z - v.pos.z), see = sees(g, eye(v, tv2), tv3.set(p.x, p.y + 1.7, p.z)); let s = d + (see ? 0 : 22) + (o === this.foe ? -6 : 0) + (o.who === 'me' && T.lvl < 4 ? 7 : 0) + T.crew.filter((q) => q !== c && q.brain && q.brain.foe === o).length * 9; if (o.shield > 0) s += 14; if (!best || s < best.s) best = { o, s, d, see }; } this.foe = best && best.o; this.los = !!(best && best.see); this.d = best ? best.d : 99;
     // where to: home when it is bad, to a crate if one is close, otherwise round the other one
-    const f = c.hp / c.max; if (f < 0.34 && !this.home) this.home = true; if (f > 0.9) this.home = false; let to = null; if (this.home) { const b = T.bay(c); to = { x: b.x, z: b.z }; } else { let dr = null; for (const q of T.drops.L) { if (q.y0 > q.y + 6) continue; const d = Math.hypot(q.x - v.pos.x, q.z - v.pos.z); if (d < 15 && (!dr || d < dr.d) && (q.k !== 'fix' || f < 0.7)) dr = { d, q }; } if (dr) to = { x: dr.q.x, z: dr.q.z }; else if (best) { const p = T.posOf(best.o), a = Math.atan2(v.pos.x - p.x, v.pos.z - p.z) + this.side * rand(0.35, 0.9), r = this.los ? rand(13, 21) : rand(7, 13); to = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }; if (Math.random() < 0.18) this.side *= -1; } }
+    const f = c.hp / c.max; if (f < T.K.flee && !this.home) this.home = true; if (f > 0.8) this.home = false; let to = null; if (this.home) { const b = T.bay(c); to = { x: b.x, z: b.z }; } else { let dr = null; for (const q of T.drops.L) { if (q.y0 > q.y + 6) continue; const d = Math.hypot(q.x - v.pos.x, q.z - v.pos.z); if (d < 15 && (!dr || d < dr.d) && (q.k !== 'fix' || f < 0.7)) dr = { d, q }; } if (dr) to = { x: dr.q.x, z: dr.q.z }; else if (best) { const p = T.posOf(best.o), a = Math.atan2(v.pos.x - p.x, v.pos.z - p.z) + this.side * rand(0.35, 0.9), r = this.los ? rand(13, 21) : rand(7, 13); to = { x: p.x + Math.sin(a) * r, z: p.z + Math.cos(a) * r }; if (Math.random() < 0.18) this.side *= -1; } }
     this.pt -= 1; if (to && (this.pt <= 0 || !this.path || this.i >= this.path.length)) { this.pt = 4; const others = T.crew.filter((o) => o !== c && T.up(o) && o.side === c.side).map((o) => T.posOf(o)); this.path = M.path(v.pos.x, v.pos.z, to.x, to.z, others); this.i = 0; }
   }
   update(dt) {
@@ -50,7 +50,7 @@ export class Brain {
     // the gun: where he will be when the shell arrives, and not quite straight
     this.cool -= dt * (c.rapid > 0 ? 2.6 : 1); const o = this.foe; if (o && T.up(o)) {
       const p = T.posOf(o), q = T.velOf(o), d = Math.hypot(p.x - v.pos.x, p.z - v.pos.z), fly = d / 78, k = Math.min(1, sk / 8); this.et = (this.et || 0) - dt; if (this.et <= 0) { this.et = rand(1, 2.2); const r = clamp(3.6 - sk * 0.3, 0.35, 3.6) * (0.5 + d / 45); this.err.set(rand(-r, r), rand(-0.3, 0.8) * Math.min(1, r), rand(-r, r)); } tv3.set(p.x + q.x * fly * k + this.err.x, p.y + 1.15 + this.err.y, p.z + q.z * fly * k + this.err.z); const e = aimTank(v, dt, tv3, true, 1.0 + sk * 0.12);
-      if (e < 0.07 && this.cool <= 0 && this.los && d < 62 && !T.wait) { this.cool = clamp(3.7 - sk * 0.14, 1.9, 3.7) * rand(0.85, 1.25); T.fire(c); }
+      if (e < 0.07 && this.cool <= 0 && this.los && d < 62 && !T.wait) { this.cool = clamp(T.K.cool - sk * 0.32, 2.4, 9) * rand(0.8, 1.35); T.fire(c); }
     } else { tv3.set(v.pos.x + Math.sin(v.h) * 20, v.pos.y + 1.6, v.pos.z + Math.cos(v.h) * 20); aimTank(v, dt, tv3, false, 1); }
   }
 }
