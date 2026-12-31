@@ -1,7 +1,7 @@
 # Shared helpers for the browser tests (headless Chrome through Playwright, software graphics, so everything runs slowly).
 #   from common import *    then:   asyncio.run(main())
 # GAME_URL=https://… tests the live site instead of the local build.
-import asyncio, atexit, json, math, os, shutil, sys, tempfile, time
+import asyncio, atexit, json, math, os, re, shutil, sys, tempfile, time
 from playwright.async_api import async_playwright
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
 DIST = os.path.join(HERE, '..', 'source', os.environ.get('GAME_DIST', 'dist'))
@@ -24,7 +24,7 @@ async def browser(p, extra=()):
     proxy = {'proxy': {'server': os.environ['HTTPS_PROXY']}} if URL.startswith('https') and os.environ.get('HTTPS_PROXY') else {}
     return await p.chromium.launch(executable_path='/usr/bin/google-chrome', headless=True, args=ARGS + list(extra), **proxy)
 def watch(pg, errs):
-    pg.on('pageerror', lambda e: errs.append(f'[pageerror] {e}'))
+    pg.on('pageerror', lambda e: errs.append(f'[pageerror] {e} @ ' + ' < '.join(re.sub(r'\(?https?:.*?index.html', '', l.strip()) for l in (getattr(e, 'stack', '') or '').split('\n')[1:8])))
     pg.on('console', lambda m: errs.append(f'[{m.type}] {m.text[:700]}') if m.type == 'error' and not any(q in m.text for q in QUIET) else None)
 async def page(b, w=1280, h=720, touch=False, dsf=1, settings=None, storage=None):
     ctx = await b.new_context(viewport={'width': w, 'height': h}, is_mobile=touch, has_touch=touch, device_scale_factor=dsf)
