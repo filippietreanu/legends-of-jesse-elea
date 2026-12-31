@@ -13,34 +13,40 @@ const dyn = (a, n) => new THREE.InstancedBufferAttribute(a, n).setUsage(THREE.Dy
 
 // ---------------------------------------------------------------- balls of fire and smoke
 // Each one is a lumpy ball: white hot, then orange, then grey, until holes eat it up. They are solid (no see-through sorting), and the
-// smoke stands in the same light as everything else.
+// smoke stands in the same light as everything else. Steam, dust and spray (o.soft) are a second layer that you can really look through.
 export class Blobs {
-  constructor(scene, max = 150) {
-    this.max = max; this.n = 0; this.L = []; const base = new THREE.SphereGeometry(1, 14, 10), g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position);
+  constructor(scene, max = 150) { this.max = max; this.L = []; this.hard = new Layer(scene, max, false); this.soft = new Layer(scene, max, true); }
+  // r0 → r1: how big it is and gets; heat 1: a ball of fire, 0: only smoke; c: the colour of the smoke
+  add(x, y, z, vx, vy, vz, life, r0, r1, heat = 0, c = SMOKE, o = {}) { if (this.L.length >= this.max) this.L.splice(0, 1); this.L.push({ x, y, z, vx, vy, vz, t: -(o.wait || 0), life, r0, r1, heat, c, s: Math.random(), drag: o.drag ?? 1.6, up: o.up ?? 0.9, soft: o.soft || 0 }); }
+  update(dt, cam) {
+    const L = this.L, A = [], S = []; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) { L.splice(i, 1); continue; } if (b.t < 0) continue; const k = Math.exp(-b.drag * dt); b.vx *= k; b.vz *= k; b.vy = b.vy * k + b.up * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.soft) { b.d = cam ? (b.x - cam.x) ** 2 + (b.y - cam.y) ** 2 + (b.z - cam.z) ** 2 : 0; S.push(b); } else A.push(b); }
+    if (S.length > 1 && cam) S.sort((a, b) => b.d - a.d); this.hard.draw(A); this.soft.draw(S);
+  }
+  clear() { this.L.length = 0; this.hard.draw([]); this.soft.draw([]); }
+}
+class Layer {
+  constructor(scene, max, soft) {
+    const base = new THREE.SphereGeometry(1, 14, 10), g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position);
     this.p = new Float32Array(max * 4); this.a = new Float32Array(max * 4); this.c = new Float32Array(max * 3); g.setAttribute('iPos', dyn(this.p, 4)); g.setAttribute('iA', dyn(this.a, 4)); g.setAttribute('iC', dyn(this.c, 3)); g.instanceCount = 0; this.geo = g;
     this.mat = new THREE.ShaderMaterial({
-      uniforms: {},
+      uniforms: {}, ...(soft ? { transparent: true, depthWrite: false } : {}),
       vertexShader: `attribute vec4 iPos, iA; attribute vec3 iC; varying vec3 vN, vW, vO, vC; varying vec4 vA;${N3}
         void main() { vec3 n = normalize(position); float s = iA.z * 17.0; vec3 q = n * 1.7 + s + vec3(0.0, -iA.x * 1.1, 0.0); float d = n3(q), e = 0.12; vec3 gr = vec3(n3(q + vec3(e, 0.0, 0.0)), n3(q + vec3(0.0, e, 0.0)), n3(q + vec3(0.0, 0.0, e))) - d; vN = normalize(n - gr * 3.0); vO = n; vA = iA; vC = iC;
           float near = distance(iPos.xyz, cameraPosition); vW = iPos.xyz + n * iPos.w * smoothstep(0.7, 5.5, near - iPos.w * 0.5) * (0.72 + 0.56 * d); /* (smoke never fills the whole screen) */ gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
       fragmentShader: `${LOOK}${N3} varying vec3 vN, vW, vO, vC; varying vec4 vA;
         void main() {
-          float s = vA.z * 17.0, age = vA.x; if (vA.w > 0.0) { float e = max(dot(vO, normalize(cameraPosition - vW)), 0.0), a = vA.w * (1.0 - age) * smoothstep(0.05, 0.9, e); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > a) discard; } /* (dust: you look right through it) */ float n = n3(vO * 2.9 + s + vec3(0.0, -age * 1.8, 0.0)) * 0.65 + n3(vO * 6.3 - s) * 0.35; if (n < smoothstep(0.42, 1.0, age) * 0.98) discard; vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N;
+          float s = vA.z * 17.0, age = vA.x; ${soft ? 'float al = min(1.0, vA.w * 1.15) * (1.0 - age * age) * smoothstep(0.02, 0.8, max(dot(vO, normalize(cameraPosition - vW)), 0.0)); if (al < 0.01) discard;' : ''} float n = n3(vO * 2.9 + s + vec3(0.0, -age * 1.8, 0.0)) * 0.65 + n3(vO * 6.3 - s) * 0.35; ${soft ? 'al *= smoothstep(0.0, 0.3, n + 0.12 - smoothstep(0.3, 1.0, age) * 0.9);' : 'if (n < smoothstep(0.42, 1.0, age) * 0.98) discard;'} vec3 N = normalize(vN), V = normalize(cameraPosition - vW); if (dot(N, V) < 0.0) N = -N;
           vec4 l = vW.y > 95.0 ? vec4(1.0, 0.0, 0.0, 0.0) : texture(uLV, vW / WSIZE); float w = dot(N, uSunDir) * 0.5 + 0.5; vec3 li = skyIrr(N) * lvl(l.r) + uSunCol * w * w * 0.85 * smoothstep(0.55, 1.0, l.r) + lvl3(l.gba) * uLampK + dynLight(vW, N) + uAmbMin * 2.0;
           vec3 c = vC * (0.72 + 0.5 * n) * li; float h = vA.y * (1.0 - smoothstep(0.0, 0.62, age * 1.35 + (n - 0.5) * 0.55)); float f = h * (0.6 + 0.6 * n) + pow(max(dot(N, V), 0.0), 2.0) * h * 0.45;
-          vec3 fire = mix(vec3(0.7, 0.05, 0.005), vec3(3.2, 0.85, 0.09), smoothstep(0.08, 0.5, f)); fire = mix(fire, vec3(6.5, 4.3, 1.5), smoothstep(0.55, 1.0, f)); c = mix(c, fire, smoothstep(0.02, 0.22, f)); gl_FragColor = vec4(air(c, vW, l.r), 1.0);
+          vec3 fire = mix(vec3(0.7, 0.05, 0.005), vec3(3.2, 0.85, 0.09), smoothstep(0.08, 0.5, f)); fire = mix(fire, vec3(6.5, 4.3, 1.5), smoothstep(0.55, 1.0, f)); c = mix(c, fire, smoothstep(0.02, 0.22, f)); gl_FragColor = vec4(air(c, vW, l.r), ${soft ? 'al' : '1.0'});
         }`,
     });
-    attach(this.mat); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; scene.add(this.mesh);
+    attach(this.mat); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; if (soft) this.mesh.renderOrder = 3; scene.add(this.mesh); this.mesh.visible = false;
   }
-  // r0 → r1: how big it is and gets; heat 1: a ball of fire, 0: only smoke; c: the colour of the smoke
-  add(x, y, z, vx, vy, vz, life, r0, r1, heat = 0, c = SMOKE, o = {}) { if (this.L.length >= this.max) this.L.splice(0, 1); this.L.push({ x, y, z, vx, vy, vz, t: -(o.wait || 0), life, r0, r1, heat, c, s: Math.random(), drag: o.drag ?? 1.6, up: o.up ?? 0.9, soft: o.soft || 0 }); }
-  update(dt) {
-    const L = this.L; let n = 0; for (let i = L.length - 1; i >= 0; i--) { const b = L[i]; b.t += dt; if (b.t >= b.life) { L.splice(i, 1); continue; } if (b.t < 0) continue; const k = Math.exp(-b.drag * dt); b.vx *= k; b.vz *= k; b.vy = b.vy * k + b.up * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
-    for (const b of L) { if (b.t < 0) continue; const k = b.t / b.life, e = 1 - (1 - k) * (1 - k) * (1 - k), i = n * 4; this.p[i] = b.x; this.p[i + 1] = b.y; this.p[i + 2] = b.z; this.p[i + 3] = b.r0 + (b.r1 - b.r0) * e; this.a[i] = k; this.a[i + 1] = b.heat; this.a[i + 2] = b.s; this.a[i + 3] = b.soft; this.c[n * 3] = b.c[0]; this.c[n * 3 + 1] = b.c[1]; this.c[n * 3 + 2] = b.c[2]; n++; }
+  draw(L) {
+    let n = 0; for (const b of L) { const k = b.t / b.life, e = 1 - (1 - k) * (1 - k) * (1 - k), i = n * 4; this.p[i] = b.x; this.p[i + 1] = b.y; this.p[i + 2] = b.z; this.p[i + 3] = b.r0 + (b.r1 - b.r0) * e; this.a[i] = k; this.a[i + 1] = b.heat; this.a[i + 2] = b.s; this.a[i + 3] = b.soft; this.c[n * 3] = b.c[0]; this.c[n * 3 + 1] = b.c[1]; this.c[n * 3 + 2] = b.c[2]; n++; }
     this.geo.instanceCount = n; this.mesh.visible = n > 0; if (n) for (const k of ['iPos', 'iA', 'iC']) { const a = this.geo.attributes[k]; a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); }
   }
-  clear() { this.L.length = 0; this.geo.instanceCount = 0; this.mesh.visible = false; }
 }
 export const SMOKE = [0.17, 0.16, 0.16], DARK = [0.05, 0.047, 0.05], DUST = [0.52, 0.46, 0.38], SAND = [0.9, 0.7, 0.42], WHITE = [0.82, 0.82, 0.84], STEAM = [0.92, 0.94, 0.98];
 

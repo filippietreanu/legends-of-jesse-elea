@@ -184,7 +184,7 @@ export class War {
 
   update(dt) {
     const g = this.g, w = g.world; this.thud -= dt; if (this.day === null) this.day = g.dayCount; else if (g.dayCount !== this.day) { this.day = g.dayCount; if (!(g.net && g.net.isGuest)) { this.rebuild(); this.tell({ k: 'heal' }); } if (this.onMorning) this.onMorning(); }
-    this.burning(dt); this.smoke(dt); this.tumble(dt); this.mend(dt); this.rubble.update(dt, w, this.blobs); this.blobs.update(dt); this.soot.update(dt, w); this.rings.update(dt); this.scare.length = 0;
+    this.burning(dt); this.smoke(dt); this.tumble(dt); this.mend(dt); this.rubble.update(dt, w, this.blobs); this.blobs.update(dt, this.g.camera.position); this.soot.update(dt, w); this.rings.update(dt); this.scare.length = 0;
   }
 }
 const F6 = [

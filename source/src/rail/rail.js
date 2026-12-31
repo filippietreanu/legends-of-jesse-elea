@@ -43,6 +43,8 @@ export class Railway {
   }
   // the next mark where the driver should stop: how far it is from here
   next(back = 0) { let b = null; this.stops.forEach((s, i) => { const d = mod(s + this.front - this.s + back, this.t.len) - back; if (!b || d < b.d) b = { i, d }; }); return b; }
+  // the next stop on the way: not the one it is just leaving
+  ahead() { let b = null; this.stops.forEach((s, i) => { let d = mod(s + this.front - this.s, this.t.len); const e = d > this.t.len / 2 ? d - this.t.len : d; if (i === this.last && Math.abs(e) < 9) d = this.t.len + e; else if (e > -2.5 && e < 0) d = 0; if (!b || d < b.d) b = { i, d }; }); return b; }
   auto(dt) {
     const g = this.g, N = this.next(9), A = this.ctl; if (this.mode === 'held') { this.v = Math.max(0, this.v - 5 * dt); return; }
     if (this.drv && this.driving) {
@@ -50,7 +52,7 @@ export class Railway {
       if (this.mode === 'stop') { this.tm -= dt; if (this.v > 0.6 || this.v < -0.6) this.go0(); } else if (Math.abs(this.v) < 0.1 && f <= 0 && Math.abs(N.d) < 8 && this.last !== N.i) this.come(N.i, Math.abs(N.d)); if (this.last !== undefined && Math.abs(N.d) > 12 && N.i !== this.last) this.last = undefined; return;
     }
     if (this.mode === 'stop') { this.v = damp(this.v, 0, 5, dt); if (Math.abs(this.v) < 0.02) this.v = 0; this.tm -= dt; if (this.tm < 3.2 && !this.called) { this.called = true; this.tell('go'); } if (this.tm <= 0) this.go0(); return; }
-    const d = N.d < 0 && this.last !== N.i ? 0 : N.d < 0 ? mod(N.d, this.t.len) : N.d, want = Math.min(CRUISE, Math.sqrt(Math.max(0, 2 * 1.5 * (d - 0.05)))); this.v += clamp(want - this.v, -3.4 * dt, (this.v < 3 ? 0.8 : 1.15) * dt); if (d < 0.3 && this.v < 0.6 && this.last !== N.i) this.come(N.i, 0); void g;
+    if (this.last !== undefined && Math.abs(N.d) > 12) this.last = undefined; const Q = this.ahead(), d = Q.d, want = Math.min(CRUISE, Math.sqrt(Math.max(0, 2 * 1.5 * (d - 0.05)))); this.v += clamp(want - this.v, -3.4 * dt, (this.v < 3 ? 0.8 : 1.15) * dt); if (d < 0.3 && this.v < 0.6) this.come(Q.i, 0); void g;
   }
   // standing at a platform
   come(i, off) {
@@ -79,13 +81,16 @@ export class Railway {
   call() { const g = this.g; if (this.fading) return; g.audio.sfx('trainwhistle', 0.8); g.vfx.burst('sparkle', tv.set(g.player.pos.x, g.player.pos.y + 1.5, g.player.pos.z), 24); this.go(() => { this.jumpOn('saloon'); g.ui.toast('The Island Express has fetched you!', 'good'); }); }
   camp() { const g = this.g; if (g.riding === this.v0) this.leaveCab(); g.player.hull = null; putAt(g, this.stand.front, this.stand.h + Math.PI); }
   exit() { return ['Back to the camp', () => this.go(() => this.camp())]; }
+  // knocked out on the train: the cook has just the thing
+  knocked() { if (!this.on || !(this.aboard() || this.driving)) return ''; this.downOn = 1; return 'The conductor carries you to the dining car…'; }
+  wake() { if (!this.on || !this.downOn) return false; this.downOn = 0; this.jumpOn('diner', 0, 3.6); this.g.ui.toast('Hot soup from the cook, and you are all right again!', 'good'); return true; }
   home(P) { if (!this.on) return null; const h = this.cars.some((c) => { const q = c.hull.into(P, tv); return c.hull.inside(q); }); if (!h) return null; const q = this.stand.front; return { x: q.x, y: q.y + 0.1, z: q.z }; }
 
   // ================================================================ what you can do where you stand
   prompt(P) { if (!this.on || this.fading) return []; if (this.stand.near(P)) return [['E', 'Island Express']]; const s = this.secrets.spot(P); return s ? [['E', s.label]] : []; }
   interact(P) { if (!this.on || this.fading) return false; if (this.stand.near(P)) { this.menu(); return true; } const s = this.secrets.spot(P); if (!s) return false; s.act(); return true; }
   panel(o) { const g = this.g; if (g.folk) g.folk.panel(null, { word: null, bye: false, ...o }); }
-  where() { if (this.mode === 'stop') return `At ${this.st[this.at].name}`; const N = this.next(); return `On its way to ${this.st[N.i].name}`; }
+  where() { if (this.mode === 'stop') return `At ${this.st[this.at].name}`; const N = this.ahead(); return `On its way to ${this.st[N.i].name}`; }
   menu() {
     const S = this.secrets, T = this.touch; this.panel({ title: 'Island Express', say: !this.me.met ? 'An old steam train goes round the whole island. It is full of secrets: runes, potions, and Voxlings that only come out while it runs!' : `You have found ${S.count} of ${S.L.length} secrets. ${S.count === S.L.length ? 'You know this train better than its driver!' : 'What is behind the books? And who lives in the coal?'}`, tiles: [[icon('train'), 'Get on the train', this.where(), () => this.go(() => this.jumpOn('saloon')), 1], [icon('gear'), 'Drive it yourself', T ? 'Stick up: steam, stick down: brake' : 'W: steam, S: brake, Space: whistle', () => this.go(() => this.drive0())], [icon('book'), `Secrets ${S.count} of ${S.L.length}`, 'With hints', () => S.album()]] });
   }
@@ -110,7 +115,7 @@ export class Railway {
   }
   // the next stop, and how far it is
   screen(on) {
-    const e = this.el, show = !!on || this.driving, g = this.g; if (show !== this.shown) { this.shown = show; e.classList.toggle('on', show); } if (!show) return; const N = this.mode === 'stop' && Math.abs(this.v) < 0.4 ? { i: this.at, d: 0 } : this.next(this.driving ? 9 : 0), st = this.mode === 'stop', d = N.d, k = clamp(1 - Math.max(0, d) / 200, 0, 1), key = `${N.i}:${st}:${Math.round(d)}:${this.driving ? Math.round(this.v * 3.6) : ''}:${this.mode}`; if (key === this.ek) return; this.ek = key; e.classList.toggle('drv', this.driving); e.children[0].textContent = this.mode === 'held' ? 'Robbers have stopped the train!' : st ? this.st[N.i].name : `Next stop: ${this.st[N.i].name}`; e.querySelector('u').style.width = `${(st ? 1 : k) * 100}%`; e.children[2].textContent = this.driving ? `${Math.round(Math.abs(this.v) * 3.6)} km/h · ${st ? 'passengers are getting on' : d < 0 ? 'too far! back a little' : `${Math.round(d)} m`}` : st ? 'Doors are open' : `${Math.round(Math.max(0, d))} m`; void g;
+    const e = this.el, show = !!on || this.driving, g = this.g; if (show !== this.shown) { this.shown = show; e.classList.toggle('on', show); document.body.classList.toggle('in-rail', show); } if (!show) return; const N = this.mode === 'stop' && Math.abs(this.v) < 0.4 ? { i: this.at, d: 0 } : this.driving ? this.next(9) : this.ahead(), st = this.mode === 'stop', d = N.d, k = clamp(1 - Math.max(0, d) / 200, 0, 1), key = `${N.i}:${st}:${Math.round(d)}:${this.driving ? Math.round(this.v * 3.6) : ''}:${this.mode}`; if (key === this.ek) return; this.ek = key; e.classList.toggle('drv', this.driving); e.children[0].textContent = this.mode === 'held' ? 'Robbers have stopped the train!' : st ? this.st[N.i].name : `Next stop: ${this.st[N.i].name}`; e.querySelector('u').style.width = `${(st ? 1 : k) * 100}%`; e.children[2].textContent = this.driving ? `${Math.round(Math.abs(this.v) * 3.6)} km/h · ${st ? 'passengers are getting on' : d < 0 ? 'too far! back a little' : `${Math.round(d)} m`}` : st ? 'Doors are open' : `${Math.round(Math.max(0, d))} m`; void g;
   }
 
   // ================================================================ the same train for everybody
@@ -123,6 +128,6 @@ export class Railway {
   }
   dots() { if (!this.on) return null; const E = this.engine.hull; return [{ x: E.pos.x, z: E.pos.z, h: E.h, css: '#ffe08a', big: 1 }]; }
   plates(out, cam, dir, V3) { this.secrets.plates(out, cam, dir, V3); }
-  clear() { clearTimeout(this.timer); if (this.on) { const g = this.g; this.secrets.clear(); this.stand.clear(); g.floors.remove(this.floor); for (const c of this.cars) g.hulls.remove(c.hull); for (const s of this.st) g.hulls.remove(s.hull); if (g.riding === this.v0) g.vehicles.dismount(true); const i = g.vehicles.list.indexOf(this.v0); if (i >= 0) g.vehicles.list.splice(i, 1); this.v0.dispose(); g.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry && !o.isSkinnedMesh) o.geometry.dispose(); }); this.el.remove(); g.world.railLine = null; } this.on = false; this.cars = []; }
+  clear() { clearTimeout(this.timer); if (this.on) { const g = this.g; this.secrets.clear(); this.stand.clear(); g.floors.remove(this.floor); for (const c of this.cars) g.hulls.remove(c.hull); for (const s of this.st) g.hulls.remove(s.hull); if (g.riding === this.v0) g.vehicles.dismount(true); const i = g.vehicles.list.indexOf(this.v0); if (i >= 0) g.vehicles.list.splice(i, 1); this.v0.dispose(); g.scene.remove(this.root); this.root.traverse((o) => { if (o.geometry && !o.isSkinnedMesh) o.geometry.dispose(); }); this.el.remove(); document.body.classList.remove('in-rail'); g.world.railLine = null; } this.on = false; this.cars = []; }
 }
 void TITLE;

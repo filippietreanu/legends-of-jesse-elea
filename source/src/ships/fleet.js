@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { Stand, blink, putAt } from '../fun/stand.js';
 import { GUNS, Ship, WATER } from './ship.js';
 import { SIZES, buildShip } from './model.js';
-import { CREW, Pirate } from './crew.js';
+import { CREW, Pirate, turns } from './crew.js';
 import { MONSTERS } from '../monsters.js';
 import { Beasts } from './beasts.js';
 import { ShipNet } from './net.js';
@@ -121,7 +121,7 @@ export class Fleet {
   won(S, taken) { const g = this.g, me = this.me; this.mates.cheer(); me.won = (me.won || 0) + 1; if (taken) me.taken = (me.taken || 0) + 1; g.quests && g.quests.add('pirate', 1); g.audio.sfx('fanfare'); this.goals0(); if (g.save) g.save(); }
   // one, two or three of them (it depends on how good you are) go for you at the same time; the others wait, or fight your crew
   turns(dt) {
-    this.tt = (this.tt || 0) - dt; if (this.tt > 0) return; this.tt = 0.35; const g = this.g, P = g.player; for (const S of this.L) { if (!S.boarding || S.foreign || !S.crew) continue; const A = S.crew.filter((m) => m.alive && !m.leaving && !m.over); for (const m of A) { const e = S.hull.into(P.hull === S.hull ? P.pos : m.pos, tv); m._d = Math.hypot(e.x - m.l.x, e.z - m.l.z) + Math.abs(e.y - m.l.y) - (m.duty ? 0.8 : 0) - (m.sw > 0 ? 5 : 0); if (m.foe && (m.foe.on !== S || m.foe.out > 0)) m.foe = null; } A.sort((a, b) => a._d - b._d); const n = S.lvl > 8 ? 3 : S.lvl > 2 ? 2 : 1; let k = 0; for (const m of A) { m.duty = !m.def.gun && k < n; if (m.duty) k++; } const W = this.mates.L.filter((q) => q.on === S && q.out <= 0 && !q.leap); let i = 0; for (const m of A) if (!m.duty && !m.foe && W.length) { m.foe = W[i++ % W.length]; if (i >= W.length * 2) break; } }
+    this.tt = (this.tt || 0) - dt; if (this.tt > 0) return; this.tt = 0.35; const g = this.g, P = g.player; for (const S of this.L) { if (!S.boarding || S.foreign || !S.crew) continue; const A = turns(S, P, S.lvl > 8 ? 3 : S.lvl > 2 ? 2 : 1); for (const m of A) if (m.foe && (m.foe.on !== S || m.foe.out > 0)) m.foe = null; const W = this.mates.L.filter((q) => q.on === S && q.out <= 0 && !q.leap); let i = 0; for (const m of A) if (!m.duty && !m.foe && W.length) { m.foe = W[i++ % W.length]; if (i >= W.length * 2) break; } }
   }
   // knocked out at sea: your crew carries you back to your own ship
   wake() { const g = this.g, h = this.downOn; this.downOn = null; if (!this.on || !h || !this.mine || !this.mine.alive) return false; this.board(); g.ui.toast('Your crew brought you back to your ship', 'good'); return true; }
