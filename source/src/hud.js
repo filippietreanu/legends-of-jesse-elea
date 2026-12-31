@@ -98,7 +98,7 @@ export class Hud {
     }
     todo.sort((a, b) => a.pr - b.pr || a.z - b.z); const used = [], max = this.mode === 'full' ? 14 : 7;
     for (const p of todo) {
-      if (used.length >= max) break; let y = Math.min(p.y, H - 4), ok = false; const w = p.w / 2; const x = Math.max(w + 4, Math.min(W - w - 4, p.x)); if (Math.abs(x - p.x) > w + 20) continue;
+      if (used.length >= max) break; let y = Math.max(p.h + 3, Math.min(p.y, H - 4)), ok = false; /* (never cut off at the top) */ const w = p.w / 2; const x = Math.max(w + 4, Math.min(W - w - 4, p.x)); if (Math.abs(x - p.x) > w + 20) continue;
       for (let k = 0; k < 4 && !ok; k++) { const r = [x - w, y - p.h, x + w, y]; let up = null; for (const o of this.rects) if (hit(r, o)) { up = o; break; } if (!up) for (const o of used) if (hit(r, o)) { up = o; break; } if (!up) { ok = true; break; } y = up[1] - 3; if (p.y - y > 92 || y - p.h < 2) break; }
       if (!ok) continue; used.push([x - w, y - p.h, x + w, y]); p.go = true; p.tx = x; p.ty = y;
     }
