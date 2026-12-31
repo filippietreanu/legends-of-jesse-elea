@@ -213,7 +213,7 @@ export class Combat {
   dizzy(c, secs, from) {
     const g = this.g; if (!c.wild || c.busy || !c.alive) return;
     const first = !(c.dizzyT > 0); c.makeDizzy(secs, from);
-    if (first && performance.now() - this.dizzyMsgT > 3000) { this.dizzyMsgT = performance.now(); g.ui.toast(`The wild ${c.sp.name} is dizzy! Quick, throw an orb!`, 'bonus'); }
+    if (first && !g.riding && performance.now() - this.dizzyMsgT > 3000) { this.dizzyMsgT = performance.now(); g.ui.toast(`The wild ${c.sp.name} is dizzy! Quick, throw an orb!`, 'bonus'); }
     g.audio.sfx('boing', 1.4);
   }
   // ---------------------------------------------------------------- vehicle weapons: the helicopter's gun and rockets, the plane's bombs

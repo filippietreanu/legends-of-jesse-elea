@@ -14,7 +14,7 @@ import { icon } from '../icons.js';
 import { B, ITEMS, RUNES } from '../blocks.js';
 import { D, SEA, W } from '../world.js';
 import { fling } from '../war/catapult.js';
-import { angleDiff, clamp, rand } from '../util.js';
+import { angleDiff, clamp, damp, rand } from '../util.js';
 
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3(), PLANK = 'b:' + B.PLANKS, LOGS = [B.OAK_LOG, B.BIRCH_LOG, B.PINE_LOG, B.CHERRY_LOG, B.ELDER_LOG, B.BEECH_LOG].filter((b) => b !== undefined).map((b) => 'b:' + b), CAPS = ['Captain Blackhook', 'Red Ingrid', 'One-Eyed Olaf', 'Captain Salty', 'Mad Mog', 'Old Ironbeard', 'Captain Codface', 'Bones the Bold'];
 // what everything costs. wood: planks, or logs (each is worth four planks)
@@ -43,6 +43,7 @@ export class Fleet {
 
   // ================================================================ at the wheel
   use(dt, T) {
+    { const S = this.mine, P = this.g.player, rel = angleDiff(S.h, P.yaw + Math.PI), k = (this.sk = damp(this.sk || 0, clamp((Math.abs(Math.sin(rel)) - 0.45) / 0.35, 0, 1), 3, dt)); this.sx = damp(this.sx ?? 1, rel >= 0 ? 1 : -1, 4, dt); S.v.camAt = [this.sx * k * (S.S.W * 0.5 - 0.3), (7 + S.o.size * 0.5) * (1 - k) + (S.S.D + 4) * k, -3 + k * 1.5]; P.flyDist = -12 * k; } /* (looking over the side: the camera comes down behind your guns) */
     const g = this.g, S = this.mine, a = g.guns.aim(170, { near: 16, not: S.v, people: false }), cy = Math.atan2(a.dir.x, a.dir.z), rel = angleDiff(S.h, cy); let side = rel >= 0 ? 1 : -1; if (Math.abs(rel) < 0.35 || Math.abs(rel) > 2.8) side = this.sideOf(S, rel > 0 ? 1 : -1); this.aimSide = side; const ports = S.M.ports.filter((p) => p.s === side), mid = ports[ports.length >> 1]; let to = a.thing && a.thing.ship ? this.lead(S, a.thing.ship) : a.point; if (a.thing && a.thing.ship) to = to.clone(); const p = S.at(mid.x, mid.y, mid.z, tv).clone(), d = Math.hypot(to.x - p.x, to.z - p.z), ok = Math.abs(angleDiff(S.h + (side > 0 ? Math.PI / 2 : -Math.PI / 2), Math.atan2(to.x - p.x, to.z - p.z))) < 0.75; this.can = ok && d < 120; if (this.can && S.cool[side] <= 0) { const el = clamp(Math.atan2(0.5 * 13 * (d / 42) ** 2 + to.y - p.y, d), -0.5, 0.8), an = Math.atan2(to.x - p.x, to.z - p.z); g.guns.arc(p, tv2.set(Math.sin(an) * Math.cos(el) * 42, Math.sin(el) * 42, Math.cos(an) * Math.cos(el) * 42), 13, 2); }
     if (T.a || T.ah) { if (S.cool[side] <= 0) S.broadside(side, this.can ? to : null, { spread: 0.014 }); } if (T.b) this.beasts.throw(a); g.ui.breakbar(S.cool[side] > 0 ? 1 - S.cool[side] / (S.reload || 3.4) : 0); if (S.alt > 4 && !this.me.flown) { this.me.flown = 1; this.goals0(); }
   }

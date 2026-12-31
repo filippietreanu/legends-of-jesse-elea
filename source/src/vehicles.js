@@ -398,7 +398,7 @@ export class Vehicles {
     if (g.riding !== v) return;
     // seat Jesse
     const seat = v.seatWorld(tv); P.pos.set(seat.x, seat.y - 0.5, seat.z); P.vel.copy(v.vel); P.onGround = false; P.sprinting = false; P.crouch = false; P.inWater = false; P.headInWater = false;
-    P.camPivot = v.def && v.def.camAt ? (this.pivot = this.pivot || new THREE.Vector3()).fromArray(v.def.camAt).applyMatrix4(v.root.matrixWorld) : v.def && v.def.camUp ? (this.pivot = this.pivot || new THREE.Vector3()).set(v.pos.x, v.pos.y + v.def.camUp, v.pos.z) : null;
+    P.camPivot = v.def && v.def.camAt ? (this.pivot = this.pivot || new THREE.Vector3()).fromArray(v.camAt || v.def.camAt).applyMatrix4(v.root.matrixWorld) : v.def && v.def.camUp ? (this.pivot = this.pivot || new THREE.Vector3()).set(v.pos.x, v.pos.y + v.def.camUp, v.pos.z) : null;
     const m = P.model; m.position.copy(P.pos); m.rotation.order = 'YXZ'; m.rotation.set(-v.pitch, v.tu ?? v.h, v.rr ?? v.roll); P.bodyYaw = v.tu ?? v.h; if (v.type === 'dragon') { const s = clamp((v.speed - 14) / 60, 0, 1); P.flyFov = s * (this.g.settings.steady ? 8 : 30); P.flyDist = s * 4.5 + (v.brl ? 0.8 : 0); P.camBank = v.bank; }
     const pp = P.parts; const vd = v.def || {};
     if (vd.pose2) vd.pose2(v, m, pp, dt);
