@@ -48,10 +48,11 @@ class Portraits {
 const frv = new THREE.Vector3();
 // the islands, in the order of the picker: [theme, name, one line about it]
 export const ISLANDS = [
-  ['classic', 'Wild Isles', 'Meadows, forests and 8 badges'], ['xmas', 'Christmas Isle', 'Santa, elves and snow'], ['lava', 'Lava Kingdom', 'A giant volcano and a firebird'], ['norse', 'Runeheim', 'Vikings and your own dragon'],
-  ['egypt', 'Sunsand Egypt', 'Pyramids, mummies and the beach'], ['dino', 'Dino Island', 'Dinosaurs, fossils and mammoths'],
-  ['dracula', 'Transylvania', 'Dracula\'s castle and a huge adventure park'],
+  ['classic', 'Wild Isles', 'Fighter jets, a steam train and 8 badges', ['fighter', 'train']], ['xmas', 'Christmas Isle', 'Santa, elves and a steam train', ['train', 'gift']], ['lava', 'Lava Kingdom', 'A giant volcano and Formula\u00a01 races', ['car', 'volcano']], ['norse', 'Runeheim', 'Vikings, dragons and your own pirate ship', ['ship', 'dragon']],
+  ['egypt', 'Sunsand Egypt', 'Pyramids, mummies and motocross', ['bike', 'sphinx']], ['dino', 'Dino Island', 'Dinosaurs, mammoths and tank battles', ['tank', 'dino']],
+  ['dracula', 'Transylvania', 'Dracula\'s castle and a huge adventure park', ['vampire', 'wheel', 'swords']],
 ];
+// (the last one: small pictures of what there is to do there, for those who cannot read yet)
 // a picture for every button in the menus, and for the things you can do with E and F
 const MENU_ICON = [[/^resume/i, 'play'], [/^save game/i, 'save'], [/together|friend/i, 'friends'], [/^sail/i, 'boat'], [/quit|title|own island|my island/i, 'home'], [/get the app|bring my/i, 'phone'], [/update/i, 'update'], [/name/i, 'pencil'], [/view|eyes|behind/i, 'eye'], [/settings/i, 'gear'], [/how to/i, 'help']];
 const menuIcon = (l) => { const m = MENU_ICON.find(([rx]) => rx.test(l)); return icon(m ? m[1] : 'star'); };
@@ -93,7 +94,7 @@ export class UI {
   mapSelect(opts = {}) {
     return new Promise((resolve) => {
       const cur = opts.current, visited = opts.visited || []; const el = $('mapsel');
-      el.innerHTML = `<h1>${opts.travel ? 'Where shall we sail?' : 'Choose your island'}</h1><p class="sub">${opts.travel ? 'Everything comes with you. Each island remembers what you built.' : 'Every adventure is a brand-new island.'}</p><div class="cards">${ISLANDS.map(([t, name, d]) => { const here = opts.travel && t === cur; return `<div class="mcard ${here ? 'cur' : ''}" data-t="${t}"><div class="mpic"><img src="isle-${t}.jpg" alt="" loading="lazy" onerror="this.remove()"></div>${t === 'dracula' && !here && !visited.includes(t) ? '<div class="newtag">New!</div>' : ''}${here ? `<div class="here">${icon('pin')}You are here</div>` : opts.travel && visited.includes(t) ? `<div class="here">${icon('check')}Visited</div>` : ''}<div class="mt"><div><div class="nm">${name}</div><div class="d">${d}</div></div><button class="go" aria-label="${opts.travel ? 'Sail to' : 'Play'} ${name}" ${here ? 'disabled' : ''}>${icon(here ? 'pin' : opts.travel ? 'boat' : 'play')}</button></div></div>`; }).join('')}</div>
+      el.innerHTML = `<h1>${opts.travel ? 'Where shall we sail?' : 'Choose your island'}</h1><p class="sub">${opts.travel ? 'Everything comes with you. Each island remembers what you built.' : 'Every adventure is a brand-new island.'}</p><div class="cards">${ISLANDS.map(([t, name, d, can]) => { const here = opts.travel && t === cur; return `<div class="mcard ${here ? 'cur' : ''}" data-t="${t}"><div class="mpic"><img src="isle-${t}.jpg" alt="" loading="lazy" onerror="this.remove()"><div class="can">${can.map((k) => `<span>${icon(k)}</span>`).join('')}</div></div>${t === 'dracula' && !here && !visited.includes(t) ? '<div class="newtag">New!</div>' : ''}${here ? `<div class="here">${icon('pin')}You are here</div>` : opts.travel && visited.includes(t) ? `<div class="here">${icon('check')}Visited</div>` : ''}<div class="mt"><div><div class="nm">${name}</div><div class="d">${d}</div></div><button class="go" aria-label="${opts.travel ? 'Sail to' : 'Play'} ${name}" ${here ? 'disabled' : ''}>${icon(here ? 'pin' : opts.travel ? 'boat' : 'play')}</button></div></div>`; }).join('')}</div>
         <div class="menu"><button class="btn small" id="mapsel-back">${icon('left')}Back</button></div>`;
       const done = (t) => { this.show('mapsel', false); resolve(t); };
       el.querySelectorAll('.mcard').forEach((c) => { c.onmouseenter = () => this.g.audio.sfx('hover'); c.onclick = () => { if (opts.travel && c.dataset.t === cur) return; this.g.audio.sfx('click'); done(c.dataset.t); }; });

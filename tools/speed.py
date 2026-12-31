@@ -1,6 +1,7 @@
 # How heavy is a version? The same saved game in the same places: time to work out one tick, things to draw, triangles, memory.
 #   python3 speed.py classic,norse,xmas dist_v123,dist_dev      (folders under source/; the first one is what the others are compared with)
 # The times only mean something next to each other and on a quiet machine; draw calls and triangles are exact.
+import os, sys; os.environ.setdefault("GAME_DIST", (sys.argv[2] if len(sys.argv) > 2 else "dist").split(",")[-1])
 from common import *
 TH = (sys.argv[1] if len(sys.argv) > 1 else 'classic,norse,xmas').split(','); DS = (sys.argv[2] if len(sys.argv) > 2 else 'dist').split(',')
 SPOTS = """() => { const G = VOX, P = G.player, out = { camp: [P.pos.x, P.pos.y, P.pos.z] }; for (const q of G.spots || []) { const x = q.x, z = q.z, y = Math.max(G.world.groundAt(Math.floor(x), Math.floor(z)), 31) + 1.2; out[(q.name || 'place').slice(0, 20)] = [x, y, z]; } return out; }"""

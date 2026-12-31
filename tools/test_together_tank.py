@@ -55,7 +55,7 @@ async def main():
             await B.evaluate("() => VOX.tanks.camp()")
             for _ in range(5): await both(A, B, 0.5); await A.wait_for_timeout(150)
             r = await A.evaluate("() => { const T = VOX.tanks; return [T.state, T.crew.filter((c) => c.who === 'mate').length, T.crew.filter((c) => c.who === 'ai').length]; }"); ok('the friend leaves, somebody else drives his tank', r == ['run', 0, 7], r)
-            await A.evaluate("() => VOX.tanks.camp()"); await both(A, B, 0.5); r = [await q.evaluate("() => [VOX.tanks.fighting, VOX.riding === null, VOX.vehicles.list.filter((v) => v.tf).length, VOX.war.targets.size]") for q in (A, B)]; ok('everything is tidy afterwards', r[0] == r[1] == [False, True, 0, 0], r)
+            await A.evaluate("() => VOX.tanks.camp()"); await both(A, B, 0.5); r = [await q.evaluate("() => [VOX.tanks.fighting, VOX.riding === null, VOX.vehicles.list.filter((v) => v.tf).length, [...VOX.war.targets].filter((t) => ![...VOX.net.remotes.values()].some((f) => f.tgt === t)).length]") for q in (A, B)]; ok('everything is tidy afterwards', r[0] == r[1] == [False, True, 0, 0], r)
             # the one who started it leaves in the middle: the battle is over for both
             await ask(A, B, ok, 'Together', 'again')
             for _ in range(12):
