@@ -14,7 +14,7 @@ import { Voice } from './voice.js';
 import { PLAYER_COLORS } from './player.js';
 import { wait } from './util.js';
 
-const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 6, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
+const PREFIX = 'lje2-', NEAR = 'lje2near-', PROTO = 7, MAX = 3; // (PROTO goes up whenever two different versions would no longer see the same island: then both are asked to update)
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const COLORS = PLAYER_COLORS;
 export const PHRASES = ['Hi! 👋', 'Follow me!', 'Look at this!', 'Help me!', 'Wow! 😮', 'Let\'s battle!', 'Come here!', 'Haha 😄', 'Good job! ⭐', 'Bye! 👋'];

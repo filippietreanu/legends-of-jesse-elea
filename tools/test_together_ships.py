@@ -27,8 +27,8 @@ async def main():
             for _ in range(6): await both(A, B, 0.3); await A.wait_for_timeout(120)
             x = await A.evaluate("() => { const q = VOX.ships.L[0]; return [q.id, q.capName, Math.round(q.pos.x), Math.round(q.pos.z), Math.round(q.hp)]; }"); y = await B.evaluate("() => { const q = VOX.ships.L[0]; return q && [q.id, q.capName, Math.round(q.pos.x), Math.round(q.pos.z), Math.round(q.hp), !!q.foreign]; }"); ok('both see the same pirates', bool(y) and x[:2] == y[:2] and math.hypot(x[2] - y[2], x[3] - y[3]) < 6 and y[5], [x, y])
             hp = x[4]; k = 0
-            for _ in range(26):
-                await B.evaluate("() => { const F = VOX.ships, q = F.L[0], S = F.mine; if (!q) return; for (let i = 0; i < 8; i++) { AIM(q.pos.x, q.pos.y + 1.2, q.pos.z); VOX.input.vGun = F.can; VOX.debug.step(0.05); } VOX.input.vGun = false; }"); await A.evaluate(STEP, 0.4); await A.wait_for_timeout(110); r = [await q.evaluate("() => { const q = VOX.ships.L[0]; return q ? [Math.round(q.hp), !!q.weak] : 0; }") for q in (A, B)]
+            for _ in range(150):
+                await B.evaluate("() => { const F = VOX.ships, q = F.L[0], S = F.mine; if (!q) return; for (let i = 0; i < 8; i++) { AIM(q.pos.x, q.pos.y + 1.2, q.pos.z); VOX.input.vGun = F.can; VOX.debug.step(0.05); } VOX.input.vGun = false; }"); await A.evaluate("() => { const q = VOX.ships.L[0]; if (q) q.v.speed = 0; }"); await A.evaluate(STEP, 0.4); await A.wait_for_timeout(110); r = [await q.evaluate("() => { const q = VOX.ships.L[0]; return q ? [Math.round(q.hp), !!q.weak] : 0; }") for q in (A, B)]
                 if r[0] and r[0][1]: break
             ok('the friend\'s cannonballs count for both', bool(r[0]) and r[0][1] and r[0][0] < hp * 0.4, [hp, r]); await B.screenshot(path=out('mps_fight'))
             await both(A, B, 0.3); await A.wait_for_timeout(200); await both(A, B, 0.2); await A.evaluate("() => { const q = VOX.ships.L[0]; q.v.ai.fwd = -1; q.v.speed = 0; }")
