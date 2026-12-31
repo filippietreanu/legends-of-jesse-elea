@@ -392,7 +392,8 @@ export class Player {
     const headYaw = clamp(angleDiff(this.bodyYaw, this.yaw + Math.PI), -0.9, 0.9);
     // standing about for a while: look around, shift your weight
     const bored = clamp((this.idleT - 6) * 0.5, 0, 1); P.head.rotation.y = headYaw - P.torso.rotation.y + Math.sin(t * 0.7) * 0.35 * bored; P.head.rotation.x = clamp(-this.pitch * 0.6, -0.5, 0.5) - (this.crouch ? 0.3 : 0) - this.swimK * 0.75; P.head.rotation.z = Math.sin(t * 0.43) * 0.06 * bored - this.turnK * 0.012; if (this.face) this.face.update(dt, { look: Math.abs(headYaw) > 0.25 ? headYaw * 1.2 : undefined, talk: this.talking || 0, happy: this.happyT > 0 }); if (this.happyT > 0) this.happyT -= dt;
-    m.visible = this.camMode === 'third' || this.g.state === 'battle';
+    this.tight = this.camDistCur < (this.tight ? 1.35 : 1.05) && !this.g.riding && this.g.state === 'play'; /* (back to the wall in a small room: nobody wants to look at the back of a head from a hand away) */
+    m.visible = (this.camMode === 'third' && !this.tight) || this.g.state === 'battle';
   }
   viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }
   updateCamera(cam, dt) {
