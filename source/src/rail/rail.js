@@ -31,6 +31,8 @@ export class Railway {
   // the straightest piece far from the stations gets the covered bridge
   dark() { const t = this.t, n = Math.round(56 / t.ds); let b = null; for (let i = 0; i < t.n; i += 4) { let k = 0; for (let q = -6; q < n + 6; q += 3) k = Math.max(k, Math.abs(t.K[(i + q + t.n) % t.n])); const m = t.S[(i + (n >> 1)) % t.n], d = Math.min(...this.stops.map((s) => { const e = Math.abs(m - s); return Math.min(e, t.len - e); })); if (d < 66) continue; const v = k * 900 - Math.min(d, 110) * 0.05; if (!b || v < b.v) b = { v, i }; } return b ? [b.i, b.i + n] : null; }
   inTunnel(s) { if (!this.tun) return false; const t = this.t, a = this.tun[0] * t.ds, d = mod(s - a, t.len); return d < (this.tun[1] - this.tun[0]) * t.ds; }
+  // nobody builds on a platform
+  holds(x, y, z) { return this.on && this.st.some((s) => { const q = s.hull.into({ x: x + 0.5, y: y + 0.5, z: z + 0.5 }, tv); return s.hull.inside(q) && q.y > -0.5; }); }
   // on which side of the line is there more room and solid ground?
   bestSide(s) { const t = this.t, w = this.g.world, O = t.pos(s, 0, {}), h = Math.atan2(O.tx, O.tz), c = Math.cos(h), n = Math.sin(h); const val = (e) => { let v = 0; for (let z = -PLAT / 2; z <= PLAT / 2; z += 4) for (let x = 2; x <= 8; x += 2) { const y = w.groundAt(O.x + e * x * c + z * n, O.z - e * x * n + z * c) + 1; if (y > O.y + 0.6) v -= 30; else if (y > SEA + 1) v += 1; } return v; }; return val(1) >= val(-1) ? 1 : -1; }
   mail() { const t = this.t, L = []; for (let k = 0; k < 8; k++) { const s = mod(this.stops[0] + 40 + ((t.len - 20) * (k + 0.5)) / 8, t.len); if (this.inTunnel(s - 4) || this.inTunnel(s + 4) || this.stops.some((q) => { const e = Math.abs(s - q); return Math.min(e, t.len - e) < PLAT / 2 + 9; })) continue; const p = mailPole(t, s, k & 1 ? 1 : -1, this.mat, this.C); this.root.add(p.root); p.root.traverse((q) => { q.updateMatrix(); q.matrixAutoUpdate = false; }); L.push(p); } return L; }
@@ -69,7 +71,7 @@ export class Railway {
   nameOf(id) { const n = this.g.net, r = n && n.remotes.get(id - 1); return r ? r.name : 'Somebody'; }
   leaveCab() { const g = this.g; if (g.riding === this.v0) g.vehicles.dismount(true); this.drv = 0; this.ctl = null; this.streak = 0; this.say({ a: 'w', on: 0 }); this.jumpOn('engine', 0.4, -3.9); }
   // (the vehicle calls this while you are at the regulator)
-  control(dt, c) { this.ctl = c; void dt; }
+  control(dt, c) { this.ctl = c; if (c && c.jump) this.toot(1); void dt; }
   use(dt, T) { void dt; if (T.a || T.b) this.toot(1); }
   riding() { return this.driving ? [['E', 'Let go'], ...(this.touch ? [] : [['Space', 'Whistle']])] : []; }
   key() { if (this.driving) this.leaveCab(); }

@@ -28,6 +28,8 @@ export class RemotePlayer {
     this.buf = []; this.off = undefined; this.lastN = -1; this.seen = 0; this.walk = 0; this.mv = 0; this.fl = 0; this.th = 0; this.swing = 0; this.vy = 0; this.t = Math.random() * 9;
     this.ride = null; this.mount = null; this.pets = []; this.petKey = ''; this.petV = -1; this.petT = []; this.say = ''; this.sayT = 0; this.battle = false; this.away = false; this.mic = false; this.talk = 0;
     this.hand = new Held(this.mat);
+    // what a friend rides or flies can be shot at. The hits are counted for a moment and then sent to them; what happens next is decided over there
+    const R = this; this.hits = 0; this.hitT = 0; this.tgt = { pal: this, mine: false, radius: 2.1, get alive() { const G = g.game && g.game(); return !!(R.has && !R.away && R.mount && R.ride && R.ride !== 'ride' && !(G && G.crew && G.crew.some((c) => c.peer === R.id))); }, center: (o) => o.set(R.mount.pos.x, R.mount.pos.y + 0.9, R.mount.pos.z), get vel() { const b = R.buf[R.buf.length - 1]; return b ? { x: b.v[0], y: b.v[1], z: b.v[2] } : null; }, hitTest: (p, e) => { const M = R.mount, d = M.def; return d && d.hitTest && d.hitR ? d.hitTest({ pos: M.pos, h: M.h ?? M.root.rotation.y, root: M.root, parts: M.parts }, p, e) : Math.hypot(p.x - M.pos.x, (p.y - M.pos.y - 0.9) * 1.1, p.z - M.pos.z) < 2.1 + e; }, hurt: (n, o) => { if (!o || (o.by && o.by !== 'player')) return; R.hits += n; } };
     this.setWho(who); if (!this.root) this.build();
   }
   // ---- who they are and what they wear (sent when it changes)
@@ -85,7 +87,7 @@ export class RemotePlayer {
     return { p: [mix(A.p[0], B.p[0]), mix(A.p[1], B.p[1]), mix(A.p[2], B.p[2])], y: turn(A.y, B.y), q: mix(A.q, B.q), v: [mix(A.v[0], B.v[0]), mix(A.v[1], B.v[1]), mix(A.v[2], B.v[2])], f: B.f, vp, hb: A.hb && B.hb && A.hb[0] === B.hb[0] ? [B.hb[0], mix(A.hb[1], B.hb[1]), mix(A.hb[2], B.hb[2]), mix(A.hb[3], B.hb[3]), turn(A.hb[4], B.hb[4])] : B.hb };
   }
   update(dt) {
-    this.t += dt; if (this.sayT > 0) this.sayT -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); let S = this.now(); if (!S) return; const P = this.parts, g = this.g, hull = (this.onHull = S.hb && g.hulls ? g.hulls.find(S.hb[0], this.id, g.net && g.net.myId) : null); if (hull) { hull.out(tv.set(S.hb[1], S.hb[2], S.hb[3]), tv2); S = { ...S, p: [tv2.x, tv2.y, tv2.z], y: hull.h + S.hb[4] }; }
+    if (this.g.war && this.g.war.targets) { if (!this.g.war.targets.has(this.tgt)) this.g.war.targets.add(this.tgt); if (this.hitT > 0) this.hitT -= dt; if (this.hits > 0 && this.hitT <= 0 && !this.g.net.applying) { this.g.war.tell({ k: 'v', to: this.id, n: Math.round(this.hits) }); this.hits = 0; this.hitT = 0.25; } } this.t += dt; if (this.sayT > 0) this.sayT -= dt; const u = this.mat.userData.u; if (u.uFlash.value > 0) u.uFlash.value = Math.max(0, u.uFlash.value - dt * 3); let S = this.now(); if (!S) return; const P = this.parts, g = this.g, hull = (this.onHull = S.hb && g.hulls ? g.hulls.find(S.hb[0], this.id, g.net && g.net.myId) : null); if (hull) { hull.out(tv.set(S.hb[1], S.hb[2], S.hb[3]), tv2); S = { ...S, p: [tv2.x, tv2.y, tv2.z], y: hull.h + S.hb[4] }; }
     this.pitch = S.q; this.yaw = S.y; this.mv = Math.hypot(S.v[0], S.v[2]); this.vy = S.v[1]; const M = this.mount;
     if (this.ride === 'ride' && g.rides) { this.body = undefined; g.rides.placeFriend(this, S, dt); }
     else if (this.ride && M && S.vp) {
@@ -119,5 +121,5 @@ export class RemotePlayer {
       p.speed = damp(p.speed || 0, Math.hypot(p.pos.x - ox, p.pos.z - oz) / Math.max(dt, 0.001), 8, dt); p.t += dt; p.sitT = f & 2 ? 4 : 0; p.napT = f & 4 ? 4 : 0; p.happyT = f & 16 ? 1 : 0; if (f >> 5 || p.hadPose) { p.poseCode = f >> 5; p.hadPose = f >> 5; if (p.isDragon) p.actT += dt; } p.air = !!(f & 1); p.onGround = !p.air; p.yaw = p.heading = p._y; p.root.rotation.set(0, p._y, 0); if (p.sp) p.animate(dt, 0, 99); else p.animate(dt, 0);
     });
   }
-  dispose() { this.setRide(null); if (this.sail) { this.g.scene.remove(this.sail); this.sail.geometry.dispose(); this.sail = null; } for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }
+  dispose() { this.setRide(null); if (this.g.war && this.g.war.targets) this.g.war.targets.delete(this.tgt); if (this.sail) { this.g.scene.remove(this.sail); this.sail.geometry.dispose(); this.sail = null; } for (const p of this.pets) if (p) p.dispose(); this.pets = []; this.g.scene.remove(this.root); this.mat.dispose();  }
 }

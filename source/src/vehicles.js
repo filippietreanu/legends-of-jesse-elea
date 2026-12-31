@@ -420,6 +420,13 @@ export class Vehicles {
     const v = this.g.riding; if (!v || v.isAnimal || v.isRide || v.type === 'train') return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
     return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * (v.type === 'racer' ? 7.2 : 3.6)), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color, pod: v.pod, am: v.am, txt: v.txt, sail: v.ship ? v.ship.sail : 0, up: v.ship ? Math.round(v.ship.alt) : 0 };
   }
+  // a friend has hit what you are riding. In a peaceful game nothing happens; otherwise it smokes, and in the end you float down on your parachute.
+  // Nothing is lost: a dragon only needs a moment to catch its breath, and everything else goes back into your bag to be mended
+  net(id, d) {
+    if (d.k !== 'v') return false; const g = this.g, r = g.net && g.net.remotes.get(id), who = r ? r.name : 'Your friend'; if (!g.net || d.to !== g.net.myId) return true; if (d.down) { g.audio.sfx('levelup'); g.ui.banner(`You shot down ${who}!`, 'Look, a parachute!', 2600); g.addCoins(10); if (g.rail) void g.rail; return true; } const v = g.riding; if (!v || v.isRide || v.rail || v.ship || v.tf || v.race || g.settings.peaceful || v.safeT > 0) return true; const n = clamp(+d.n || 0, 0, 90), t = performance.now(); g.audio.sfx('armor', 0.8); g.shake = Math.max(g.shake || 0, 0.35); if (!(this.palT > t)) { this.palT = t + 6000; g.ui.toast(`${who} is shooting at you!`, 'fail'); }
+    if (v.isDragon) { const k = Math.ceil(n * 0.3); if (v.hp - k > 0) { v.hurt(k); return true; } v.hp = Math.max(1, Math.round(v.maxHp * 0.4)); v.safeT = 12; g.audio.sfx('whimper'); g.vfx.burst('smoke', v.center ? v.center(new THREE.Vector3()) : v.pos, 16); } else if (v.isAnimal) return true; else { if (v.hp - n > 0) { v.damage(n); return true; } v.pal = true; }
+    const p = v.pos.clone(); if (v.isDragon || v.isAnimal) this.dismount(true); else v.damage(999); const P = g.player; P.pos.set(p.x, p.y + 2, p.z); P.vel.set(0, 13, 0); P.onGround = false; P.tumbleT = 0.8; if (g.chute) g.chute.thrown(); g.ui.banner(`${who} has shot you down!`, v.isDragon ? 'Your dragon catches its breath and comes back to you' : 'Mend it in Craft → Repair, and take your revenge', 3400); g.war.tell({ k: 'v', to: id, down: 1 }); return true;
+  }
   // wrecked: it bursts apart and you tumble out (you keep a bit of scrap)
   wreck(v) {
     if (v.def.living) { v.def.tired(v); return; } /* (an elephant only needs a rest) */ const g = this.g; const at = v.pos.clone(); at.y += 0.8; if (g.riding === v) this.dismount(true); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1);
@@ -427,6 +434,7 @@ export class Vehicles {
     if (v.rental && v.club === 'war') { if (v.onWreck) v.onWreck(v); return; }
     if (v.rental && v.club === 'sky') { g.ui.banner(`The ${v.name} needs a rest!`, 'It will be back in its place, good as new, in a moment.', 3000); if (g.skyPark) g.skyPark.wrecked(v); return; }
     if (v.rental) { g.ui.banner(`The ${v.name} sprang a leak!`, 'Don\'t worry: the Beach Club will have it fixed and back at the dock soon.', 3200); if (g.beachClub) g.beachClub.wrecked(v); return; }
+    if (v.pal) { g.inv.add(v.type, 1); g.inv.wear[v.type] = v.maxHp - 1; g.inv.tank = g.inv.tank || {}; g.inv.tank[v.type] = Math.round(v.fuel); g.save && g.save(); return; }
     if (v.type === 'tank') { g.inv.add('tank', 1); g.inv.wear.tank = v.maxHp - 1; g.inv.tank = g.inv.tank || {}; g.inv.tank.tank = Math.round(v.fuel); g.ui.banner('Your tank is a wreck!', 'You drag what is left of it into your bag. Mend it in Craft → Repair, and it will roll again.', 4200); g.save && g.save(); return; }
     const scrap = v.type === 'kart' ? [['iron', 1], ['copper', 1]] : [['iron', 2], ['copper', 1]]; for (const [k, n] of scrap) g.inv.add(k, n);
     g.ui.banner(`Your ${v.name} was wrecked!`, 'You saved some scrap: iron and copper. Craft a new one in Bag → Vehicles.', 3600); g.save && g.save();

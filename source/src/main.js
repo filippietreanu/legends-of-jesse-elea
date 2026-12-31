@@ -169,7 +169,7 @@ async function boot() {
   if (sv) { G.badges = new Set(sv.badges || []); G.champion = !!sv.champion; }
   G.rangers = new Rangers(G); G.rangers.build(new Set(sv ? sv.rangers || [] : [])); wireNPCs();
   G.capture = new Capture(G); G.spawner = new Spawner(G); G.battle = new Battle(G); G.menus = new Menus(G);
-  G.vehicleClass = Vehicle; G.floors = new Floors(); G.hulls = new Hulls(G); G.war = new War(G); G.people = new People(G); G.guns = G.war.guns = new Guns(G); G.claws = new Claws(G); G.wrecks = new Wrecks(G); G.war.onMorning = () => { if (G.rides) G.rides.mend(); }; G.war.more = (id, d) => G.people.net(id, d) || G.guns.net(id, d) || G.claws.net(id, d) || (G.warIsle && G.warIsle.net(id, d)) || G.games.some((q) => q.net(id, d)); G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.armor = new Armor(G); G.tata = new Tata(G); G.net = new Net(G); G.pvp = new FriendBattles(G);
+  G.vehicleClass = Vehicle; G.floors = new Floors(); G.hulls = new Hulls(G); G.war = new War(G); G.people = new People(G); G.guns = G.war.guns = new Guns(G); G.claws = new Claws(G); G.wrecks = new Wrecks(G); G.war.onMorning = () => { if (G.rides) G.rides.mend(); }; G.war.more = (id, d) => G.people.net(id, d) || G.guns.net(id, d) || G.claws.net(id, d) || (G.warIsle && G.warIsle.net(id, d)) || G.vehicles.net(id, d) || G.games.some((q) => q.net(id, d)); G.combat = new Combat(G); G.monsters = new Monsters(G); G.vehicles = new Vehicles(G); G.quests = new Quests(G); G.health = new Health(G); G.armor = new Armor(G); G.tata = new Tata(G); G.net = new Net(G); G.pvp = new FriendBattles(G);
   G.audio.ear = G.player.pos; G.monStats = monStats; G.handFrom = handFrom; G.updateMapPixel = updateMapPixel; G.useItemPublic = useItem; G.petIcon = petIcon; G.oddIcon = (k) => iconImage('odd_' + k).src; G.restorePet = restorePet; G.animalClass = Animal; G.dragonfangModel = dragonfangModel;
   buildCampfire();
   initInput(canvas);
@@ -707,7 +707,7 @@ function enterPlay(fromSave) {
   else if (!G.gift114) setTimeout(giveGift114, fromSave ? 3200 : 30000);
   else if (!G.dracS.me.q.gift) setTimeout(giveGift119, fromSave ? 3200 : 40000);
   else if (!G.dracS.me.q.gift20) setTimeout(giveGift120, fromSave ? 3200 : 45000);
-  else if ((G.fun.news | 0) < 23) setTimeout(news123, fromSave ? 3200 : 60000);
+  else if (NEWS.some((q) => q[0] > (G.fun.news | 0))) setTimeout(news, fromSave ? 3200 : 60000);
   G.player.camInit = false;
   if (!G.net.role) { if (G.inviteNext) { G.inviteNext = false; setTimeout(() => { if (G.state !== 'play') return; openPause(); G.ui.closePanels(); G.menuKind = 'mp'; openMP(G); G.net.host(); }, 900); } else setTimeout(() => G.net.resume(), 1500); }
   if (fromSave) G.ui.banner(G.heroName ? `Welcome back, ${G.heroName}!` : 'Welcome back', `Day ${G.dayCount}`, 2400);
@@ -753,11 +753,16 @@ async function giveGift120() {
   for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding) G.ui.hint(h, 8000); }
 }
 // v1.23: somewhere to race and somewhere to fight, and a motorbike to get there
-async function news123() {
-  if (!G.started || G.state === 'title' || (G.net && G.net.isGuest) || (G.fun.news | 0) >= 23) return; if (G.state !== 'play' || G.riding || G.game()) { setTimeout(news123, 4000); return; } G.fun.news = 23;
-  G.inv.add('motorbike', 1); G.inv.add('fuel', 5); G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', 'A motorbike of your own', 3800); G.ui.toast('Tata sent you a motorbike and 5 Fire Fuel. Helmet on, please!', 'bonus', itemIcon('motorbike')); save();
-  const hs = ['New in the Lava Kingdom! A Formula 1 track high up in the air. Eight cars, three laps, and turbo when you drive well.', 'New in Sunsand Egypt! Motocross with jumps, waves and somersaults.', 'New on Dino Island! Tank battles on Fossil Flats, four against four.', `Each one has a stand with two flags near the camp, and you find it on the map. Step up and ${input.touch ? 'tap the hand' : 'press E'}. With a friend you can do all of it together!`];
-  for (const h of hs) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding && !G.game()) G.ui.hint(h, 8000); }
+const NEWS = [
+  [23, [['motorbike', 1], ['fuel', 5]], 'A motorbike of your own', 'Tata sent you a motorbike and 5 Fire Fuel. Helmet on, please!', () => ['New in the Lava Kingdom! A Formula 1 track high up in the air. Eight cars, three laps, and turbo when you drive well.', 'New in Sunsand Egypt! Motocross with jumps, waves and somersaults.', 'New on Dino Island! Tank battles on Fossil Flats, four against four.', `Each one has a stand with two flags near the camp, and you find it on the map. Step up and ${input.touch ? 'tap the hand' : 'press E'}. With a friend you can do all of it together!`]],
+  [24, [['prism', 2], ['fuel', 5]], 'News from the Wild Isles', 'Tata sent you 2 Prism Orbs and 5 Fire Fuel. There is an airport now!', () => ['New on the Wild Isles! Sky Harbour, a real airport in the sea, with fighter jets.', 'Dogfights four against four, or free flight: shoot at balloons, drones, cargo planes, wild dragons and everything else in the sky.', `Look for the stand with the jet on it near the camp and ${input.touch ? 'tap the hand' : 'press E'}. Win three dogfights and you get your own jet!`]],
+  [25, [['b:' + B.PLANKS, 30], ['iron', 2]], 'Wood for your ship', 'Tata sent you 30 planks and 2 iron. You will need them: you have a ship now!', () => ['New in Runeheim! Your own pirate ship is waiting in Pirate Harbour.', 'Sail out, beat the pirates, jump over to their ship and take their treasure, or take the whole ship!', 'Wood and iron make your ship bigger. A big ship has rooms inside, and with sky sails she can even fly.', `Look for the stand with the ship on it near the camp and ${input.touch ? 'tap the hand' : 'press E'}.`]],
+  [26, [['orb', 5], ['prism', 1]], 'A ticket for the steam train', 'Tata sent you 5 Capture Orbs and a Prism Orb. Somebody lives in the coal!', () => ['New on the Wild Isles and on Christmas Isle! A steam train goes round the whole island.', 'It is full of secrets: runes, potions, and Voxlings that only come out while the train runs. There are thirteen of them to find.', `Look for the stand with the steam engine on it near the camp and ${input.touch ? 'tap the hand' : 'press E'}. You can even drive it yourself!`]],
+];
+async function news() {
+  const N = NEWS.find((q) => q[0] > (G.fun.news | 0)); if (!N || !G.started || G.state === 'title' || (G.net && G.net.isGuest)) return; if (G.state !== 'play' || G.riding || G.game() || G.player.hull) { setTimeout(news, 4000); return; } G.fun.news = N[0];
+  for (const [k, n] of N[1]) G.inv.add(k, n); G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', N[2], 3800); G.ui.toast(N[3], 'bonus', itemIcon(N[1][0][0])); save();
+  for (const h of N[4]()) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding && !G.game()) G.ui.hint(h, 8000); }
 }
 // the v1.11 present: a fishing rod and a jet ski, so the beach and fishing update can be tried straight away
 async function giveGift111() {
@@ -1183,7 +1188,7 @@ function placeBlock(h, key) {
   if (!w.inBounds(x, y, z)) return; const cur = w.get(x, y, z); if (cur !== B.AIR && cur !== B.WATER && !IS_CROSS[cur]) return;
   const P = G.player.pos; if (IS_SOLID[id] && x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return;
   if (w.track && w.track.holds(x, y, z)) { G.ui.toast('The race track has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
-  if (w.rail && w.rail.holds(x, y, z)) { G.ui.toast('The railway has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
+  if (w.rail && (w.rail.holds(x, y, z) || (G.rail && G.rail.holds(x, y, z)))) { G.ui.toast('The railway has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
   // wild Voxlings block a building spot; friends just hop out of the way
   for (const c of G.spawner.list) if (c.wild && Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
   if (!G.inv.take(key)) return;
