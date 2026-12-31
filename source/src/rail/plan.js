@@ -31,6 +31,13 @@ function stops(w, P, C, ground) {
   const pull = new Float32Array(Z); for (let t = 0; t < 1200; t++) { let bad = 0; for (let k = 0; k < Z; k++) { const i = t & 1 ? Z - 1 - k : k, a = L[(i + Z - 1) % Z], p = L[i], c = L[(i + 1) % Z]; if (p[2]) continue; const u = Math.atan2(p[0] - a[0], p[1] - a[1]), v = Math.atan2(c[0] - p[0], c[1] - p[1]), d = Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))), l = (Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(c[0] - p[0], c[1] - p[1])) / 2, tight = d * TIGHT > l; if (tight) { bad++; for (let e = -4; e <= 4; e++) pull[(i + e + Z) % Z] = 4; } if (!(pull[i] > 0)) continue; pull[i]--; const f = tight ? 0.5 : 0.3; p[0] += ((a[0] + c[0]) / 2 - p[0]) * f; p[1] += ((a[1] + c[1]) / 2 - p[1]) * f; } if (!bad) break; }
   return { pts: L.filter((p, i) => i % 2 === 0 || p[2]).map((p) => [p[0], p[1]]), st: ax.map((q) => [q[0], q[1]]) };
 }
+// on which side of the line is there more room and solid ground for a platform?
+export function sideOf(w, t, s) { const O = t.pos(s, 0, {}), h = Math.atan2(O.tx, O.tz), c = Math.cos(h), n = Math.sin(h), val = (e) => { let v = 0; for (let z = -PLAT / 2; z <= PLAT / 2; z += 4) for (let x = 2; x <= 8; x += 2) { const y = w.groundAt(O.x + e * x * c + z * n, O.z - e * x * n + z * c) + 1; if (y > O.y + 0.6) v -= 30; else if (y > SEA + 1) v += 1; } return v; }; return val(1) >= val(-1) ? 1 : -1; }
+// the stairs at the back of a platform: they go down until there is ground, or water. a, b: from where to where they are wide; k: how many steps
+export const TOP = 1.05; export function stairsOf(w, t, s, e) {
+  const O = t.pos(s, 0, {}), h = Math.atan2(O.tx, O.tz), ch = Math.cos(h), sh = Math.sin(h), low = (x, z) => w.groundAt(O.x + x * ch + z * sh, O.z - x * sh + z * ch) + 1 - O.y, a = 1.8 + SIDE + 0.02, b = a + 1.55, sea = SEA + 1.1 - O.y; let y = TOP, z = -PLAT / 2 + 1.65, k = 0, foot = null; for (; k < 70; k++) { const g = Math.max(low((e * (a + b)) / 2, z + 0.24), low(e * (a + 0.3), z + 0.24)), wet = g <= SEA + 1 - O.y; if (y <= (wet ? sea : g) + 0.32) { foot = { y: wet ? sea : g, wet }; break; } y -= 0.3; z += 0.46; }
+  return { a, b, y, z, k, foot, sea, at: (x, q) => [O.x + x * ch + q * sh, O.z - x * sh + q * ch], top: O.y };
+}
 export function layRail(w, ex, edits) {
   if (!hasRail(w)) return; const T = (ex.tracks = ex.tracks && typeof ex.tracks === 'object' ? ex.tracks : {}); let d = T.rail, ground;
   if (!d || !Array.isArray(d.p) || !Array.isArray(d.st)) {
@@ -38,5 +45,5 @@ export function layRail(w, ex, edits) {
     const r = ring(w, ground, own), s = stops(w, r.P, r.C, ground); d = T.rail = { p: s.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), st: s.st.map((p) => p.map((v) => Math.round(v * 10) / 10)) };
   }
   const O = { ...RULE, pts: d.p, ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(t.G, (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } t.Y = t.blur(t.Y, 4, 2); t.G = Float32Array.from(t.Y); /* (the numbers that are written down are rounded: a train feels every little step) */ w.rail = t; w.railStops = d.st.map((p) => { const q = t.near(p[0], p[1], undefined, 1); return q ? q.s : 0; });
-  clearWay(w, t, (s) => (w.railStops.some((e) => { const a = Math.abs(s - e); return Math.min(a, t.len - a) < PLAT / 2 + 4; }) ? SIDE + 3 : 1.1));
+  clearWay(w, t, (s) => (w.railStops.some((e) => { const a = Math.abs(s - e); return Math.min(a, t.len - a) < PLAT / 2 + 4; }) ? SIDE + 3 : 1.1), w.railStops.flatMap((s) => { const e = sideOf(w, t, s), S = stairsOf(w, t, s, e), L = []; for (let z = -PLAT / 2 - 0.5; z < S.z + 3; z += 0.5) for (let x = S.a - 0.7; x < S.b + 0.9; x += 0.5) { const p = S.at(e * x, z), q = Math.max(0, Math.min(S.k, (z + PLAT / 2 - 1.65) / 0.46)); L.push([p[0], p[1], S.top + TOP - q * 0.3 + 0.9]); } return L; })); /* (nor a tree on the stairs of a station) */
 }

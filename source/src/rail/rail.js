@@ -7,7 +7,7 @@ import { Stand, blink, putAt } from '../fun/stand.js';
 import { Hull } from '../fun/hull.js';
 import { LOOK, buildLine, buildStation, mailPole } from './line.js';
 import { FY, KINDS, TITLE, buildCar, buildEngine, buildTender } from './cars.js';
-import { PLAT } from './plan.js';
+import { PLAT, sideOf } from './plan.js';
 import { Secrets } from './secrets.js';
 import { icon } from '../icons.js';
 import { SEA } from '../world.js';
@@ -34,7 +34,7 @@ export class Railway {
   // nobody builds on a platform
   holds(x, y, z) { return this.on && this.st.some((s) => { const q = s.hull.into({ x: x + 0.5, y: y + 0.5, z: z + 0.5 }, tv); return s.hull.inside(q) && q.y > -0.5; }); }
   // on which side of the line is there more room and solid ground?
-  bestSide(s) { const t = this.t, w = this.g.world, O = t.pos(s, 0, {}), h = Math.atan2(O.tx, O.tz), c = Math.cos(h), n = Math.sin(h); const val = (e) => { let v = 0; for (let z = -PLAT / 2; z <= PLAT / 2; z += 4) for (let x = 2; x <= 8; x += 2) { const y = w.groundAt(O.x + e * x * c + z * n, O.z - e * x * n + z * c) + 1; if (y > O.y + 0.6) v -= 30; else if (y > SEA + 1) v += 1; } return v; }; return val(1) >= val(-1) ? 1 : -1; }
+  bestSide(s) { return sideOf(this.g.world, this.t, s); }
   mail() { const t = this.t, L = []; for (let k = 0; k < 8; k++) { const s = mod(this.stops[0] + 40 + ((t.len - 20) * (k + 0.5)) / 8, t.len); if (this.inTunnel(s - 4) || this.inTunnel(s + 4) || this.stops.some((q) => { const e = Math.abs(s - q); return Math.min(e, t.len - e) < PLAT / 2 + 9; })) continue; const p = mailPole(t, s, k & 1 ? 1 : -1, this.mat, this.C); this.root.add(p.root); p.root.traverse((q) => { q.updateMatrix(); q.matrixAutoUpdate = false; }); L.push(p); } return L; }
 
   // ================================================================ where the train is
