@@ -398,7 +398,7 @@ export class Player {
   viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }
   updateCamera(cam, dt) {
     const p = this.pos; const dir = this.viewDir(this.lookDir);
-    const fovT = this.fov + (this.sprinting ? 7 : 0) + (this.flyFov || 0); const far = this.camDist + (this.flyDist || 0);
+    const fovT = this.fov + (this.sprinting ? 7 : 0) + (this.flyFov || 0); this.liftK = damp(this.liftK || 0, this.hull && this.hull.on && this.hull.lift && !this.camPivot ? this.hull.lift : 0, 5, dt); const far = this.camDist + (this.flyDist || 0) + this.liftK; /* (on a ship or in a train: from a little higher up, over the rail) */
     cam.fov = damp(cam.fov, fovT, 6, dt); cam.updateProjectionMatrix();
     if (this.camMode === 'first') {
       const hs = Math.hypot(this.vel.x, this.vel.z); this.bob += dt * hs * 2.2;
@@ -410,7 +410,7 @@ export class Player {
     }
     /* on a big machine the camera looks past the machine, not past your head */
     const w = this.g.world, C = this.camPivot;
-    const headY = C ? C.y : p.y + (this.crouch ? 1.35 : 1.6);
+    const headY = C ? C.y : p.y + (this.crouch ? 1.35 : 1.6) + this.liftK;
     if (!this.camInit || !Number.isFinite(this.pivotY) || !Number.isFinite(this.camDistCur)) { this.pivotY = headY; this.camDistCur = far; this.camInit = true; }
     if (!Number.isFinite(this.sideCur)) this.sideCur = undefined;
     // only the height is smoothed (soaks up auto-jumps and steps); x/z follow the player rigidly
