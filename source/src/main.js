@@ -762,7 +762,7 @@ const NEWS = [
 async function news() {
   const N = NEWS.find((q) => q[0] > (G.fun.news | 0)); if (!N || !G.started || G.state === 'title' || (G.net && G.net.isGuest)) return; if (G.state !== 'play' || G.riding || G.game() || G.player.hull) { setTimeout(news, 4000); return; } G.fun.news = N[0];
   for (const [k, n] of N[1]) G.inv.add(k, n); G.audio.sfx('fanfare'); G.ui.banner(G.heroName ? `A present for ${G.heroName}!` : 'A present from Tata!', N[2], 3800); G.ui.toast(N[3], 'bonus', itemIcon(N[1][0][0])); save();
-  for (const h of N[4]()) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding && !G.game()) G.ui.hint(h, 8000); }
+  for (const h of N[4]()) { await wait(9000); if (G.state === 'title') return; if (G.state === 'play' && !G.riding && !G.game()) G.ui.hint(h, 8000); } if (NEWS.some((q) => q[0] > G.fun.news)) setTimeout(news, 90000); /* (the next present when they have had time to play) */
 }
 // the v1.11 present: a fishing rod and a jet ski, so the beach and fishing update can be tried straight away
 async function giveGift111() {
