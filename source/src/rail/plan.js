@@ -1,0 +1,42 @@
+// Where the railway runs: once round the island, now over land and now on a long wooden bridge through the sea. It stays high enough above the ground for
+// everybody to walk underneath, keeps away from gyms, castles, houses and the camp, and never climbs more steeply than an old steam engine likes. The way
+// is looked for once, when an island loads for the first time, and written down (extras.tracks.rail): from then on it is the same for ever and for everybody.
+import { Track } from '../race/track.js';
+import { clearWay } from '../race/plan.js';
+import { IS_SOLID } from '../blocks.js';
+import { D, H, SEA, W } from '../world.js';
+import { clamp } from '../util.js';
+
+const TAU = Math.PI * 2, N = 48, M = 31, R0 = 44, DR = 4, TIGHT = 36; // directions; distances from the middle; how tight a bend may be (metres)
+export const PLAT = 32, SIDE = 4.4; // a platform: how long, how wide
+export const RULE = { w: 1.35, kerb: 0.45, clear: 3.3, base: 1, slope: 0.05, bank: 0, maxBank: 0, reach: 12, soft: 34, head: 5.2 };
+export const hasRail = (w) => w.theme === 'classic' || !!w.xmas;
+
+// the best ring: for every direction one distance, so that the sum of everything that is in the way is as small as possible
+function ring(w, ground, own) {
+  const C = w.camp || { x: W / 2, z: D / 2 }, T = w.taken || []; let sx = 0, sz = 0, n = 0; for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) if (ground(x, z) > SEA) { sx += x; sz += z; n++; } const cx = Math.round(clamp(n ? sx / n : W / 2, 150, W - 150)), cz = Math.round(clamp(n ? sz / n : D / 2, 150, D - 150));
+  const cell = new Map(), price = (x, z) => { x = Math.round(x); z = Math.round(z); if (x < 12 || z < 12 || x > W - 13 || z > D - 13) return 400; const k = (x >> 1) * 512 + (z >> 1), o = cell.get(k); if (o !== undefined) return o; const h = ground(x, z) - SEA; let c = h <= 0 ? 2.6 : h < 5 ? 0 : (h - 5) * 0.3 + (h - 5) ** 2 * 0.22; if (w.arenaAt && w.arenaAt(x, z, 8)) c += 22; const d = Math.hypot(x - C.x, z - C.z); if (d < 27) c += 40; if (own[x * D + z]) c += 26; for (const q of T) if (x > q[0] - 5 && z > q[1] - 5 && x < q[2] + 5 && z < q[3] + 5) c += 60; cell.set(k, c); return c; };
+  const at = (a, r) => { const t = (a / N) * TAU; return [cx + Math.sin(t) * (R0 + r * DR), cz + Math.cos(t) * (R0 + r * DR)]; };
+  const leg = []; for (let a = 0; a < N; a++) { const L = []; for (let r = 0; r < M; r++) for (let e = -2; e <= 2; e++) { const q = r + e; if (q < 0 || q >= M || Math.abs(e) * DR > (R0 + r * DR) * (TAU / N) * 0.55) { L.push(1e9); continue; } const p = at(a, r), s = at(a + 1, q), l = Math.hypot(s[0] - p[0], s[1] - p[1]), n2 = Math.max(2, Math.ceil(l / 3.5)); let c = 0; for (let k = 0; k < n2; k++) for (const o of [-2.5, 2.5]) { const t = (k + 0.5) / n2; c += price(p[0] + (s[0] - p[0]) * t - ((s[1] - p[1]) / l) * o, p[1] + (s[1] - p[1]) * t + ((s[0] - p[0]) / l) * o); } const R = R0 + r * DR; L.push((c / n2 / 2) * 12 + e * e * 1.6 + Math.abs(R - 104) * 0.05 + Math.max(0, 78 - R) * 0.35); } leg.push(L); }
+  let best = null; for (let r0 = 0; r0 < M; r0++) { let cost = new Float64Array(M).fill(1e9); cost[r0] = 0; const from = []; for (let a = 0; a < N; a++) { const c2 = new Float64Array(M).fill(1e9), f = new Int8Array(M); for (let r = 0; r < M; r++) if (cost[r] < 1e8) for (let e = -2; e <= 2; e++) { const v = cost[r] + leg[a][r * 5 + e + 2]; if (r + e >= 0 && r + e < M && v < c2[r + e]) { c2[r + e] = v; f[r + e] = e; } } from.push(f); cost = c2; } if (!best || cost[r0] < best.v) { const R = []; let r = r0; for (let a = N - 1; a >= 0; a--) { r -= from[a][r]; R[a] = r; } best = { v: cost[r0], R }; } }
+  let R = best.R; for (let t = 0; t < 3; t++) R = R.map((v, i) => (R[(i + N - 1) % N] + v * 2 + R[(i + 1) % N]) / 4); return { P: R.map((r, i) => at(i, r)), C, cx, cz };
+}
+// three stations: the first one near the camp, the others a good ride apart. The line is straight there
+function stops(w, P, C, ground) {
+  const n = P.length, cum = [0]; for (let i = 0; i < n; i++) { const b = P[(i + 1) % n]; cum.push(cum[i] + Math.hypot(b[0] - P[i][0], b[1] - P[i][1])); } const len = cum[n], dry = (i) => { let s = 0; const a = P[(i + n - 1) % n], b = P[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) { const g = ground(Math.round(P[i][0] + ((b[0] - a[0]) / l) * u * 6 + ((b[1] - a[1]) / l) * v * 3.4), Math.round(P[i][1] + ((b[1] - a[1]) / l) * u * 6 - ((b[0] - a[0]) / l) * v * 3.4)) - SEA; if (g > 0 && g < 12) s++; if (g >= 16) s -= 2; } return s / 49; }; const bend = (i) => { const a = P[(i + n - 2) % n], b = P[i], c = P[(i + 2) % n], u = Math.atan2(b[0] - a[0], b[1] - a[1]), v = Math.atan2(c[0] - b[0], c[1] - b[1]); return Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))); };
+  const S = [], pick = (f) => { let b = null; for (let i = 0; i < n; i++) { const v = f(i); if (v !== null && (!b || v > b.v)) b = { v, i }; } return b ? b.i : 0; }; S.push(pick((i) => dry(i) * 14 - Math.hypot(P[i][0] - C.x, P[i][1] - C.z) * 0.22 - bend(i) * 9)); for (const f of [1 / 3, 2 / 3]) S.push(pick((i) => { const d = (((cum[i] - cum[S[0]]) / len) % 1 + 1) % 1, e = Math.abs(d - f); return e > 0.11 ? null : dry(i) * 14 - e * 40 - bend(i) * 9; }));
+  // cut into even pieces, straight at the stations; then every bend that is too tight is pulled wider
+  const Q = P.map((p) => p.slice()), dead = new Set(), ax = S.map((i) => { const a = P[(i + n - 2) % n], b = P[(i + 2) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [P[i][0], P[i][1], (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }), L = []; for (let i = 0; i < n; i++) { const b = Q[(i + 1) % n], l = Math.hypot(b[0] - Q[i][0], b[1] - Q[i][1]), m = Math.max(1, Math.round(l / 5)); for (let k = 0; k < m; k++) L.push([Q[i][0] + ((b[0] - Q[i][0]) * k) / m, Q[i][1] + ((b[1] - Q[i][1]) * k) / m, 0]); } void dead;
+  const Z = L.length; for (const [x, z, tx, tz] of ax) { let m = 0; for (let i = 1; i < Z; i++) if (Math.hypot(L[i][0] - x, L[i][1] - z) < Math.hypot(L[m][0] - x, L[m][1] - z)) m = i; for (let e = -5; e <= 5; e++) { const q = L[(m + e + Z) % Z]; q[0] = x + tx * e * 5; q[1] = z + tz * e * 5; q[2] = Math.abs(e) <= 3 ? 1 : 0; } }
+  const pull = new Float32Array(Z); for (let t = 0; t < 1200; t++) { let bad = 0; for (let k = 0; k < Z; k++) { const i = t & 1 ? Z - 1 - k : k, a = L[(i + Z - 1) % Z], p = L[i], c = L[(i + 1) % Z]; if (p[2]) continue; const u = Math.atan2(p[0] - a[0], p[1] - a[1]), v = Math.atan2(c[0] - p[0], c[1] - p[1]), d = Math.abs(Math.atan2(Math.sin(v - u), Math.cos(v - u))), l = (Math.hypot(p[0] - a[0], p[1] - a[1]) + Math.hypot(c[0] - p[0], c[1] - p[1])) / 2, tight = d * TIGHT > l; if (tight) { bad++; for (let e = -4; e <= 4; e++) pull[(i + e + Z) % Z] = 4; } if (!(pull[i] > 0)) continue; pull[i]--; const f = tight ? 0.5 : 0.3; p[0] += ((a[0] + c[0]) / 2 - p[0]) * f; p[1] += ((a[1] + c[1]) / 2 - p[1]) * f; } if (!bad) break; }
+  return { pts: L.filter((p, i) => i % 2 === 0 || p[2]).map((p) => [p[0], p[1]]), st: ax.map((q) => [q[0], q[1]]) };
+}
+export function layRail(w, ex, edits) {
+  if (!hasRail(w)) return; const T = (ex.tracks = ex.tracks && typeof ex.tracks === 'object' ? ex.tracks : {}); let d = T.rail, ground;
+  if (!d || !Array.isArray(d.p) || !Array.isArray(d.st)) {
+    const top = new Map(), own = new Uint8Array(W * D); if (edits) for (let k = 0; k < edits.length; k += 2) { const b = edits[k + 1], i = edits[k], y = i % H, c = (i - y) / H; own[c] = 1; if (IS_SOLID[b] && (top.get(c) || 0) < y) top.set(c, y); } ground = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? 0 : Math.max(w.groundAt(x, z), top.get(x * D + z) || 0));
+    const r = ring(w, ground, own), s = stops(w, r.P, r.C, ground); d = T.rail = { p: s.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), st: s.st.map((p) => p.map((v) => Math.round(v * 10) / 10)) };
+  }
+  const O = { ...RULE, pts: d.p, ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(t.G, (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } t.Y = t.blur(t.Y, 4, 2); t.G = Float32Array.from(t.Y); /* (the numbers that are written down are rounded: a train feels every little step) */ w.rail = t; w.railStops = d.st.map((p) => { const q = t.near(p[0], p[1], undefined, 1); return q ? q.s : 0; });
+  clearWay(w, t, (s) => (w.railStops.some((e) => { const a = Math.abs(s - e); return Math.min(a, t.len - a) < PLAT / 2 + 4; }) ? SIDE + 3 : 1.1));
+}

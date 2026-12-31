@@ -8,7 +8,7 @@ export class ShipNet {
   constructor(g, F) { this.g = g; this.F = F; this.out = []; this.friends = new Map(); this.t = 0; this.t2 = 0; this.ids = 0; }
   get on() { const n = this.g.net; return !!(n && n.active); } get lead() { return !(this.g.net && this.g.net.isGuest); }
   say(d) { if (this.on) this.out.push(d); }
-  flush() { if (!this.out.length) return; if (!this.on) { this.out.length = 0; return; } if (this.g.net.applying) return; for (const m of this.out.splice(0)) this.g.war.tell({ k: 'p', ...m }); }
+  flush() { if (!this.out.length) return; if (!this.on) { this.out.length = 0; return; } if (this.g.net.applying) return; for (const m of this.out.splice(0)) this.g.war.tell({ k: 'sh', ...m }); }
   ships() { const L = []; for (const f of this.friends.values()) if (f.S && f.S.alive) L.push(f.S); return L; }
   // is a friend walking about on this ship?
   crewOn(S) { const n = this.g.net; if (!this.on) return false; for (const r of n.remotes.values()) if (r.onHull === S.hull) return true; return false; }
@@ -41,8 +41,9 @@ export class ShipNet {
   move(S, dt) {
     const T = S.to; if (S.down > 0) { S.v.update(dt, null); return; } if (T) { const k = 1 - Math.exp(-5 * dt); T.x += Math.sin(T.h) * T.sp * dt; T.z += Math.cos(T.h) * T.sp * dt; if (Math.hypot(T.x - S.pos.x, T.z - S.pos.z) > 30) { S.pos.x = T.x; S.pos.z = T.z; S.v.h = T.h; S.hull.moved = false; } S.pos.x += (T.x - S.pos.x) * k; S.pos.z += (T.z - S.pos.z) * k; const e = angleDiff(S.v.h, T.h); S.v.h += e * k; S.alt += (T.alt - S.alt) * k; S.sf = damp(S.sf, T.sf, 4, dt); S.v.speed = T.sp; S.v.vel.set(Math.sin(S.v.h) * T.sp, 0, Math.cos(S.v.h) * T.sp); S.t += dt; S.place(dt, clamp(e * 2, -0.4, 0.4)); }
   }
+  glide(dt) { for (const f of this.friends.values()) if (f.S && !f.S.gone) this.move(f.S, dt); }
   update(dt) {
-    if (this.on) this.send(dt); for (const [id, f] of this.friends) { f.seen += dt; const gone = !this.on || !this.g.net.remotes.has(id) || f.seen > 9; if (gone) { if (f.S) f.S.dispose(); this.friends.delete(id); continue; } if (f.S) { this.move(f.S, dt); if (f.S.gone) { f.S.dispose(); f.S = null; } } } if (!this.on || this.lead) { for (const q of this.F.L) if (q.foreign) q.gone = true; } this.flush();
+    if (this.on) this.send(dt); for (const [id, f] of this.friends) { f.seen += dt; const gone = !this.on || !this.g.net.remotes.has(id) || f.seen > 9; if (gone) { if (f.S) f.S.dispose(); this.friends.delete(id); continue; } if (f.S && f.S.gone) { f.S.dispose(); f.S = null; } } if (!this.on || this.lead) { for (const q of this.F.L) if (q.foreign) q.gone = true; } this.flush();
   }
   clear() { for (const f of this.friends.values()) if (f.S) f.S.dispose(); this.friends.clear(); this.out.length = 0; }
 }

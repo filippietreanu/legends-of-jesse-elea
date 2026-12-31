@@ -28,7 +28,7 @@ export function rangerTeam(r, world) {
   const dist = Math.hypot(r.x - world.camp.x, r.z - world.camp.z);
   const base = clamp(Math.round(3 + dist / 19), 3, 36);
   const n = dist < 45 ? 2 : dist < 110 ? 3 : 4;
-  const pool = SPECIES.filter((sp) => !sp.legendary && !sp.evoFrom && (!sp.xmasOnly || world.xmas) && (world.dracula ? !!(sp.vspawn && sp.vspawn.length) && (sp.rarity || 1) < 4 : world.dino ? !!(sp.dspawn && sp.dspawn.length) && (sp.rarity || 1) < 4 : !sp.dinoOnly && !sp.v14 && !sp.draculaOnly));
+  const pool = SPECIES.filter((sp) => !sp.legendary && !sp.evoFrom && !sp.railOnly && (!sp.xmasOnly || world.xmas) && (world.dracula ? !!(sp.vspawn && sp.vspawn.length) && (sp.rarity || 1) < 4 : world.dino ? !!(sp.dspawn && sp.dspawn.length) && (sp.rarity || 1) < 4 : !sp.dinoOnly && !sp.v14 && !sp.draculaOnly));
   const team = [];
   for (let i = 0; i < n; i++) { const sp = pool[Math.floor(rng() * pool.length)]; team.push({ species: sp.id, level: clamp(base + Math.floor(rng() * 3) - 1 + (i === n - 1 ? 1 : 0), 2, 40), radiant: rng() < 0.04 }); }
   return { team, level: base, reward: { orb: 3 + n, berry: 2, prism: dist > 70 ? 1 : 0, cobalt: 1 + Math.floor(rng() * 2), sunstone: dist > 100 ? 1 : 0, tonic: n >= 3 ? 1 : 0 } };

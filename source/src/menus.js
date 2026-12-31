@@ -339,6 +339,7 @@ export class Menus {
   drawMap() {
     const g = this.g, LB = [], name = (t, x, z, o) => LB.push({ t, x, z, s: 9, r: 7, p: 0, ...o });
     const c = $('bigmap').getContext('2d'); c.save(); c.scale(2, 2); c.imageSmoothingEnabled = false; c.drawImage(g.mapCanvas, 0, 0);
+    if (g.world.railLine) { c.save(); c.lineJoin = 'round'; c.lineWidth = 4.4; c.strokeStyle = '#4a2f1c'; c.stroke(g.world.railLine); c.lineWidth = 2.4; c.setLineDash([3.5, 3.5]); c.strokeStyle = '#ffe9bf'; c.stroke(g.world.railLine); c.restore(); }
     if (g.world.trackLine) { c.save(); c.lineJoin = 'round'; for (const [w, col] of [[6.4, '#20222c'], [3.8, '#eef0f6']]) { c.lineWidth = w; c.strokeStyle = col; c.stroke(g.world.trackLine); } c.restore(); }
     { const w = g.world; for (const [q, n] of [[w.flats, 'Fossil Flats'], [w.port, 'Sky Harbour'], [w.harbour && w.harbour.light, 'Pirate Harbour']]) if (q) name(n, q.x, q.z, { s: 10, r: 14, p: 2 }); for (const Q of g.games || []) for (const q of (Q.dots && Q.dots()) || []) { const o = q.p || q; mapDot(c, q, o.x, o.z, 1.3); } }
     const P = g.player.pos; c.fillStyle = '#ff8a3a'; c.beginPath(); c.arc(g.world.camp.x, g.world.camp.z, 4, 0, 6.3); c.fill();
@@ -383,4 +384,4 @@ export class Menus {
 const esc = (t) => String(t || '').replace(/[<>&"]/g, '');
 // where a kind lives on this island, and the note for kinds that only live on one
 const SPAWNS = (w, sp) => (w.lava ? sp.lspawn : w.xmas ? sp.xspawn : w.norse ? sp.nspawn || sp.spawn : w.egypt ? sp.espawn : w.dino ? sp.dspawn : w.dracula ? sp.vspawn : sp.spawn) || [];
-const ONLY = (sp) => (sp.xmasOnly ? 'Only on Christmas Isle' : sp.lavaOnly ? 'Only in the Lava Kingdom' : sp.norseOnly ? 'Only in Runeheim' : sp.egyptOnly ? 'Only on Sunsand Egypt' : sp.dinoOnly ? 'Only on Dino Island' : sp.draculaOnly ? 'Only in Transylvania' : '');
+const ONLY = (sp) => (sp.xmasOnly ? 'Only on Christmas Isle' : sp.lavaOnly ? 'Only in the Lava Kingdom' : sp.norseOnly ? 'Only in Runeheim' : sp.egyptOnly ? 'Only on Sunsand Egypt' : sp.dinoOnly ? 'Only on Dino Island' : sp.draculaOnly ? 'Only in Transylvania' : sp.railOnly ? 'Only in the coal of the Island Express' : '');

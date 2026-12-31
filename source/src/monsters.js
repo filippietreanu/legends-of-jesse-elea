@@ -11,7 +11,7 @@ import { dragonBuilder, WILD_COLORS, STAGES, snout } from './dragon.js';
 const tv = new THREE.Vector3(), tv2 = new THREE.Vector3();
 let NID = 1;
 // the order is what friends' games go by, so new ones only ever go at the end
-const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider', 'vampire', 'vampire_lady', 'vampire_young', 'count', 'batmother', 'pirate_a', 'pirate_b', 'pirate_c', 'pirate_d', 'pirate_captain'];
+const TYPES = ['gloomlet', 'grumblestone', 'snowgrump', 'cinderimp', 'wilddragon', 'mummy', 'mummycaptain', 'pteroraider', 'vampire', 'vampire_lady', 'vampire_young', 'count', 'batmother', 'pirate_a', 'pirate_b', 'pirate_c', 'pirate_d', 'pirate_captain', 'robber_a', 'robber_b', 'robber_c', 'robber_boss', 'goblin_a', 'goblin_b', 'goblin_boss'];
 export const MAKERS = {}; // monsters with a mind of their own (drac/vamps.js) say here how they are made
 function gloomlet(m) {
   const body = m.part('body', { pivot: [0, 4, 0] });

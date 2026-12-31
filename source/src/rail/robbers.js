@@ -1,0 +1,24 @@
+// Train robbers (and on the Christmas Isle: snow goblins who want the presents). They live in one carriage each, the way pirates live on their ship.
+import { Pirate } from '../ships/crew.js';
+import { humanBuilder } from '../player.js';
+import { FY } from './cars.js';
+import { shade } from '../util.js';
+import * as THREE from 'three';
+
+const q3 = new THREE.Vector3();
+const hat = (m, c, band) => { const h = m.byName.head; h.box(-7, 22, -6, 6, 22, 5, c); h.box(-7, 23, -6, -7, 23, 5, c); h.box(6, 23, -6, 6, 23, 5, c); h.box(-4, 23, -4, 3, 26, 3, c); h.box(-4, 23, -4, 3, 23, 3, band); h.box(-3, 27, -4, 2, 27, 3, c); h.box(-1, 26, -3, 0, 27, 2, shade(c, 0.8)); };
+const mask = (m, c) => { const h = m.byName.head; h.box(-5, 15, -4, 4, 18, 4, c); h.box(-4, 14, 1, 3, 15, 4, shade(c, 0.85)); h.set(-3, 17, 5, 0xffffff).set(-1, 16, 5, 0xffffff).set(1, 17, 5, 0xffffff).set(3, 16, 5, 0xffffff); };
+const sack = (m, c) => { const t = m.byName.torso; t.box(-4, 9, -7, 3, 14, -3, c); t.box(-3, 15, -6, 2, 15, -4, c); t.box(-1, 16, -5, 0, 17, -4, 0x6a4a2a); };
+const club = (m) => { const a = m.byName.armL; a.box(-6, 7, 2, -5, 8, 10, 0x7a5030); a.box(-7, 6, 9, -4, 9, 13, 0x8a5c38); };
+const gun = (m) => { const a = m.byName.armL; a.box(-6, 6, 1, -5, 8, 2, 0x6a4322); a.box(-6, 8, 2, -5, 9, 7, 0x3a3c46); a.box(-6, 9, 3, -5, 9, 4, 0xe2b23c); };
+const bandit = (k, g) => humanBuilder({ pack: false, style: 'none', capped: true, skin: [0xe0b088, 0xb87a50, 0xf0c39c][k], hair: 0x2a1c14, jacket: [0x5a4632, 0x3a4452, 0x6a3a2a][k], jacketD: [0x46361f, 0x2c343f, 0x52291c][k], shirt: 0xd8c8a0, pants: [0x3a4a6a, 0x4a4238, 0x2e3a4a][k], boot: 0x3a261a, scarf: [0xb8322c, 0x2c6fb0, 0x3f8a4a][k], belt: 0x2a1c12, extra: (m) => { hat(m, [0x6a4a2e, 0x2e2c30, 0x8a6a44][k], 0x1c1814); mask(m, [0xb8322c, 0x2c6fb0, 0x3f8a4a][k]); if (g) gun(m); else club(m); if (k === 1) sack(m, 0xc8a878); } });
+const goblin = (k, big) => humanBuilder({ pack: false, style: 'none', capped: true, skin: [0x7fb84a, 0x5f9a5a][k % 2], hair: 0x3a5a2a, jacket: big ? 0x9c1f28 : [0x6a5a48, 0x4a5a6a][k % 2], jacketD: big ? 0x7a161e : 0x3a3a3a, shirt: 0xe8e0c8, pants: [0x4a3a2a, 0x3a4a3a][k % 2], boot: 0x5a3a24, scarf: big ? 0xffffff : 0xb8322c, belt: 0x2a1c12, extra: (m) => { const h = m.byName.head, s = [0x7fb84a, 0x5f9a5a][k % 2]; for (const q of [-1, 1]) for (let i = 0; i < 5; i++) h.box(q > 0 ? 4 + i : -5 - i, 19 + (i >> 1), -1, q > 0 ? 4 + i : -5 - i, 22 - (i >> 2) + (i > 2 ? 0 : 0), 0, i > 2 ? shade(s, 0.85) : s); h.box(-1, 17, 4, 0, 19, 6, shade(s, 0.9)); h.box(-3, 20, 4, -2, 21, 4, 0xffe83a, 0.6); h.box(1, 20, 4, 2, 21, 4, 0xffe83a, 0.6); h.set(-2, 20, 5, 0x1a1408).set(1, 20, 5, 0x1a1408); h.set(-2, 16, 4, 0xffffff).set(1, 16, 4, 0xffffff); if (big) { h.box(-5, 23, -5, 4, 24, 4, 0xffffff); h.box(-4, 25, -4, 3, 27, 3, 0xc8242c); h.box(-3, 28, -3, 1, 29, 1, 0xc8242c); h.box(-4, 30, -3, -2, 31, -1, 0xffffff); } else { h.box(-4, 24, -4, 3, 25, 3, [0x5a4a8a, 0xb0662a][k % 2]); h.box(-2, 26, -2, 1, 28, 1, [0x5a4a8a, 0xb0662a][k % 2]); } sack(m, k % 2 ? 0xc8242c : 0xb89868); club(m); } });
+const R = { touch: 2, rune: 0.02, persist: true, pirate: true };
+export const ROBBERS = {
+  robber_a: { ...R, name: 'Train robber', build: bandit(0), hp: 16, speed: 3.3, size: 0.95, drops: [['copper', 0.3, 2]] }, robber_b: { ...R, name: 'Train robber', build: bandit(1), hp: 20, speed: 2.9, size: 1, drops: [['iron', 0.3, 1]] }, robber_c: { ...R, name: 'Train robber', build: bandit(2, true), hp: 13, speed: 2.7, size: 0.93, drops: [['fuel', 0.4, 2]], gun: true }, robber_boss: { ...R, name: 'Dusty Dan', build: bandit(1, true), hp: 46, touch: 3, speed: 3.1, size: 1.12, drops: [['ruby', 1, 1]], rune: 0.4, gun: true },
+  goblin_a: { ...R, name: 'Snow goblin', build: goblin(0), hp: 14, speed: 3.8, size: 0.72, drops: [['berry', 0.4, 2]] }, goblin_b: { ...R, name: 'Snow goblin', build: goblin(1), hp: 17, speed: 3.5, size: 0.78, drops: [['orb', 0.3, 1]] }, goblin_boss: { ...R, name: 'King Grabbit', build: goblin(0, true), hp: 48, touch: 3, speed: 3.2, size: 1.02, drops: [['prism', 1, 1]], rune: 0.4 },
+};
+const YELL = ['Hands up!', 'This is a robbery!', 'Give me the mail!', 'Nobody moves!', 'Where is the safe?'], SNOW = ['Presents! All ours!', 'Hee hee hee!', 'Mine! Mine! Mine!', 'No presents for you!', 'Into the sack with it!'];
+// a carriage, the way a crew sees its ship
+export const deckOf = (T, c, lvl) => ({ hull: c.hull, S: { D: FY, L: 11.1 }, M: { half: () => 1.72, S: { q: 0 }, zq: 0 }, flat: (x, y, z, o) => c.hull.out(q3.set(x, y, z), o), get h() { return c.hull.h; }, v: { vel: T.vel }, lvl, crew: [], boarding: true, fighting: false, down: 0, gone: false, capName: null });
+export class Robber extends Pirate { constructor(g, type, deck, x, z) { super(g, type, deck, x, z); this.words = type.startsWith('gob') ? SNOW : YELL; } }

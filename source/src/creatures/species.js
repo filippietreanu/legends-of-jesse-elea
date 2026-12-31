@@ -2,6 +2,7 @@ import { K, SKIN } from './voxmodel.js';
 import { hash3 } from '../util.js';
 import { BIOME as BI } from '../world.js';
 import { dracEvolutions, dracSpecies, VSPAWN_OLD } from './species_drac.js';
+import { railEvolutions, railSpecies } from './species_rail.js';
 import { ball, bead } from './fine.js';
 
 export const TYPES = {
@@ -1965,7 +1966,7 @@ function makeEvolution(b, e) {
   return sp;
 }
 // ---- Transylvania's come after all the others, so that every number in the journal stays what it was
-{ const H = { BI, M, hsh, eyes, eyesFront, frontZ, topY, recolor, spikes, shag, mbox }; for (const s of dracSpecies(H)) SPECIES.push(s); for (const e of dracEvolutions(H)) EVOLUTIONS.push(e); const V = VSPAWN_OLD(BI); for (const s of SPECIES) if (V[s.id]) s.vspawn = V[s.id]; }
+{ const H = { BI, M, hsh, eyes, eyesFront, frontZ, topY, recolor, spikes, shag, mbox }; for (const s of dracSpecies(H)) SPECIES.push(s); for (const e of dracEvolutions(H)) EVOLUTIONS.push(e); const V = VSPAWN_OLD(BI); for (const s of SPECIES) if (V[s.id]) s.vspawn = V[s.id]; for (const s of railSpecies(H)) SPECIES.push(s); for (const e of railEvolutions(H)) EVOLUTIONS.push(e); }
 for (const e of EVOLUTIONS) { const i = SPECIES.findIndex((x) => x.id === e.from); SPECIES.splice(i + 1, 0, makeEvolution(SPECIES[i], e)); }
 export const SPECIES_BY_ID = {}; SPECIES.forEach((s, i) => { s.index = i + 1; SPECIES_BY_ID[s.id] = s; });
 export const STARTERS = ['mossybara', 'cindermole', 'splatypus'];

@@ -65,6 +65,7 @@ import { RaceClub } from './race/club.js';
 import { TankField } from './tanks/battle.js';
 import { AirField } from './air/dogfight.js';
 import { Fleet } from './ships/fleet.js';
+import { Railway } from './rail/rail.js';
 import { Hulls } from './fun/hull.js';
 import { CastleQuest, freshDrac, loadDrac } from './drac/quest.js';
 import { SkyPark } from './drac/fliers.js';
@@ -242,7 +243,7 @@ async function createWorld(seed, sv, theme = 'classic') {
   buildMapCanvas();
   if (G.player) { G.player.buildModel(G.world.xmas); }
   if (G.pets) { G.pets.dispose(); G.pets = null; G.hera = null; }
-  if (G.war) { G.guns.clear(); G.claws.clear(); G.wrecks.clear(); if (G.arms) G.arms.two.clear(); G.people.clear(); for (const q of G.games) q.clear(); G.games = []; G.race = G.tanks = G.air = G.ships = null; G.hulls.clear(); if (G.warIsle) { G.warIsle.clear(); G.warIsle = null; } G.war.clear(); G.floors.clear(); } G.spots = [];
+  if (G.war) { G.guns.clear(); G.claws.clear(); G.wrecks.clear(); if (G.arms) G.arms.two.clear(); G.people.clear(); for (const q of G.games) q.clear(); G.games = []; G.race = G.tanks = G.air = G.ships = G.rail = null; G.hulls.clear(); if (G.warIsle) { G.warIsle.clear(); G.warIsle = null; } G.war.clear(); G.floors.clear(); } G.spots = [];
   if (G.rides) G.rides.clear(); if (G.world && G.tricks) G.tricks.clear(); if (G.flightfx) G.flightfx.clear();
   if (G.dragons) { G.dragons.clear(); G.dragons = null; } if (G.portals) { G.portals.clear(); G.portals = null; } if (G.nuke) G.nuke.clear(); if (G.dinoIsle) G.dinoIsle.clear(); if (G.folk) { G.folk.clear(); G.folk = null; } if (G.coasterKit) { G.coasterKit.clear(); G.coasterKit = null; } if (G.decor) { G.decor.clear(); G.decor = null; } if (G.drac) { G.drac.dispose(); G.drac = null; } if (G.tomb) { G.tomb.clear(); G.tomb = null; } if (G.beachClub) { G.beachClub.clear(); G.beachClub = null; } if (G.noah) G.noah.clear(); if (G.family) G.family.clear(); if (G.toys) G.toys.clear(); if (G.lifts) { G.lifts.clear(); G.lifts = null; } if (G.bridges) G.bridges.clear(); if (G.seaLife) G.seaLife.clear(); if (G.fishing) G.fishing.clear(); G.homes = null; G.farm = null; if (G.animals) { G.animals.clear(); G.animals = null; }
   if (G.monsters) G.monsters.clear(); if (G.combat) G.combat.clear(); if (G.skyPark) { G.skyPark.clear(); G.skyPark = null; } if (G.vehicles) G.vehicles.clear();
@@ -688,7 +689,7 @@ function enterPlay(fromSave) {
   if (G.portals) G.portals.clear(); G.portals = new Portals(G);
   if (!G.rides) G.rides = new Rides(G); G.rides.setup(); if (G.coasterKit) G.coasterKit.clear(); G.coasterKit = new CoasterKit(G); if (G.decor) G.decor.clear(); G.decor = new Decor(G); if (!G.glass) { G.glass = new GlassLight(G); G.panes = new GlassLight(G, true); } else { G.glass.reset(); G.panes.reset(); } if (!G.chute) G.chute = new Chute(G); else G.chute.clear(); if (!G.arms) G.arms = new Arms(G); else G.arms.clear();
   if (G.beachClub) G.beachClub.clear(); G.beachClub = G.world.beach ? new BeachClub(G) : null;
-  if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle); for (const q of G.games) q.clear(); if (G.warIsle) G.warIsle.clear(); G.spots = []; G.warIsle = new WarIsle(G); G.games = [(G.race = new RaceClub(G)), (G.tanks = new TankField(G)), (G.air = new AirField(G)), (G.ships = new Fleet(G))].filter((q) => q.on);
+  if (G.skyPark) G.skyPark.clear(); G.skyPark = new SkyPark(G, Vehicle); for (const q of G.games) q.clear(); if (G.warIsle) G.warIsle.clear(); G.spots = []; G.warIsle = new WarIsle(G); G.games = [(G.race = new RaceClub(G)), (G.tanks = new TankField(G)), (G.air = new AirField(G)), (G.ships = new Fleet(G)), (G.rail = new Railway(G))].filter((q) => q.on);
   if (!G.seaLife) G.seaLife = new SeaLife(G); else G.seaLife.clear();
   if (!G.fishing) G.fishing = new Fishing(G); else G.fishing.clear();
   if (G.noah) G.noah.clear(); G.noah = new NoahGames(G);
@@ -1060,6 +1061,7 @@ function useItem(k) {
     G.ui.toast(k === 'cooked_fish' ? 'Delicious grilled fish! +3 hearts, and your pets had a nibble too.' : 'Crunchy raw fish… +1 heart. It tastes better grilled!', 'good', itemIcon(k));
   }
   else if (k === 'pufferfish') { G.ui.toast('The Puffer Fish puffs up and blows you a raspberry. Better not eat it! Tata collects them.', '', itemIcon(k)); G.audio.sfx('toot'); }
+  else if (k === 'golden_whistle') { if (G.rail && G.rail.on) G.rail.call(); else { G.audio.sfx('trainwhistle', 0.5); G.ui.toast('You hear a train, very far away. It only comes on the Wild Isles and on Christmas Isle.', '', itemIcon(k)); } }
   else if (k === 'message_bottle') { G.fishing && G.fishing.readBottle(); save(); }
   else if (k === 'dino_egg') { G.dinoIsle && G.dinoIsle.useEgg(); }
   else if (k === 'mega_nuke') { if (G.net && G.net.isGuest) { G.ui.toast('Only the island\'s owner can launch a Mega Nuke here', 'fail'); return; } G.nuke && G.nuke.launch(); }
@@ -1181,6 +1183,7 @@ function placeBlock(h, key) {
   if (!w.inBounds(x, y, z)) return; const cur = w.get(x, y, z); if (cur !== B.AIR && cur !== B.WATER && !IS_CROSS[cur]) return;
   const P = G.player.pos; if (IS_SOLID[id] && x + 1 > P.x - 0.3 && x < P.x + 0.3 && z + 1 > P.z - 0.3 && z < P.z + 0.3 && y + 1 > P.y && y < P.y + 1.8) return;
   if (w.track && w.track.holds(x, y, z)) { G.ui.toast('The race track has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
+  if (w.rail && w.rail.holds(x, y, z)) { G.ui.toast('The railway has to stay free. Build beside it or below it.', '', itemIcon(key)); return; }
   // wild Voxlings block a building spot; friends just hop out of the way
   for (const c of G.spawner.list) if (c.wild && Math.floor(c.pos.x) === x && Math.floor(c.pos.z) === z && Math.abs(c.pos.y - y) < 1.5) return;
   if (!G.inv.take(key)) return;
@@ -1297,7 +1300,7 @@ function update(dt) {
   }
   G.renderer.info.reset();
   if (!outline) initInteractionMeshes();
-  const paused = st === 'menu' || st === 'bench';
+  const paused = st === 'menu' || st === 'bench'; if (!paused && G.started) for (const q of G.games) if (q.move) safely('move', () => q.move(dt)); /* (what you can stand on moves first, then you, then the camera) */
   if (st === 'bench') { G.bench.update(G.rawDt || dt, cam); P.model.visible = false; } else if (st === 'title') {
     const c = G.world.camp; const t = performance.now() * 0.00004;
     cam.position.set(c.x + Math.cos(t * 2) * 26, c.y + 11 + Math.sin(t * 3) * 2, c.z + Math.sin(t * 2) * 26); cam.lookAt(c.x - 4, c.y + 3, c.z - 4);
@@ -1541,7 +1544,7 @@ function rideControls(dt) {
 }
 // in a vehicle: drive or fly, and you can still fire blasters and rockets
 function ridingControls(dt) {
-  if (commonKeys()) return; { const q = G.riding.race || G.riding.tf || G.riding.ship ? G.game() : null; if (q && hit('KeyE')) { q.key(); if (G.state !== 'play' || !G.riding) return; } } /* (a race or a battle asks before it stops) */
+  if (commonKeys()) return; { const q = G.riding.race || G.riding.tf || G.riding.ship || G.riding.rail ? G.game() : null; if (q && hit('KeyE')) { q.key(); if (G.state !== 'play' || !G.riding) return; } } /* (a race or a battle asks before it stops) */
   if (G.riding.type === 'dragon') dragonKeys(G.riding); G.vehicles.control(dt); if (!G.riding) return;
   outline.visible = false; crack.visible = false; G.ui.breakbar(0); mining.active = false; G.ui.crosshair(null);
   const v = G.riding; G.combat.bombSight(v, dt);
@@ -1552,7 +1555,7 @@ function ridingControls(dt) {
   else if (v.type === 'dragon') { G.combat.stopFlame(); const a = G.combat.aim(60); v.breathe(dt, input.btn[0] || input.vGun, a.point); if (input.clicked[2] || input.vRocket) v.shoot(G.combat.aim(90).point, true); }
   else { const sel = G.inv.selected(); const wd = sel && G.inv.count(sel) > 0 ? WEAPONS[sel] : null; if (wd && wd.kind !== 'melee') G.combat.handle(sel, dt, { click: input.clicked[0] || input.clicked[2], held: input.btn[0] || input.btn[2] || input.fireHold }); else { G.combat.stopFlame(); if (sel === 'fishing_rod' && G.inv.count(sel) > 0 && v.def && v.def.water && (input.clicked[0] || input.clicked[2])) G.fishing.click(); } }
   input.vRocket = false; input.vBomb = false;
-  if ((v.race || v.tf || v.ship) && G.game()) G.ui.prompt(G.game().riding()); else if (v.def && (v.def.follow || v.def.use || v.type === 'glider') && !(Math.abs(v.speed) < 2 && v.onGround) && G.playTime > (G.mountHint || 0)) G.ui.prompt([]); /* (once you are on your way the picture is yours) */
+  if ((v.race || v.tf || v.ship || v.rail) && G.game()) G.ui.prompt(G.game().riding()); else if (v.def && (v.def.follow || v.def.use || v.type === 'glider') && !(Math.abs(v.speed) < 2 && v.onGround) && G.playTime > (G.mountHint || 0)) G.ui.prompt([]); /* (once you are on your way the picture is yours) */
   else G.ui.prompt(v.type === 'dragon' ? (v.onGround || (v.speed < 3 && v.alt < 14) || G.playTime < (G.mountHint || 0) ? [['E', `Climb off ${v.name}`]] : []) : v.isAnimal ? [['E', `Hop off the ${v.type}`]] : v.type === 'cannon' || v.type === 'bombard' ? [['E', 'Step back']] : v.type === 'elephant' ? (v.rental ? [['E', 'Climb down']] : [['E', 'Climb down'], ['G', 'Pack it up']]) : v.type === 'catapult' ? [['E', 'Climb out']] : !v.onGround && v.def && !v.def.water && v.type !== 'kart' && v.type !== 'tank' ? [['E', 'Jump out!']] : v.rental ? [['E', 'Get out']] : [['E', 'Get out'], ['G', 'Pack it up']]);
 }
 // 1, 2, 3: its tricks. Tapping left or right twice: a barrel roll

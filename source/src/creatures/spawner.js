@@ -45,7 +45,7 @@ export class Spawner {
       if (sp.lavaOnly && !w.lava) continue;
       if (sp.norseOnly && !w.norse) continue;
       if (sp.egyptOnly && !w.egypt) continue;
-      if (sp.dinoOnly && !w.dino) continue; if (sp.draculaOnly && !w.dracula) continue; if (sp.dawnOnly) continue; // (the golden bird has a time and a place of its own: see maiaTick)
+      if (sp.dinoOnly && !w.dino) continue; if (sp.draculaOnly && !w.dracula) continue; if (sp.dawnOnly || sp.railOnly) continue; // (the golden bird has a time and a place of its own: see maiaTick)
       if (sp.rexOnly) continue; // Tyrannox only ever appears in Rex Valley (see rexTick)
       if (sp.needsStaff && !g.staffTaken) continue;
       if (sp.needsHero && !g.lavaHero) continue;
