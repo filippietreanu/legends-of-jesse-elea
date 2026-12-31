@@ -35,7 +35,7 @@ export class Claws {
     };
     for (const m of g.monsters.list) if (m.alive && !m.leaving && !m.held && !m.falls) { const big = m.def.boss || m.def.dragon || m.radius > 1.5 || m.type === 'count'; test('monster', m, m.center(tv2).clone(), m.radius, m.height, -3, big); }
     for (const n of g.people.all()) if (g.people.up(n) && !(n.man && (n.st === 'on' || n.K.boss || g.army.friend(n)))) { const q = g.people.posOf(n), h = n.man ? n.h : 0; test('person', n, tv2.set(q.x, q.y + 0.9 + h, q.z).clone(), n.man && n.K.ride ? 0.9 : 0.5, 1.5, n.man ? -1.5 : 0); } for (const a of g.animals.list) if (!a.held && !a.falls && a.root.visible) test('animal', a, a.center(tv2).clone(), a.radius, a.height, 1); for (const c of g.spawner.list) if (c.wild && !c.busy && c.root.visible && !c.held) test('vox', c, c.center(tv2).clone(), c.radius, c.height || c.radius * 2, 1, c.radius > 2.4);
-    for (const v of g.vehicles.list) if (v !== g.riding && !v.held && !v.falls) test('car', v, tv2.set(v.pos.x, v.pos.y + 0.7, v.pos.z).clone(), 1.2, (v.def.hitR || 1.3) * 1.1, 2); for (const t of g.war.targets) if (t.alive !== false && !t.mine) test('target', t, t.center(tv2).clone(), t.radius || 1, 0, 0, true); return best;
+    for (const v of g.vehicles.list) if (v !== g.riding && !v.held && !v.falls && !(v.def && v.def.own)) test('car', v, tv2.set(v.pos.x, v.pos.y + 0.7, v.pos.z).clone(), 1.2, (v.def.hitR || 1.3) * 1.1, 2); for (const t of g.war.targets) if (t.alive !== false && !t.mine && !t.dull) test('target', t, t.center(tv2).clone(), t.radius || 1, 0, 0, true); return best;
   }
   // nothing alive there: a piece of whatever the crosshair is on
   block(d) {

@@ -62,6 +62,13 @@ async def main():
             r = [await A.evaluate("() => [VOX.rail.secrets.rob.on, !!VOX.rail.secrets.f.rob, VOX.rail.mode]"), await B.evaluate("() => [VOX.rail.secrets.rob.on, !!VOX.rail.secrets.f.rob, VOX.rail.mode]")]; ok('the friend chases them away, and both get their reward', not on and r[0][:2] == [False, True] and r[1][:2] == [False, True] and r[0][2] != 'held' and r[1][2] != 'held', r)
             # a friend's own discoveries are his own, and he can not turn my night into day
             r = await B.evaluate("() => { const G = VOX, R = G.rail, S = R.secrets; const s = SPOT('van', 'rug'); PRESS(); STEP(1); const d = G.dayCount, t = G.sky.time; S.sleep(); return [s, !!S.f.rug, G.dayCount === d, Math.abs(G.sky.time - t) < 0.01]; }"); q = await A.evaluate("() => !!VOX.rail.secrets.f.rug"); ok('what he finds under the rug is his', r[1] and r[2] and r[3] and not q, [r, q])
+            # a friend shoots at it: it is broken for both, and mended for both
+            await A.evaluate("() => { const R = VOX.rail; RUN(12); R.jumpOn('saloon'); }"); await B.evaluate("() => VOX.rail.camp()"); await both(A, B, 0.4); await A.wait_for_timeout(200); await both(A, B, 0.4); await B.evaluate("() => { const c = VOX.rail.cars[5]; c.tg.hurt(120, { by: 'player' }); c.tg.hurt(120, { by: 'player' }); }")
+            for _ in range(14): await both(A, B, 0.3); await A.wait_for_timeout(110)
+            HA = "() => { const R = VOX.rail; return [R.cars[5].out, R.harm.broken, Math.round(Math.abs(R.v) * 10) / 10, Math.round(R.s)]; }"; r = [await q.evaluate(HA) for q in (A, B)]; ok('he blows up a carriage: it stands still and black for both', all(q[0] == 1 and q[1] and q[2] < 0.3 for q in r) and abs(r[0][3] - r[1][3]) < 3, r); await A.screenshot(path=out('mpt_harm'))
+            await A.evaluate("() => { VOX.rail.cars[5].mend = 1.2; }")
+            for _ in range(16): await both(A, B, 0.4); await A.wait_for_timeout(110)
+            r = [await q.evaluate(HA) for q in (A, B)]; ok('and when it is mended, it rolls for both', all(q[0] == 0 and not q[1] for q in r) and r[0][2] > 1 and abs(r[0][3] - r[1][3]) < 6, r)
             # he goes home in the middle of a ride
             await B.evaluate("() => VOX.rail.drive0()"); await both(A, B, 0.3); await A.wait_for_timeout(200); await both(A, B, 0.3); await B.evaluate("() => { VOX.input.keys.add('KeyW'); }"); await both(A, B, 2); r0 = await A.evaluate(AT); await B.evaluate("() => { VOX.input.keys.delete('KeyW'); VOX.net.leave ? VOX.net.leave() : VOX.net.stop(); }"); r = None
             for _ in range(40):
