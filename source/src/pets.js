@@ -3,6 +3,7 @@
 // they come along; drink a Cat Summon Potion and they fight for you as well (great against strong Voxlings).
 // What each of them is like, and what they get up to, is in petlife.js.
 import * as THREE from 'three';
+import { onDeck } from './fun/aboard.js';
 import { Nav, Escort, escortSpot, followers, aimedAt } from './nav.js';
 import { instantiate, makeCreatureMaterial } from './creatures/voxmodel.js';
 import { ball, bead, lock } from './creatures/fine.js';
@@ -191,6 +192,7 @@ export class Pet {
     if (this.lionT > 0) { this.lionT -= dt; if (Math.random() < dt * 14) g.vfx.glow.add(this.pos.x + rand(-0.4, 0.4), this.pos.y + rand(0.2, 0.9), this.pos.z + rand(-0.4, 0.4), 0, rand(0.5, 1.2), 0, 0.6, rand(0.08, 0.16), 3, 1.9, 0.5, -0.2, 1); if (this.lionT <= 0) { this.target = null; g.audio.sfx('meow', 0.85); } }
     if (this.lunge) { this.animate(dt, 1); return; }
     if (this.seat) { this.speed = 0; this.happyT = Math.max(this.happyT, 0.35); this.want = { sit: 1, tongue: 1 }; this.root.visible = true; this.animate(dt, 0); return; } // next to you on a ride
+    if (this.with && !this.lunge) { const Q = onDeck(this, dt, g, { side: this.isDog ? 1 : -1, out: this.isDog ? 1.35 : this.id === 'maisie' ? 1.2 : 1.7, back: this.isDog ? 0.6 : this.id === 'maisie' ? 0.9 : 1.5, r: 0.28, tall: 0.8 }); if (Q) { if (life.k) life.end(); this.climb = 0; this.root.visible = true; this.speed = Q.v; this.yaw = Q.head; this.vy = 0; this.root.rotation.set(0, this.yaw, 0); if (Q.v > 0.4) { this.sitT = 0; this.napT = 0; } else { this.sitT += dt; if (this.sitT > 14 && !this.isDog) this.napT += dt; } this.want = this.isDog && this.sitT > 2 && this.sitT < 9 ? { tongue: 1 } : {}; this.off = 0.6; this.animate(dt, 0); return; } if (this.off > 0) { this.off = 0; this.place(); } } // on a ship or in a train she comes along
     const riding = (!!g.riding || !!(g.chute && g.chute.open)) && this.with;
     this.root.visible = !riding; if (riding) { life.away += dt; if (life.k) life.end(); return; }
     // health: everyone slowly heals (but injured pets need a Restore Potion)

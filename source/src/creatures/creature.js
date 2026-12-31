@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { onDeck } from '../fun/aboard.js';
 import { instantiate, makeCreatureMaterial, ModelBuilder, meshPart } from './voxmodel.js';
 import { SPECIES_BY_ID, statsFor } from './species.js';
 import { B } from '../blocks.js';
@@ -68,6 +69,7 @@ export class Creature {
     this.t += dt; const g = this.g, w = g.world, P = g.player.pos;
     this.fadeIn = Math.min(1, this.fadeIn + dt * 2);
     if (this.alertT > 0) this.alertT -= dt; if (this.happyT > 0) this.happyT -= dt; if (this.calm > 0) this.calm -= dt;
+    if (this.state === 'follow' && !this.busy) { const big = Math.min(1.4, this.radius || 0.45), Q = onDeck(this, dt, g, { side: -1, out: 1.5 + big * 0.9, back: -0.2, r: Math.min(0.6, big), tall: Math.min(1.5, this.height), max: 6 }); if (Q) { this.heading = this.targetHeading = Q.head; this.speed = Q.v; this.vy = 0; if (this.flying) this.pos.y += Math.min(1.1, this.sp.hover || 0.6) + Math.sin(this.t * 0.9) * 0.15; this.root.rotation.y = this.heading; this.off = true; this.distToPlayer = 2; this.animate(dt, Math.atan2(P.x - this.pos.x, P.z - this.pos.z), 2); return; } if (this.off) { this.off = false; this.teleportNear(P); } } // on a ship or in a train
     let targetSpeed = 0;
     const dx = P.x - this.pos.x, dz = P.z - this.pos.z, dist = Math.hypot(dx, dz);
     this.distToPlayer = dist;

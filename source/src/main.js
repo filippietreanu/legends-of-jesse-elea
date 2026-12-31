@@ -1607,6 +1607,7 @@ function playControls(dt) {
     if (!ct && G.eFor !== 'person' && G.dragons && G.dragons.stroke(P.pos)) { /* a stroke, or something tasty */ }
     else if (!ct && !rg && G.pvp && G.pvp.interact(P.pos)) { /* challenge a friend */ }
     else if (!ct && !rg && G.army && G.army.interact(P.pos, 'F')) { /* whose side are you on? */ }
+    else if (!ct && !rg && G.games.some((q) => q.other && q.other(P.pos))) { /* the second thing you can do here */ }
     else if (ct) { if (G.team.some((m) => m.hp > 0)) { G.battle.start(ct); return; } else G.ui.toast('Your team needs rest first', 'fail'); }
     else if (rg) { if (rg.kind === 'magmaw' && rg.locked) { G.ui.toast(`Beat the three Ember Knights first (${3 - rg.knightsLeft}/3)`, 'fail'); } else if (rg.kind === 'frostbeard' && rg.locked) { G.ui.toast(`Beat the three Rune Wardens first (${3 - rg.wardensLeft}/3)`, 'fail'); } else if (rg.kind === 'god' && rg.locked) { G.ui.toast(`Beat Hermes, Athena and Poseidon first (${3 - rg.godsLeft}/3)`, 'fail'); } else if (rg.kind === 'egod' && rg.locked) { G.ui.toast(`Beat Anubis, Bastet and Thoth first (${3 - rg.egodsLeft}/3)`, 'fail'); } else if (rg.kind === 'tata' && rg.locked) { G.ui.toast(`Earn all ${G.world.gyms.length} Gym Badges to challenge the Champions (${G.badges.size}/${G.world.gyms.length})`, 'fail'); } else if (rg.canBattle) { if (G.team.some((m) => m.hp > 0)) { G.battle.startTrainer(rg); return; } G.ui.toast('Your team needs rest first', 'fail'); } }
   }
@@ -1699,7 +1700,7 @@ function buildPlates() {
       else if (A.theme === 'village_n') html = `<div class="card" style="border-color:#ffd24a">Runeheim Village<span class="lv">Chief Sigrun</span></div>`;
       if (html) out.push({ pos, html, pr: 4 });
     }
-    for (const q of G.games) if (q.busy && q.hud && q.hud.plates) q.hud.plates(out, cam, camDir, THREE.Vector3);
+    for (const q of G.games) if ((q.busy || q.show) && q.hud && q.hud.plates) q.hud.plates(out, cam, camDir, THREE.Vector3);
     if (!G.riding) for (const q of G.spots || []) { const pos = new THREE.Vector3(q.x, q.y, q.z), to = pos.clone().sub(cam.position), d = to.length(); if (d > 60 || d < 5 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card" style="border-color:${q.col};font-size:var(--s2)">${drawn(q.icon)} ${q.name}${q.sub ? `<span class="lv">${q.sub}</span>` : ''}</div>`, pr: 4 }); }
     if (G.pets) for (const p of G.pets.list) {
       if (!p.root.visible || p === G.riding) continue; const pos = new THREE.Vector3(p.pos.x, p.pos.y + p.height + 0.35, p.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 13 || to.dot(camDir) < 0 || !aimedAt(G, p.pos, p.height || 0.8, (p.wide || 0.45) + 0.15)) continue; // only the pet you look at
@@ -1715,7 +1716,7 @@ function buildPlates() {
       const col = '#' + COLORS[r.color % COLORS.length].toString(16).padStart(6, '0');
       out.push({ pos, html: `${r.sayT > 0 ? `<div class="bubble">${r.say}</div>` : ''}<div class="card" style="border-color:${col};font-size:var(--s3)"><span class="dot" style="background:${col}"></span>${r.name}${r.mic ? `<span class="mt${r.talk ? ' talk' : ''}">${MIC_ON}</span>` : ''}${r.away ? '<span class="lv">away</span>' : r.battle ? '<span class="lv">battling</span>' : d > 20 ? `<span class="lv">${Math.round(d)}m</span>` : ''}</div>`, pr: 0 });
     }
-    if (!G.riding) for (const v of G.vehicles.list) { const pos = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 9 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card">${v.name}${v.rental ? '<span class="lv">free to borrow</span>' : ''}</div>`, pr: 3.2 }); }
+    if (!G.riding) for (const v of G.vehicles.list) { if (v.ship || v.type === 'train') continue; const pos = new THREE.Vector3(v.pos.x, v.pos.y + 2.1, v.pos.z); const to = pos.clone().sub(cam.position); const d = to.length(); if (d > 9 || to.dot(camDir) < 0) continue; out.push({ pos, html: `<div class="card">${v.name}${v.rental ? '<span class="lv">free to borrow</span>' : ''}</div>`, pr: 3.2 }); }
   }
   return out;
 }

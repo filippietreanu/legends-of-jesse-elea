@@ -12,6 +12,13 @@ export class Hull {
   // its own metres ↔ the island's
   into(p, o, old) { const P = old ? this.p0 : this.pos, h = old ? this.h0 : this.h, c = Math.cos(h), s = Math.sin(h), dx = p.x - P.x, dz = p.z - P.z, t = old ? this.t0 : this.t, y = p.y - P.y, z = dx * s + dz * c; o.x = dx * c - dz * s; if (t) { const a = Math.cos(t), b = Math.sin(t); o.y = y * a - z * b; o.z = y * b + z * a; } else { o.y = y; o.z = z; } return o; }
   out(p, o) { let py = p.y, pz = p.z; if (this.t) { const a = Math.cos(this.t), b = Math.sin(this.t); py = p.y * a + p.z * b; pz = -p.y * b + p.z * a; } const c = Math.cos(this.h), s = Math.sin(this.h), x = p.x * c + pz * s, z = -p.x * s + pz * c; o.x = x + this.pos.x; o.y = py + this.pos.y; o.z = z + this.pos.z; return o; }
+  // somebody else who walks about on her: the same floors and walls. L: { x, y, z, vy }; r: how thick, tall: how high; x0, z0: where from. Answers how high the floor is
+  hold(L, r = 0.3, tall = 1.6, x0 = L.x, z0 = L.z) {
+    let floor = -1e9; for (const b of this.boxes) { if (b[6] === 2 || L.x + r < b[0] || L.x - r > b[3] || L.z + r < b[2] || L.z - r > b[5]) continue; if (L.y >= b[4] - 0.75) { if (b[4] > floor) floor = b[4]; continue; } if (b[6] === 1 || L.y + tall <= b[1]) continue; const a = b[0] - r, c = b[3] + r, e = b[2] - r, f = b[5] + r; if (x0 <= a + 0.02) L.x = a; else if (x0 >= c - 0.02) L.x = c; else if (z0 <= e + 0.02) L.z = e; else if (z0 >= f - 0.02) L.z = f; else { const m = Math.min(L.x - a, c - L.x, L.z - e, f - L.z); if (m === L.x - a) L.x = a; else if (m === c - L.x) L.x = c; else if (m === L.z - e) L.z = e; else L.z = f; } }
+    if (floor > -1e8 && L.y <= floor) { L.y = floor; L.vy = 0; } return floor;
+  }
+  // is there a ceiling over your head? (then the camera comes in with you)
+  roofed(q) { for (const b of this.boxes) if (b[6] !== 2 && b[1] > q.y + 1.5 && b[1] < q.y + 3.4 && q.x > b[0] - 0.1 && q.x < b[3] + 0.1 && q.z > b[2] - 0.1 && q.z < b[5] + 0.1) return true; return false; }
   inside(q) { const b = this.B; return q.x > b[0] && q.x < b[3] && q.y > b[1] && q.y < b[4] && q.z > b[2] && q.z < b[5]; }
 }
 const a = v3(), b2 = v3(), d2 = v3();
@@ -31,10 +38,11 @@ export class Hulls {
       for (const b of near) { if (b[6] === 2) { if (y < b[4] && y + 1 > b[1]) lad = true; continue; } if (y >= b[4] - STEP - Math.max(0, -P.vel.y * dt) && P.vel.y <= 0.6 && b[4] > best && b[4] <= y + STEP) best = b[4]; else if (b[6] !== 1 && b[1] > y + 1 && b[1] < y + TALL) top = Math.min(top, b[1]); }
       if (lad && this.g.input && (this.g.input.keys.has('KeyW') || this.g.input.joyY > 0.3 || this.g.input.keys.has('Space'))) { P.vel.y = 3.4; P.pos.y = Math.max(P.pos.y, h.pos.y + y); on = h; continue; }
       if (best > -1e8 && y <= best + 0.09 + (P.onGround ? 0 : 0)) { y = best; hit = true; } if (top < 1e8 && P.vel.y > 0) { y = Math.min(y, top - TALL); P.vel.y = Math.min(P.vel.y, 0); }
-      // walls: out through the nearest side
-      for (let k = 0; k < 2; k++) for (const b of near) { if (b[6]) continue; if (y >= b[4] - 0.02 || y + TALL <= b[1] || (b[4] <= y + STEP && P.vel.y <= 0.6)) continue; const x0 = b[0] - R, x1 = b[3] + R, z0 = b[2] - R, z1 = b[5] + R; if (q.x <= x0 || q.x >= x1 || q.z <= z0 || q.z >= z1) continue; const L = q.x - x0, Q = x1 - q.x, F = q.z - z0, N = z1 - q.z, m = Math.min(L, Q, F, N); if (m === L) q.x = x0; else if (m === Q) q.x = x1; else if (m === F) q.z = z0; else q.z = z1; }
-      q.y = y; h.out(q, P.pos); if (hit) { if (P.vel.y < -14 && this.g.audio) this.g.audio.sfx('land'); P.vel.y = Math.max(0, P.vel.y); P.onGround = true; on = h; } else if (P.hull === h && y < h.B[4] && y > h.B[1]) on = h; /* (jumping on a ship that sails along) */
-    } if (on !== P.hull) { P.hull = on; if (on) { on.p0.copy(on.pos); on.h0 = on.h; on.t0 = on.t; } }
+      // walls: back to the side you came from (a hard knock must not push you through), or else out through the nearest side
+      const was = P.hull === h && h.last && Math.abs(h.last.x - q.x) < 1.6 && Math.abs(h.last.z - q.z) < 1.6 ? h.last : null;
+      for (let k = 0; k < 2; k++) for (const b of near) { if (b[6]) continue; if (y >= b[4] - 0.02 || y + TALL <= b[1] || (b[4] <= y + STEP && P.vel.y <= 0.6)) continue; const x0 = b[0] - R, x1 = b[3] + R, z0 = b[2] - R, z1 = b[5] + R; if (q.x <= x0 || q.x >= x1 || q.z <= z0 || q.z >= z1) continue; if (was && !k) { if (was.x <= x0 + 0.02) { q.x = x0; continue; } if (was.x >= x1 - 0.02) { q.x = x1; continue; } if (was.z <= z0 + 0.02) { q.z = z0; continue; } if (was.z >= z1 - 0.02) { q.z = z1; continue; } } const L = q.x - x0, Q = x1 - q.x, F = q.z - z0, N = z1 - q.z, m = Math.min(L, Q, F, N); if (m === L) q.x = x0; else if (m === Q) q.x = x1; else if (m === F) q.z = z0; else q.z = z1; }
+      q.y = y; (h.last || (h.last = v3())).copy(q); h.out(q, P.pos); if (hit) { if (P.vel.y < -14 && this.g.audio) this.g.audio.sfx('land'); P.vel.y = Math.max(0, P.vel.y); P.onGround = true; on = h; } else if (P.hull === h && y < h.B[4] && y > h.B[1]) on = h; /* (jumping on a ship that sails along) */
+    } if (on && on.last) on.roof = !on.see && on.roofed(on.last); if (on !== P.hull) { P.hull = on; if (on) { on.p0.copy(on.pos); on.h0 = on.h; on.t0 = on.t; } }
   }
   // the floor under a point, for whoever else wants to stand there (−1: none)
   under(x, y, z) { let best = -1; b2.set(x, y, z); for (const h of this.L) { if (!h.on) continue; const q = h.into(b2, d2); if (!h.inside(q)) continue; for (const b of h.boxes) if (b[6] !== 2 && q.x > b[0] && q.x < b[3] && q.z > b[2] && q.z < b[5] && b[4] <= q.y + 0.05 && b[4] + h.pos.y > best) best = b[4] + h.pos.y; } return best; }

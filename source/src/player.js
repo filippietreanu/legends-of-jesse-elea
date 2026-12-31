@@ -398,7 +398,7 @@ export class Player {
   viewDir(out) { const cp = Math.cos(this.pitch); return out.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), -Math.cos(this.yaw) * cp); }
   updateCamera(cam, dt) {
     const p = this.pos; const dir = this.viewDir(this.lookDir);
-    const fovT = this.fov + (this.sprinting ? 7 : 0) + (this.flyFov || 0); this.liftK = damp(this.liftK || 0, this.hull && this.hull.on && this.hull.lift && !this.camPivot ? this.hull.lift : 0, 5, dt); const far = this.camDist + (this.flyDist || 0) + this.liftK; /* (on a ship or in a train: from a little higher up, over the rail) */
+    const fovT = this.fov + (this.sprinting ? 7 : 0) + (this.flyFov || 0); const deck = this.hull && this.hull.on && !this.camPivot ? this.hull : null; this.liftK = damp(this.liftK || 0, deck && deck.lift && !deck.roof ? deck.lift : 0, 5, dt); this.roomK = damp(this.roomK || 0, deck && deck.roof ? 1 : 0, 5, dt); const far = (this.camDist + (this.flyDist || 0) + this.liftK) * (1 - this.roomK * 0.44); /* (on a ship or in a train: from a little higher up, over the rail) */
     cam.fov = damp(cam.fov, fovT, 6, dt); cam.updateProjectionMatrix();
     if (this.camMode === 'first') {
       const hs = Math.hypot(this.vel.x, this.vel.z); this.bob += dt * hs * 2.2;

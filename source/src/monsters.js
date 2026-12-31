@@ -337,7 +337,7 @@ export class Monsters {
   raiderGone() { (this.rdRespawn = this.rdRespawn || []).push({ t: 120 }); }
   provokeGuards() { const g = this.g, L = g.world.dragonLair; if (g.settings.peaceful || !L) return 0; let n = 0; for (const m of this.list) if (m.type === 'wilddragon' && m.alive && !m.proxy && Math.hypot(m.pos.x - L.x, m.pos.z - L.z) < 90) { m.provoke('player', true); n++; } return n; }
   calmDragons() { for (const m of this.list) if (m.type === 'wilddragon') m.angry = 0; }
-  clearNear(pos, r) { for (const m of this.list) if (m.alive && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
+  clearNear(pos, r) { for (const m of this.list) if (m.alive && !m.def.pirate && m.pos.distanceTo(pos) < r) { m.alive = false; m.leaving = 0.35; this.g.vfx.burst('smoke', m.center(tv), 6); } }
   clear() { for (const m of this.list) m.dispose(); this.list = []; }
   // ---- playing together: the host runs the monsters and tells everyone else where they are
   netList() { const r2 = (v) => Math.round(v * 100) / 100; return this.list.filter((m) => m.alive).map((m) => [m.nid, TYPES.indexOf(m.type), r2(m.pos.x), r2(m.pos.y), r2(m.pos.z), r2(m.yaw), m.hp, (m.burnT > 0 ? 1 : 0) | (m.freezeT > 0 ? 2 : 0) | (m.bits ? m.bits() : 0), m.def.hp]); }

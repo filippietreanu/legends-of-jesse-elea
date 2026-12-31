@@ -19,7 +19,7 @@ export class Health {
     if (g.armor && g.armor.worn) { n = g.armor.absorb(n); if (n <= 0) { this.invuln = 0.5; return false; } }
     this.hp = Math.max(0, this.hp - n); this.invuln = 0.7; g.buzz && g.buzz(45); this.since = 0; this.hurtFx = 1; this._key = '';
     g.audio.sfx('hurt'); g.shake = Math.max(g.shake || 0, 0.35);
-    const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += (dx / L) * 6; P.vel.z += (dz / L) * 6; P.vel.y = Math.max(P.vel.y, 5); P.onGround = false; }
+    const P = g.player; if (o.from) { const dx = P.pos.x - o.from.x, dz = P.pos.z - o.from.z, L = Math.hypot(dx, dz) || 1; const k = P.hull && P.hull.on ? 0.55 : 1; /* (on a ship or a train you keep your feet) */ P.vel.x += (dx / L) * 6 * k; P.vel.z += (dz / L) * 6 * k; P.vel.y = Math.max(P.vel.y, 5 * k); P.onGround = false; }
     if (this.hp <= 0 && g.inv && g.inv.count('cat_charm') > 0 && g.catCharmDay !== g.dayCount) {
       // Bastet's Nine Lives Charm: once a day it catches you before you are knocked out
       g.catCharmDay = g.dayCount; this.hp = this.max; this.invuln = 2.5; this._key = ''; g.audio.sfx('meow', 1.1); g.audio.sfx('shrine'); g.post && g.post.flash && g.post.flash(0.25);
@@ -34,12 +34,13 @@ export class Health {
   knockOut() {
     const g = this.g; this.down = 2.6; this.hp = 0; if (g.armor) g.armor.land(true);
     if (g.riding) g.vehicles.dismount(true);
-    g.ui.banner('Knocked out!', g.army && g.army.respawnSpot() ? 'Your friends carry you back to the tents…' : g.drac && g.drac.respawnSpot() ? 'Hera pulls you up into the castle yard…' : g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
+    let how = ''; for (const q of g.games || []) if (q.knocked && !how) how = q.knocked(); g.ui.banner('Knocked out!', how ? how : g.army && g.army.respawnSpot() ? 'Your friends carry you back to the tents…' : g.drac && g.drac.respawnSpot() ? 'Hera pulls you up into the castle yard…' : g.homes && g.homes.base ? 'Hera helps you back to your base…' : 'Hera helps you back to camp…', 2800); g.audio.sfx('faint'); g.post.flash(0.6);
     document.body.classList.add('ko');
   }
   respawn() {
     const g = this.g, spot = (g.army && g.army.respawnSpot()) || (g.drac && g.drac.respawnSpot()); const s = spot || (g.homes && g.homes.respawnSpot()) || g.world.spawn; g.player.pos.set(s.x, s.y + 0.1, s.z); g.player.vel.set(0, 0, 0); g.player.camInit = false;
     this.hp = this.max; this._key = ''; this.invuln = 3; this.since = 99; document.body.classList.remove('ko');
+    if ((g.games || []).some((q) => q.wake && q.wake())) { g.respawnCompanion && g.respawnCompanion(); return; }
     if (g.monsters) g.monsters.clearNear(g.player.pos, 60);
     if (g.pets) g.pets.placeAll();
     g.respawnCompanion && g.respawnCompanion();
