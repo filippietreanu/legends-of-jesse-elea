@@ -3,7 +3,7 @@
 // is looked for once, when an island loads for the first time, and written down (extras.tracks.rail): from then on it is the same for ever and for everybody.
 import { Track } from '../race/track.js';
 import { clearWay } from '../race/plan.js';
-import { IS_SOLID } from '../blocks.js';
+import { B, IS_SOLID, isLeaves, isLog } from '../blocks.js';
 import { D, H, SEA, W } from '../world.js';
 import { clamp } from '../util.js';
 
@@ -13,13 +13,27 @@ export const RULE = { w: 1.35, kerb: 0.45, clear: 3.3, base: 1, slope: 0.05, ban
 export const hasRail = (w) => w.theme === 'classic' || !!w.xmas;
 
 // the best ring: for every direction one distance, so that the sum of everything that is in the way is as small as possible
-function ring(w, ground, own) {
+function ring(w, ground, own, shore, bumps = []) {
   const C = w.camp || { x: W / 2, z: D / 2 }, T = w.taken || []; let sx = 0, sz = 0, n = 0; for (let x = 0; x < W; x += 4) for (let z = 0; z < D; z += 4) if (ground(x, z) > SEA) { sx += x; sz += z; n++; } const cx = Math.round(clamp(n ? sx / n : W / 2, 150, W - 150)), cz = Math.round(clamp(n ? sz / n : D / 2, 150, D - 150));
-  const cell = new Map(), price = (x, z) => { x = Math.round(x); z = Math.round(z); if (x < 12 || z < 12 || x > W - 13 || z > D - 13) return 400; const k = (x >> 1) * 512 + (z >> 1), o = cell.get(k); if (o !== undefined) return o; const h = ground(x, z) - SEA; let c = h <= 0 ? 2.6 : h < 5 ? 0 : (h - 5) * 0.3 + (h - 5) ** 2 * 0.22; if (w.arenaAt && w.arenaAt(x, z, 8)) c += 48; const d = Math.hypot(x - C.x, z - C.z); if (d < 27) c += 40; if (own[x * D + z]) c += 26; for (const q of T) if (x > q[0] - 5 && z > q[1] - 5 && x < q[2] + 5 && z < q[3] + 5) c += 60; cell.set(k, c); return c; };
+  const cell = new Map(), price = (x, z) => { x = Math.round(x); z = Math.round(z); if (x < 12 || z < 12 || x > W - 13 || z > D - 13) return 400; const k = (x >> 1) * 512 + (z >> 1), o = cell.get(k); if (o !== undefined) return o; const h = ground(x, z) - SEA; let c = h <= 0 ? 2 + Math.min(5, shore(x, z)) * 2.6 : h < 5 ? 0 : (h - 5) * 0.3 + (h - 5) ** 2 * 0.22; if (w.arenaAt && w.arenaAt(x, z, 8)) c += 90; for (const b of bumps) if (Math.abs(x - b[0]) < 15 && Math.abs(z - b[1]) < 15) c += 70; const d = Math.hypot(x - C.x, z - C.z); if (d < 27) c += 40; if (own[x * D + z]) c += 26; if (w.port) { const [u, v] = w.port.back(x, z); if (Math.abs(u) < w.port.r + 18 && Math.abs(v) < 38) c += 900; } /* (nobody wants a railway bridge over the runway) */ for (const q of T) if (x > q[0] - 5 && z > q[1] - 5 && x < q[2] + 5 && z < q[3] + 5) c += 60; cell.set(k, c); return c; };
   const at = (a, r) => { const t = (a / N) * TAU; return [cx + Math.sin(t) * (R0 + r * DR), cz + Math.cos(t) * (R0 + r * DR)]; };
   const leg = []; for (let a = 0; a < N; a++) { const L = []; for (let r = 0; r < M; r++) for (let e = -2; e <= 2; e++) { const q = r + e; if (q < 0 || q >= M || Math.abs(e) * DR > (R0 + r * DR) * (TAU / N) * 0.55) { L.push(1e9); continue; } const p = at(a, r), s = at(a + 1, q), l = Math.hypot(s[0] - p[0], s[1] - p[1]), n2 = Math.max(2, Math.ceil(l / 3.5)); let c = 0; for (let k = 0; k < n2; k++) for (const o of [-2.5, 2.5]) { const t = (k + 0.5) / n2; c += price(p[0] + (s[0] - p[0]) * t - ((s[1] - p[1]) / l) * o, p[1] + (s[1] - p[1]) * t + ((s[0] - p[0]) / l) * o); } const R = R0 + r * DR; L.push((c / n2 / 2) * 12 + e * e * 1.6 + Math.abs(R - 104) * 0.05 + Math.max(0, 78 - R) * 0.35); } leg.push(L); }
   let best = null; for (let r0 = 0; r0 < M; r0++) { let cost = new Float64Array(M).fill(1e9); cost[r0] = 0; const from = []; for (let a = 0; a < N; a++) { const c2 = new Float64Array(M).fill(1e9), f = new Int8Array(M); for (let r = 0; r < M; r++) if (cost[r] < 1e8) for (let e = -2; e <= 2; e++) { const v = cost[r] + leg[a][r * 5 + e + 2]; if (r + e >= 0 && r + e < M && v < c2[r + e]) { c2[r + e] = v; f[r + e] = e; } } from.push(f); cost = c2; } if (!best || cost[r0] < best.v) { const R = []; let r = r0; for (let a = N - 1; a >= 0; a--) { r -= from[a][r]; R[a] = r; } best = { v: cost[r0], R }; } }
-  let R = best.R; for (let t = 0; t < 3; t++) R = R.map((v, i) => (R[(i + N - 1) % N] + v * 2 + R[(i + 1) % N]) / 4); return { P: R.map((r, i) => at(i, r)), C, cx, cz };
+  let R = best.R; for (let t = 0; t < 3; t++) R = R.map((v, i) => (R[(i + N - 1) % N] + v * 2 + R[(i + 1) % N]) / 4); const no = (x, z) => { if (w.arenaAt && w.arenaAt(x, z, 2)) return true; if (own[Math.round(x) * D + Math.round(z)] || Math.hypot(x - C.x, z - C.z) < 25) return true; if (w.port) { const [u, v] = w.port.back(x, z); if (Math.abs(u) < w.port.r + 6 && Math.abs(v) < 27) return true; } return T.some((q) => x > q[0] - 2 && z > q[1] - 2 && x < q[2] + 2 && z < q[3] + 2); };
+  return { P: R.map((r, i) => at(i, r)), C, cx, cz, no };
+}
+// The first idea is not always the best one. A train climbs so slowly that one single high place lifts the whole line up: so the highest places on the way are
+// made dear, and it looks again. Low, and across nobody's house: the best of nine ideas is built. (Wild trees do not count, they make room; only the giants stay)
+const bare = (w, x, z) => { const g = w.groundAt(x, z); let y = g; for (let k = 0; k < 19; k++) { const b = w.get(x, y, z); if (b && b !== B.STAR && IS_SOLID[b] && !isLog(b) && !isLeaves(b)) return y; y--; } return g; };
+function idea(w, ground, own) {
+  // how far is it to the shore, in steps of eight metres? (a train far out at sea has nothing to look at)
+  const n8 = W >> 3, S8 = new Uint8Array(n8 * n8).fill(99); for (let a = 0; a < n8; a++) for (let b = 0; b < n8; b++) for (const [u, v] of [[2, 2], [6, 2], [2, 6], [6, 6]]) if (ground(a * 8 + u, b * 8 + v) > SEA && !(w.port && Math.abs(w.port.back(a * 8 + u, b * 8 + v)[1]) < 26 && Math.abs(w.port.back(a * 8 + u, b * 8 + v)[0]) < w.port.r + 4)) S8[a * n8 + b] = 0; for (let k = 0; k < 9; k++) for (let a = 0; a < n8; a++) for (let b = 0; b < n8; b++) { const i = a * n8 + b; for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + u, C = b + v; if (A >= 0 && C >= 0 && A < n8 && C < n8) S8[i] = Math.min(S8[i], S8[A * n8 + C] + 1); } }
+  const shore = (x, z) => S8[clamp(x >> 3, 0, n8 - 1) * n8 + clamp(z >> 3, 0, n8 - 1)];
+  const bumps = []; let best = null; for (let k = 0; k < 9; k++) {
+    const r = ring(w, ground, own, shore, bumps), s = stops(w, r.P, r.C, ground), t = new Track(w, { ...RULE, pts: s.pts, ground }), n = t.n, G = new Float32Array(n); let sum = 0, hi = 0, bad = 0, dry = 0, out = 0; for (let i = 0; i < n; i++) { let g = SEA; for (const l of [-3, -1.5, 0, 1.5, 3]) g = Math.max(g, ground(Math.round(t.X[i] + t.TZ[i] * l), Math.round(t.Z[i] - t.TX[i] * l))); G[i] = g; if (g > SEA) dry++; else if (shore(Math.round(t.X[i]), Math.round(t.Z[i])) > 2) out++; sum += t.G[i] - SEA; hi = Math.max(hi, t.G[i] - SEA); if (r.no(t.X[i], t.Z[i])) bad++; }
+    const at = s.st.map(([x, z]) => { let q = 0; for (let a = -16; a <= 16; a += 4) for (let b = -16; b <= 16; b += 4) if (ground(Math.round(x + a), Math.round(z + b)) > SEA) q++; return q / 81; }), v = sum / n + hi * 0.5 + (bad / n) * 90 - (dry / n) * 24 + (out / n) * 16 - at.reduce((a, b) => a + Math.min(b, 0.5), 0) * 10 + Math.max(0, 640 - t.len) * 0.06; if (!best || v < best.v) best = { v, s, k }; if (hi < 11) break;
+    for (let q = 0; q < 3; q++) { let m = 0; for (let i = 1; i < n; i++) if (G[i] > G[m]) m = i; if (G[m] < SEA + 6) break; bumps.push([t.X[m], t.Z[m]]); for (let e = -14; e <= 14; e++) G[(m + e + n) % n] = 0; }
+  } return best.s;
 }
 // three stations: the first one near the camp, the others a good ride apart. The line is straight there
 function stops(w, P, C, ground) {
@@ -36,13 +50,15 @@ export function sideOf(w, t, s) { const O = t.pos(s, 0, {}), h = Math.atan2(O.tx
 // the stairs at the back of a platform: they go down until there is ground, or water. a, b: from where to where they are wide; k: how many steps
 export const TOP = 1.05; export function stairsOf(w, t, s, e) {
   const O = t.pos(s, 0, {}), h = Math.atan2(O.tx, O.tz), ch = Math.cos(h), sh = Math.sin(h), low = (x, z) => w.groundAt(O.x + x * ch + z * sh, O.z - x * sh + z * ch) + 1 - O.y, a = 1.8 + SIDE + 0.02, b = a + 1.55, sea = SEA + 1.1 - O.y; let y = TOP, z = -PLAT / 2 + 1.65, k = 0, foot = null; for (; k < 70; k++) { const g = Math.max(low((e * (a + b)) / 2, z + 0.24), low(e * (a + 0.3), z + 0.24)), wet = g <= SEA + 1 - O.y; if (y <= (wet ? sea : g) + 0.32) { foot = { y: wet ? sea : g, wet }; break; } y -= 0.3; z += 0.46; }
-  return { a, b, y, z, k, foot, sea, at: (x, q) => [O.x + x * ch + q * sh, O.z - x * sh + q * ch], top: O.y };
+  // is there a wall right in front of the last step? Then one leaves to the side
+  const m = (e * (a + b)) / 2, shut = !!(foot && !foot.wet && k > 4 && Math.max(low(m, z + 0.7), low(m, z + 1.4)) > foot.y + 0.75);
+  return { a, b, y, z, k, foot, sea, shut, at: (x, q) => [O.x + x * ch + q * sh, O.z - x * sh + q * ch], top: O.y };
 }
 export function layRail(w, ex, edits) {
   if (!hasRail(w)) return; const T = (ex.tracks = ex.tracks && typeof ex.tracks === 'object' ? ex.tracks : {}); let d = T.rail, ground;
   if (!d || !Array.isArray(d.p) || !Array.isArray(d.st)) {
-    const top = new Map(), own = new Uint8Array(W * D); if (edits) for (let k = 0; k < edits.length; k += 2) { const b = edits[k + 1], i = edits[k], y = i % H, c = (i - y) / H; own[c] = 1; if (IS_SOLID[b] && (top.get(c) || 0) < y) top.set(c, y); } ground = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? 0 : Math.max(w.groundAt(x, z), top.get(x * D + z) || 0));
-    const r = ring(w, ground, own), s = stops(w, r.P, r.C, ground); d = T.rail = { p: s.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), st: s.st.map((p) => p.map((v) => Math.round(v * 10) / 10)) };
+    const top = new Map(), own = new Uint8Array(W * D); if (edits) for (let k = 0; k < edits.length; k += 2) { const b = edits[k + 1], i = edits[k], y = i % H, c = (i - y) / H; own[c] = 1; if (IS_SOLID[b] && (top.get(c) || 0) < y) top.set(c, y); } ground = (x, z) => (x < 0 || z < 0 || x >= W || z >= D ? 0 : Math.max(bare(w, x, z), top.get(x * D + z) || 0));
+    const s = idea(w, ground, own); d = T.rail = { p: s.pts.map((p) => p.map((v) => Math.round(v * 10) / 10)), st: s.st.map((p) => p.map((v) => Math.round(v * 10) / 10)) };
   }
   const O = { ...RULE, pts: d.p, ground }; let t = new Track(w, O, d.y); if (!Array.isArray(d.y) || d.y.length !== t.n) { d.y = Array.from(t.G, (y) => Math.round(y * 20)); t = new Track(w, O, d.y); } t.Y = t.blur(t.Y, 4, 2); t.G = Float32Array.from(t.Y); /* (the numbers that are written down are rounded: a train feels every little step) */ w.rail = t; w.railStops = d.st.map((p) => { const q = t.near(p[0], p[1], undefined, 1); return q ? q.s : 0; });
   clearWay(w, t, (s) => (w.railStops.some((e) => { const a = Math.abs(s - e); return Math.min(a, t.len - a) < PLAT / 2 + 4; }) ? SIDE + 3 : 1.1), w.railStops.flatMap((s) => { const e = sideOf(w, t, s), S = stairsOf(w, t, s, e), L = []; for (let z = -PLAT / 2 - 0.5; z < S.z + 3; z += 0.5) for (let x = S.a - 0.7; x < S.b + 0.9; x += 0.5) { const p = S.at(e * x, z), q = Math.max(0, Math.min(S.k, (z + PLAT / 2 - 1.65) / 0.46)); L.push([p[0], p[1], S.top + TOP - q * 0.3 + 0.9]); } return L; })); /* (nor a tree on the stairs of a station) */
