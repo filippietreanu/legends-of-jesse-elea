@@ -31,9 +31,9 @@ export class Pilot {
       this.miss -= dt; if (this.miss <= 0 && d > 32 && d < 125 && a < 0.4 && !T.wait) { this.miss = rand(15, 26) * (1.3 - sk * 0.055); T.rocket(c, o); }
     } else { A.yaw = Math.atan2(C.x + Math.sin(this.w * 0.4) * 60 - v.pos.x, C.z + Math.cos(this.w * 0.4) * 60 - v.pos.z); A.pitch = clamp((C.y - v.pos.y) * 0.03, -0.4, 0.4); }
     if (to) { const dx = to.x - v.pos.x, dy = to.y - v.pos.y, dz = to.z - v.pos.z, l = Math.hypot(dx, dz); A.yaw = Math.atan2(dx, dz) + Math.sin(this.w * 1.7) * 0.06 * (1.4 - sk * 0.1); A.pitch = clamp(Math.atan2(dy, l), -0.95, 0.95); }
-    if (v.pos.y < C.low) A.pitch = Math.max(A.pitch, 0.3);
+    if (v.pos.y < C.low) A.pitch = Math.max(A.pitch, 0.3); else if (v.pos.y > C.high) A.pitch = Math.min(A.pitch, (C.high - v.pos.y) * 0.03);
     // not through each other
-    for (const e of T.crew) { if (e === c || !T.up(e)) continue; const q = T.posOf(e), dx = q.x - v.pos.x, dy = q.y - v.pos.y, dz = q.z - v.pos.z, d = Math.hypot(dx, dy, dz); if (d < 13 && dx * Math.sin(v.h) + dz * Math.cos(v.h) > 0) { A.pitch += dy > 0 ? -0.5 : 0.5; A.yaw += angleDiff(v.h, Math.atan2(dx, dz)) > 0 ? -0.6 : 0.6; } }
+    for (const e of T.crew) { if (e === c || !T.up(e)) continue; const q = T.posOf(e), dx = q.x - v.pos.x, dy = q.y - v.pos.y, dz = q.z - v.pos.z, d = Math.hypot(dx, dy, dz), k = clamp((24 - d) / 14, 0, 1); if (k > 0 && dx * Math.sin(v.h) + dz * Math.cos(v.h) > -3) { A.pitch += (dy > 0.5 || (Math.abs(dy) <= 0.5 && c.id > e.id) ? -0.75 : 0.75) * k; A.yaw += (angleDiff(v.h, Math.atan2(dx, dz)) > 0 ? -0.9 : 0.9) * k; } }
   }
 }
 export { burst, missile };

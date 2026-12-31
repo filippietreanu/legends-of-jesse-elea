@@ -418,7 +418,7 @@ export class Vehicles {
   }
   hudInfo() {
     const v = this.g.riding; if (!v || v.isAnimal || v.isRide || v.type === 'train') return null; const f = this.g.world.groundAt(v.pos.x, v.pos.z); const inv = this.g.inv;
-    return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * (v.type === 'racer' ? 7.2 : 3.6)), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color, pod: v.pod, am: v.am, txt: v.txt, sail: v.ship ? v.ship.sail : 0, up: v.ship ? Math.round(v.ship.alt) : 0 };
+    return { type: v.type, name: v.name, speed: Math.round(Math.hypot(v.vel.x, v.vel.z) * (v.type === 'racer' ? 7.2 : v.type === 'fighter' ? 21 : 3.6)), alt: Math.max(0, Math.round(v.pos.y - Math.max(f + 1, SEA + 1))), thr: v.thr, cells: inv.count('energy_cell'), rockets: inv.count('rocket'), tnt: inv.count('b:115'), hp: v.hp / v.maxHp, fuel: v.type === 'dragon' ? v.fire : v.fuel / 100, fuelItems: inv.count('fuel'), color: v.color, pod: v.pod, am: v.am, txt: v.txt, sail: v.ship ? v.ship.sail : 0, up: v.ship ? Math.round(v.ship.alt) : 0 };
   }
   // a friend has hit what you are riding. In a peaceful game nothing happens; otherwise it smokes, and in the end you float down on your parachute.
   // Nothing is lost: a dragon only needs a moment to catch its breath, and everything else goes back into your bag to be mended
